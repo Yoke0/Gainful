@@ -34,6 +34,7 @@ kotlin {
             implementation(projects.core.file)
             implementation(projects.feature.dashboard)
             implementation(projects.feature.holdings)
+            implementation(projects.feature.watchlist)
             implementation(projects.feature.transactions)
             implementation(projects.feature.settings)
             implementation(projects.feature.account)

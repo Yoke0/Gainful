@@ -280,3 +280,62 @@ fun SettingsIcon(
         }
     }
 }
+
+@Composable
+fun WatchlistIcon(
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    iconSize: Dp = 26.dp,
+) {
+    val color = if (isSelected) Gold else TextMuted
+    val progress = remember { Animatable(0f) }
+
+    LaunchedEffect(isSelected) {
+        if (isSelected) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(400))
+        } else {
+            progress.snapTo(0f)
+        }
+    }
+
+    Canvas(modifier = modifier.size(iconSize)) {
+        val s = this.size.width
+        val sw = 1.6f
+        val p = progress.value
+        val dashEffect =
+            if (p in 0.01f..0.99f && s > 0f) {
+                val dashLen = (s * 0.3f * p).coerceAtLeast(1f)
+                PathEffect.dashPathEffect(floatArrayOf(dashLen, s * 3f))
+            } else {
+                null
+            }
+
+        val stroke =
+            Stroke(
+                width = sw,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round,
+                pathEffect = dashEffect,
+            )
+
+        val cx = s * 0.50f
+        val cy = s * 0.52f
+        val outerRadius = s * 0.42f
+        val innerRadius = s * 0.18f
+
+        val star =
+            Path().apply {
+                for (i in 0 until 10) {
+                    val radius = if (i % 2 == 0) outerRadius else innerRadius
+                    val angle = (-PI / 2 + i * PI / 5).toFloat()
+                    val x = cx + radius * cos(angle)
+                    val y = cy + radius * sin(angle)
+                    if (i == 0) moveTo(x, y) else lineTo(x, y)
+                }
+                close()
+            }
+
+        drawPath(star, color = color, style = stroke)
+    }
+}

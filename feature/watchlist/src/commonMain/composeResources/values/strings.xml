@@ -1,0 +1,40 @@
+<resources>
+    <!-- Watchlist -->
+    <string name="watchlist_title">关注</string>
+    <string name="watchlist_count_label">只关注</string>
+    <string name="show_holdings">显示持仓</string>
+    <string name="edit">编辑</string>
+    <string name="done">完成</string>
+    <string name="holding_badge">持仓</string>
+    <string name="drag_handle_description">拖动 %1$s 排序</string>
+    <string name="remove_description">取消关注 %1$s</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">搜索股票名称 / 代码 / 拼音</string>
+    <string name="clear_search">清空搜索</string>
+    <string name="search_results">搜索结果</string>
+    <string name="search_result_count">%1$d 只</string>
+    <string name="search_empty">未找到匹配的股票，试试名称、代码或拼音</string>
+    <string name="follow_add">+ 关注</string>
+    <string name="follow_added">已关注</string>
+
+    <!-- Confirmation and failures -->
+    <string name="cancel">取消</string>
+    <string name="confirm">确认</string>
+    <string name="delete">删除</string>
+    <string name="remove_confirm_title">取消关注</string>
+    <string name="remove_confirm_message">确定取消关注「%1$s」吗？\n不会影响持仓或交易记录。</string>
+    <string name="operation_failed">操作失败</string>
+
+    <!-- Empty states -->
+    <string name="empty_title">还没有关注的股票</string>
+    <string name="empty_desc">在上方搜索名称、代码或拼音，\n把关心的股票加入自选。</string>
+    <string name="empty_action">搜索股票</string>
+    <string name="filtered_empty_title">已隐藏持仓股</string>
+    <string name="filtered_empty_desc">当前列表只显示未持仓的关注股，\n打开「显示持仓」可查看全部。</string>
+    <string name="filtered_empty_action">显示持仓</string>
+
+    <!-- Footer -->
+    <string name="market_updated">行情更新于 %1$s</string>
+    <string name="market_updated_unknown">行情更新于 --:--</string>
+</resources>

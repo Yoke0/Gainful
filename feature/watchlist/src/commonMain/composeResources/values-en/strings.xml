@@ -1,0 +1,40 @@
+<resources>
+    <!-- Watchlist -->
+    <string name="watchlist_title">Watchlist</string>
+    <string name="watchlist_count_label">watched</string>
+    <string name="show_holdings">Show holdings</string>
+    <string name="edit">Edit</string>
+    <string name="done">Done</string>
+    <string name="holding_badge">Holding</string>
+    <string name="drag_handle_description">Drag %1$s to reorder</string>
+    <string name="remove_description">Unfollow %1$s</string>
+
+    <!-- Search -->
+    <string name="search_placeholder">Search name, code or pinyin</string>
+    <string name="clear_search">Clear search</string>
+    <string name="search_results">Results</string>
+    <string name="search_result_count">%1$d found</string>
+    <string name="search_empty">No matching stocks. Try a name, code or pinyin.</string>
+    <string name="follow_add">+ Watch</string>
+    <string name="follow_added">Watched</string>
+
+    <!-- Confirmation and failures -->
+    <string name="cancel">Cancel</string>
+    <string name="confirm">Confirm</string>
+    <string name="delete">Delete</string>
+    <string name="remove_confirm_title">Unfollow stock</string>
+    <string name="remove_confirm_message">Unfollow “%1$s”?\nYour holdings and transactions will not be affected.</string>
+    <string name="operation_failed">Operation failed</string>
+
+    <!-- Empty states -->
+    <string name="empty_title">No stocks watched yet</string>
+    <string name="empty_desc">Search by name, code or pinyin above,\nthen add the stocks you care about.</string>
+    <string name="empty_action">Search stocks</string>
+    <string name="filtered_empty_title">Holdings hidden</string>
+    <string name="filtered_empty_desc">Only non-holding stocks are listed.\nTurn on “Show holdings” to see everything.</string>
+    <string name="filtered_empty_action">Show holdings</string>
+
+    <!-- Footer -->
+    <string name="market_updated">Quotes updated at %1$s</string>
+    <string name="market_updated_unknown">Quotes updated at --:--</string>
+</resources>

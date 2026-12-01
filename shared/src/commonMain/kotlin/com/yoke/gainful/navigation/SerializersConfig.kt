@@ -13,6 +13,7 @@ import com.yoke.gainful.feature.settings.navigation.ImportTransactionsNavKey
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
+import com.yoke.gainful.feature.watchlist.navigation.WatchlistNavKey
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.polymorphic
 import kotlinx.serialization.modules.subclass
@@ -23,6 +24,7 @@ val serializersConfig =
             SerializersModule {
                 polymorphic(NavKey::class) {
                     subclass(DashboardNavKey::class, DashboardNavKey.serializer())
+                    subclass(WatchlistNavKey::class, WatchlistNavKey.serializer())
                     subclass(TransactionsNavKey::class, TransactionsNavKey.serializer())
                     subclass(HoldingsNavKey::class, HoldingsNavKey.serializer())
                     subclass(SettingsNavKey::class, SettingsNavKey.serializer())

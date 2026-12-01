@@ -1,9 +1,5 @@
 package com.yoke.gainful.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -11,10 +7,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.GainRed
 import com.yoke.gainful.designsystem.theme.TextPrimary
@@ -52,15 +44,10 @@ val LocalSnackbarHostState =
 
 @Composable
 fun GainfulSnackbar(snackbarData: SnackbarData) {
+    // Keep the Material3 layout/shape untouched (it already adds its own margins); only
+    // override the colors so the snackbar matches the dark theme.
     Snackbar(
         snackbarData = snackbarData,
-        modifier =
-            Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(Card)
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
-                .padding(16.dp),
-        shape = RoundedCornerShape(10.dp),
         containerColor = Card,
         contentColor = TextPrimary,
         actionColor = GainRed,

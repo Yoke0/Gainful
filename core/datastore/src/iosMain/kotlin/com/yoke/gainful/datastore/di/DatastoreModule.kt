@@ -3,6 +3,7 @@ package com.yoke.gainful.datastore.di
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.datastore.WatchlistDataSource
 import com.yoke.gainful.datastore.createGainfulDataStore
 import com.yoke.gainful.datastore.getDataStorePath
 import org.koin.dsl.module
@@ -13,4 +14,5 @@ val datastoreModule =
         single { SettingsDataSource(get()) }
         single { UserDataSource(get()) }
         single { SyncDataSource(get()) }
+        single { WatchlistDataSource(get()) }
     }

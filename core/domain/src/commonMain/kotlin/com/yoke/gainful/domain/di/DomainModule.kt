@@ -8,11 +8,16 @@ import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetStockDetailUseCase
+import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.transaction.AddTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.DeleteTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsUseCase
+import com.yoke.gainful.domain.usecase.watchlist.AddToWatchlistUseCase
+import com.yoke.gainful.domain.usecase.watchlist.GetWatchlistUseCase
+import com.yoke.gainful.domain.usecase.watchlist.RemoveFromWatchlistUseCase
+import com.yoke.gainful.domain.usecase.watchlist.ReorderWatchlistUseCase
 import org.koin.dsl.module
 
 val domainModule =
@@ -23,6 +28,11 @@ val domainModule =
         factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }
         factory { GetClosedPositionsUseCase(get(), get()) }
         factory { GetStockDetailUseCase(get(), get(), get()) }
+        factory { EnsureQuotesUseCase(get(), get()) }
+        factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }
+        factory { AddToWatchlistUseCase(get(), get()) }
+        factory { RemoveFromWatchlistUseCase(get()) }
+        factory { ReorderWatchlistUseCase(get()) }
         factory { GetTransactionsUseCase(get()) }
         factory { GetTransactionsWithAssetsUseCase(get(), get()) }
         factory { GetTransactionsWithAssetsOnceUseCase(get(), get()) }
