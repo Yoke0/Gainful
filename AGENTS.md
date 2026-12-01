@@ -20,7 +20,7 @@ UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
   - `designsystem/` — Design system tokens, shared styling
   - `data/` — Repository interfaces + offline implementations
   - `database/` — Room with BundledSQLiteDriver (cross-platform)
-  - `datastore/` — Preferences DataStore (settings)
+  - `datastore/` — Preferences and Proto DataStore (settings and watchlist order)
   - `network/` — Ktor HTTP client (expect/actual per platform, platform-specific User-Agent)
   - `domain/` — UseCases (see [Domain UseCases](#domain-usecases) below)
   - `sync/` — Background data sync (stock price fetching, KLine caching)
@@ -31,7 +31,7 @@ UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
   - `proto/` — Protobuf data models (Wire)
 
 - `feature/` — Feature modules (per business)
-  - `dashboard/`, `holdings/`, `transactions/`, `settings/`, `account/`
+  - `dashboard/`, `watchlist/`, `holdings/`, `transactions/`, `settings/`, `account/`
   - Sub-packages: `overview/` (main list), `add/` or `detail/` (secondary screens), `di/` (Koin modules)
 - `androidApp/` — Android entry point (`MainActivity`)
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
@@ -92,9 +92,9 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 
 ## Dependency Rules
 
-- `feature/` depends only on `core/domain/`, `core/model/`, and `core/ui/`
+- `feature/` primarily depends on `core/domain/`, `core/model/`, and `core/ui/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists
 - `core/domain/` depends on `core/data/` and `core/model/`
-- `core/data/` defines interfaces; `core/database/` and `core/network/` provide implementations
+- `core/data/` defines repository interfaces and offline implementations; `core/database/` and `core/network/` provide lower-level storage and network implementations
 
 - `shared/` is the aggregator — depends on all `core/` and `feature/` modules
 
@@ -105,7 +105,9 @@ Located in `core/domain/src/commonMain/kotlin/com/yoke/gainful/domain/usecase/`:
 - **`asset/`** — `SearchAssetsUseCase`, `GetStockDetailUseCase`
 - **`dashboard/`** — `ComputePnlUseCase` (daily PnL calculation), `GetPnlDataUseCase` (period PnL aggregation + stock detail)
 - **`holding/`** — `GetHoldingsUseCase`, `GetHoldingsDisplayUseCase` (with live quotes), `GetClosedPositionsUseCase`
+- **`quote/`** — `EnsureQuotesUseCase` (fetch and cache missing quotes/trends)
 - **`transaction/`** — `GetTransactionsUseCase`, `AddTransactionUseCase`, `UpdateTransactionUseCase`, `DeleteTransactionUseCase`, `GetTransactionDetailUseCase`
+- **`watchlist/`** — `GetWatchlistUseCase`, `AddToWatchlistUseCase`, `RemoveFromWatchlistUseCase`, `ReorderWatchlistUseCase`
 
 Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](docs/stock-calculation-rules.md).
 
@@ -203,6 +205,7 @@ Reusable composables in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`:
 - **components/DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerDialog`
 - **components/Loading.kt** — `LoadingIndicator`
 - **TransactionCard.kt** — `TransactionCard`
+- **Sparkline.kt** — `Sparkline` (compact intraday trend line for holdings and watchlist rows)
 - **LineChart.kt** — `LineChart` (reusable line chart with trend lines, baseline, touch interaction)
 - **KLineChart.kt** — `KLineChart` (candlestick chart with MA lines, volume bars, crosshair, tooltip)
 - **components/NavIcons.kt** — `BackNavigationIcon`, nav icons
