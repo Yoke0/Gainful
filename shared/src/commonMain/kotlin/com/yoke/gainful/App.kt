@@ -29,9 +29,11 @@ import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.dashboard.navigation.dashboardEntry
+import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
 import com.yoke.gainful.feature.holdings.navigation.holdingsEntry
 import com.yoke.gainful.feature.settings.navigation.settingsEntry
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
+import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.UserState
 import com.yoke.gainful.navigation.GainfulNavGraph
@@ -157,6 +159,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                             val entryProvider =
                                 entryProvider {
                                     dashboardEntry()
+                                    watchlistEntry(
+                                        onStockClick = { code, name, pinYin ->
+                                            navigator.navigate(StockDetailNavKey(code, name, pinYin))
+                                        },
+                                    )
                                     transactionsEntry(navigator)
                                     holdingsEntry(navigator)
                                     settingsEntry(

@@ -5,6 +5,7 @@ import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
+import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.widget.domain.GetTodayPnlUseCase
 import com.yoke.gainful.widget.syncWidgetData
@@ -38,7 +39,13 @@ class StockPriceFetchService(
 
     private suspend fun syncWidgetDataIfNeeded() {
         runCatching {
-            val holdingsUseCase = GetHoldingsDisplayUseCase(transactionRepository, assetRepository, marketRepository, quoteCacheRepository)
+            val holdingsUseCase =
+                GetHoldingsDisplayUseCase(
+                    transactionRepository = transactionRepository,
+                    assetRepository = assetRepository,
+                    quoteCacheRepository = quoteCacheRepository,
+                    ensureQuotes = EnsureQuotesUseCase(marketRepository, quoteCacheRepository),
+                )
             val useCase = GetTodayPnlUseCase(holdingsUseCase)
             val pnl = useCase.compute(title = "", noDataText = "")
             syncWidgetData(pnl)

@@ -57,6 +57,7 @@ include(":core:proto")
 
 include(":feature:dashboard")
 include(":feature:holdings")
+include(":feature:watchlist")
 include(":feature:transactions")
 include(":feature:settings")
 include(":feature:account")

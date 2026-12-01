@@ -7,6 +7,7 @@ import com.yoke.gainful.feature.dashboard.di.dashboardViewModelModule
 import com.yoke.gainful.feature.holdings.di.holdingsViewModelModule
 import com.yoke.gainful.feature.settings.di.settingsViewModelModule
 import com.yoke.gainful.feature.transactions.di.transactionsViewModelModule
+import com.yoke.gainful.feature.watchlist.di.watchlistViewModelModule
 import com.yoke.gainful.navigation.navigationModule
 import com.yoke.gainful.network.di.networkModule
 import com.yoke.gainful.sync.di.syncModule
@@ -25,6 +26,7 @@ fun allModules(): List<Module> =
             dashboardViewModelModule,
             transactionsViewModelModule,
             holdingsViewModelModule,
+            watchlistViewModelModule,
             settingsViewModelModule,
             accountViewModelModule,
         )

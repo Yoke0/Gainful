@@ -14,14 +14,17 @@ import com.yoke.gainful.data.repository.OfflinePnlCacheRepository
 import com.yoke.gainful.data.repository.OfflineQuoteCacheRepository
 import com.yoke.gainful.data.repository.OfflineSyncQueueRepository
 import com.yoke.gainful.data.repository.OfflineTransactionRepository
+import com.yoke.gainful.data.repository.OfflineWatchlistRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.ServerTransactionRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
+import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.datastore.WatchlistDataSource
 import org.koin.dsl.module
 
 val dataModule =
@@ -34,6 +37,7 @@ val dataModule =
         single<QuoteCacheRepository> { OfflineQuoteCacheRepository(get()) }
         single<KLineCacheRepository> { OfflineKLineCacheRepository(get()) }
         single<PnlCacheRepository> { OfflinePnlCacheRepository(get()) }
+        single<WatchlistRepository> { OfflineWatchlistRepository(get<WatchlistDataSource>()) }
         single<TransactionSyncRepository> { ServerTransactionRepository(get()) }
         single<AuthRepository> {
             AuthRepositoryImpl(

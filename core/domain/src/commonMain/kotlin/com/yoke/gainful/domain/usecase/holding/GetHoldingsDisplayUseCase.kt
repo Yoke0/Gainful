@@ -1,9 +1,9 @@
 package com.yoke.gainful.domain.usecase.holding
 
 import com.yoke.gainful.data.repository.AssetRepository
-import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.QuoteSnapshot
@@ -14,13 +14,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlin.time.Clock
 
 class GetHoldingsDisplayUseCase(
     private val transactionRepository: TransactionRepository,
     private val assetRepository: AssetRepository,
-    private val marketRepository: MarketRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
+    private val ensureQuotes: EnsureQuotesUseCase,
 ) {
     @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(): Flow<List<HoldingDisplay>> {
@@ -33,7 +32,7 @@ class GetHoldingsDisplayUseCase(
             val holdings = computeHoldings(transactions, assets)
             val quoteIds = resolveQuoteIds(holdings, assets)
             if (quoteIds.isNotEmpty()) {
-                fetchMissingQuotes(quoteIds)
+                ensureQuotes(quoteIds)
             }
             observeHoldingsWithQuotes(holdings, quoteIds, assets)
         }
@@ -52,29 +51,6 @@ class GetHoldingsDisplayUseCase(
             .combine(flowOf(holdings)) { snapshots, hds ->
                 mergeWithSnapshots(hds, snapshots, assets)
             }
-    }
-
-    private suspend fun fetchMissingQuotes(quoteIds: List<String>) {
-        val cached = quoteCacheRepository.getByQuoteIds(quoteIds)
-        val cachedIds = cached.map { it.quoteId }.toSet()
-        val missingIds = quoteIds.filter { it !in cachedIds }
-
-        for (quoteId in missingIds) {
-            runCatching {
-                val quote = marketRepository.getQuote(quoteId) ?: return@runCatching
-                val trends = marketRepository.getTrends(quoteId)
-                val snapshot =
-                    QuoteSnapshot(
-                        quoteId = quoteId,
-                        code = quote.code,
-                        name = quote.name,
-                        quote = quote,
-                        trends = trends,
-                        lastUpdated = Clock.System.now().toEpochMilliseconds(),
-                    )
-                quoteCacheRepository.upsert(snapshot)
-            }
-        }
     }
 
     private fun mergeWithSnapshots(

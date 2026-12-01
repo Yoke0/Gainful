@@ -18,6 +18,12 @@ fun Long.formatLocalizedDateTime(): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).toString().replace("T", " ")
 }
 
+fun Long.formatLocalizedTime(): String {
+    val tz = TimeZone.currentSystemDefault()
+    val time = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
+    return "${time.hour.pad2()}:${time.minute.pad2()}"
+}
+
 fun String.parseLocalizedDateTimeToEpochMillis(): Long {
     val tz = TimeZone.currentSystemDefault()
     val dt = LocalDateTime.parse(this.replace(" ", "T"))

@@ -39,11 +39,10 @@ import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
-import com.yoke.gainful.model.StockTrend
-import com.yoke.gainful.ui.LineChart
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.MarketCapTreemap
 import com.yoke.gainful.ui.ObserveSnackbarEvents
+import com.yoke.gainful.ui.Sparkline
 import com.yoke.gainful.ui.TreemapItem
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
@@ -414,32 +413,4 @@ private fun ClosedPositionItem(position: ClosedPosition, onStockClick: (String, 
             color = if (isPositive) gainColor else lossColor,
         )
     }
-}
-
-@Composable
-private fun Sparkline(
-    trends: List<StockTrend>,
-    preClose: Double,
-    modifier: Modifier = Modifier,
-    strokeColor: Color = gainColor,
-) {
-    val data =
-        remember(trends, preClose) {
-            val prices = trends.map { it.price }
-            if (prices.size >= 2 && preClose > 0) {
-                prices.mapIndexed { index, price ->
-                    index.toFloat() to ((price - preClose) / preClose * 100).toFloat()
-                }
-            } else {
-                emptyList()
-            }
-        }
-
-    LineChart(
-        data = data,
-        modifier = modifier,
-        lineColor = strokeColor,
-        showBaseline = true,
-        baselineY = 0f,
-    )
 }
