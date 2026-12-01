@@ -33,15 +33,17 @@ Gainful/
 │   ├── model/                 # 数据模型（DTO、Entity）
 │   ├── ui/                    # 通用 UI 组件、主题
 │   ├── designsystem/          # 设计系统 tokens、共享样式
-│   ├── data/                  # Repository 接口
+│   ├── data/                  # Repository 接口与离线实现
 │   ├── database/              # 本地数据源（Room + BundledSQLiteDriver）
-│   ├── datastore/             # 偏好设置 DataStore
+│   ├── datastore/             # 偏好设置与 Proto DataStore
 │   ├── network/               # 远程数据源（Ktor）
 │   ├── domain/                # UseCase（按业务分包）
 │   │   ├── asset/             # 资产搜索
 │   │   ├── dashboard/         # 仪表盘（盈亏计算）
 │   │   ├── holding/           # 持仓相关
-│   │   └── transaction/       # 交易相关
+│   │   ├── quote/             # 行情补全与缓存
+│   │   ├── transaction/       # 交易相关
+│   │   └── watchlist/         # 关注列表
 │   ├── sync/                  # 后台数据同步（行情拉取、K线缓存）
 │   ├── file/                  # 文件 I/O 工具
 │   ├── navigation/            # 导航配置（Navigation3）
@@ -50,6 +52,7 @@ Gainful/
 │   └── proto/                 # Protobuf 数据模型（Wire）
 ├── feature/                   # 功能模块（按业务拆分）
 │   ├── dashboard/             # 仪表盘
+│   ├── watchlist/             # 关注列表（搜索、拖拽排序、确认取消关注）
 │   ├── holdings/              # 持仓（overview/ + detail/ + di/）
 │   ├── transactions/          # 交易记录（overview/ + add/ + di/）
 │   ├── settings/              # 设置
@@ -67,7 +70,7 @@ Gainful/
 | 类别 | 技术 | 用途 |
 |------|------|------|
 | 网络请求 | Ktor | HTTP 客户端，支持多平台，平台标识 User-Agent |
-| 本地存储 | Room | 跨平台数据库，类型安全 ORM |
+| 本地存储 | Room + DataStore | 跨平台数据库、偏好设置与 Proto 本地数据 |
 | 依赖注入 | Koin | 轻量级 DI 框架 |
 | 导航 | Navigation3 | Compose 跨平台导航 |
 | 日期时间 | kotlinx-datetime | 跨平台日期时间处理 |
@@ -213,6 +216,7 @@ server/
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | 日期时间选择器 |
 | `LoadingIndicator` | `Loading.kt` | 加载状态指示器 |
 | `TransactionCard` | `TransactionCard.kt` | 交易卡片 |
+| `Sparkline` | `Sparkline.kt` | 迷你走势折线图，复用于持仓卡片和关注列表 |
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
 | `KLineChart` | `KLineChart.kt` | K 线图组件（蜡烛图、MA 均线、成交量柱、十字光标、工具提示） |
 | `BackNavigationIcon` / `NavIcons` | `NavIcons.kt` | 导航图标 |

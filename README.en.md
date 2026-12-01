@@ -33,15 +33,17 @@ Gainful/
 │   ├── model/                 # Data models (DTOs, Entities)
 │   ├── ui/                    # Common UI components, theme
 │   ├── designsystem/          # Design system tokens, shared styling
-│   ├── data/                  # Repository interfaces
+│   ├── data/                  # Repository interfaces and offline implementations
 │   ├── database/              # Local data source (Room + BundledSQLiteDriver)
-│   ├── datastore/             # Preferences DataStore
+│   ├── datastore/             # Preferences and Proto DataStore
 │   ├── network/               # Remote data source (Ktor)
 │   ├── domain/                # UseCases (organized by business domain)
 │   │   ├── asset/             # Asset search
 │   │   ├── dashboard/         # Dashboard (PnL calculation)
 │   │   ├── holding/           # Holding-related
-│   │   └── transaction/       # Transaction-related
+│   │   ├── quote/             # Quote hydration and caching
+│   │   ├── transaction/       # Transaction-related
+│   │   └── watchlist/         # Watchlist
 │   ├── sync/                  # Background data sync (price fetching, KLine caching)
 │   ├── file/                  # File I/O utilities
 │   ├── navigation/            # Navigation config (Navigation3)
@@ -50,6 +52,7 @@ Gainful/
 │   └── proto/                 # Protobuf data models (Wire)
 ├── feature/                   # Feature modules (per business)
 │   ├── dashboard/             # Dashboard
+│   ├── watchlist/             # Watchlist (search, drag reorder, unfollow confirmation)
 │   ├── holdings/              # Holdings (overview/ + detail/ + di/)
 │   ├── transactions/          # Transactions (overview/ + add/ + di/)
 │   ├── settings/              # Settings
@@ -67,7 +70,7 @@ Gainful/
 | Category | Technology | Purpose |
 |----------|------------|---------|
 | Network | Ktor | HTTP client, multi-platform with platform-specific User-Agent |
-| Storage | Room | Cross-platform database, type-safe ORM |
+| Storage | Room + DataStore | Cross-platform database, preferences, and Proto local data |
 | DI | Koin | Lightweight dependency injection |
 | Navigation | Navigation3 | Compose cross-platform navigation |
 | DateTime | kotlinx-datetime | Cross-platform date/time handling |
@@ -212,6 +215,7 @@ server/
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | Date-time picker |
 | `LoadingIndicator` | `Loading.kt` | Loading state indicator |
 | `TransactionCard` | `TransactionCard.kt` | Transaction card |
+| `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
 | `KLineChart` | `KLineChart.kt` | K-line candlestick chart (MA lines, volume bars, crosshair, tooltip) |
 | `BackNavigationIcon` / `NavIcons` | `NavIcons.kt` | Navigation icons |
