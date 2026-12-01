@@ -45,7 +45,7 @@ android {
         applicationId = "com.yoke.gainful"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 6
+        versionCode = 7
         versionName = property("VERSION_NAME").toString()
     }
     packaging {

@@ -2,6 +2,31 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-12-01
+
+### Added
+
+#### Watchlist
+- Added a watchlist page with stock search, watch actions, holdings filtering, and quote update time
+- Added drag-and-drop reordering in edit mode, with a confirmation dialog before unfollowing a stock
+- Persisted watchlist order in local DataStore; entries can be displayed offline while quotes refresh in the background
+
+#### UI
+- Added a watchlist destination to the bottom navigation with a star icon
+- Extracted a shared Sparkline component for holdings cards and watchlist rows
+
+### Fixed
+
+- Fixed neighbour row jitter after dropping a drag, stale item selection on repeated drags from the same slot, and incorrect auto-scroll target updates
+- Prevented stale quote emissions from overwriting a newer order and restored reliable state when ordering or removal fails
+- Prevented watchlist reordering from accidentally removing newly added entries or restoring removed entries
+- Made local watchlist membership and order visible without waiting for quote network requests
+
+### Build & Dependencies
+
+- Increased Android versionCode to 7 and app version to 1.3.0
+- Increased iOS MARKETING_VERSION to 1.3.0 and CURRENT_PROJECT_VERSION to 7
+
 ## [1.2.1] - 2026-07-26
 
 ### Added
