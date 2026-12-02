@@ -424,6 +424,9 @@ private fun SelectedStockInfo(
     }
 }
 
+// MVI String state is authoritative; defer state-based migration until the ViewModel owns
+// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
+@Suppress("DEPRECATION")
 @Composable
 private fun AssetSearchExpandable(
     query: String,
@@ -830,6 +833,9 @@ private fun DividendFields(
     }
 }
 
+// MVI String state is authoritative; defer state-based migration until the ViewModel owns
+// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
+@Suppress("DEPRECATION")
 @Composable
 private fun FormField(
     label: String,
@@ -873,13 +879,6 @@ private fun FormField(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    if (value.isBlank()) {
-                        Text(
-                            text = placeholder,
-                            fontSize = 15.sp,
-                            color = TextMuted,
-                        )
-                    }
                     BasicTextField(
                         value = value,
                         onValueChange = onValueChange,
@@ -889,10 +888,22 @@ private fun FormField(
                                 fontSize = 15.sp,
                                 color = if (readOnly) TextSecondary else TextPrimary,
                             ),
-                        singleLine = true,
                         readOnly = readOnly,
                         keyboardOptions = keyboardOptions,
+                        singleLine = true,
                         cursorBrush = SolidColor(Gold),
+                        decorationBox = { innerTextField ->
+                            Box {
+                                if (value.isBlank()) {
+                                    Text(
+                                        text = placeholder,
+                                        fontSize = 15.sp,
+                                        color = TextMuted,
+                                    )
+                                }
+                                innerTextField()
+                            }
+                        },
                     )
                 }
                 if (suffix != null) {

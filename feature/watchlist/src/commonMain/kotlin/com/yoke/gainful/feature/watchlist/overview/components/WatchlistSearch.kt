@@ -73,6 +73,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
+// MVI String state is authoritative; defer state-based migration until the ViewModel owns
+// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
+@Suppress("DEPRECATION")
 @Composable
 internal fun WatchlistSearchBar(
     query: String,

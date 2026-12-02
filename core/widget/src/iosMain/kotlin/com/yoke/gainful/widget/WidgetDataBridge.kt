@@ -17,8 +17,7 @@ object WidgetDataBridge {
 
     const val WIDGET_RELOAD_NOTIFICATION = "com.yoke.gainful.widgetReload"
 
-    private fun getDefaults(): NSUserDefaults =
-        NSUserDefaults(suiteName = APP_GROUP) ?: NSUserDefaults.standardUserDefaults
+    private fun getDefaults(): NSUserDefaults = NSUserDefaults(suiteName = APP_GROUP)
 
     fun save(data: PnlWidgetData) {
         val d = getDefaults()

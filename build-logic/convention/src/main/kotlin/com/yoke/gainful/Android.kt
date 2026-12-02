@@ -9,10 +9,19 @@ internal fun configureAndroid(
     project: Project,
     extension: KotlinMultiplatformAndroidLibraryTarget,
 ) {
+    val catalog = project.libs
     with(extension) {
-        compileSdk = 37
-        minSdk = 26
+        compileSdk {
+            version =
+                release(catalog.findVersion("android-compileSdk").get().requiredVersion.toInt()) {
+                    minorApiLevel = catalog.findVersion("android-compileSdkMinor").get().requiredVersion.toInt()
+                }
+        }
+        minSdk = catalog.findVersion("android-minSdk").get().requiredVersion.toInt()
         namespace = project.gainfulNamespace()
+        // Run commonTest sources on the Android host JVM as well. Without this, AGP warns that
+        // commonTest is ignored for the Android target.
+        withHostTest {}
         androidResources {
             enable = true
         }

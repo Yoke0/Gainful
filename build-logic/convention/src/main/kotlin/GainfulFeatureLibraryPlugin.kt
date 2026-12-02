@@ -1,5 +1,6 @@
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.yoke.gainful.configureAndroid
+import com.yoke.gainful.configureComposeDependencyCompatibility
 import com.yoke.gainful.libs
 import org.gradle.api.Plugin
 import org.gradle.api.Project
@@ -17,6 +18,7 @@ class GainfulFeatureLibraryPlugin : Plugin<Project> {
             pluginManager.apply("org.jetbrains.compose")
             pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
             pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
+            configureComposeDependencyCompatibility()
 
             val catalog = libs
 
