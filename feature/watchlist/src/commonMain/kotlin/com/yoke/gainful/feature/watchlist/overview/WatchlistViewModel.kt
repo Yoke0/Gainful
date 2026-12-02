@@ -100,12 +100,6 @@ class WatchlistViewModel internal constructor(
                 }
             }
 
-            WatchlistIntent.ClearQuery -> {
-                _uiState.update {
-                    it.copy(query = "", searchResults = emptyList(), searchQuotes = emptyMap(), isSearching = false)
-                }
-            }
-
             is WatchlistIntent.AddResult -> {
                 addResult(intent.asset)
             }

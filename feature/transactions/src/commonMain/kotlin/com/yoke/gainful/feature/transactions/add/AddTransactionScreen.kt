@@ -20,8 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -32,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -44,10 +46,12 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
+import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SelectChip
 import com.yoke.gainful.designsystem.components.SquareIconButton
+import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.GainRed
@@ -164,6 +168,12 @@ private fun AddTransactionScreen(
     onIntent: (AddTransactionIntent) -> Unit,
     computeFee: () -> String,
 ) {
+    val searchTextFieldState =
+        rememberTextFieldStateWithCallback(
+            initialText = uiState.searchQuery,
+            onTextChanged = { onIntent(AddTransactionIntent.SearchQueryChanged(it)) },
+        )
+
     GainfulScaffold(
         appTopBar = {
             GainfulTopAppBar(
@@ -189,22 +199,36 @@ private fun AddTransactionScreen(
         ) {
             TypeSelector(
                 selectedType = uiState.type,
-                onTypeSelected = { onIntent(AddTransactionIntent.SelectType(it)) },
+                onTypeSelected = {
+                    searchTextFieldState.clearText()
+                    onIntent(AddTransactionIntent.SelectType(it))
+                },
             )
 
             AssetSelectorSection(
                 selectedAsset = uiState.selectedAsset,
                 showSearch = uiState.showSearch,
-                searchQuery = uiState.searchQuery,
+                searchTextFieldState = searchTextFieldState,
                 suggestions = uiState.suggestions,
                 showSuggestions = uiState.showSuggestions,
                 holdings = uiState.holdings,
                 type = uiState.type,
-                onToggleSearch = { onIntent(AddTransactionIntent.ToggleSearch) },
-                onQueryChanged = { onIntent(AddTransactionIntent.SearchQueryChanged(it)) },
-                onAssetSelected = { onIntent(AddTransactionIntent.SelectAsset(it)) },
-                onAssetSelectedFromHolding = { onIntent(AddTransactionIntent.SelectAssetFromHolding(it)) },
-                onAssetCleared = { onIntent(AddTransactionIntent.ClearAsset) },
+                onToggleSearch = {
+                    searchTextFieldState.clearText()
+                    onIntent(AddTransactionIntent.ToggleSearch)
+                },
+                onAssetSelected = {
+                    searchTextFieldState.clearText()
+                    onIntent(AddTransactionIntent.SelectAsset(it))
+                },
+                onAssetSelectedFromHolding = {
+                    searchTextFieldState.clearText()
+                    onIntent(AddTransactionIntent.SelectAssetFromHolding(it))
+                },
+                onAssetCleared = {
+                    searchTextFieldState.clearText()
+                    onIntent(AddTransactionIntent.ClearAsset)
+                },
             )
 
             when (uiState.type) {
@@ -297,13 +321,12 @@ private fun TypeSelector(
 private fun AssetSelectorSection(
     selectedAsset: Asset?,
     showSearch: Boolean,
-    searchQuery: String,
+    searchTextFieldState: TextFieldState,
     suggestions: List<Asset>,
     showSuggestions: Boolean,
     holdings: List<HoldingDisplay>,
     type: TransactionType,
     onToggleSearch: () -> Unit,
-    onQueryChanged: (String) -> Unit,
     onAssetSelected: (Asset) -> Unit,
     onAssetSelectedFromHolding: (HoldingDisplay) -> Unit,
     onAssetCleared: () -> Unit,
@@ -335,11 +358,10 @@ private fun AssetSelectorSection(
 
         if (showSearch) {
             AssetSearchExpandable(
-                query = searchQuery,
+                textFieldState = searchTextFieldState,
                 suggestions = suggestions,
                 showSuggestions = showSuggestions,
                 holdings = holdings,
-                onQueryChanged = onQueryChanged,
                 onAssetSelected = onAssetSelected,
             )
         }
@@ -424,16 +446,12 @@ private fun SelectedStockInfo(
     }
 }
 
-// MVI String state is authoritative; defer state-based migration until the ViewModel owns
-// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
-@Suppress("DEPRECATION")
 @Composable
 private fun AssetSearchExpandable(
-    query: String,
+    textFieldState: TextFieldState,
     suggestions: List<Asset>,
     showSuggestions: Boolean,
     holdings: List<HoldingDisplay>,
-    onQueryChanged: (String) -> Unit,
     onAssetSelected: (Asset) -> Unit,
 ) {
     Column(modifier = Modifier.padding(top = 8.dp)) {
@@ -454,35 +472,23 @@ private fun AssetSearchExpandable(
                 tint = TextMuted,
             )
             Spacer(modifier = Modifier.width(8.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChanged,
+            GainfulTextField(
+                state = textFieldState,
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+                placeholder = stringResource(Res.string.search_stock_placeholder),
                 textStyle =
                     TextStyle(
                         fontSize = 15.sp,
                         color = TextPrimary,
                     ),
-                singleLine = true,
-                cursorBrush = SolidColor(Gold),
-                decorationBox = { innerTextField ->
-                    if (query.isBlank()) {
-                        Text(
-                            text = stringResource(Res.string.search_stock_placeholder),
-                            fontSize = 15.sp,
-                            color = TextMuted,
-                        )
-                    }
-                    innerTextField()
-                },
             )
-            if (query.isNotBlank()) {
+            if (textFieldState.text.isNotBlank()) {
                 Box(
                     modifier =
                         Modifier
                             .size(24.dp)
                             .clip(CircleShape)
-                            .clickable { onQueryChanged("") }
+                            .clickable { textFieldState.clearText() }
                             .padding(4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -516,7 +522,7 @@ private fun AssetSearchExpandable(
             }
         }
 
-        if (showSuggestions && suggestions.isEmpty() && query.isNotBlank()) {
+        if (showSuggestions && suggestions.isEmpty() && textFieldState.text.isNotBlank()) {
             Box(
                 modifier =
                     Modifier
@@ -833,9 +839,6 @@ private fun DividendFields(
     }
 }
 
-// MVI String state is authoritative; defer state-based migration until the ViewModel owns
-// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
-@Suppress("DEPRECATION")
 @Composable
 private fun FormField(
     label: String,
@@ -851,6 +854,17 @@ private fun FormField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     val borderColor = if (isError) GainRed else Border
+    val textFieldState =
+        if (readOnly) {
+            val state = rememberTextFieldState(value)
+            // Computed values only flow inward; no user edits or change callbacks are involved.
+            LaunchedEffect(state, value) {
+                if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+            }
+            state
+        } else {
+            rememberTextFieldStateWithCallback(initialText = value, onTextChanged = onValueChange)
+        }
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -879,10 +893,10 @@ private fun FormField(
                     Spacer(modifier = Modifier.width(4.dp))
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    BasicTextField(
-                        value = value,
-                        onValueChange = onValueChange,
+                    GainfulTextField(
+                        state = textFieldState,
                         modifier = Modifier.fillMaxWidth(),
+                        placeholder = placeholder,
                         textStyle =
                             TextStyle(
                                 fontSize = 15.sp,
@@ -890,20 +904,6 @@ private fun FormField(
                             ),
                         readOnly = readOnly,
                         keyboardOptions = keyboardOptions,
-                        singleLine = true,
-                        cursorBrush = SolidColor(Gold),
-                        decorationBox = { innerTextField ->
-                            Box {
-                                if (value.isBlank()) {
-                                    Text(
-                                        text = placeholder,
-                                        fontSize = 15.sp,
-                                        color = TextMuted,
-                                    )
-                                }
-                                innerTextField()
-                            }
-                        },
                     )
                 }
                 if (suffix != null) {

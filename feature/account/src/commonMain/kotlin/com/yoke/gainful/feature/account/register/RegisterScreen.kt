@@ -174,8 +174,8 @@ private fun RegisterScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             LabeledTextField(
-                value = uiState.nickname,
-                onValueChange = { onIntent(RegisterIntent.SetNickname(it)) },
+                initialText = uiState.nickname,
+                onTextChanged = { onIntent(RegisterIntent.SetNickname(it)) },
                 label = stringResource(Res.string.register_nickname_label),
                 placeholder = stringResource(Res.string.register_nickname_hint),
                 modifier = Modifier.fillMaxWidth(),
@@ -193,8 +193,8 @@ private fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             LabeledTextField(
-                value = uiState.email,
-                onValueChange = { onIntent(RegisterIntent.SetEmail(it)) },
+                initialText = uiState.email,
+                onTextChanged = { onIntent(RegisterIntent.SetEmail(it)) },
                 label = stringResource(Res.string.register_email_label),
                 placeholder = stringResource(Res.string.register_email_hint),
                 modifier = Modifier.fillMaxWidth(),
@@ -204,8 +204,8 @@ private fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             LabeledPasswordField(
-                value = uiState.password,
-                onValueChange = { onIntent(RegisterIntent.SetPassword(it)) },
+                initialText = uiState.password,
+                onTextChanged = { onIntent(RegisterIntent.SetPassword(it)) },
                 label = stringResource(Res.string.register_password_label),
                 placeholder = stringResource(Res.string.register_password_hint),
                 isPasswordVisible = uiState.isPasswordVisible,
@@ -222,8 +222,8 @@ private fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             LabeledPasswordField(
-                value = uiState.confirmPassword,
-                onValueChange = { onIntent(RegisterIntent.SetConfirmPassword(it)) },
+                initialText = uiState.confirmPassword,
+                onTextChanged = { onIntent(RegisterIntent.SetConfirmPassword(it)) },
                 label = stringResource(Res.string.register_confirm_password_label),
                 placeholder = stringResource(Res.string.register_confirm_password_hint),
                 isPasswordVisible = uiState.isPasswordVisible,

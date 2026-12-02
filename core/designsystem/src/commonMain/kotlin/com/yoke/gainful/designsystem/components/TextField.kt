@@ -13,15 +13,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldDecorator
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,8 +43,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,17 +57,95 @@ import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_eye_closed
 import gainful.core.designsystem.generated.resources.ic_eye_open
+import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
 
-private val InputShape = RoundedCornerShape(8.dp)
+private val LabeledTextFieldShape = RoundedCornerShape(8.dp)
 
-// MVI String state is authoritative; defer state-based migration until the ViewModel owns
-// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
-@Suppress("DEPRECATION")
+/**
+ * Creates saveable editing state and reports text changes using the official conforming approach.
+ * [initialText] only seeds the state; later external values never overwrite local edits.
+ * Programmatic changes must edit the returned state directly.
+ */
+@Composable
+fun rememberTextFieldStateWithCallback(
+    initialText: String,
+    onTextChanged: (String) -> Unit,
+): TextFieldState {
+    val state = rememberTextFieldState(initialText)
+    val currentOnTextChanged by rememberUpdatedState(onTextChanged)
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collectLatest { currentOnTextChanged(it) }
+    }
+    return state
+}
+
+/** State-based input with shared decoration; callers own its shape, size and focus modifiers. */
+@Composable
+fun GainfulTextField(
+    state: TextFieldState,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+    textStyle: TextStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+    readOnly: Boolean = false,
+    enabled: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+) {
+    BasicTextField(
+        state = state,
+        modifier = modifier,
+        textStyle = textStyle,
+        readOnly = readOnly,
+        enabled = enabled,
+        keyboardOptions = keyboardOptions,
+        lineLimits = lineLimits,
+        inputTransformation = inputTransformation,
+        outputTransformation = outputTransformation,
+        cursorBrush = SolidColor(Gold),
+        decorator =
+            TextFieldDecorator { innerTextField ->
+                TextFieldDecoration(
+                    state = state,
+                    placeholder = placeholder,
+                    textStyle = textStyle,
+                    leadingIcon = leadingIcon,
+                    trailingIcon = trailingIcon,
+                    innerTextField = innerTextField,
+                )
+            },
+    )
+}
+
+@Composable
+private fun TextFieldDecoration(
+    state: TextFieldState,
+    placeholder: String,
+    textStyle: TextStyle,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    innerTextField: @Composable () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        leadingIcon?.invoke()
+        Box(modifier = Modifier.weight(1f)) {
+            if (state.text.isEmpty() && placeholder.isNotEmpty()) {
+                Text(text = placeholder, style = textStyle.copy(color = TextMuted))
+            }
+            innerTextField()
+        }
+        trailingIcon?.invoke()
+    }
+}
+
 @Composable
 fun LabeledTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    initialText: String,
+    onTextChanged: (String) -> Unit,
     label: String,
     modifier: Modifier = Modifier,
     placeholder: String = "",
@@ -67,6 +154,7 @@ fun LabeledTextField(
     imeAction: ImeAction = ImeAction.Next,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
 
     Column(modifier = modifier) {
         Text(
@@ -76,52 +164,29 @@ fun LabeledTextField(
             color = TextMuted,
             modifier = Modifier.padding(bottom = 6.dp),
         )
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+        GainfulTextField(
+            state = textFieldState,
+            placeholder = placeholder,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(InputShape)
+                    .clip(LabeledTextFieldShape)
                     .background(Surface)
-                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, InputShape)
-                    .onFocusChanged { isFocused = it.isFocused },
+                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, LabeledTextFieldShape)
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .padding(horizontal = 14.dp),
             textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
-            cursorBrush = SolidColor(Gold),
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
-            singleLine = true,
-            decorationBox = { innerTextField ->
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        if (value.isEmpty() && placeholder.isNotEmpty()) {
-                            Text(
-                                text = placeholder,
-                                fontSize = 15.sp,
-                                color = TextMuted,
-                            )
-                        }
-                        innerTextField()
-                    }
-                }
-            },
+            lineLimits = TextFieldLineLimits.SingleLine,
         )
     }
 }
 
-// MVI String state is authoritative; defer state-based migration until the ViewModel owns
-// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
-@Suppress("DEPRECATION")
 @Composable
 fun LabeledPasswordField(
-    value: String,
-    onValueChange: (String) -> Unit,
+    initialText: String,
+    onTextChanged: (String) -> Unit,
     label: String,
     isPasswordVisible: Boolean,
     onToggleVisibility: () -> Unit,
@@ -132,6 +197,7 @@ fun LabeledPasswordField(
     imeAction: ImeAction = ImeAction.Done,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
 
     Column(modifier = modifier) {
         Text(
@@ -141,81 +207,57 @@ fun LabeledPasswordField(
             color = TextMuted,
             modifier = Modifier.padding(bottom = 6.dp),
         )
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
+        BasicSecureTextField(
+            state = textFieldState,
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(InputShape)
+                    .clip(LabeledTextFieldShape)
                     .background(Surface)
-                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, InputShape)
+                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, LabeledTextFieldShape)
                     .onFocusChanged { isFocused = it.isFocused },
             textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
             cursorBrush = SolidColor(Gold),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
-            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            singleLine = true,
-            decorationBox = { innerTextField ->
-                RowWithTrailing(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
-                    trailing = {
-                        Icon(
-                            painter =
-                                painterResource(
-                                    if (isPasswordVisible) {
-                                        Res.drawable.ic_eye_closed
-                                    } else {
-                                        Res.drawable.ic_eye_open
-                                    },
-                                ),
-                            contentDescription = null,
-                            modifier =
-                                Modifier
-                                    .size(24.dp)
-                                    .clickable { onToggleVisibility() },
-                            tint = TextMuted,
-                        )
-                    },
-                ) {
-                    if (value.isEmpty() && placeholder.isNotEmpty()) {
-                        Text(
-                            text = placeholder,
-                            fontSize = 15.sp,
-                            color = TextMuted,
+            textObfuscationMode =
+                if (isPasswordVisible) {
+                    TextObfuscationMode.Visible
+                } else {
+                    TextObfuscationMode.Hidden
+                },
+            decorator =
+                TextFieldDecorator { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        TextFieldDecoration(
+                            state = textFieldState,
+                            placeholder = placeholder,
+                            textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+                            trailingIcon = {
+                                Icon(
+                                    painter =
+                                        painterResource(
+                                            if (isPasswordVisible) Res.drawable.ic_eye_closed else Res.drawable.ic_eye_open,
+                                        ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(24.dp).clickable { onToggleVisibility() },
+                                    tint = TextMuted,
+                                )
+                            },
+                            innerTextField = innerTextField,
                         )
                     }
-                    innerTextField()
-                }
-            },
+                },
         )
-    }
-}
-
-@Composable
-private fun RowWithTrailing(
-    modifier: Modifier = Modifier,
-    trailing: @Composable () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.weight(1f)) {
-            content()
-        }
-        trailing()
     }
 }
 
 @Preview
 @Composable
-private fun LabeledTextFieldPreview() {
+private fun TextFieldPreview() {
     var text1 by remember { mutableStateOf("") }
     var text2 by remember { mutableStateOf("password123") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -232,8 +274,8 @@ private fun LabeledTextFieldPreview() {
             Text(text = "LabeledTextField", fontSize = 13.sp, color = TextSecondary)
 
             LabeledTextField(
-                value = text1,
-                onValueChange = { text1 = it },
+                initialText = text1,
+                onTextChanged = { text1 = it },
                 label = "Username",
                 placeholder = "Enter username",
             )
@@ -241,8 +283,8 @@ private fun LabeledTextFieldPreview() {
             Text(text = "LabeledPasswordField", fontSize = 13.sp, color = TextSecondary)
 
             LabeledPasswordField(
-                value = text2,
-                onValueChange = { text2 = it },
+                initialText = text2,
+                onTextChanged = { text2 = it },
                 label = "Password",
                 placeholder = "Enter password",
                 isPasswordVisible = passwordVisible,
@@ -252,8 +294,8 @@ private fun LabeledTextFieldPreview() {
             Text(text = "Error state", fontSize = 13.sp, color = TextSecondary)
 
             LabeledTextField(
-                value = "",
-                onValueChange = {},
+                initialText = "",
+                onTextChanged = {},
                 label = "Confirm password",
                 placeholder = "Re-enter password",
                 focusedBorderColor = Color(0xFFE74C3C),

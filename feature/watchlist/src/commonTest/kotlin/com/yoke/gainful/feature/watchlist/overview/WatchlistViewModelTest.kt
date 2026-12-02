@@ -344,7 +344,7 @@ class WatchlistViewModelTest {
                 assertTrue(cancelled)
                 assertTrue(vm.uiState.value.isSearching)
                 assertTrue(vm.uiState.value.searchResults.isEmpty())
-                vm.onIntent(WatchlistIntent.ClearQuery)
+                vm.onIntent(WatchlistIntent.QueryChanged(""))
                 runCurrent()
                 assertFalse(vm.uiState.value.isSearching)
             }

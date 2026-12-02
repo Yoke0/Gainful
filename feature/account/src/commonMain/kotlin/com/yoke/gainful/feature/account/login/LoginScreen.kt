@@ -64,6 +64,7 @@ fun LoginScreen(
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
     onLoginSuccess: () -> Unit,
+    initialUsername: String = "",
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -75,6 +76,7 @@ fun LoginScreen(
 
     LoginScreen(
         uiState = uiState,
+        initialUsername = initialUsername,
         onIntent = viewModel::onIntent,
         onBack = onBack,
         onNavigateToRegister = onNavigateToRegister,
@@ -84,6 +86,7 @@ fun LoginScreen(
 @Composable
 private fun LoginScreen(
     uiState: LoginUiState,
+    initialUsername: String,
     onIntent: (LoginIntent) -> Unit,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
@@ -141,8 +144,8 @@ private fun LoginScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             LabeledTextField(
-                value = uiState.username,
-                onValueChange = { onIntent(LoginIntent.SetUsername(it)) },
+                initialText = uiState.username.ifEmpty { initialUsername },
+                onTextChanged = { onIntent(LoginIntent.SetUsername(it)) },
                 label = stringResource(Res.string.login_username_label),
                 placeholder = stringResource(Res.string.login_username_hint),
                 modifier = Modifier.fillMaxWidth(),
@@ -151,8 +154,8 @@ private fun LoginScreen(
             Spacer(modifier = Modifier.height(20.dp))
 
             LabeledPasswordField(
-                value = uiState.password,
-                onValueChange = { onIntent(LoginIntent.SetPassword(it)) },
+                initialText = uiState.password,
+                onTextChanged = { onIntent(LoginIntent.SetPassword(it)) },
                 label = stringResource(Res.string.login_password_label),
                 placeholder = stringResource(Res.string.login_password_hint),
                 isPasswordVisible = uiState.isPasswordVisible,
