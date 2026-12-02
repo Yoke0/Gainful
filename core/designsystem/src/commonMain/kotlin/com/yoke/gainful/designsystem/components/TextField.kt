@@ -52,6 +52,9 @@ import org.jetbrains.compose.resources.painterResource
 
 private val InputShape = RoundedCornerShape(8.dp)
 
+// MVI String state is authoritative; defer state-based migration until the ViewModel owns
+// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
+@Suppress("DEPRECATION")
 @Composable
 fun LabeledTextField(
     value: String,
@@ -84,11 +87,8 @@ fun LabeledTextField(
                     .background(Surface)
                     .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, InputShape)
                     .onFocusChanged { isFocused = it.isFocused },
-            enabled = true,
-            readOnly = false,
             textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
             cursorBrush = SolidColor(Gold),
-            visualTransformation = VisualTransformation.None,
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
             singleLine = true,
             decorationBox = { innerTextField ->
@@ -115,6 +115,9 @@ fun LabeledTextField(
     }
 }
 
+// MVI String state is authoritative; defer state-based migration until the ViewModel owns
+// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
+@Suppress("DEPRECATION")
 @Composable
 fun LabeledPasswordField(
     value: String,
@@ -149,12 +152,10 @@ fun LabeledPasswordField(
                     .background(Surface)
                     .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, InputShape)
                     .onFocusChanged { isFocused = it.isFocused },
-            enabled = true,
-            readOnly = false,
             textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
             cursorBrush = SolidColor(Gold),
-            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+            visualTransformation = if (isPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
             singleLine = true,
             decorationBox = { innerTextField ->
                 RowWithTrailing(

@@ -8,8 +8,14 @@ group = "com.yoke.gainful"
 
 kotlin {
     compilerOptions {
-        jvmTarget = JvmTarget.JVM_11
+        jvmTarget = JvmTarget.JVM_17
     }
+}
+
+// Keep the Java compile tasks on the same target as Kotlin.
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
 }
 
 repositories {

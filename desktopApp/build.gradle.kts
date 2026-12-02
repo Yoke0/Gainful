@@ -9,7 +9,7 @@ plugins {
 dependencies {
     implementation(projects.shared)
 
-    implementation(compose.desktop.currentOs)
+    implementation(libs.compose.desktop)
     implementation(libs.kotlinx.coroutines.swing)
 
     implementation(libs.compose.uiToolingPreview)
@@ -24,6 +24,9 @@ compose.desktop {
             packageName = "Gainful"
             packageVersion = property("VERSION_NAME").toString()
             description = "Gainful Desktop Application"
+            // Modules trimmed from the jlink runtime that the app needs at runtime:
+            // jdk.unsupported keeps KSafe on DataStore instead of its JSON fallback.
+            modules("java.instrument", "jdk.unsupported")
             macOS {
                 bundleID = "com.yoke.gainful"
                 iconFile.set(project.file("src/main/resources/icon.icns"))

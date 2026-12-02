@@ -8,13 +8,12 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
-import io.ktor.server.auth.Principal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import kotlin.uuid.Uuid
 
-data class UserPrincipal(val userId: Uuid, val sessionId: Uuid, val username: String) : Principal
+data class UserPrincipal(val userId: Uuid, val sessionId: Uuid, val username: String)
 
 fun Application.configureSecurity(config: TokenConfig) {
     install(Authentication) {

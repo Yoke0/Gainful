@@ -5,7 +5,7 @@ Ktor backend for the Gainful stock tracking app.
 ## Tech Stack
 
 - Kotlin + Ktor (Netty engine)
-- Exposed 1.3.1 (DSL) + PostgreSQL
+- Exposed 1.6.1 (DSL) + PostgreSQL
 - Koin (DI), JWT (auth), `kotlin.uuid.Uuid` (IDs)
 - H2 for testing, PostgreSQL for production
 - Swagger UI at `/swagger`

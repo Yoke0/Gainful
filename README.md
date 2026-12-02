@@ -82,20 +82,20 @@ Gainful/
 
 | 组件 | 版本 |
 |------|------|
-| Kotlin | 2.4.0 |
-| Compose Multiplatform | 1.11.1 |
-| Material3 | 1.12.0-alpha02 |
+| Kotlin | 2.4.21 |
+| Compose Multiplatform | 1.13.0 |
+| Material3 | 1.13.0 |
 | Gradle | 9.6.1 |
-| AGP | 9.2.1 |
-| Ktor | 3.5.1 |
-| Room | 2.8.4 |
+| AGP | 9.5.3 |
+| Ktor | 3.6.2 |
+| Room | 2.8.5 |
 | Koin | 4.2.2 |
-| Exposed | 1.3.1 |
+| Exposed | 1.6.1 |
 | kotlinx-datetime | 0.8.0 |
 
 ### 平台支持
 
-- **Android**: minSdk 26, targetSdk 37, compileSdk 37
+- **Android**: minSdk 26, targetSdk 37, compileSdk 37.1
 - **iOS**: iOS 18.2+, arm64 (真机 + Apple Silicon 模拟器)
 - **Desktop**: JVM 11+, 支持 macOS/Windows/Linux
 
@@ -136,12 +136,12 @@ Gainful/
 ./gradlew :server:run
 ```
 
-**技术栈**: Kotlin + Ktor (Netty) + Exposed 1.3.1 (DSL) + PostgreSQL
+**技术栈**: Kotlin + Ktor (Netty) + Exposed 1.6.1 (DSL) + PostgreSQL
 
 | 类别 | 技术 |
 |------|------|
 | HTTP 框架 | Ktor (Netty engine) |
-| ORM | Exposed 1.3.1 (DSL) |
+| ORM | Exposed 1.6.1 (DSL) |
 | 数据库 | PostgreSQL（生产）/ H2（测试） |
 | 认证 | JWT + 服务端 Session 管理 |
 | 文档 | Swagger UI (`/swagger`) |

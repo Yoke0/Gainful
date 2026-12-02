@@ -67,17 +67,17 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 
 ## Key Versions
 
-- Kotlin 2.4.0
+- Kotlin 2.4.21
 - Gradle 9.6.1
-- AGP 9.2.1
-- Compose Multiplatform 1.11.1
-- Material3 1.12.0-alpha02
+- AGP 9.5.3
+- Compose Multiplatform 1.13.0
+- Material3 1.13.0
 - JVM target: 11
-- compileSdk/targetSdk: 37, minSdk: 26
-- Ktor 3.5.1
-- Room 2.8.4
+- compileSdk: 37.1, targetSdk: 37, minSdk: 26
+- Ktor 3.6.2
+- Room 2.8.5
 - Koin 4.2.2
-- Exposed 1.3.1
+- Exposed 1.6.1
 - kotlinx-datetime 0.8.0
 
 ## Conventions
@@ -289,7 +289,7 @@ GainfulScaffold(
 Ktor backend server for API, authentication, and data management.
 
 ### Tech Stack
-- Kotlin + Ktor (Netty engine) + Exposed 1.3.1 (DSL) + PostgreSQL
+- Kotlin + Ktor (Netty engine) + Exposed 1.6.1 (DSL) + PostgreSQL
 - Koin (DI), JWT (auth), `kotlin.uuid.Uuid` (IDs)
 - H2 for testing, PostgreSQL for production
 - Swagger UI at `/swagger`

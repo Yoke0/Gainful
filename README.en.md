@@ -82,20 +82,20 @@ Gainful/
 
 | Component | Version |
 |-----------|---------|
-| Kotlin | 2.4.0 |
-| Compose Multiplatform | 1.11.1 |
-| Material3 | 1.12.0-alpha02 |
+| Kotlin | 2.4.21 |
+| Compose Multiplatform | 1.13.0 |
+| Material3 | 1.13.0 |
 | Gradle | 9.6.1 |
-| AGP | 9.2.1 |
-| Ktor | 3.5.1 |
-| Room | 2.8.4 |
+| AGP | 9.5.3 |
+| Ktor | 3.6.2 |
+| Room | 2.8.5 |
 | Koin | 4.2.2 |
-| Exposed | 1.3.1 |
+| Exposed | 1.6.1 |
 | kotlinx-datetime | 0.8.0 |
 
 ### Platform Support
 
-- **Android**: minSdk 26, targetSdk 37, compileSdk 37
+- **Android**: minSdk 26, targetSdk 37, compileSdk 37.1
 - **iOS**: iOS 18.2+, arm64 (device + Apple Silicon simulator)
 - **Desktop**: JVM 11+, supports macOS/Windows/Linux
 
@@ -136,12 +136,12 @@ Backend server providing RESTful API, JWT authentication, and data management.
 ./gradlew :server:run
 ```
 
-**Tech Stack**: Kotlin + Ktor (Netty) + Exposed 1.3.1 (DSL) + PostgreSQL
+**Tech Stack**: Kotlin + Ktor (Netty) + Exposed 1.6.1 (DSL) + PostgreSQL
 
 | Category | Technology |
 |----------|------------|
 | HTTP Framework | Ktor (Netty engine) |
-| ORM | Exposed 1.3.1 (DSL) |
+| ORM | Exposed 1.6.1 (DSL) |
 | Database | PostgreSQL (production) / H2 (testing) |
 | Auth | JWT + server-side session management |
 | Docs | Swagger UI (`/swagger`) |
