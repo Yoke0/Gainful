@@ -118,6 +118,11 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 - `README.en.md` — English version of the README
 - `docs/private/` — Internal design specs (HTML mockups, API field references)
 
+## Temporary Files
+
+- All temporary artifacts (mockups, screenshots, scripts, exports) go in the gitignored repo-root `.tmp/`, one folder per task.
+- Never commit or push `.tmp/`; anything worth keeping belongs in `docs/`.
+
 ## Git Commit Convention
 
 Strictly adhere to the **Conventional Commits** format for all code diffs or task descriptions.
