@@ -8,6 +8,7 @@ internal data class WatchlistDrag(
     val fromIndex: Int,
     val targetIndex: Int = fromIndex,
     val offset: Float = 0f,
+    val hasMoved: Boolean = false,
 ) {
     fun isCompatible(currentIds: List<String>): Boolean =
         fromIndex in quoteIds.indices && quoteIds == currentIds
@@ -20,7 +21,8 @@ internal data class WatchlistDrag(
         var nextTarget = targetIndex.coerceIn(quoteIds.indices)
         while (nextTarget < quoteIds.lastIndex && raw >= nextTarget + DRAG_HYSTERESIS) nextTarget++
         while (nextTarget > 0 && raw <= nextTarget - DRAG_HYSTERESIS) nextTarget--
-        return copy(targetIndex = nextTarget, offset = nextOffset)
+        // Movement can be clamped at the first/last slot while the pointer still enters an edge band.
+        return copy(targetIndex = nextTarget, offset = nextOffset, hasMoved = hasMoved || delta != 0f)
     }
 
     fun reorderedIds(): List<String> = moveItem(quoteIds, fromIndex, targetIndex)

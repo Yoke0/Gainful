@@ -5,13 +5,21 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,49 +34,58 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
+import com.yoke.gainful.designsystem.theme.Card
+import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.model.WatchlistItem
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.roundToInt
 
-/** Fixed-height rows keep their layout order stable during dragging and share one drop animation. */
+/**
+ * Fixed-height watchlist card: rows scroll inside it while the dragged row is rendered in a
+ * sibling overlay, outside the card clip, so its scale, shadow and outline can exceed the card.
+ */
 @Composable
 internal fun ReorderableWatchlist(
     items: List<WatchlistItem>,
     editMode: Boolean,
     highlightedQuoteId: String?,
     scrollState: ScrollState,
-    viewportTopPx: Float,
-    viewportBottomPx: Float,
     onRemove: (String) -> Unit,
     onCommitOrder: (List<String>) -> Unit,
     onItemClick: (WatchlistItem) -> Unit,
 ) {
     val density = LocalDensity.current
-    val rowHeightPx = with(density) { WatchlistRowHeight.toPx() }
-    val autoScrollEdgePx = with(density) { 56.dp.toPx() }
-    val autoScrollStepPx = with(density) { 8.dp.toPx() }
+    val rowHeightPx = watchlistRowHeightPx(density)
+    val autoScrollBandPx = with(density) { AutoScrollBand.toPx() }
+    val autoScrollHysteresisPx = with(density) { AutoScrollHysteresis.toPx() }
+    val cardShape = RoundedCornerShape(14.dp)
     val itemIds = items.map { it.quoteId }
     val currentItemIds by rememberUpdatedState(itemIds)
     val currentEditMode by rememberUpdatedState(editMode)
-    val currentViewportTop by rememberUpdatedState(viewportTopPx)
-    val currentViewportBottom by rememberUpdatedState(viewportBottomPx)
     val currentOnCommitOrder by rememberUpdatedState(onCommitOrder)
 
-    var listTopInWindow by remember { mutableFloatStateOf(0f) }
+    var viewportTop by remember { mutableFloatStateOf(0f) }
+    var viewportBottom by remember { mutableFloatStateOf(0f) }
     var dragState by remember { mutableStateOf<WatchlistDrag?>(null) }
     var dragSession by remember { mutableIntStateOf(0) }
-    var dragStartScroll by remember { mutableIntStateOf(0) }
-    var dragListTop by remember { mutableFloatStateOf(0f) }
     var settling by remember { mutableStateOf(false) }
     var settleProgressReady by remember { mutableStateOf(false) }
     val settleProgress = remember { Animatable(0f) }
@@ -125,132 +142,259 @@ internal fun ReorderableWatchlist(
     val autoScrollSession = dragSession
     LaunchedEffect(autoScrollSession) {
         val session = autoScrollSession
+        var direction = 0
+        var lastFrameNanos = 0L
         while (session == dragSession && dragState != null && !settling) {
+            val frameNanos = withFrameNanos { it }
+            // The gesture may end, settle or be invalidated while awaiting the next frame.
             val drag = dragState ?: break
-            if (!currentEditMode || !drag.isCompatible(currentItemIds)) break
-            val rowTop = dragListTop + drag.fromIndex * rowHeightPx + drag.offset - (scrollState.value - dragStartScroll)
-            val direction =
-                when {
-                    rowTop < currentViewportTop + autoScrollEdgePx -> -1f
-                    rowTop + rowHeightPx > currentViewportBottom - autoScrollEdgePx -> 1f
-                    else -> 0f
-                }
-            if (direction != 0f) {
-                val consumed = scrollState.scrollBy(direction * autoScrollStepPx)
+            if (session != dragSession || settling || !currentEditMode || !drag.isCompatible(currentItemIds)) break
+            val frameScale = if (lastFrameNanos == 0L) 1f else autoScrollFrameScale(frameNanos - lastFrameNanos)
+            lastFrameNanos = frameNanos
+
+            // A press alone must not scroll, even when a moved row's offset is clamped to zero.
+            if (!drag.hasMoved || viewportBottom <= viewportTop) continue
+
+            val rowTop = viewportTop + drag.fromIndex * rowHeightPx + drag.offset - scrollState.value
+            val center = rowTop + rowHeightPx / 2f
+            val distanceToTop = center - viewportTop
+            val distanceToBottom = viewportBottom - center
+            direction = autoScrollDirection(direction, distanceToTop, distanceToBottom, autoScrollBandPx, autoScrollHysteresisPx)
+
+            if (direction != 0) {
+                val distance = if (direction < 0) distanceToTop else distanceToBottom
+                val stepPx = with(density) { autoScrollStepDp(autoScrollIntensity(distance, autoScrollBandPx)).dp.toPx() }
+                val consumed = scrollState.scrollBy(direction * stepPx * frameScale)
                 // Pointer movement and scrolling must update both offset and target slot.
                 val currentDrag = dragState
                 if (session == dragSession && !settling && currentEditMode && currentDrag?.isCompatible(currentItemIds) == true) {
                     dragState = currentDrag.moveBy(consumed, rowHeightPx)
                 }
             }
-            withFrameNanos { }
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth().onGloballyPositioned { listTopInWindow = it.boundsInWindow().top },
-    ) {
-        items.forEachIndexed { index, item ->
-            key(item.quoteId) {
-                val currentIndex by rememberUpdatedState(index)
-                val isDragging = index == draggingIndex
-                val shift =
-                    when {
-                        draggingIndex < 0 || isDragging -> 0f
-                        draggingIndex < targetIndex && index > draggingIndex && index <= targetIndex -> -rowHeightPx
-                        draggingIndex > targetIndex && index >= targetIndex && index < draggingIndex -> rowHeightPx
-                        else -> 0f
-                    }
-                // Only the displacement animation is restarted when the layout slot changes.
-                val animatedShift by key(index) {
-                    animateFloatAsState(
-                        targetValue = shift,
-                        animationSpec = if (draggingIndex >= 0) tween(180) else snap(),
-                        label = "watchlistRowShift",
-                    )
-                }
-                val settleStartShift = remember(settling) { animatedShift }
-
-                Box(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .zIndex(if (isDragging) 1f else 0f)
-                            .graphicsLayer {
-                                val progress = if (settleProgressReady) settleProgress.value else 0f
-                                val offset = activeDrag?.offset ?: 0f
-                                translationY =
+    Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .clip(cardShape)
+                    .background(Card)
+                    .border(1.dp, Color.White.copy(alpha = 0.04f), cardShape)
+                    .onGloballyPositioned {
+                        val bounds = it.boundsInWindow()
+                        viewportTop = bounds.top
+                        viewportBottom = bounds.bottom
+                    },
+        ) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        items.forEachIndexed { index, item ->
+                            key(item.quoteId) {
+                                val currentIndex by rememberUpdatedState(index)
+                                val isDragging = index == draggingIndex
+                                val shift =
                                     when {
-                                        draggingIndex < 0 -> 0f
-                                        isDragging && settling -> offset + ((targetIndex - draggingIndex) * rowHeightPx - offset) * progress
-                                        isDragging -> offset
-                                        settling -> settleStartShift + (shift - settleStartShift) * progress
-                                        else -> animatedShift
+                                        draggingIndex < 0 || isDragging -> 0f
+                                        draggingIndex < targetIndex && index > draggingIndex && index <= targetIndex -> -rowHeightPx
+                                        draggingIndex > targetIndex && index >= targetIndex && index < draggingIndex -> rowHeightPx
+                                        else -> 0f
                                     }
-                                scaleX = if (isDragging) 1.012f else 1f
-                                scaleY = if (isDragging) 1.012f else 1f
-                            },
-                ) {
-                    var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                    WatchlistRow(
-                        item = item,
-                        editMode = editMode,
-                        highlighted = highlightedQuoteId == item.quoteId,
-                        dragging = isDragging,
-                        showDivider = index < items.lastIndex,
-                        onClick = { onItemClick(item) },
-                        onRemove = { onRemove(item.quoteId) },
-                        dragModifier =
-                            Modifier.onGloballyPositioned { handleCoordinates = it }
-                                .pointerInput(item.quoteId, editMode) {
-                                    if (!editMode) return@pointerInput
-                                    awaitEachGesture {
-                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                        // Different row handlers must not start overlapping multi-touch drags.
-                                        if (dragState != null || settling) {
-                                            down.consume()
-                                            return@awaitEachGesture
-                                        }
-                                        val coordinates = handleCoordinates?.takeIf { it.isAttached } ?: return@awaitEachGesture
-                                        val rowIndex = currentIndex
-                                        val order = currentItemIds
-                                        if (order.getOrNull(rowIndex) != item.quoteId || !currentEditMode) return@awaitEachGesture
-                                        down.consume()
-                                        val session = ++dragSession
-                                        var lastWindowY = coordinates.localToWindow(down.position).y
-                                        dragState = WatchlistDrag(order, rowIndex)
-                                        dragStartScroll = scrollState.value
-                                        dragListTop = listTopInWindow
-                                        try {
-                                            val completed =
-                                                drag(down.id) { change ->
-                                                    change.consume()
-                                                    val drag = dragState
-                                                    if (session != dragSession || drag == null || !currentEditMode ||
-                                                        !drag.isCompatible(currentItemIds) || !coordinates.isAttached
-                                                    ) {
-                                                        return@drag
+                                // Only the displacement animation is restarted when the layout slot changes.
+                                val animatedShift by key(index) {
+                                    animateFloatAsState(
+                                        targetValue = shift,
+                                        animationSpec = if (draggingIndex >= 0) tween(180) else snap(),
+                                        label = "watchlistRowShift",
+                                    )
+                                }
+                                val settleStartShift = remember(settling) { animatedShift }
+
+                                Box(
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .graphicsLayer {
+                                                // The floating overlay renders the dragged row instead.
+                                                alpha = if (isDragging) 0f else 1f
+                                                val progress = if (settleProgressReady) settleProgress.value else 0f
+                                                translationY =
+                                                    when {
+                                                        draggingIndex < 0 || isDragging -> 0f
+                                                        settling -> settleStartShift + (shift - settleStartShift) * progress
+                                                        else -> animatedShift
                                                     }
-                                                    val windowY = coordinates.localToWindow(change.position).y
-                                                    dragState = drag.moveBy(windowY - lastWindowY, rowHeightPx)
-                                                    lastWindowY = windowY
-                                                }
-                                            val drag = dragState
-                                            if (completed && session == dragSession && currentEditMode && drag != null &&
-                                                drag.isCompatible(currentItemIds) && drag.fromIndex != drag.targetIndex
-                                            ) {
-                                                settleDrag(drag, session)
-                                            }
-                                        } finally {
-                                            // pointerInput can be cancelled without drag() returning false.
-                                            if (session == dragSession && !settling) clearDrag()
-                                        }
-                                    }
-                                },
-                    )
+                                            },
+                                ) {
+                                    var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                                    WatchlistRow(
+                                        item = item,
+                                        editMode = editMode,
+                                        highlighted = highlightedQuoteId == item.quoteId,
+                                        dragging = false,
+                                        showDivider = index < items.lastIndex,
+                                        onClick = { onItemClick(item) },
+                                        onRemove = { onRemove(item.quoteId) },
+                                        dragModifier =
+                                            Modifier.onGloballyPositioned { handleCoordinates = it }
+                                                .pointerInput(item.quoteId, editMode) {
+                                                    if (!editMode) return@pointerInput
+                                                    awaitEachGesture {
+                                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                                        // Different row handlers must not start overlapping multi-touch drags.
+                                                        if (dragState != null || settling) {
+                                                            down.consume()
+                                                            return@awaitEachGesture
+                                                        }
+                                                        val coordinates = handleCoordinates?.takeIf { it.isAttached }
+                                                        if (coordinates == null) return@awaitEachGesture
+                                                        val rowIndex = currentIndex
+                                                        val order = currentItemIds
+                                                        if (!currentEditMode || order.getOrNull(rowIndex) != item.quoteId) {
+                                                            return@awaitEachGesture
+                                                        }
+                                                        down.consume()
+                                                        val session = ++dragSession
+                                                        var lastWindowY = coordinates.localToWindow(down.position).y
+                                                        dragState = WatchlistDrag(order, rowIndex)
+                                                        try {
+                                                            val completed =
+                                                                drag(down.id) { change ->
+                                                                    change.consume()
+                                                                    val drag = dragState
+                                                                    if (session != dragSession || drag == null || !currentEditMode ||
+                                                                        !drag.isCompatible(currentItemIds) || !coordinates.isAttached
+                                                                    ) {
+                                                                        return@drag
+                                                                    }
+                                                                    val windowY = coordinates.localToWindow(change.position).y
+                                                                    dragState = drag.moveBy(windowY - lastWindowY, rowHeightPx)
+                                                                    lastWindowY = windowY
+                                                                }
+                                                            val drag = dragState
+                                                            if (completed && session == dragSession && currentEditMode && drag != null &&
+                                                                drag.isCompatible(currentItemIds) && drag.fromIndex != drag.targetIndex
+                                                            ) {
+                                                                settleDrag(drag, session)
+                                                            }
+                                                        } finally {
+                                                            // pointerInput can be cancelled without drag() returning false.
+                                                            if (session == dragSession && !settling) clearDrag()
+                                                        }
+                                                    }
+                                                },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (draggingIndex >= 0) {
+                        WatchlistDropSlot(targetIndex = targetIndex, rowHeightPx = rowHeightPx)
+                    }
                 }
             }
+
+            WatchlistEdgeCovers(scrollState = scrollState, rowHeightPx = rowHeightPx)
+        }
+
+        val draggedItem = activeDrag?.let { items.getOrNull(it.fromIndex) }
+        if (activeDrag != null && draggedItem != null) {
+            WatchlistDragOverlay(
+                drag = activeDrag,
+                item = draggedItem,
+                scrollState = scrollState,
+                rowHeightPx = rowHeightPx,
+                settling = settling,
+                settleProgressReady = settleProgressReady,
+                settleProgress = { settleProgress.value },
+            )
         }
     }
 }
 
+@Composable
+private fun WatchlistDragOverlay(
+    drag: WatchlistDrag,
+    item: WatchlistItem,
+    scrollState: ScrollState,
+    rowHeightPx: Float,
+    settling: Boolean,
+    settleProgressReady: Boolean,
+    settleProgress: () -> Float,
+) {
+    val shape = RoundedCornerShape(10.dp)
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                // Placement only: scrolling and the drop animation must not recompose the list.
+                .offset {
+                    val progress = if (settleProgressReady) settleProgress() else 0f
+                    val draggedOffset =
+                        if (settling) {
+                            drag.offset + ((drag.targetIndex - drag.fromIndex) * rowHeightPx - drag.offset) * progress
+                        } else {
+                            drag.offset
+                        }
+                    IntOffset(0, (drag.fromIndex * rowHeightPx + draggedOffset - scrollState.value).roundToInt())
+                }
+                .graphicsLayer {
+                    scaleX = DRAG_SCALE
+                    scaleY = DRAG_SCALE
+                }
+                .shadow(elevation = 18.dp, shape = shape, clip = false)
+                .clip(shape)
+                .border(width = 1.dp, color = Gold.copy(alpha = 0.5f), shape = shape),
+    ) {
+        WatchlistRow(
+            item = item,
+            editMode = true,
+            highlighted = false,
+            dragging = true,
+            showDivider = false,
+            onClick = {},
+            onRemove = {},
+        )
+    }
+}
+
+@Composable
+private fun WatchlistDropSlot(
+    targetIndex: Int,
+    rowHeightPx: Float,
+) {
+    val shape = RoundedCornerShape(10.dp)
+
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp)
+                .offset { IntOffset(0, (targetIndex * rowHeightPx).roundToInt() + 2.dp.roundToPx()) }
+                .height(WatchlistRowHeight - 4.dp)
+                .clip(shape)
+                .background(Gold.copy(alpha = 0.05f))
+                .drawBehind {
+                    drawRoundRect(
+                        color = Gold.copy(alpha = 0.45f),
+                        cornerRadius = CornerRadius(10.dp.toPx()),
+                        style =
+                            Stroke(
+                                width = 1.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+                            ),
+                    )
+                },
+    )
+}
+
 private const val ORDER_ACK_TIMEOUT_MS = 1_000L
+private const val DRAG_SCALE = 1.04f

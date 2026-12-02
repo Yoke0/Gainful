@@ -33,6 +33,22 @@ class WatchlistDragTest {
     }
 
     @Test
+    fun movementIsTrackedEvenWhenOffsetIsClampedOrReturnsToZero() {
+        val first = WatchlistDrag(ids, 0)
+        assertFalse(first.hasMoved)
+        assertFalse(first.moveBy(0f, 100f).hasMoved)
+        val aboveFirst = first.moveBy(-10f, 100f)
+        assertEquals(0f, aboveFirst.offset)
+        assertTrue(aboveFirst.hasMoved)
+        val belowLast = WatchlistDrag(ids, ids.lastIndex).moveBy(10f, 100f)
+        assertEquals(0f, belowLast.offset)
+        assertTrue(belowLast.hasMoved)
+        val returned = first.moveBy(50f, 100f).moveBy(-50f, 100f)
+        assertEquals(0f, returned.offset)
+        assertTrue(returned.hasMoved)
+    }
+
+    @Test
     fun incomingOrderChangesInvalidateCapturedIndicesEvenWithSameMembers() {
         val drag = WatchlistDrag(ids, 1)
         assertTrue(drag.isCompatible(ids.toList()))

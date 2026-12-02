@@ -1,34 +1,26 @@
 package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,7 +33,6 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.watchlist.overview.components.ReorderableWatchlist
@@ -98,8 +89,6 @@ private fun WatchlistScreen(
     var error by remember { mutableStateOf<WatchlistEvent.Error?>(null) }
     val currentUiState by rememberUpdatedState(uiState)
     val currentOnIntent by rememberUpdatedState(onIntent)
-    var viewportTopPx by remember { mutableFloatStateOf(0f) }
-    var viewportBottomPx by remember { mutableFloatStateOf(0f) }
 
     LaunchedEffect(highlightedQuoteId) {
         if (highlightedQuoteId != null) {
@@ -185,7 +174,13 @@ private fun WatchlistScreen(
             GainfulTopAppBar(title = stringResource(Res.string.watchlist_title))
         },
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    // Reserve the floating bottom bar so the fixed card and footnote stay above it.
+                    .bottomBarPadding(),
+        ) {
             WatchlistSearchBar(
                 query = uiState.query,
                 focusRequester = focusRequester,
@@ -212,55 +207,62 @@ private fun WatchlistScreen(
                         )
                     }
 
-                    Column(
+                    Box(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .fillMaxWidth()
-                                // Keep the card's rounded top edge while the list scrolls under it.
-                                .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
-                                .onGloballyPositioned {
-                                    val bounds = it.boundsInWindow()
-                                    viewportTopPx = bounds.top
-                                    viewportBottomPx = bounds.bottom
-                                }
-                                .verticalScroll(scrollState),
+                                .fillMaxWidth(),
                     ) {
-                        if (uiState.isLoading && uiState.items.isEmpty()) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(top = 80.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                LoadingDots()
-                            }
-                        } else {
-                            if (uiState.items.isEmpty()) {
-                                WatchlistEmptyState(onSearch = { focusRequester.requestFocus() })
-                            } else {
-                                if (uiState.visibleItems.isNotEmpty()) {
-                                    WatchlistCard(
-                                        uiState = uiState,
-                                        highlightedQuoteId = highlightedQuoteId,
-                                        scrollState = scrollState,
-                                        viewportTopPx = viewportTopPx,
-                                        viewportBottomPx = viewportBottomPx,
-                                        onIntent = onIntent,
-                                        onRequestRemove = { pendingRemovalQuoteId = it },
-                                        onStockClick = onStockClick,
-                                    )
+                        when {
+                            uiState.isLoading && uiState.items.isEmpty() -> {
+                                Box(
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    LoadingDots()
                                 }
+                            }
 
-                                if (uiState.isFilteredEmpty) {
+                            uiState.items.isEmpty() -> {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .verticalScroll(rememberScrollState()),
+                                ) {
+                                    WatchlistEmptyState(onSearch = { focusRequester.requestFocus() })
+                                }
+                            }
+
+                            uiState.visibleItems.isEmpty() -> {
+                                Column(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxSize()
+                                            .verticalScroll(rememberScrollState()),
+                                ) {
                                     WatchlistFilteredEmptyState(
                                         onShowHoldings = { onIntent(WatchlistIntent.ShowHoldings) },
                                     )
                                 }
                             }
 
-                            WatchlistFootnote(lastUpdated = uiState.lastUpdated)
+                            else -> {
+                                ReorderableWatchlist(
+                                    items = uiState.visibleItems,
+                                    editMode = uiState.editMode,
+                                    highlightedQuoteId = highlightedQuoteId,
+                                    scrollState = scrollState,
+                                    onRemove = { pendingRemovalQuoteId = it },
+                                    onCommitOrder = { onIntent(WatchlistIntent.CommitOrder(it)) },
+                                    onItemClick = { item -> onStockClick(item.code, item.name, item.pinYin) },
+                                )
+                            }
                         }
+                    }
 
-                        Spacer(modifier = Modifier.bottomBarPadding())
+                    if (uiState.items.isNotEmpty()) {
+                        WatchlistFootnote(lastUpdated = uiState.lastUpdated)
                     }
                 }
 
@@ -280,54 +282,28 @@ private fun WatchlistScreen(
 }
 
 @Composable
-private fun WatchlistCard(
-    uiState: WatchlistUiState,
-    highlightedQuoteId: String?,
-    scrollState: ScrollState,
-    viewportTopPx: Float,
-    viewportBottomPx: Float,
-    onIntent: (WatchlistIntent) -> Unit,
-    onRequestRemove: (String) -> Unit,
-    onStockClick: (String, String, String) -> Unit,
-) {
-    val shape = RoundedCornerShape(14.dp)
-    Column(
+private fun WatchlistFootnote(lastUpdated: Long?) {
+    Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(Card)
-                .border(1.dp, Color.White.copy(alpha = 0.04f), shape),
+                .padding(top = 8.dp, bottom = 6.dp)
+                .height(20.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        ReorderableWatchlist(
-            items = uiState.visibleItems,
-            editMode = uiState.editMode,
-            highlightedQuoteId = highlightedQuoteId,
-            scrollState = scrollState,
-            viewportTopPx = viewportTopPx,
-            viewportBottomPx = viewportBottomPx,
-            onRemove = onRequestRemove,
-            onCommitOrder = { onIntent(WatchlistIntent.CommitOrder(it)) },
-            onItemClick = { item -> onStockClick(item.code, item.name, item.pinYin) },
+        Text(
+            text =
+                if (lastUpdated != null && lastUpdated > 0L) {
+                    stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime())
+                } else {
+                    stringResource(Res.string.market_updated_unknown)
+                },
+            fontSize = 10.sp,
+            color = TextMuted,
+            textAlign = TextAlign.Center,
+            letterSpacing = 0.3.sp,
         )
     }
-}
-
-@Composable
-private fun WatchlistFootnote(lastUpdated: Long?) {
-    Text(
-        text =
-            if (lastUpdated != null && lastUpdated > 0L) {
-                stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime())
-            } else {
-                stringResource(Res.string.market_updated_unknown)
-            },
-        fontSize = 10.sp,
-        color = TextMuted,
-        textAlign = TextAlign.Center,
-        letterSpacing = 0.3.sp,
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-    )
 }
 
 private const val HIGHLIGHT_DURATION_MS = 900L
