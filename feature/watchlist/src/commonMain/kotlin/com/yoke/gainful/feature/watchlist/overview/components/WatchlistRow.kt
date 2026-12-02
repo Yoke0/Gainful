@@ -7,9 +7,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,8 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -57,6 +58,9 @@ import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 internal val WatchlistRowHeight = 68.dp
+
+/** The sparkline is 72dp wide; its height follows the two-line text block. */
+internal val WatchlistSparklineWidth = 72.dp
 
 private val DraggingRowBackground = Color(0xFF18213A)
 
@@ -95,14 +99,9 @@ internal fun WatchlistRow(
             Modifier
                 .fillMaxWidth()
                 .height(WatchlistRowHeight)
-                .then(
-                    if (dragging) {
-                        Modifier.shadow(elevation = 14.dp, shape = RoundedCornerShape(10.dp), clip = false)
-                    } else {
-                        Modifier
-                    },
-                )
                 .background(background)
+                // Keep the full 68dp row clickable; the content is centred and only as tall as its text.
+                .clickable(enabled = !editMode, onClick = onClick)
                 .then(
                     if (showDivider) {
                         Modifier.drawBehind {
@@ -122,11 +121,15 @@ internal fun WatchlistRow(
         Row(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
+                    .align(Alignment.Center)
                     .padding(
                         start = if (editMode) 46.dp else 14.dp,
                         end = if (editMode) 10.dp else 14.dp,
-                    ).clickable(enabled = !editMode, onClick = onClick),
+                    )
+                    // The two text lines define the content height; the sparkline fills that instead
+                    // of the whole row, leaving the padding above and below.
+                    .height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -170,12 +173,12 @@ internal fun WatchlistRow(
                 Sparkline(
                     trends = item.trends,
                     preClose = item.preClose,
-                    modifier = Modifier.width(54.dp).height(28.dp),
+                    // The zero baseline may be outside today's range; do not draw it into adjacent rows.
+                    modifier = Modifier.width(WatchlistSparklineWidth).fillMaxHeight().clipToBounds(),
                     strokeColor = changeColor,
-                    gradientFill = true,
                 )
             } else {
-                Spacer(modifier = Modifier.width(54.dp).height(28.dp))
+                Spacer(modifier = Modifier.width(WatchlistSparklineWidth).fillMaxHeight())
             }
         }
 
