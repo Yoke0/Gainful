@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,7 +38,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
@@ -73,15 +74,10 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-// MVI String state is authoritative; defer state-based migration until the ViewModel owns
-// TextFieldState, because an asynchronous two-way bridge can lose newer edits.
-@Suppress("DEPRECATION")
 @Composable
 internal fun WatchlistSearchBar(
-    query: String,
+    state: TextFieldState,
     focusRequester: FocusRequester,
-    onQueryChanged: (String) -> Unit,
-    onClear: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
@@ -105,39 +101,25 @@ internal fun WatchlistSearchBar(
             tint = TextMuted,
         )
 
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChanged,
+        GainfulTextField(
+            state = state,
             modifier =
                 Modifier
                     .weight(1f)
                     .focusRequester(focusRequester)
                     .onFocusChanged { focused = it.isFocused },
+            placeholder = stringResource(Res.string.search_placeholder),
             textStyle = TextStyle(fontSize = 14.sp, color = TextPrimary),
-            cursorBrush = SolidColor(Gold),
-            singleLine = true,
-            decorationBox = { innerTextField ->
-                Box {
-                    if (query.isEmpty()) {
-                        Text(
-                            text = stringResource(Res.string.search_placeholder),
-                            fontSize = 14.sp,
-                            color = TextMuted,
-                        )
-                    }
-                    innerTextField()
-                }
-            },
         )
 
-        if (query.isNotEmpty()) {
+        if (state.text.isNotEmpty()) {
             Box(
                 modifier =
                     Modifier
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(TextSecondary.copy(alpha = 0.14f))
-                        .clickable(onClick = onClear),
+                        .clickable { state.clearText() },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(

@@ -16,5 +16,10 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.uiToolingPreview)
         }
+        // The headless Compose runtime harness uses the JVM implementation, not Android stubs.
+        jvmTest.dependencies {
+            implementation(libs.kotlin.testJunit)
+            implementation(libs.kotlinx.coroutines.test)
+        }
     }
 }

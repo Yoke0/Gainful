@@ -17,10 +17,6 @@ class LoginViewModel(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
-    fun setUsername(username: String) {
-        _uiState.update { it.copy(username = username) }
-    }
-
     fun showSessionExpired() {
         _uiState.update { it.copy(error = LoginError.SESSION_EXPIRED) }
     }

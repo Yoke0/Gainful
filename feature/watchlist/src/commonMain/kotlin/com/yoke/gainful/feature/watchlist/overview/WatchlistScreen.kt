@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +34,7 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.watchlist.overview.components.ReorderableWatchlist
@@ -82,6 +84,11 @@ private fun WatchlistScreen(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     val focusRequester = remember { FocusRequester() }
+    val searchState =
+        rememberTextFieldStateWithCallback(
+            initialText = uiState.query,
+            onTextChanged = { onIntent(WatchlistIntent.QueryChanged(it)) },
+        )
 
     var highlightedQuoteId by remember { mutableStateOf<String?>(null) }
     var pendingScrollToBottom by remember { mutableStateOf(false) }
@@ -104,10 +111,12 @@ private fun WatchlistScreen(
         }
     }
 
-    LaunchedEffect(events, focusManager) {
+    LaunchedEffect(events, focusManager, searchState) {
         events.collectLatest { event ->
             when (event) {
                 is WatchlistEvent.Added -> {
+                    // A successful add is a programmatic edit, not a ViewModel value echo.
+                    searchState.clearText()
                     error = null
                     focusManager.clearFocus()
                     highlightedQuoteId = event.quoteId
@@ -182,10 +191,8 @@ private fun WatchlistScreen(
                     .bottomBarPadding(),
         ) {
             WatchlistSearchBar(
-                query = uiState.query,
+                state = searchState,
                 focusRequester = focusRequester,
-                onQueryChanged = { onIntent(WatchlistIntent.QueryChanged(it)) },
-                onClear = { onIntent(WatchlistIntent.ClearQuery) },
             )
 
             Box(

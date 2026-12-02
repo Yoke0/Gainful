@@ -24,14 +24,14 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
     }
     entry<LoginWithUsernameNavKey> { key ->
         val viewModel = koinViewModel<LoginViewModel>()
-        LaunchedEffect(key.username, key.sessionExpired) {
-            viewModel.setUsername(key.username)
+        LaunchedEffect(key.sessionExpired) {
             if (key.sessionExpired) {
                 viewModel.showSessionExpired()
             }
         }
         LoginScreen(
             viewModel = viewModel,
+            initialUsername = key.username,
             onBack = { navigator.goBack() },
             onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
             onLoginSuccess = { navigator.goBack() },
