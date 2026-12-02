@@ -23,6 +23,15 @@ import com.yoke.gainful.designsystem.theme.GainRed
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GridLine
 
+/**
+ * Trend line weight in dp. Clamped to at least one physical pixel inside the canvas, so it stays
+ * crisp on 1x desktop displays instead of collapsing into a blurry sub-pixel stroke.
+ */
+private val TrendLineWidth = 0.75.dp
+
+/** Grid/baseline hairline weight, also clamped to one physical pixel. */
+private val HairlineWidth = 0.5.dp
+
 @Composable
 fun LineChart(
     data: List<Pair<Float, Float>>,
@@ -49,6 +58,8 @@ fun LineChart(
         val padTop = 10f
         val padBottom = 10f
         val chartH = h - padTop - padBottom
+        val trendStroke = TrendLineWidth.toPx().coerceAtLeast(1f)
+        val hairlineStroke = HairlineWidth.toPx().coerceAtLeast(1f)
 
         if (showGridLines) {
             for (i in 0..2) {
@@ -57,7 +68,7 @@ fun LineChart(
                     color = GridLine,
                     start = Offset(0f, y),
                     end = Offset(w, y),
-                    strokeWidth = 1f,
+                    strokeWidth = hairlineStroke,
                 )
             }
         }
@@ -72,7 +83,7 @@ fun LineChart(
                 color = resolvedBaselineColor,
                 start = Offset(0f, baselineScreenY),
                 end = Offset(w, baselineScreenY),
-                strokeWidth = 1f,
+                strokeWidth = hairlineStroke,
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f)),
             )
         }
@@ -121,7 +132,7 @@ fun LineChart(
             color = lineColor,
             style =
                 Stroke(
-                    width = 2f,
+                    width = trendStroke,
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 ),
