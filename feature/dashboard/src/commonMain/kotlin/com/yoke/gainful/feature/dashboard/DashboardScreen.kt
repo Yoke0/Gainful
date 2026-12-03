@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.bottomBarPadding
@@ -295,7 +296,7 @@ private fun PnlOverviewCard(
                     stringResource(
                         Res.string.pnl_total_period_label,
                         uiState.firstTransactionYear,
-                        uiState.firstTransactionMonth,
+                        uiState.firstTransactionMonth.pad2(),
                     ),
                 showNavigation = false,
                 onNavigate = { },
