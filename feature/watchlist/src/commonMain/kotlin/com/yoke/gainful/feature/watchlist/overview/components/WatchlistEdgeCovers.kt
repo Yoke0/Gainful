@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -29,7 +28,7 @@ internal fun WatchlistEdgeCovers(
 ) {
     val fadePx = with(LocalDensity.current) { EdgeCoverFade.toPx() }
 
-    Canvas(modifier = modifier.fillMaxSize()) {
+    Canvas(modifier = modifier) {
         val scroll = scrollState.value.toFloat()
 
         val topHeight = edgeCoverHeightPx(scroll, rowHeightPx)
