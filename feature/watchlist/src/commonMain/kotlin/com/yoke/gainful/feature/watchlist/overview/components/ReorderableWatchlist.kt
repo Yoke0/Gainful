@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -174,11 +173,11 @@ internal fun ReorderableWatchlist(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         Box(
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .fillMaxWidth()
                     .clip(cardShape)
                     .background(Card)
                     .border(1.dp, Color.White.copy(alpha = 0.04f), cardShape)
@@ -191,7 +190,7 @@ internal fun ReorderableWatchlist(
             Column(
                 modifier =
                     Modifier
-                        .fillMaxSize()
+                        .fillMaxWidth()
                         .verticalScroll(scrollState),
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -301,7 +300,12 @@ internal fun ReorderableWatchlist(
                 }
             }
 
-            WatchlistEdgeCovers(scrollState = scrollState, rowHeightPx = rowHeightPx)
+            // matchParentSize keeps the cover from forcing the card to grow.
+            WatchlistEdgeCovers(
+                scrollState = scrollState,
+                rowHeightPx = rowHeightPx,
+                modifier = Modifier.matchParentSize(),
+            )
         }
 
         val draggedItem = activeDrag?.let { items.getOrNull(it.fromIndex) }

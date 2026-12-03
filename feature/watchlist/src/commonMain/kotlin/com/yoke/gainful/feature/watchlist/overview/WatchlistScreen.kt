@@ -201,7 +201,7 @@ private fun WatchlistScreen(
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     // Pinned below the search bar: only the list itself scrolls.
                     if (uiState.items.isNotEmpty()) {
                         WatchlistToolbar(
@@ -217,7 +217,8 @@ private fun WatchlistScreen(
                     Box(
                         modifier =
                             Modifier
-                                .weight(1f)
+                                // Shrink to the rows so a short list does not leave a large empty card.
+                                .weight(1f, fill = false)
                                 .fillMaxWidth(),
                     ) {
                         when {
