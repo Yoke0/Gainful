@@ -2,6 +2,34 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.1] - 2026-12-03
+
+### Added
+
+#### Watchlist
+- Added haptic feedback when the drag slot changes during reordering
+- Polished list interaction and edge covers: the page stays fixed while rows scroll, gold arc covers mask hidden rows, and auto-scroll only triggers inside an 84dp edge band
+- The list card now shrinks to its last row when the list is shorter than the viewport, with the footnote following the list
+
+### Fixed
+
+- Line chart trend lines and grid/baseline hairlines are now density-independent dp values clamped to at least one physical pixel, fixing overly thin strokes on low-density displays
+- Fixed missing zero-padding for months in the yearly P&L label
+- Clipped watchlist row sparklines so the zero baseline cannot bleed into neighbouring rows
+
+### Refactored
+
+- Unified state-based input components and fixed their reset behavior
+
+### Build & Dependencies
+
+- Upgraded the Kotlin Multiplatform stack: Kotlin 2.4.21, AGP 9.5.3, Compose Multiplatform 1.13, Ktor 3.6.2, Room 2.8.5, Exposed 1.6.1
+- Bounded avatar upload reads by the size limit and release multipart parts reliably
+- Namespaced desktop KSafe storage and defaulted macOS to the software key vault
+- Added desktop storage and avatar upload regression tests
+- Increased Android versionCode to 8 and app version to 1.3.1
+- Increased iOS MARKETING_VERSION to 1.3.1 and CURRENT_PROJECT_VERSION to 8
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
