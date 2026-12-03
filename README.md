@@ -116,8 +116,8 @@ Gainful/
 # 热重载（开发推荐）
 ./gradlew :desktopApp:hotRun --auto
 
-# macOS DMG 打包（含 Applications 快捷方式）
-./gradlew :desktopApp:createDmg
+# macOS DMG 打包（含 Applications 拖拽安装）
+./gradlew :desktopApp:packageDmg
 ```
 
 ### iOS
