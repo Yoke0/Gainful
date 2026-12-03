@@ -48,6 +48,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.model.WatchlistItem
@@ -80,6 +81,7 @@ internal fun ReorderableWatchlist(
     val currentItemIds by rememberUpdatedState(itemIds)
     val currentEditMode by rememberUpdatedState(editMode)
     val currentOnCommitOrder by rememberUpdatedState(onCommitOrder)
+    val listIndexHaptic = rememberListIndexHaptic()
 
     var viewportTop by remember { mutableFloatStateOf(0f) }
     var viewportBottom by remember { mutableFloatStateOf(0f) }
@@ -167,7 +169,9 @@ internal fun ReorderableWatchlist(
                 // Pointer movement and scrolling must update both offset and target slot.
                 val currentDrag = dragState
                 if (session == dragSession && !settling && currentEditMode && currentDrag?.isCompatible(currentItemIds) == true) {
-                    dragState = currentDrag.moveBy(consumed, rowHeightPx)
+                    val nextDrag = currentDrag.moveBy(consumed, rowHeightPx)
+                    if (nextDrag.targetIndex != currentDrag.targetIndex) listIndexHaptic()
+                    dragState = nextDrag
                 }
             }
         }
@@ -273,7 +277,9 @@ internal fun ReorderableWatchlist(
                                                                         return@drag
                                                                     }
                                                                     val windowY = coordinates.localToWindow(change.position).y
-                                                                    dragState = drag.moveBy(windowY - lastWindowY, rowHeightPx)
+                                                                    val nextDrag = drag.moveBy(windowY - lastWindowY, rowHeightPx)
+                                                                    if (nextDrag.targetIndex != drag.targetIndex) listIndexHaptic()
+                                                                    dragState = nextDrag
                                                                     lastWindowY = windowY
                                                                 }
                                                             val drag = dragState
