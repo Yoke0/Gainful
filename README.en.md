@@ -116,8 +116,8 @@ Gainful/
 # Hot reload (recommended for development)
 ./gradlew :desktopApp:hotRun --auto
 
-# macOS DMG build (with Applications symlink)
-./gradlew :desktopApp:createDmg
+# macOS DMG build (with Applications shortcut)
+./gradlew :desktopApp:packageDmg
 ```
 
 ### iOS
