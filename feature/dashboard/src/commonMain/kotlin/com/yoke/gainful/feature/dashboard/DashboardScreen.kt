@@ -226,6 +226,7 @@ private fun DashboardScreen(
         StockPnlDetailDialog(
             details = uiState.stockPnlDetails,
             isNonTradingDay = uiState.isNonTradingDay,
+            dateLabel = uiState.selectedPnlDate.toString(),
             onDismiss = { onIntent(DashboardIntent.DismissPnlDetail) },
         )
     }

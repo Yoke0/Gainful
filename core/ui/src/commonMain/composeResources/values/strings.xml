@@ -40,6 +40,9 @@
     <string name="trade_price_label">成交价</string>
     <string name="trade_fee_label">手续费</string>
     <string name="trade_shares_format">%1$d 股</string>
+    <string name="trade_shares_value_format">%1$s 股</string>
+    <string name="dividend_cash_label">现金分红</string>
+    <string name="dividend_received_label">已到账</string>
     <string name="confirm_delete">确认删除</string>
     <string name="delete">删除</string>
     <string name="delete_confirm_text">确定要删除这笔交易吗？</string>

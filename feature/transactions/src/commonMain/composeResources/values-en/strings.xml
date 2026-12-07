@@ -6,14 +6,47 @@
     <string name="buy">Buy</string>
     <string name="sell">Sell</string>
     <string name="dividend">Dividend</string>
-    <string name="summary_total">Total</string>
-    <string name="summary_buy">Buy</string>
-    <string name="summary_sell">Sell</string>
-    <string name="summary_dividend">Dividend</string>
     <string name="summary_fee">Fee</string>
-    <string name="no_trade_records_empty">No trade records</string>
-    <string name="no_trade_records_hint">Tap the top right to add your first trade</string>
+    <string name="no_trade_records_empty">No trade records yet</string>
+    <string name="no_trade_records_hint">Add your first trade to start tracking your investments.</string>
+    <string name="add_first_trade">Add trade</string>
     <string name="trade_count_unit">%1$d trades</string>
+
+    <!-- Search / Empty States -->
+    <string name="search_open">Search transactions</string>
+    <string name="search_transactions_hint">Search name / code / pinyin</string>
+    <string name="search_result_line">“%1$s” · %2$d trades</string>
+    <string name="clear">Clear</string>
+    <string name="clear_search">Clear search</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="view_all">View all</string>
+    <string name="no_match_records_title">No matching records</string>
+    <string name="no_match_records_hint">Try another stock name, code, or filter.</string>
+
+    <!-- Summary -->
+    <string name="summary_all_trades">All trades</string>
+    <string name="summary_buy_amount">Buy amount</string>
+    <string name="summary_sell_amount">Sell amount</string>
+    <string name="summary_dividend_income">Dividend income</string>
+    <string name="net_inflow">Net inflow</string>
+    <string name="net_outflow">Net outflow</string>
+    <string name="summary_fee_format">Fee %1$s</string>
+
+    <!-- Transaction Detail -->
+    <string name="detail_trade_quantity">Quantity</string>
+    <string name="detail_trade_amount">Trade amount</string>
+    <string name="detail_trade_date">Trade date</string>
+    <string name="detail_trade_time">Trade time</string>
+    <string name="detail_dividend_type">Type</string>
+    <string name="detail_dividend_cash">Cash dividend</string>
+    <string name="detail_dividend_amount">Received amount</string>
+    <string name="detail_dividend_date">Payment date</string>
+    <string name="detail_status">Status</string>
+    <string name="detail_status_received">Received</string>
+    <string name="delete_dialog_title">Delete this record?</string>
+    <string name="delete_dialog_message">Holdings and P&amp;L will be recalculated after deletion. This cannot be undone.</string>
+    <string name="delete_success">1 record deleted</string>
+    <string name="delete_failed">Delete failed</string>
 
     <!-- Add Transaction -->
     <string name="add_transaction_title">New Transaction</string>
@@ -48,14 +81,6 @@
     <string name="summary_amount">Amount</string>
     <string name="summary_pnl">P&amp;L</string>
     <string name="summary_date">Date</string>
-
-    <!-- Time Groups -->
-    <string-array name="time_groups">
-        <item>Today</item>
-        <item>Last 7 days</item>
-        <item>This month</item>
-        <item>Older</item>
-    </string-array>
 
     <!-- Error/Success Messages -->
     <string name="save_failed">Save failed</string>

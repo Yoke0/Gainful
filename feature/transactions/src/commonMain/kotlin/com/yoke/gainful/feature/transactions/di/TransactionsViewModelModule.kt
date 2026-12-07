@@ -7,6 +7,11 @@ import org.koin.dsl.module
 
 val transactionsViewModelModule =
     module {
-        viewModel { TransactionsViewModel(get(), get()) }
+        viewModel {
+            TransactionsViewModel(
+                getTransactionsWithAssetsUseCase = get(),
+                deleteTransactionUseCase = get(),
+            )
+        }
         viewModel { AddTransactionViewModel(get(), get(), get(), get()) }
     }
