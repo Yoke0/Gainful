@@ -115,14 +115,6 @@ class WatchlistViewModel internal constructor(
             WatchlistIntent.ToggleEdit -> {
                 toggleEdit()
             }
-
-            WatchlistIntent.ToggleShowHoldings -> {
-                toggleShowHoldings()
-            }
-
-            WatchlistIntent.ShowHoldings -> {
-                _uiState.update { it.copy(showHoldings = true) }
-            }
         }
     }
 
@@ -163,7 +155,7 @@ class WatchlistViewModel internal constructor(
             state.copy(
                 items = items,
                 isLoading = false,
-                editMode = state.editMode && items.isNotEmpty() && state.showHoldings,
+                editMode = state.editMode && items.isNotEmpty(),
                 lastUpdated = items.maxOfOrNull { it.lastUpdated }?.takeIf { it > 0L },
             )
         }
@@ -291,15 +283,8 @@ class WatchlistViewModel internal constructor(
 
     private fun toggleEdit() {
         val state = _uiState.value
-        if (!state.editMode && !state.canEdit) return
+        if (!state.editMode && state.items.isEmpty()) return
         _uiState.update { it.copy(editMode = !it.editMode) }
-    }
-
-    private fun toggleShowHoldings() {
-        _uiState.update {
-            val showHoldings = !it.showHoldings
-            it.copy(showHoldings = showHoldings, editMode = it.editMode && showHoldings)
-        }
     }
 
     private fun refreshQuotes() {
@@ -336,7 +321,6 @@ class WatchlistViewModel internal constructor(
 data class WatchlistUiState(
     val items: List<WatchlistItem> = emptyList(),
     val isLoading: Boolean = true,
-    val showHoldings: Boolean = true,
     val editMode: Boolean = false,
     val query: String = "",
     val searchResults: List<Asset> = emptyList(),
@@ -344,25 +328,8 @@ data class WatchlistUiState(
     val isSearching: Boolean = false,
     val lastUpdated: Long? = null,
 ) {
-    val totalCount: Int
-        get() = items.size
-
-    /** Count shown in the toolbar: it follows the "show holdings" filter. */
-    val visibleCount: Int
-        get() = visibleItems.size
-
-    /** Items currently rendered: when the filter is off only non-holding stocks stay visible. */
-    val visibleItems: List<WatchlistItem>
-        get() = if (showHoldings) items else items.filterNot { it.isHolding }
-
     val followedQuoteIds: Set<String>
         get() = items.mapTo(mutableSetOf()) { it.quoteId }
-
-    val canEdit: Boolean
-        get() = items.isNotEmpty() && showHoldings && visibleItems.isNotEmpty()
-
-    val isFilteredEmpty: Boolean
-        get() = items.isNotEmpty() && visibleItems.isEmpty()
 
     val isSearchPanelVisible: Boolean
         get() = query.isNotBlank()
