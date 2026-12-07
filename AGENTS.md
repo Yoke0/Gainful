@@ -121,6 +121,7 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 ## Temporary Files
 
 - All temporary artifacts (mockups, screenshots, scripts, exports) go in the gitignored repo-root `.tmp/`, one folder per task.
+- Test/verification screenshots (including `android screen capture`) also go under `.tmp/<task>/`, not the system `/tmp`.
 - Never commit or push `.tmp/`; anything worth keeping belongs in `docs/`.
 
 ## Git Commit Convention
@@ -189,12 +190,12 @@ adb shell input tap <x> <y>
 android layout --diff
 
 # 6. Screenshot (only when visual inspection needed)
-android screen capture -o /tmp/s.png
+android screen capture -o .tmp/<task>/screen.png
 ```
 
 - `android layout` returns JSON with `text`, `center`, `bounds`, `interactions` — no grep needed.
 - `adb shell input tap` may fail with SecurityException on first wireless ADB attempt; retry works.
-- Clean up screenshots after verification.
+- Verification screenshots belong under `.tmp/<task>/`; remove them when no longer useful. Never write them to the system `/tmp`.
 
 ## UI Components
 

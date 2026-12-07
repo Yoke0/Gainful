@@ -7,15 +7,15 @@ import com.yoke.gainful.model.TransactionType
 sealed interface AddTransactionIntent {
     data class SelectType(val type: TransactionType) : AddTransactionIntent
 
-    data object ToggleSearch : AddTransactionIntent
+    data object OpenSearch : AddTransactionIntent
+
+    data object CloseSearch : AddTransactionIntent
 
     data class SearchQueryChanged(val query: String) : AddTransactionIntent
 
     data class SelectAssetFromHolding(val holding: HoldingDisplay) : AddTransactionIntent
 
     data class SelectAsset(val asset: Asset) : AddTransactionIntent
-
-    data object ClearAsset : AddTransactionIntent
 
     data class AmountChanged(val amount: String) : AddTransactionIntent
 

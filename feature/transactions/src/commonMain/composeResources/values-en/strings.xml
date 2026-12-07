@@ -50,37 +50,57 @@
 
     <!-- Add Transaction -->
     <string name="add_transaction_title">New Transaction</string>
-    <string name="save">Save</string>
+    <string name="type_label">Transaction Type</string>
     <string name="asset_section">Asset</string>
-    <string name="no_selection">Selected: None</string>
-    <string name="search_stock_placeholder">Search stock name or code…</string>
-    <string name="no_match_stock">No matching stock found</string>
-    <string name="holding_badge">Holding</string>
-    <string name="existing_holdings">Existing Holdings</string>
-    <string name="quantity_unit">shares</string>
-    <string name="quantity_format">%1$d shares</string>
-    <string name="buy_amount_hint">Actual trade amount (including fees)</string>
-    <string name="sell_amount_hint">Actual received amount (after fees)</string>
-    <string name="buy_fee_hint">Fee = Trade Amount − Price × Quantity</string>
-    <string name="sell_fee_hint">Fee = Price × Quantity − Trade Amount</string>
     <string name="trade_details_section">Trade Details</string>
-    <string name="trade_amount">Trade Amount</string>
-    <string name="fee_label">Fee (auto-calculated)</string>
+    <string name="dividend_details_section">Dividend Details</string>
+    <string name="change_asset">Change</string>
+    <string name="search_stock_placeholder">Search stock name or code…</string>
+    <string name="search_holding_placeholder">Search holding name or code</string>
+    <string name="existing_holdings">Existing Holdings</string>
+    <string name="holdings_count_format">%1$d holdings</string>
+    <string name="holding_quantity_format">Holding %1$s shares</string>
+    <string name="no_holdings_hint">No holdings yet. Add a buy transaction first.</string>
+    <string name="select_asset_first">Select an asset first</string>
+    <string name="select_asset_trade_hint">Then enter price, quantity, and amount.</string>
+    <string name="select_asset_dividend_hint">Then enter the dividend amount and payment date.</string>
     <string name="trade_price">Trade Price</string>
     <string name="trade_quantity">Trade Quantity</string>
+    <string name="trade_amount">Trade Amount</string>
+    <string name="fee_label">Fee</string>
     <string name="trade_date">Trade Date</string>
-    <string name="dividend_details_section">Dividend Details</string>
     <string name="dividend_amount">Dividend Amount</string>
-    <string name="dividend_amount_placeholder">Enter dividend amount</string>
-    <string name="dividend_amount_hint">Actual received amount</string>
     <string name="dividend_date">Payment Date</string>
-    <string name="transaction_summary">Transaction Summary</string>
-    <string name="summary_type">Type</string>
-    <string name="type_label">Transaction Type</string>
-    <string name="summary_asset">Asset</string>
-    <string name="summary_amount">Amount</string>
-    <string name="summary_pnl">P&amp;L</string>
-    <string name="summary_date">Date</string>
+    <string name="badge_actual">Actual</string>
+    <string name="badge_auto">Auto</string>
+    <string name="amount_placeholder">0.00</string>
+    <string name="amount_unit">CNY</string>
+    <string name="quantity_unit">shares</string>
+    <string name="formula_buy">Buy: amount = price × quantity + fee. Enter the actual debit; the fee is calculated automatically.</string>
+    <string name="formula_sell">Sell: amount = price × quantity − fee. Enter the actual credit; the fee is calculated automatically.</string>
+    <string name="formula_dividend">Dividend: enter the actual credited amount. No fee is calculated.</string>
+    <string name="gross_price_qty">Price × Quantity</string>
+    <string name="estimated_expense">Estimated Cost</string>
+    <string name="estimated_income">Estimated Proceeds</string>
+    <string name="dividend_credit">Dividend Credit</string>
+    <string name="save_transaction">Save Transaction</string>
+    <string name="hint_select_asset">Select an asset first</string>
+    <string name="hint_select_holding">Select a holding</string>
+    <string name="hint_dividend_amount">Enter the dividend amount</string>
+    <string name="hint_price">Enter the trade price</string>
+    <string name="hint_quantity">Quantity must be a positive whole number</string>
+    <string name="hint_amount">Enter the trade amount</string>
+    <string name="hint_over_sell">Sell quantity exceeds holdings (%1$s shares)</string>
+    <string name="hint_fee_buy">Amount cannot be lower than price × quantity</string>
+    <string name="hint_fee_sell">Amount cannot be higher than price × quantity</string>
+    <string name="search_asset_title">Select Stock</string>
+    <string name="search_holding_title">Select Holding</string>
+    <string name="search_asset_subtitle">Search all stocks or pick from holdings</string>
+    <string name="search_holding_subtitle">Sell / dividend only supports existing holdings</string>
+    <string name="no_match_stock">No matching stock found</string>
+    <string name="search_no_result_hint">Try another name, code, or pinyin.</string>
+    <string name="search_no_result_holding_hint">Try another name, code, or pinyin; sell / dividend only supports existing holdings.</string>
+    <string name="search_prompt">Enter a stock name, code, or pinyin to search.</string>
 
     <!-- Error/Success Messages -->
     <string name="save_failed">Save failed</string>

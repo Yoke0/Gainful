@@ -50,37 +50,57 @@
 
     <!-- Add Transaction -->
     <string name="add_transaction_title">新增交易</string>
-    <string name="save">保存</string>
+    <string name="type_label">交易类型</string>
     <string name="asset_section">标的资产</string>
-    <string name="no_selection">已选：无</string>
-    <string name="search_stock_placeholder">搜索股票名称或代码…</string>
-    <string name="no_match_stock">未找到匹配的股票</string>
-    <string name="holding_badge">持仓</string>
-    <string name="existing_holdings">已有持仓</string>
-    <string name="quantity_unit">股</string>
-    <string name="quantity_format">%1$d股</string>
-    <string name="buy_amount_hint">实际成交总金额（已含手续费）</string>
-    <string name="sell_amount_hint">实际到账金额（已扣手续费）</string>
-    <string name="buy_fee_hint">手续费 = 成交金额 − 成交价 × 成交量</string>
-    <string name="sell_fee_hint">手续费 = 成交价 × 成交量 − 成交金额</string>
     <string name="trade_details_section">交易详情</string>
-    <string name="trade_amount">成交金额</string>
-    <string name="fee_label">手续费（自动计算）</string>
+    <string name="dividend_details_section">股息详情</string>
+    <string name="change_asset">更换</string>
+    <string name="search_stock_placeholder">搜索股票名称或代码…</string>
+    <string name="search_holding_placeholder">搜索持仓名称或代码</string>
+    <string name="existing_holdings">已有持仓</string>
+    <string name="holdings_count_format">%1$d 只</string>
+    <string name="holding_quantity_format">持仓 %1$s股</string>
+    <string name="no_holdings_hint">暂无持仓，先添加一笔买入交易。</string>
+    <string name="select_asset_first">先选择标的资产</string>
+    <string name="select_asset_trade_hint">选择后填写成交价、成交量与成交金额。</string>
+    <string name="select_asset_dividend_hint">选择后填写股息金额与到账日期。</string>
     <string name="trade_price">成交价</string>
     <string name="trade_quantity">成交量</string>
+    <string name="trade_amount">成交金额</string>
+    <string name="fee_label">手续费</string>
     <string name="trade_date">交易日期</string>
-    <string name="dividend_details_section">股息详情</string>
     <string name="dividend_amount">股息金额</string>
-    <string name="dividend_amount_placeholder">输入股息金额</string>
-    <string name="dividend_amount_hint">实际到账金额</string>
     <string name="dividend_date">到账日期</string>
-    <string name="transaction_summary">交易概览</string>
-    <string name="summary_type">类型</string>
-    <string name="type_label">交易类型</string>
-    <string name="summary_asset">标的</string>
-    <string name="summary_amount">金额</string>
-    <string name="summary_pnl">盈亏</string>
-    <string name="summary_date">日期</string>
+    <string name="badge_actual">实际</string>
+    <string name="badge_auto">自动</string>
+    <string name="amount_placeholder">0.00</string>
+    <string name="amount_unit">元</string>
+    <string name="quantity_unit">股</string>
+    <string name="formula_buy">买入：成交金额 = 成交价 × 成交量 + 手续费。填实际扣款金额，手续费自动反算。</string>
+    <string name="formula_sell">卖出：成交金额 = 成交价 × 成交量 − 手续费。填实际到账金额，手续费自动反算。</string>
+    <string name="formula_dividend">股息：填写实际到账金额，不计算手续费。</string>
+    <string name="gross_price_qty">成交价 × 数量</string>
+    <string name="estimated_expense">预计支出</string>
+    <string name="estimated_income">预计收入</string>
+    <string name="dividend_credit">股息入账</string>
+    <string name="save_transaction">保存交易</string>
+    <string name="hint_select_asset">请先选择标的资产</string>
+    <string name="hint_select_holding">请选择持仓</string>
+    <string name="hint_dividend_amount">请输入股息金额</string>
+    <string name="hint_price">请填写成交价</string>
+    <string name="hint_quantity">成交量需为正整数</string>
+    <string name="hint_amount">请填写成交金额</string>
+    <string name="hint_over_sell">卖出数量超过持仓（%1$s 股）</string>
+    <string name="hint_fee_buy">成交金额不能低于成交价 × 成交量</string>
+    <string name="hint_fee_sell">成交金额不能高于成交价 × 成交量</string>
+    <string name="search_asset_title">选择股票</string>
+    <string name="search_holding_title">选择持仓</string>
+    <string name="search_asset_subtitle">搜索全部股票，或从持仓快速选择</string>
+    <string name="search_holding_subtitle">卖出 / 股息仅支持已有持仓</string>
+    <string name="no_match_stock">没有找到匹配的股票</string>
+    <string name="search_no_result_hint">试试其他名称、代码或拼音。</string>
+    <string name="search_no_result_holding_hint">试试其他名称、代码或拼音；卖出 / 股息仅支持已有持仓。</string>
+    <string name="search_prompt">输入股票名称、代码或拼音开始搜索。</string>
 
     <!-- Error/Success Messages -->
     <string name="save_failed">保存失败</string>

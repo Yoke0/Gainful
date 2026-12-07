@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,12 +87,15 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     color: Color = Gold,
     enabled: Boolean = true,
+    height: Dp = 36.dp,
+    fontSize: TextUnit = 14.sp,
+    fontWeight: FontWeight = FontWeight.SemiBold,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
             modifier
-                .height(36.dp)
+                .height(height)
                 .clip(RoundedCornerShape(50))
                 .background(color.copy(alpha = if (enabled) 1f else 0.4f))
                 .clickable(enabled = enabled, onClick = onClick)
@@ -100,8 +104,8 @@ fun PrimaryButton(
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = fontSize,
+            fontWeight = fontWeight,
             color = Background,
         )
     }
