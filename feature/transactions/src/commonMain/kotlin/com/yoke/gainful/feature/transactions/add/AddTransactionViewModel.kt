@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.transactions.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.domain.usecase.asset.InsertAssetUseCase
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
@@ -13,25 +12,43 @@ import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.EventChannel
 import com.yoke.gainful.ui.SnackbarEvent
-import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
-class AddTransactionViewModel(
-    private val searchAssetsUseCase: SearchAssetsUseCase,
-    private val addTransactionUseCase: AddTransactionUseCase,
-    private val getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
-    private val insertAssetUseCase: InsertAssetUseCase,
+class AddTransactionViewModel internal constructor(
+    private val searchAssets: suspend (String) -> List<Asset>,
+    private val addTransaction: suspend (Transaction) -> Unit,
+    private val getHoldings: () -> Flow<List<HoldingDisplay>>,
+    private val insertAsset: suspend (Asset) -> Unit,
 ) : ViewModel() {
+    constructor(
+        searchAssetsUseCase: SearchAssetsUseCase,
+        addTransactionUseCase: AddTransactionUseCase,
+        getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
+        insertAssetUseCase: InsertAssetUseCase,
+    ) : this(
+        searchAssets = { searchAssetsUseCase(it) },
+        addTransaction = { addTransactionUseCase(it) },
+        getHoldings = { getHoldingsDisplayUseCase() },
+        insertAsset = { insertAssetUseCase(it) },
+    )
+
+    private var selectedAssetNeedsInsertion = false
     private val _uiState =
         MutableStateFlow(
             AddTransactionUiState(),
@@ -49,11 +66,11 @@ class AddTransactionViewModel(
     fun onIntent(intent: AddTransactionIntent) {
         when (intent) {
             is AddTransactionIntent.SelectType -> onTypeSelected(intent.type)
-            is AddTransactionIntent.ToggleSearch -> onToggleSearch()
+            is AddTransactionIntent.OpenSearch -> openSearch()
+            is AddTransactionIntent.CloseSearch -> closeSearch()
             is AddTransactionIntent.SearchQueryChanged -> onSearchQueryChanged(intent.query)
             is AddTransactionIntent.SelectAssetFromHolding -> onAssetSelectedFromHolding(intent.holding)
             is AddTransactionIntent.SelectAsset -> onAssetSelected(intent.asset)
-            is AddTransactionIntent.ClearAsset -> onAssetCleared()
             is AddTransactionIntent.AmountChanged -> onAmountChanged(intent.amount)
             is AddTransactionIntent.PriceChanged -> onPriceChanged(intent.price)
             is AddTransactionIntent.QuantityChanged -> onQuantityChanged(intent.quantity)
@@ -66,112 +83,128 @@ class AddTransactionViewModel(
 
     private fun loadHoldings() {
         viewModelScope.launch {
-            getHoldingsDisplayUseCase().collect { holdings ->
-                _uiState.update { it.copy(holdings = holdings) }
+            getHoldings().collect { holdings ->
+                _uiState.update { state ->
+                    state.copy(
+                        holdings = holdings,
+                        suggestions =
+                            state.suggestions.filter { asset ->
+                                holdings.none { holding -> asset.conflictsWithHolding(holding) }
+                            },
+                    )
+                }
             }
         }
     }
 
     private fun onTypeSelected(type: TransactionType) {
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            val selectedAsset =
+                state.selectedAsset?.takeIf { asset ->
+                    type == TransactionType.BUY ||
+                        state.holdings.any { holding ->
+                            asset.matchesHolding(holding)
+                        }
+                }
+            state.copy(
                 type = type,
+                selectedAsset = selectedAsset,
                 showSearch = false,
                 searchQuery = "",
                 suggestions = emptyList(),
-                showSuggestions = false,
+            )
+        }
+        validateFields()
+    }
+
+    private fun openSearch() {
+        _uiState.update {
+            it.copy(
+                showSearch = true,
+                searchQuery = "",
+                suggestions = emptyList(),
             )
         }
     }
 
-    private fun onToggleSearch() {
+    private fun closeSearch() {
         _uiState.update {
             it.copy(
-                showSearch = !it.showSearch,
+                showSearch = false,
                 searchQuery = "",
                 suggestions = emptyList(),
-                showSuggestions = false,
             )
         }
     }
 
     private fun onAssetSelectedFromHolding(holding: HoldingDisplay) {
-        val asset =
-            Asset(
-                innerCode = holding.code,
-                code = holding.code,
-                name = holding.name,
-                pinYin = holding.pinYin,
-                id = holding.assetId,
-                jys = "",
-                classify = "",
-                marketType = "",
-                typeName = "",
-                securityType = "",
-                market = 0,
-                typeUS = "",
-                quoteId = "",
-                unifiedCode = holding.assetId,
-            )
+        selectedAssetNeedsInsertion = false
+        val asset = holding.toAsset()
         _uiState.update {
             it.copy(
                 selectedAsset = asset,
                 showSearch = false,
                 searchQuery = "",
                 suggestions = emptyList(),
-                showSuggestions = false,
             )
         }
+        validateFields()
     }
 
     private fun onAssetSelected(asset: Asset) {
-        viewModelScope.launch {
-            insertAssetUseCase(asset)
-        }
+        selectedAssetNeedsInsertion = true
         _uiState.update {
             it.copy(
                 selectedAsset = asset,
-                searchQuery = "",
-                suggestions = emptyList(),
-                showSuggestions = false,
                 showSearch = false,
-            )
-        }
-    }
-
-    private fun onAssetCleared() {
-        _uiState.update {
-            it.copy(
-                selectedAsset = null,
                 searchQuery = "",
                 suggestions = emptyList(),
-                showSuggestions = false,
             )
         }
+        validateFields()
     }
 
-    @OptIn(FlowPreview::class)
     private fun observeSearchQuery() {
         viewModelScope.launch {
             _uiState
-                .map { it.searchQuery }
+                .map { Triple(it.searchQuery, it.type, it.showSearch) }
                 .distinctUntilChanged()
-                .debounce(300.milliseconds)
-                .collect { query ->
-                    if (query.isBlank()) {
-                        _uiState.update { it.copy(suggestions = emptyList()) }
-                        return@collect
+                .collectLatest { (query, type, showSearch) ->
+                    if (query.isBlank() || type != TransactionType.BUY || !showSearch) return@collectLatest
+                    // Delay inside collectLatest so a new query cancels an in-flight request immediately.
+                    delay(300.milliseconds)
+                    try {
+                        val results = searchAssets(query)
+                        _uiState.update {
+                            if (it.searchQuery == query && it.type == type && it.showSearch) {
+                                it.copy(
+                                    suggestions =
+                                        results.filter { asset ->
+                                            it.holdings.none { holding -> asset.conflictsWithHolding(holding) }
+                                        },
+                                )
+                            } else {
+                                it
+                            }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        _uiState.update {
+                            if (it.searchQuery == query && it.type == type && it.showSearch) {
+                                it.copy(suggestions = emptyList())
+                            } else {
+                                it
+                            }
+                        }
                     }
-                    runCatching { searchAssetsUseCase(query) }
-                        .onSuccess { results -> _uiState.update { it.copy(suggestions = results) } }
-                        .onFailure { _uiState.update { it.copy(suggestions = emptyList()) } }
                 }
         }
     }
 
     private fun onSearchQueryChanged(query: String) {
         _uiState.update {
-            it.copy(searchQuery = query, showSuggestions = query.isNotBlank())
+            if (it.searchQuery == query) it else it.copy(searchQuery = query, suggestions = emptyList())
         }
     }
 
@@ -191,47 +224,7 @@ class AddTransactionViewModel(
     }
 
     private fun validateFields() {
-        val state = _uiState.value
-        if (state.type == TransactionType.DIVIDEND) {
-            val amount = state.amount.toDoubleOrNull()
-            _uiState.update {
-                it.copy(fieldError = if (state.amount.isNotBlank() && (amount == null || amount <= 0)) FieldError.AMOUNT else null)
-            }
-            return
-        }
-        val amount = state.amount.toDoubleOrNull()
-        val price = state.price.toDoubleOrNull()
-        val qty = state.quantity.toDoubleOrNull()
-
-        val error =
-            when {
-                state.amount.isNotBlank() && (amount == null || amount <= 0) -> {
-                    FieldError.AMOUNT
-                }
-
-                state.price.isNotBlank() && (price == null || price <= 0) -> {
-                    FieldError.PRICE
-                }
-
-                state.quantity.isNotBlank() && (qty == null || qty <= 0 || qty != qty.toLong().toDouble()) -> {
-                    FieldError.QUANTITY
-                }
-
-                amount != null && price != null && qty != null && amount > 0 && price > 0 && qty > 0 -> {
-                    val marketValue = price * qty
-                    val fee =
-                        when (state.type) {
-                            TransactionType.BUY -> amount - marketValue
-                            TransactionType.SELL -> marketValue - amount
-                        }
-                    if (fee < 0) FieldError.FEE else null
-                }
-
-                else -> {
-                    null
-                }
-            }
-        _uiState.update { it.copy(fieldError = error) }
+        _uiState.update { it.copy(fieldError = it.computeFieldError()) }
     }
 
     private fun onDateTimeChanged(dateTimeMillis: Long) {
@@ -246,36 +239,24 @@ class AddTransactionViewModel(
         _uiState.update { it.copy(showCalendar = false) }
     }
 
-    fun computeFee(): String {
-        val state = _uiState.value
-        val amt = state.amount.toDoubleOrNull() ?: return ""
-        val price = state.price.toDoubleOrNull() ?: return ""
-        val qty = state.quantity.toDoubleOrNull() ?: return ""
-        if (amt <= 0 || price <= 0 || qty <= 0) return ""
-        val marketValue = price * qty
-        val fee =
-            when (state.type) {
-                TransactionType.BUY -> amt - marketValue
-                TransactionType.SELL -> marketValue - amt
-                TransactionType.DIVIDEND -> 0.0
-            }
-        return fee.formatLocalized()
-    }
-
     private fun saveTransaction() {
         validateFields()
         val state = _uiState.value
-        if (state.fieldError != null) return
+        if (!state.canSave) return
 
         val asset = state.selectedAsset ?: return
         val tradeDateMs = state.dateTimeMillis
+        val needsAssetInsertion = selectedAssetNeedsInsertion
+        // Set before launching: repeated clicks must not enqueue a second transaction.
+        _uiState.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
-            runCatching {
+            try {
+                if (needsAssetInsertion) insertAsset(asset)
                 val isDividend = state.type == TransactionType.DIVIDEND
-                val amount = state.amount.toDoubleOrNull() ?: return@runCatching
-                val price = if (isDividend) 0.0 else state.price.toDoubleOrNull() ?: return@runCatching
-                val qty = if (isDividend) 0.0 else state.quantity.toDoubleOrNull() ?: return@runCatching
+                val amount = state.amountValue
+                val price = if (isDividend) 0.0 else state.priceValue
+                val qty = if (isDividend) 0.0 else state.quantityValue
 
                 val transaction =
                     Transaction(
@@ -288,28 +269,50 @@ class AddTransactionViewModel(
                         tradeDate = tradeDateMs,
                         timestamp = Clock.System.now().toEpochMilliseconds(),
                     )
-                addTransactionUseCase(transaction)
+                addTransaction(transaction)
                 _uiState.update { it.copy(saveSuccess = true) }
-            }.onFailure {
-                _events.send(SnackbarEvent.Error(message = it.message))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(SnackbarEvent.Error(message = e.message))
+            } finally {
+                _uiState.update { it.copy(isSaving = false) }
             }
         }
     }
 }
 
-enum class FieldError {
-    AMOUNT,
-    PRICE,
-    QUANTITY,
-    FEE,
-}
+internal fun Asset.matchesHolding(holding: HoldingDisplay): Boolean =
+    unifiedCode.ifBlank { code } == holding.assetId &&
+        (quoteId.isBlank() || holding.quoteId.isBlank() || quoteId == holding.quoteId)
+
+private fun Asset.conflictsWithHolding(holding: HoldingDisplay): Boolean =
+    unifiedCode.ifBlank { code } == holding.assetId &&
+        quoteId.isNotBlank() && holding.quoteId.isNotBlank() && quoteId != holding.quoteId
+
+private fun HoldingDisplay.toAsset(): Asset =
+    Asset(
+        innerCode = code,
+        code = code,
+        name = name,
+        pinYin = pinYin,
+        id = assetId,
+        jys = "",
+        classify = "",
+        marketType = "",
+        typeName = "",
+        securityType = "",
+        market = 0,
+        typeUS = "",
+        quoteId = quoteId,
+        unifiedCode = assetId,
+    )
 
 data class AddTransactionUiState(
     val type: TransactionType = TransactionType.BUY,
     val selectedAsset: Asset? = null,
     val searchQuery: String = "",
     val suggestions: List<Asset> = emptyList(),
-    val showSuggestions: Boolean = false,
     val showSearch: Boolean = false,
     val holdings: List<HoldingDisplay> = emptyList(),
     val amount: String = "",
@@ -319,15 +322,111 @@ data class AddTransactionUiState(
     val fieldError: FieldError? = null,
     val showCalendar: Boolean = false,
     val saveSuccess: Boolean = false,
+    val isSaving: Boolean = false,
 ) {
-    val amountError: Boolean get() = fieldError == FieldError.AMOUNT
+    val amountValue: Double get() = amount.toDoubleOrNull() ?: 0.0
+    val priceValue: Double get() = price.toDoubleOrNull() ?: 0.0
+    val quantityValue: Double get() = quantity.toDoubleOrNull() ?: 0.0
+    val amountIsValid: Boolean get() = amountValue.isFinite() && amountValue > 0
+    val priceIsValid: Boolean get() = priceValue.isFinite() && priceValue > 0
+    val quantityIsValid: Boolean
+        get() =
+            quantityValue.isFinite() && quantityValue > 0 &&
+                quantityValue < Long.MAX_VALUE.toDouble() && quantityValue == quantityValue.toLong().toDouble()
+    val marketValueIsValid: Boolean get() = (priceValue * quantityValue).isFinite()
+
+    val selectedHolding: HoldingDisplay?
+        get() {
+            val asset = selectedAsset ?: return null
+            return holdings.firstOrNull { asset.matchesHolding(it) }
+        }
+
+    val sellQuantityExceedsHolding: Boolean
+        get() {
+            if (type != TransactionType.SELL) return false
+            val holding = selectedHolding ?: return false
+            return quantityIsValid && quantityValue > holding.quantity
+        }
+
+    val feeValue: Double?
+        get() {
+            if (type == TransactionType.DIVIDEND) {
+                return if (amountIsValid) 0.0 else null
+            }
+            if (!amountIsValid || !priceIsValid || !quantityIsValid || !marketValueIsValid) return null
+            val marketValue = priceValue * quantityValue
+            val fee = if (type == TransactionType.BUY) amountValue - marketValue else marketValue - amountValue
+            // Treat only machine-roundoff-scale differences as zero, not genuine negative fees.
+            val roundoffTolerance = min(1e-9, max(1.0, max(abs(amountValue), abs(marketValue))) * 1e-14)
+            return if (abs(fee) <= roundoffTolerance) 0.0 else fee
+        }
+
+    val grossValue: Double?
+        get() {
+            if (type == TransactionType.DIVIDEND) return amountValue.takeIf { amountIsValid }
+            if (!priceIsValid || !quantityIsValid || !marketValueIsValid) return null
+            return priceValue * quantityValue
+        }
+
+    val totalValue: Double? get() = amountValue.takeIf { amountIsValid }
+
+    val hint: AddTransactionHint?
+        get() {
+            val fee = feeValue
+            return when {
+                selectedAsset == null -> {
+                    AddTransactionHint.SELECT_ASSET
+                }
+
+                holdings.any { selectedAsset.conflictsWithHolding(it) } -> {
+                    AddTransactionHint.SELECT_ASSET
+                }
+
+                type != TransactionType.BUY && selectedHolding == null -> {
+                    AddTransactionHint.SELECT_HOLDING
+                }
+
+                type == TransactionType.DIVIDEND && !amountIsValid -> {
+                    AddTransactionHint.DIVIDEND_AMOUNT
+                }
+
+                type != TransactionType.DIVIDEND && !priceIsValid -> {
+                    AddTransactionHint.PRICE
+                }
+
+                type != TransactionType.DIVIDEND && !quantityIsValid -> {
+                    AddTransactionHint.QUANTITY
+                }
+
+                type != TransactionType.DIVIDEND && !marketValueIsValid -> {
+                    AddTransactionHint.PRICE
+                }
+
+                type != TransactionType.DIVIDEND && !amountIsValid -> {
+                    AddTransactionHint.AMOUNT
+                }
+
+                sellQuantityExceedsHolding -> {
+                    AddTransactionHint.OVER_SELL
+                }
+
+                fee != null && fee < 0 -> {
+                    if (type == TransactionType.BUY) {
+                        AddTransactionHint.FEE_NEGATIVE_BUY
+                    } else {
+                        AddTransactionHint.FEE_NEGATIVE_SELL
+                    }
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+    val canSave: Boolean get() = !isSaving && !saveSuccess && hint == null
+
+    val amountError: Boolean get() = fieldError == FieldError.AMOUNT || fieldError == FieldError.FEE
     val priceError: Boolean get() = fieldError == FieldError.PRICE
     val quantityError: Boolean get() = fieldError == FieldError.QUANTITY
-    val feeError: Boolean get() = fieldError == FieldError.FEE
-    val canSave: Boolean get() =
-        when {
-            selectedAsset == null -> false
-            type == TransactionType.DIVIDEND -> amount.isNotBlank() && fieldError == null
-            else -> amount.isNotBlank() && price.isNotBlank() && quantity.isNotBlank() && fieldError == null
-        }
 }

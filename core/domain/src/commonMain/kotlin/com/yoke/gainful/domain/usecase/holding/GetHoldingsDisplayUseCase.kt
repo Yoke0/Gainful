@@ -150,6 +150,7 @@ class GetHoldingsDisplayUseCase(
             code = asset?.code ?: assetId,
             name = asset?.name ?: assetId,
             pinYin = asset?.pinYin ?: "",
+            quoteId = asset?.quoteId ?: "",
             quantity = quantity,
             averageCost = averageCost,
             currentPrice = 0.0,

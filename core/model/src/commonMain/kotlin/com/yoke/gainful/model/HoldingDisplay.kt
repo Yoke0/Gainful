@@ -16,6 +16,7 @@ data class HoldingDisplay(
     val totalSells: Double = 0.0,
     val totalDividends: Double = 0.0,
     val trends: List<StockTrend> = emptyList(),
+    val quoteId: String = "",
 ) {
     val totalMarketValue: Double
         get() = currentPrice * quantity

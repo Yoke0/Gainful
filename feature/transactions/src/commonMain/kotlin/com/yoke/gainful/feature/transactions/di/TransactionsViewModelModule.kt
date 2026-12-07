@@ -13,5 +13,12 @@ val transactionsViewModelModule =
                 deleteTransactionUseCase = get(),
             )
         }
-        viewModel { AddTransactionViewModel(get(), get(), get(), get()) }
+        viewModel {
+            AddTransactionViewModel(
+                searchAssetsUseCase = get(),
+                addTransactionUseCase = get(),
+                getHoldingsDisplayUseCase = get(),
+                insertAssetUseCase = get(),
+            )
+        }
     }

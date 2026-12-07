@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -113,9 +115,16 @@ fun GainfulBottomSheet(
         }
 
     PlatformSheetDialog(onDismissRequest = requestDismiss) {
-        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-            val density = LocalDensity.current
+        val density = LocalDensity.current
+        // Reserve the keyboard before measuring the panel, not in an unweighted child that may
+        // itself be clipped when the header is taller than the remaining landscape viewport.
+        val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+        val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
+        BoxWithConstraints(modifier = modifier.fillMaxSize().padding(bottom = imeInset)) {
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
+            // Base this on the window height before IME avoidance. Switching the header's parent
+            // when the keyboard opens detaches its text field and drops focus on Android.
+            val compact = maxHeight + imeInset - with(density) { topInsetPx.toDp() } < 500.dp
             // Once the sheet reaches the top of the screen its content must clear the status bar.
             val isFullHeight = panelHeightPx > 0 && panelHeightPx >= constraints.maxHeight - topInsetPx
             val topInset = if (isFullHeight) with(density) { topInsetPx.toDp() } else 0.dp
@@ -157,24 +166,15 @@ fun GainfulBottomSheet(
                 Spacer(modifier = Modifier.height(topInset))
                 SheetGrabHandle(modifier = dragModifier)
 
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                            .padding(start = 18.dp, end = 18.dp, top = 2.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        header?.invoke()
-                    }
-                    if (showCloseButton) {
-                        Spacer(modifier = Modifier.width(10.dp))
-                        SheetCloseButton(onClick = requestDismiss)
-                    }
+                if (!compact) {
+                    SheetHeader(
+                        header = header,
+                        showCloseButton = showCloseButton,
+                        onDismiss = requestDismiss,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
 
                 Column(
                     modifier =
@@ -184,13 +184,51 @@ fun GainfulBottomSheet(
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 18.dp)
                             .windowInsetsPadding(
-                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                // Reserve IME space outside the scroll area, preserving other safe
+                                // insets without adding a keyboard-sized empty scroll tail.
+                                WindowInsets.safeDrawing.exclude(WindowInsets.ime)
+                                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
                             )
                             .padding(bottom = 24.dp),
                 ) {
+                    if (compact) {
+                        // In short windows the header must scroll too, so search and results remain
+                        // reachable even when the keyboard leaves less space than the header needs.
+                        SheetHeader(
+                            header = header,
+                            showCloseButton = showCloseButton,
+                            onDismiss = requestDismiss,
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
                     content()
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SheetHeader(
+    header: (@Composable () -> Unit)?,
+    showCloseButton: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(top = 2.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            header?.invoke()
+        }
+        if (showCloseButton) {
+            Spacer(modifier = Modifier.width(10.dp))
+            SheetCloseButton(onClick = onDismiss)
         }
     }
 }

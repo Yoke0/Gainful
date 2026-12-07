@@ -4,27 +4,31 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -32,31 +36,43 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
+import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SelectChip
-import com.yoke.gainful.designsystem.components.SquareIconButton
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
+import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.GainRed
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
+import com.yoke.gainful.designsystem.theme.GoldLight
 import com.yoke.gainful.designsystem.theme.Surface
 import com.yoke.gainful.designsystem.theme.Surface2
 import com.yoke.gainful.designsystem.theme.TextMuted
@@ -69,55 +85,77 @@ import com.yoke.gainful.ui.DateTimePickerDialog
 import com.yoke.gainful.ui.DateTimePickerField
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
-import com.yoke.gainful.ui.gainColor
-import com.yoke.gainful.ui.gainDimColor
-import com.yoke.gainful.ui.lossColor
-import com.yoke.gainful.ui.lossDimColor
+import com.yoke.gainful.ui.displayColor
+import com.yoke.gainful.ui.displayDimColor
+import com.yoke.gainful.ui.formatShares
+import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_coin_dollar
+import gainful.core.designsystem.generated.resources.ic_info
 import gainful.core.designsystem.generated.resources.ic_search
 import gainful.core.designsystem.generated.resources.ic_trending_down
 import gainful.core.designsystem.generated.resources.ic_trending_up
 import gainful.feature.transactions.generated.resources.Res
 import gainful.feature.transactions.generated.resources.add_transaction_title
+import gainful.feature.transactions.generated.resources.amount_placeholder
+import gainful.feature.transactions.generated.resources.amount_unit
 import gainful.feature.transactions.generated.resources.asset_section
+import gainful.feature.transactions.generated.resources.badge_actual
+import gainful.feature.transactions.generated.resources.badge_auto
 import gainful.feature.transactions.generated.resources.buy
-import gainful.feature.transactions.generated.resources.buy_amount_hint
-import gainful.feature.transactions.generated.resources.buy_fee_hint
+import gainful.feature.transactions.generated.resources.change_asset
+import gainful.feature.transactions.generated.resources.clear_search
 import gainful.feature.transactions.generated.resources.dividend
 import gainful.feature.transactions.generated.resources.dividend_amount
-import gainful.feature.transactions.generated.resources.dividend_amount_hint
-import gainful.feature.transactions.generated.resources.dividend_amount_placeholder
+import gainful.feature.transactions.generated.resources.dividend_credit
 import gainful.feature.transactions.generated.resources.dividend_date
 import gainful.feature.transactions.generated.resources.dividend_details_section
+import gainful.feature.transactions.generated.resources.estimated_expense
+import gainful.feature.transactions.generated.resources.estimated_income
 import gainful.feature.transactions.generated.resources.existing_holdings
 import gainful.feature.transactions.generated.resources.fee_label
-import gainful.feature.transactions.generated.resources.holding_badge
+import gainful.feature.transactions.generated.resources.formula_buy
+import gainful.feature.transactions.generated.resources.formula_dividend
+import gainful.feature.transactions.generated.resources.formula_sell
+import gainful.feature.transactions.generated.resources.gross_price_qty
+import gainful.feature.transactions.generated.resources.hint_amount
+import gainful.feature.transactions.generated.resources.hint_dividend_amount
+import gainful.feature.transactions.generated.resources.hint_fee_buy
+import gainful.feature.transactions.generated.resources.hint_fee_sell
+import gainful.feature.transactions.generated.resources.hint_over_sell
+import gainful.feature.transactions.generated.resources.hint_price
+import gainful.feature.transactions.generated.resources.hint_quantity
+import gainful.feature.transactions.generated.resources.hint_select_asset
+import gainful.feature.transactions.generated.resources.hint_select_holding
+import gainful.feature.transactions.generated.resources.holding_quantity_format
+import gainful.feature.transactions.generated.resources.holdings_count_format
+import gainful.feature.transactions.generated.resources.no_holdings_hint
 import gainful.feature.transactions.generated.resources.no_match_stock
-import gainful.feature.transactions.generated.resources.no_selection
-import gainful.feature.transactions.generated.resources.quantity_format
 import gainful.feature.transactions.generated.resources.quantity_unit
-import gainful.feature.transactions.generated.resources.save
 import gainful.feature.transactions.generated.resources.save_failed
+import gainful.feature.transactions.generated.resources.save_transaction
+import gainful.feature.transactions.generated.resources.search_asset_subtitle
+import gainful.feature.transactions.generated.resources.search_asset_title
+import gainful.feature.transactions.generated.resources.search_holding_placeholder
+import gainful.feature.transactions.generated.resources.search_holding_subtitle
+import gainful.feature.transactions.generated.resources.search_holding_title
+import gainful.feature.transactions.generated.resources.search_no_result_hint
+import gainful.feature.transactions.generated.resources.search_no_result_holding_hint
+import gainful.feature.transactions.generated.resources.search_prompt
 import gainful.feature.transactions.generated.resources.search_stock_placeholder
+import gainful.feature.transactions.generated.resources.select_asset_dividend_hint
+import gainful.feature.transactions.generated.resources.select_asset_first
+import gainful.feature.transactions.generated.resources.select_asset_trade_hint
 import gainful.feature.transactions.generated.resources.sell
-import gainful.feature.transactions.generated.resources.sell_amount_hint
-import gainful.feature.transactions.generated.resources.sell_fee_hint
-import gainful.feature.transactions.generated.resources.summary_amount
-import gainful.feature.transactions.generated.resources.summary_asset
-import gainful.feature.transactions.generated.resources.summary_date
-import gainful.feature.transactions.generated.resources.summary_fee
-import gainful.feature.transactions.generated.resources.summary_pnl
-import gainful.feature.transactions.generated.resources.summary_type
 import gainful.feature.transactions.generated.resources.trade_amount
 import gainful.feature.transactions.generated.resources.trade_date
 import gainful.feature.transactions.generated.resources.trade_details_section
 import gainful.feature.transactions.generated.resources.trade_price
 import gainful.feature.transactions.generated.resources.trade_quantity
-import gainful.feature.transactions.generated.resources.transaction_summary
 import gainful.feature.transactions.generated.resources.type_label
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
@@ -145,7 +183,6 @@ fun AddTransactionScreen(
         uiState = uiState,
         onBack = onBack,
         onIntent = viewModel::onIntent,
-        computeFee = viewModel::computeFee,
     )
 
     AnimatedVisibility(visible = uiState.showCalendar) {
@@ -166,676 +203,508 @@ private fun AddTransactionScreen(
     uiState: AddTransactionUiState,
     onBack: () -> Unit,
     onIntent: (AddTransactionIntent) -> Unit,
-    computeFee: () -> String,
 ) {
-    val searchTextFieldState =
-        rememberTextFieldStateWithCallback(
-            initialText = uiState.searchQuery,
-            onTextChanged = { onIntent(AddTransactionIntent.SearchQueryChanged(it)) },
-        )
-
     GainfulScaffold(
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.add_transaction_title),
                 navigationIcon = { BackNavigationIcon(onClick = onBack) },
-                actions = {
-                    PrimaryButton(
-                        label = stringResource(Res.string.save),
-                        enabled = uiState.canSave,
-                        onClick = { onIntent(AddTransactionIntent.SaveTransaction) },
-                    )
-                },
             )
         },
     ) {
-        Column(
+        BoxWithConstraints(
             modifier =
                 Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
         ) {
-            TypeSelector(
-                selectedType = uiState.type,
-                onTypeSelected = {
-                    searchTextFieldState.clearText()
-                    onIntent(AddTransactionIntent.SelectType(it))
-                },
-            )
-
-            AssetSelectorSection(
-                selectedAsset = uiState.selectedAsset,
-                showSearch = uiState.showSearch,
-                searchTextFieldState = searchTextFieldState,
-                suggestions = uiState.suggestions,
-                showSuggestions = uiState.showSuggestions,
-                holdings = uiState.holdings,
-                type = uiState.type,
-                onToggleSearch = {
-                    searchTextFieldState.clearText()
-                    onIntent(AddTransactionIntent.ToggleSearch)
-                },
-                onAssetSelected = {
-                    searchTextFieldState.clearText()
-                    onIntent(AddTransactionIntent.SelectAsset(it))
-                },
-                onAssetSelectedFromHolding = {
-                    searchTextFieldState.clearText()
-                    onIntent(AddTransactionIntent.SelectAssetFromHolding(it))
-                },
-                onAssetCleared = {
-                    searchTextFieldState.clearText()
-                    onIntent(AddTransactionIntent.ClearAsset)
-                },
-            )
-
-            when (uiState.type) {
-                TransactionType.DIVIDEND -> {
-                    DividendFields(
-                        amount = uiState.amount,
-                        dateTimeMillis = uiState.dateTimeMillis,
-                        onAmountChanged = { onIntent(AddTransactionIntent.AmountChanged(it)) },
-                        onDateClicked = { onIntent(AddTransactionIntent.ShowCalendar) },
-                        amountError = uiState.amountError,
+            val compactFooter = maxHeight < 360.dp
+            val scrollFooter = maxHeight < 120.dp
+            Column {
+                Column(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .padding(top = 4.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    TypeSection(
+                        selectedType = uiState.type,
+                        onIntent = onIntent,
                     )
+                    AssetSection(
+                        uiState = uiState,
+                        onIntent = onIntent,
+                    )
+                    DetailSection(
+                        uiState = uiState,
+                        onIntent = onIntent,
+                    )
+                    if (compactFooter) {
+                        TransactionAmountSummary(uiState = uiState)
+                    }
+                    if (scrollFooter) {
+                        // An unusually tall IME must not leave a zero-height form viewport.
+                        AddTransactionFooter(
+                            uiState = uiState,
+                            compact = true,
+                            onSave = { onIntent(AddTransactionIntent.SaveTransaction) },
+                        )
+                    }
                 }
 
-                else -> {
-                    TradeFields(
-                        type = uiState.type,
-                        amount = uiState.amount,
-                        price = uiState.price,
-                        quantity = uiState.quantity,
-                        fee = computeFee(),
-                        dateTimeMillis = uiState.dateTimeMillis,
-                        onAmountChanged = { onIntent(AddTransactionIntent.AmountChanged(it)) },
-                        onPriceChanged = { onIntent(AddTransactionIntent.PriceChanged(it)) },
-                        onQuantityChanged = { onIntent(AddTransactionIntent.QuantityChanged(it)) },
-                        onDateClicked = { onIntent(AddTransactionIntent.ShowCalendar) },
-                        amountError = uiState.amountError,
-                        priceError = uiState.priceError,
-                        quantityError = uiState.quantityError,
-                        feeError = uiState.feeError,
+                if (!scrollFooter) {
+                    AddTransactionFooter(
+                        uiState = uiState,
+                        compact = compactFooter,
+                        onSave = { onIntent(AddTransactionIntent.SaveTransaction) },
                     )
                 }
             }
-
-            TransactionSummary(
-                type = uiState.type,
-                asset = uiState.selectedAsset,
-                amount = uiState.amount,
-                fee = if (uiState.type != TransactionType.DIVIDEND) computeFee() else "",
-                dateTimeMillis = uiState.dateTimeMillis,
-            )
         }
+    }
+
+    if (uiState.showSearch) {
+        AssetPickerSheet(
+            uiState = uiState,
+            onDismiss = { onIntent(AddTransactionIntent.CloseSearch) },
+            onIntent = onIntent,
+        )
     }
 }
 
 @Composable
-private fun TypeSelector(
+private fun TypeSection(
     selectedType: TransactionType,
-    onTypeSelected: (TransactionType) -> Unit,
+    onIntent: (AddTransactionIntent) -> Unit,
 ) {
     SectionWithLabel(stringResource(Res.string.type_label)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SelectChip(
-                label = stringResource(Res.string.buy),
-                icon = painterResource(DsRes.drawable.ic_trending_up),
-                iconTint = TextSecondary,
-                isSelected = selectedType == TransactionType.BUY,
-                activeColor = gainColor,
-                activeBackground = gainDimColor,
-                modifier = Modifier.weight(1f),
-                onClick = { onTypeSelected(TransactionType.BUY) },
-            )
-            SelectChip(
-                label = stringResource(Res.string.sell),
-                icon = painterResource(DsRes.drawable.ic_trending_down),
-                iconTint = TextSecondary,
-                isSelected = selectedType == TransactionType.SELL,
-                activeColor = lossColor,
-                activeBackground = lossDimColor,
-                modifier = Modifier.weight(1f),
-                onClick = { onTypeSelected(TransactionType.SELL) },
-            )
-            SelectChip(
-                label = stringResource(Res.string.dividend),
-                icon = painterResource(DsRes.drawable.ic_coin_dollar),
-                iconTint = TextSecondary,
-                isSelected = selectedType == TransactionType.DIVIDEND,
-                activeColor = Gold,
-                activeBackground = GoldDim,
-                modifier = Modifier.weight(1f),
-                onClick = { onTypeSelected(TransactionType.DIVIDEND) },
-            )
-        }
-    }
-}
-
-@Composable
-private fun AssetSelectorSection(
-    selectedAsset: Asset?,
-    showSearch: Boolean,
-    searchTextFieldState: TextFieldState,
-    suggestions: List<Asset>,
-    showSuggestions: Boolean,
-    holdings: List<HoldingDisplay>,
-    type: TransactionType,
-    onToggleSearch: () -> Unit,
-    onAssetSelected: (Asset) -> Unit,
-    onAssetSelectedFromHolding: (HoldingDisplay) -> Unit,
-    onAssetCleared: () -> Unit,
-) {
-    SectionWithLabel(stringResource(Res.string.asset_section)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (selectedAsset != null) {
-                SelectedStockInfo(
-                    asset = selectedAsset,
-                    onRemove = onAssetCleared,
-                    modifier = Modifier.weight(1f),
-                )
-            } else {
-                StockPlaceholder(
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            if (type == TransactionType.BUY) {
-                SquareIconButton(
-                    icon = if (showSearch) painterResource(DsRes.drawable.ic_close) else painterResource(DsRes.drawable.ic_search),
-                    onClick = onToggleSearch,
-                )
-            }
-        }
-
-        if (showSearch) {
-            AssetSearchExpandable(
-                textFieldState = searchTextFieldState,
-                suggestions = suggestions,
-                showSuggestions = showSuggestions,
-                holdings = holdings,
-                onAssetSelected = onAssetSelected,
-            )
-        }
-
-        if (!showSearch && holdings.isNotEmpty()) {
-            HoldingsQuickSelect(
-                holdings = holdings,
-                onHoldingSelected = onAssetSelectedFromHolding,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StockPlaceholder(
-    modifier: Modifier = Modifier,
-) {
-    Box(
-        modifier =
-            modifier
-                .height(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        Text(
-            text = stringResource(Res.string.no_selection),
-            fontSize = 15.sp,
-            color = TextMuted,
-        )
-    }
-}
-
-@Composable
-private fun SelectedStockInfo(
-    asset: Asset,
-    onRemove: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .height(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(GoldDim)
-                .border(1.dp, Gold.copy(alpha = 0.15f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = asset.pinYin.ifBlank { asset.code },
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = asset.name,
-            fontSize = 13.sp,
-            color = TextSecondary,
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        Box(
-            modifier =
-                Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove)
-                    .padding(4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                painter = painterResource(DsRes.drawable.ic_close),
-                contentDescription = null,
-                modifier = Modifier.size(12.dp),
-                tint = TextMuted,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AssetSearchExpandable(
-    textFieldState: TextFieldState,
-    suggestions: List<Asset>,
-    showSuggestions: Boolean,
-    holdings: List<HoldingDisplay>,
-    onAssetSelected: (Asset) -> Unit,
-) {
-    Column(modifier = Modifier.padding(top = 8.dp)) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                    .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                painter = painterResource(DsRes.drawable.ic_search),
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = TextMuted,
+            TransactionTypeTab(
+                type = TransactionType.BUY,
+                label = stringResource(Res.string.buy),
+                icon = painterResource(DsRes.drawable.ic_trending_up),
+                isSelected = selectedType == TransactionType.BUY,
+                modifier = Modifier.weight(1f),
+                onClick = { onIntent(AddTransactionIntent.SelectType(TransactionType.BUY)) },
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            GainfulTextField(
-                state = textFieldState,
-                modifier = Modifier.weight(1f).padding(vertical = 8.dp),
-                placeholder = stringResource(Res.string.search_stock_placeholder),
-                textStyle =
-                    TextStyle(
-                        fontSize = 15.sp,
-                        color = TextPrimary,
-                    ),
+            TransactionTypeTab(
+                type = TransactionType.SELL,
+                label = stringResource(Res.string.sell),
+                icon = painterResource(DsRes.drawable.ic_trending_down),
+                isSelected = selectedType == TransactionType.SELL,
+                modifier = Modifier.weight(1f),
+                onClick = { onIntent(AddTransactionIntent.SelectType(TransactionType.SELL)) },
             )
-            if (textFieldState.text.isNotBlank()) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .clickable { textFieldState.clearText() }
-                            .padding(4.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(DsRes.drawable.ic_close),
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = TextMuted,
-                    )
-                }
-            }
-        }
-
-        if (showSuggestions && suggestions.isNotEmpty()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Card)
-                        .border(1.dp, Border, RoundedCornerShape(10.dp)),
-            ) {
-                suggestions.take(6).forEach { asset ->
-                    SuggestionItem(
-                        asset = asset,
-                        isHolding = holdings.any { it.code == asset.code },
-                        onClick = { onAssetSelected(asset) },
-                    )
-                }
-            }
-        }
-
-        if (showSuggestions && suggestions.isEmpty() && textFieldState.text.isNotBlank()) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Card)
-                        .border(1.dp, Border, RoundedCornerShape(10.dp))
-                        .padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.no_match_stock),
-                    fontSize = 15.sp,
-                    color = TextMuted,
-                )
-            }
-        }
-
-        if (!showSuggestions && holdings.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            HoldingsQuickSelect(
-                holdings = holdings,
-                onHoldingSelected = { holding ->
-                    val asset =
-                        Asset(
-                            innerCode = holding.code,
-                            code = holding.code,
-                            name = holding.name,
-                            pinYin = holding.pinYin,
-                            id = holding.assetId,
-                            jys = "",
-                            classify = "",
-                            marketType = "",
-                            typeName = "",
-                            securityType = "",
-                            market = 0,
-                            typeUS = "",
-                            quoteId = "",
-                            unifiedCode = holding.assetId,
-                        )
-                    onAssetSelected(asset)
-                },
+            TransactionTypeTab(
+                type = TransactionType.DIVIDEND,
+                label = stringResource(Res.string.dividend),
+                icon = painterResource(DsRes.drawable.ic_coin_dollar),
+                isSelected = selectedType == TransactionType.DIVIDEND,
+                modifier = Modifier.weight(1f),
+                onClick = { onIntent(AddTransactionIntent.SelectType(TransactionType.DIVIDEND)) },
             )
         }
     }
 }
 
 @Composable
-private fun SuggestionItem(
+private fun TransactionTypeTab(
+    type: TransactionType,
+    label: String,
+    icon: Painter,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val accent = type.displayColor()
+    val background = if (isSelected) type.displayDimColor() else Surface
+    val borderColor =
+        when {
+            !isSelected -> Border
+            type == TransactionType.DIVIDEND -> accent.copy(alpha = 0.22f)
+            else -> accent.copy(alpha = 0.45f)
+        }
+    val contentColor = if (isSelected) accent else TextSecondary
+
+    Row(
+        modifier =
+            modifier
+                .height(44.dp)
+                .clip(RoundedCornerShape(50))
+                .background(background)
+                .border(1.dp, borderColor, RoundedCornerShape(50))
+                .selectable(
+                    selected = isSelected,
+                    role = Role.Tab,
+                    onClick = onClick,
+                ).padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = icon,
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = contentColor,
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun AssetSection(
+    uiState: AddTransactionUiState,
+    onIntent: (AddTransactionIntent) -> Unit,
+) {
+    SectionWithLabel(stringResource(Res.string.asset_section)) {
+        val selectedAsset = uiState.selectedAsset
+        if (selectedAsset != null) {
+            SelectedAssetCard(
+                asset = selectedAsset,
+                holding = uiState.selectedHolding,
+                onChange = { onIntent(AddTransactionIntent.OpenSearch) },
+            )
+        } else {
+            AssetSelectCard(
+                placeholder =
+                    stringResource(
+                        if (uiState.type == TransactionType.BUY) {
+                            Res.string.search_stock_placeholder
+                        } else {
+                            Res.string.search_holding_placeholder
+                        },
+                    ),
+                onClick = { onIntent(AddTransactionIntent.OpenSearch) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SelectedAssetCard(
     asset: Asset,
-    isHolding: Boolean,
+    holding: HoldingDisplay?,
+    onChange: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(GoldDim)
+                .border(1.dp, Gold.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Text(
+                    text = asset.name,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                if (holding != null) {
+                    HoldingPill(quantity = holding.quantity)
+                }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = if (asset.pinYin.isBlank()) asset.code else "${asset.code} · ${asset.pinYin}",
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace,
+                color = TextSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Box(
+            modifier =
+                Modifier
+                    .height(44.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onChange)
+                    .padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(Res.string.change_asset),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = GoldLight,
+            )
+        }
+    }
+}
+
+@Composable
+private fun HoldingPill(quantity: Double) {
+    Text(
+        text = stringResource(Res.string.holding_quantity_format, quantity.formatShares()),
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        color = GoldLight,
+        maxLines = 1,
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(Gold.copy(alpha = 0.16f))
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+    )
+}
+
+@Composable
+private fun AssetSelectCard(
+    placeholder: String,
     onClick: () -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .height(48.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Surface)
+                .border(1.dp, Border, RoundedCornerShape(10.dp))
                 .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = asset.name,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                    )
-                    if (isHolding) {
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(Res.string.holding_badge),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Gold,
-                            modifier =
-                                Modifier
-                                    .background(GoldDim, RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 8.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-                Text(
-                    text = asset.typeName,
-                    fontSize = 13.sp,
-                    color = TextMuted,
-                )
-            }
-        }
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_search),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = TextMuted,
+        )
         Text(
-            text = asset.pinYin.ifBlank { asset.code },
+            text = placeholder,
             fontSize = 13.sp,
-            fontFamily = FontFamily.Monospace,
             color = TextSecondary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_chevron_right),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = TextMuted,
         )
     }
 }
 
 @Composable
-private fun HoldingsQuickSelect(
-    holdings: List<HoldingDisplay>,
-    onHoldingSelected: (HoldingDisplay) -> Unit,
+private fun DetailSection(
+    uiState: AddTransactionUiState,
+    onIntent: (AddTransactionIntent) -> Unit,
 ) {
-    if (holdings.isEmpty()) return
-
-    Column {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(Res.string.existing_holdings),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextMuted,
-                letterSpacing = 0.04.em,
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = "${holdings.size}",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextSecondary,
-                modifier =
-                    Modifier
-                        .background(Surface, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 1.dp),
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            holdings.sortedByDescending { it.quantity }.forEach { holding ->
-                HoldingChip(
-                    holding = holding,
-                    onClick = { onHoldingSelected(holding) },
-                )
-            }
+    val isDividend = uiState.type == TransactionType.DIVIDEND
+    SectionWithLabel(
+        title =
+            stringResource(
+                if (isDividend) Res.string.dividend_details_section else Res.string.trade_details_section,
+            ),
+    ) {
+        when {
+            uiState.selectedAsset == null -> EmptyDetailCard(isDividend = isDividend)
+            isDividend -> DividendFields(uiState = uiState, onIntent = onIntent)
+            else -> TradeFields(uiState = uiState, onIntent = onIntent)
         }
     }
 }
 
 @Composable
-private fun HoldingChip(
-    holding: HoldingDisplay,
-    onClick: () -> Unit,
-) {
-    Row(
+private fun EmptyDetailCard(isDividend: Boolean) {
+    Column(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
-                .border(1.dp, Border, RoundedCornerShape(50))
-                .background(Surface)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Surface.copy(alpha = 0.42f))
+                .border(1.dp, Border, RoundedCornerShape(10.dp))
+                .padding(horizontal = 16.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Surface2)
+                    .border(1.dp, Border, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter =
+                    painterResource(
+                        if (isDividend) DsRes.drawable.ic_coin_dollar else DsRes.drawable.ic_trending_up,
+                    ),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = TextSecondary,
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
-            text = holding.pinYin.ifBlank { holding.code },
-            fontSize = 12.sp,
+            text = stringResource(Res.string.select_asset_first),
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
-        )
-        Text(
-            text = holding.name,
-            fontSize = 12.sp,
             color = TextSecondary,
         )
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = stringResource(Res.string.quantity_format, holding.quantity.formatQuantity()),
-            fontSize = 10.sp,
+            text =
+                stringResource(
+                    if (isDividend) {
+                        Res.string.select_asset_dividend_hint
+                    } else {
+                        Res.string.select_asset_trade_hint
+                    },
+                ),
+            fontSize = 11.sp,
+            lineHeight = 17.sp,
             color = TextMuted,
-            fontFamily = FontFamily.Monospace,
+            textAlign = TextAlign.Center,
         )
     }
-}
-
-private fun Double.formatQuantity(): String {
-    val qty = this.toLong()
-    return if (qty.toDouble() == this) qty.toString() else this.formatLocalized()
 }
 
 @Composable
 private fun TradeFields(
-    type: TransactionType,
-    amount: String,
-    price: String,
-    quantity: String,
-    fee: String,
-    dateTimeMillis: Long,
-    onAmountChanged: (String) -> Unit,
-    onPriceChanged: (String) -> Unit,
-    onQuantityChanged: (String) -> Unit,
-    onDateClicked: () -> Unit,
-    amountError: Boolean = false,
-    priceError: Boolean = false,
-    quantityError: Boolean = false,
-    feeError: Boolean = false,
+    uiState: AddTransactionUiState,
+    onIntent: (AddTransactionIntent) -> Unit,
 ) {
-    val isBuy = type == TransactionType.BUY
-    val amountHint = if (isBuy) stringResource(Res.string.buy_amount_hint) else stringResource(Res.string.sell_amount_hint)
-    val feeHint = if (isBuy) stringResource(Res.string.buy_fee_hint) else stringResource(Res.string.sell_fee_hint)
-    val decimalKeyboard =
-        KeyboardOptions(
-            keyboardType = KeyboardType.Decimal,
-        )
-    val integerKeyboard =
-        KeyboardOptions(
-            keyboardType = KeyboardType.Number,
-        )
+    val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+    val integerKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 
-    SectionWithLabel(stringResource(Res.string.trade_details_section)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FormField(
-                    label = stringResource(Res.string.trade_amount),
-                    value = amount,
-                    onValueChange = onAmountChanged,
-                    placeholder = "0.00",
-                    modifier = Modifier.weight(1f),
-                    hint = amountHint,
-                    isError = amountError,
-                    keyboardOptions = decimalKeyboard,
-                )
-                FormField(
-                    label = stringResource(Res.string.fee_label),
-                    value = fee,
-                    onValueChange = {},
-                    placeholder = "0.00",
-                    readOnly = true,
-                    modifier = Modifier.weight(1f),
-                    hint = feeHint,
-                    isError = feeError,
-                )
-            }
-
+    Column {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 FormField(
                     label = stringResource(Res.string.trade_price),
-                    value = price,
-                    onValueChange = onPriceChanged,
-                    placeholder = "0.00",
-                    modifier = Modifier.weight(1f),
-                    isError = priceError,
+                    value = uiState.price,
+                    onValueChange = { onIntent(AddTransactionIntent.PriceChanged(it)) },
+                    suffix = stringResource(Res.string.amount_unit),
+                    placeholder = stringResource(Res.string.amount_placeholder),
+                    isError = uiState.priceError,
                     keyboardOptions = decimalKeyboard,
+                    modifier = Modifier.weight(1f),
                 )
                 FormField(
                     label = stringResource(Res.string.trade_quantity),
-                    value = quantity,
-                    onValueChange = onQuantityChanged,
+                    value = uiState.quantity,
+                    onValueChange = { onIntent(AddTransactionIntent.QuantityChanged(it)) },
                     suffix = stringResource(Res.string.quantity_unit),
                     placeholder = "0",
-                    modifier = Modifier.weight(1f),
-                    isError = quantityError,
+                    isError = uiState.quantityError,
                     keyboardOptions = integerKeyboard,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FormField(
+                    label = stringResource(Res.string.trade_amount),
+                    value = uiState.amount,
+                    onValueChange = { onIntent(AddTransactionIntent.AmountChanged(it)) },
+                    badge = stringResource(Res.string.badge_actual),
+                    placeholder = stringResource(Res.string.amount_placeholder),
+                    isError = uiState.amountError,
+                    keyboardOptions = decimalKeyboard,
+                    modifier = Modifier.weight(1f),
+                )
+                FormField(
+                    label = stringResource(Res.string.fee_label),
+                    value = uiState.feeValue?.formatLocalized() ?: "",
+                    onValueChange = {},
+                    badge = stringResource(Res.string.badge_auto),
+                    readOnly = true,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
             DateTimePickerField(
                 label = stringResource(Res.string.trade_date),
-                dateTimeMillis = dateTimeMillis,
-                onClick = onDateClicked,
+                dateTimeMillis = uiState.dateTimeMillis,
+                onClick = { onIntent(AddTransactionIntent.ShowCalendar) },
             )
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        FormulaNote(
+            text =
+                stringResource(
+                    if (uiState.type == TransactionType.BUY) {
+                        Res.string.formula_buy
+                    } else {
+                        Res.string.formula_sell
+                    },
+                ),
+        )
     }
 }
 
 @Composable
 private fun DividendFields(
-    amount: String,
-    dateTimeMillis: Long,
-    onAmountChanged: (String) -> Unit,
-    onDateClicked: () -> Unit,
-    amountError: Boolean = false,
+    uiState: AddTransactionUiState,
+    onIntent: (AddTransactionIntent) -> Unit,
 ) {
-    val decimalKeyboard =
-        KeyboardOptions(
-            keyboardType = KeyboardType.Decimal,
-        )
+    val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-    SectionWithLabel(stringResource(Res.string.dividend_details_section)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             FormField(
                 label = stringResource(Res.string.dividend_amount),
-                value = amount,
-                onValueChange = onAmountChanged,
-                placeholder = stringResource(Res.string.dividend_amount_placeholder),
-                modifier = Modifier.fillMaxWidth(),
-                hint = stringResource(Res.string.dividend_amount_hint),
-                isError = amountError,
+                value = uiState.amount,
+                onValueChange = { onIntent(AddTransactionIntent.AmountChanged(it)) },
+                badge = stringResource(Res.string.badge_actual),
+                placeholder = stringResource(Res.string.amount_placeholder),
+                isError = uiState.amountError,
                 keyboardOptions = decimalKeyboard,
+                modifier = Modifier.fillMaxWidth(),
             )
 
             DateTimePickerField(
                 label = stringResource(Res.string.dividend_date),
-                dateTimeMillis = dateTimeMillis,
-                onClick = onDateClicked,
+                dateTimeMillis = uiState.dateTimeMillis,
+                onClick = { onIntent(AddTransactionIntent.ShowCalendar) },
             )
         }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        FormulaNote(text = stringResource(Res.string.formula_dividend))
     }
 }
 
@@ -845,188 +714,713 @@ private fun FormField(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    prefix: String? = null,
     suffix: String? = null,
+    badge: String? = null,
     placeholder: String = "",
     readOnly: Boolean = false,
-    hint: String? = null,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
-    val borderColor = if (isError) GainRed else Border
-    val textFieldState =
-        if (readOnly) {
-            val state = rememberTextFieldState(value)
-            // Computed values only flow inward; no user edits or change callbacks are involved.
-            LaunchedEffect(state, value) {
-                if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
-            }
-            state
-        } else {
-            rememberTextFieldStateWithCallback(initialText = value, onTextChanged = onValueChange)
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(9.dp)
+    val borderColor =
+        when {
+            isError -> GainRed
+            focused -> Gold.copy(alpha = 0.5f)
+            else -> Border
         }
+
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Box(
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondary,
+            )
+            if (badge != null) {
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = badge,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextMuted,
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Surface2)
+                            .border(1.dp, Border, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(6.dp))
+                    .height(44.dp)
+                    .clip(shape)
                     .background(if (readOnly) Surface2 else Surface)
-                    .border(1.dp, borderColor, RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .border(1.dp, borderColor, shape)
+                    .padding(horizontal = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (prefix != null) {
-                    Text(
-                        text = prefix,
-                        fontSize = 15.sp,
-                        fontFamily = FontFamily.Monospace,
-                        color = TextMuted,
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
+            if (readOnly) {
+                Text(
+                    text = value.ifBlank { "—" },
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                EditableFieldValue(
+                    label = label,
+                    value = value,
+                    onValueChange = onValueChange,
+                    placeholder = placeholder,
+                    keyboardOptions = keyboardOptions,
+                    onFocusChanged = { focused = it },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            if (suffix != null) {
+                Text(
+                    text = suffix,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextMuted,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditableFieldValue(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    keyboardOptions: KeyboardOptions,
+    onFocusChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state = rememberTextFieldStateWithCallback(initialText = value, onTextChanged = onValueChange)
+
+    GainfulTextField(
+        state = state,
+        modifier =
+            modifier
+                .semantics { contentDescription = label }
+                .onFocusChanged {
+                    onFocusChanged(it.isFocused)
+                },
+        placeholder = placeholder,
+        textStyle =
+            TextStyle(
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = TextPrimary,
+            ),
+        keyboardOptions = keyboardOptions,
+    )
+}
+
+@Composable
+private fun FormulaNote(text: String) {
+    val separatorIndex = text.indexOfFirst { it == '：' || it == ':' }
+    val annotatedText =
+        buildAnnotatedString {
+            if (separatorIndex >= 0) {
+                withStyle(SpanStyle(color = TextSecondary, fontWeight = FontWeight.Bold)) {
+                    append(text.substring(0, separatorIndex + 1))
                 }
-                Box(modifier = Modifier.weight(1f)) {
-                    GainfulTextField(
-                        state = textFieldState,
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = placeholder,
-                        textStyle =
-                            TextStyle(
-                                fontSize = 15.sp,
-                                color = if (readOnly) TextSecondary else TextPrimary,
-                            ),
-                        readOnly = readOnly,
-                        keyboardOptions = keyboardOptions,
-                    )
+                withStyle(SpanStyle(color = TextMuted)) {
+                    append(text.substring(separatorIndex + 1))
                 }
-                if (suffix != null) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = suffix,
-                        fontSize = 13.sp,
-                        color = TextMuted,
+            } else {
+                withStyle(SpanStyle(color = TextMuted)) {
+                    append(text)
+                }
+            }
+        }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Surface.copy(alpha = 0.5f))
+                .border(1.dp, Border.copy(alpha = 0.64f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_info),
+            contentDescription = null,
+            modifier =
+                Modifier
+                    .padding(top = 1.dp)
+                    .size(14.dp),
+            tint = Gold,
+        )
+        Text(
+            text = annotatedText,
+            fontSize = 11.sp,
+            lineHeight = 18.sp,
+        )
+    }
+}
+
+@Composable
+private fun AddTransactionFooter(
+    uiState: AddTransactionUiState,
+    compact: Boolean,
+    onSave: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(Background)
+                .padding(
+                    top = if (compact) 6.dp else 12.dp,
+                    bottom = if (compact) 6.dp else 18.dp,
+                ),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
+    ) {
+        if (!compact) {
+            TransactionAmountSummary(uiState = uiState)
+        }
+
+        PrimaryButton(
+            label = stringResource(Res.string.save_transaction),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = uiState.canSave,
+            height = 48.dp,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+            onClick = onSave,
+        )
+
+        val hint = uiState.hint
+        Text(
+            text = hint.toHintText(uiState),
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp,
+            color = if (hint?.isError == true) GainRed else TextMuted,
+            textAlign = TextAlign.Center,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 14.dp),
+        )
+    }
+}
+
+@Composable
+private fun TransactionAmountSummary(uiState: AddTransactionUiState) {
+    val isDividend = uiState.type == TransactionType.DIVIDEND
+    val totalColor = if (uiState.totalValue != null) uiState.type.displayColor() else TextMuted
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(Surface)
+                .border(1.dp, Border, RoundedCornerShape(10.dp))
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FooterSummaryItem(
+            label =
+                stringResource(
+                    if (isDividend) Res.string.dividend_amount else Res.string.gross_price_qty,
+                ),
+            value = uiState.grossValue?.formatAmount() ?: "—",
+            modifier = Modifier.weight(1f),
+        )
+        FooterSummaryItem(
+            label = stringResource(Res.string.fee_label),
+            value = uiState.feeValue?.formatAmount() ?: "—",
+            modifier = Modifier.weight(0.8f),
+        )
+        FooterSummaryItem(
+            label =
+                stringResource(
+                    when {
+                        isDividend -> Res.string.dividend_credit
+                        uiState.type == TransactionType.BUY -> Res.string.estimated_expense
+                        else -> Res.string.estimated_income
+                    },
+                ),
+            value = uiState.totalValue?.formatAmount() ?: "—",
+            valueColor = totalColor,
+            isTotal = true,
+            modifier = Modifier.weight(1.15f),
+        )
+    }
+}
+
+@Composable
+private fun FooterSummaryItem(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = TextPrimary,
+    isTotal: Boolean = false,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (isTotal) Alignment.End else Alignment.Start,
+    ) {
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            color = TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = value,
+            fontSize = if (isTotal) 17.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun AddTransactionHint?.toHintText(uiState: AddTransactionUiState): String =
+    when (this) {
+        null -> {
+            ""
+        }
+
+        AddTransactionHint.SELECT_ASSET -> {
+            stringResource(Res.string.hint_select_asset)
+        }
+
+        AddTransactionHint.SELECT_HOLDING -> {
+            stringResource(Res.string.hint_select_holding)
+        }
+
+        AddTransactionHint.DIVIDEND_AMOUNT -> {
+            stringResource(Res.string.hint_dividend_amount)
+        }
+
+        AddTransactionHint.PRICE -> {
+            stringResource(Res.string.hint_price)
+        }
+
+        AddTransactionHint.QUANTITY -> {
+            stringResource(Res.string.hint_quantity)
+        }
+
+        AddTransactionHint.AMOUNT -> {
+            stringResource(Res.string.hint_amount)
+        }
+
+        AddTransactionHint.OVER_SELL -> {
+            stringResource(
+                Res.string.hint_over_sell,
+                uiState.selectedHolding?.quantity?.formatShares() ?: "0",
+            )
+        }
+
+        AddTransactionHint.FEE_NEGATIVE_BUY -> {
+            stringResource(Res.string.hint_fee_buy)
+        }
+
+        AddTransactionHint.FEE_NEGATIVE_SELL -> {
+            stringResource(Res.string.hint_fee_sell)
+        }
+    }
+
+@Composable
+private fun AssetPickerSheet(
+    uiState: AddTransactionUiState,
+    onDismiss: () -> Unit,
+    onIntent: (AddTransactionIntent) -> Unit,
+) {
+    var pendingSelection by remember { mutableStateOf<AssetPickerSelection?>(null) }
+    val searchState =
+        rememberTextFieldStateWithCallback(
+            initialText = "",
+            onTextChanged = { onIntent(AddTransactionIntent.SearchQueryChanged(it)) },
+        )
+    val isBuy = uiState.type == TransactionType.BUY
+
+    GainfulBottomSheet(
+        onDismissRequest = {
+            val selection = pendingSelection
+            if (selection != null) {
+                pendingSelection = null
+                when (selection) {
+                    is AssetPickerSelection.AssetSelection -> {
+                        onIntent(AddTransactionIntent.SelectAsset(selection.asset))
+                    }
+
+                    is AssetPickerSelection.HoldingSelection -> {
+                        onIntent(AddTransactionIntent.SelectAssetFromHolding(selection.holding))
+                    }
+                }
+            } else {
+                onDismiss()
+            }
+        },
+        dismissRequested = pendingSelection != null,
+        header = {
+            Column {
+                Text(
+                    text =
+                        stringResource(
+                            if (isBuy) Res.string.search_asset_title else Res.string.search_holding_title,
+                        ),
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = TextPrimary,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text =
+                        stringResource(
+                            if (isBuy) Res.string.search_asset_subtitle else Res.string.search_holding_subtitle,
+                        ),
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    color = TextMuted,
+                )
+                Spacer(modifier = Modifier.height(13.dp))
+                AssetSearchField(
+                    state = searchState,
+                    placeholder =
+                        stringResource(
+                            if (isBuy) Res.string.search_stock_placeholder else Res.string.search_holding_placeholder,
+                        ),
+                    onClear = { searchState.clearText() },
+                )
+            }
+        },
+    ) {
+        AssetPickerResults(
+            uiState = uiState,
+            onSelect = { pendingSelection = it },
+        )
+    }
+}
+
+@Composable
+private fun AssetSearchField(
+    state: TextFieldState,
+    placeholder: String,
+    onClear: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Surface)
+                .border(
+                    1.dp,
+                    if (focused) Gold.copy(alpha = 0.42f) else Border,
+                    RoundedCornerShape(10.dp),
+                ).padding(horizontal = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_search),
+            contentDescription = null,
+            modifier = Modifier.size(15.dp),
+            tint = TextMuted,
+        )
+        GainfulTextField(
+            state = state,
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = placeholder }
+                    .onFocusChanged { focused = it.isFocused },
+            placeholder = placeholder,
+            textStyle =
+                TextStyle(
+                    fontSize = 13.sp,
+                    color = TextPrimary,
+                ),
+        )
+        if (state.text.isNotBlank()) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onClear),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(TextSecondary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(DsRes.drawable.ic_close),
+                        contentDescription = stringResource(Res.string.clear_search),
+                        modifier = Modifier.size(11.dp),
+                        tint = TextSecondary,
                     )
                 }
             }
         }
-        if (hint != null) {
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = hint,
-                fontSize = 13.sp,
-                color = TextMuted,
+    }
+}
+
+@Composable
+private fun AssetPickerResults(
+    uiState: AddTransactionUiState,
+    onSelect: (AssetPickerSelection) -> Unit,
+) {
+    val query = uiState.searchQuery
+    val isBuy = uiState.type == TransactionType.BUY
+    val rows =
+        remember(uiState.holdings, uiState.suggestions, query, isBuy) {
+            when {
+                isBuy && query.isBlank() -> {
+                    uiState.holdings
+                        .sortedByDescending { it.quantity }
+                        .map { it.toPickerRow() }
+                }
+
+                isBuy -> {
+                    uiState.suggestions.map { asset ->
+                        AssetPickerRow(
+                            name = asset.name,
+                            code = asset.code,
+                            pinYin = asset.pinYin,
+                            typeName = asset.typeName.takeIf { it.isNotBlank() },
+                            holdingQuantity =
+                                uiState.holdings
+                                    .firstOrNull { asset.matchesHolding(it) }?.quantity,
+                            selection = AssetPickerSelection.AssetSelection(asset),
+                        )
+                    }
+                }
+
+                else -> {
+                    uiState.holdings
+                        .filter { it.matchesQuery(query) }
+                        .sortedByDescending { it.quantity }
+                        .map { it.toPickerRow() }
+                }
+            }
+        }
+
+    if (rows.isEmpty()) {
+        AssetPickerEmpty(uiState = uiState)
+        return
+    }
+
+    Column {
+        if (isBuy && query.isBlank()) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.existing_holdings),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary,
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(Res.string.holdings_count_format, rows.size),
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextMuted,
+                )
+            }
+        }
+
+        rows.forEachIndexed { index, row ->
+            AssetPickerRowItem(
+                row = row,
+                showDivider = index != rows.lastIndex,
+                onClick = { onSelect(row.selection) },
             )
         }
     }
 }
 
 @Composable
-private fun TransactionSummary(
-    type: TransactionType,
-    asset: Asset?,
-    amount: String,
-    fee: String,
-    dateTimeMillis: Long,
-) {
-    val hasContent = asset != null || amount.isNotBlank()
-    if (!hasContent) return
+private fun AssetPickerEmpty(uiState: AddTransactionUiState) {
+    val isBuy = uiState.type == TransactionType.BUY
+    val query = uiState.searchQuery
 
-    val typeLabel =
-        when (type) {
-            TransactionType.BUY -> stringResource(Res.string.buy)
-            TransactionType.SELL -> stringResource(Res.string.sell)
-            TransactionType.DIVIDEND -> stringResource(Res.string.dividend)
-        }
-
-    val amountVal = amount.toDoubleOrNull() ?: 0.0
-    val pnlText =
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         when {
-            amountVal <= 0 -> "—"
-            type == TransactionType.SELL -> "+${amountVal.formatLocalized()}"
-            type == TransactionType.DIVIDEND -> "+${amountVal.formatLocalized()}"
-            else -> "-${amountVal.formatLocalized()}"
-        }
-    val pnlColor =
-        when {
-            amountVal <= 0 -> TextPrimary
-            type == TransactionType.SELL -> gainColor
-            type == TransactionType.DIVIDEND -> gainColor
-            else -> lossColor
-        }
+            query.isBlank() && isBuy -> {
+                Text(
+                    text = stringResource(Res.string.search_prompt),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
 
-    SectionWithLabel(stringResource(Res.string.transaction_summary)) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(10.dp))
-                    .padding(16.dp),
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    SummaryItem(stringResource(Res.string.summary_type), typeLabel, Modifier.weight(1f))
-                    SummaryItem(
-                        stringResource(Res.string.summary_asset),
-                        asset?.let { "${it.pinYin.ifBlank { it.code }} ${it.name}" } ?: "—",
-                        Modifier.weight(1f),
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    SummaryItem(
-                        stringResource(Res.string.summary_amount),
-                        if (amountVal > 0) amountVal.formatLocalized() else "—",
-                        Modifier.weight(1f),
-                    )
-                    SummaryItem(
-                        stringResource(Res.string.summary_fee),
-                        if (fee.isNotBlank() && fee != "0.00") fee else "—",
-                        Modifier.weight(1f),
-                    )
-                }
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    SummaryItem(stringResource(Res.string.summary_pnl), pnlText, Modifier.weight(1f), valueColor = pnlColor)
-                    SummaryItem(
-                        stringResource(Res.string.summary_date),
-                        dateTimeMillis.formatLocalizedDate(),
-                        Modifier.weight(1f),
-                    )
-                }
+            query.isBlank() -> {
+                Text(
+                    text = stringResource(Res.string.no_holdings_hint),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            else -> {
+                Text(
+                    text = stringResource(Res.string.no_match_stock),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text =
+                        stringResource(
+                            if (isBuy) Res.string.search_no_result_hint else Res.string.search_no_result_holding_hint,
+                        ),
+                    fontSize = 11.sp,
+                    lineHeight = 17.sp,
+                    color = TextMuted,
+                    textAlign = TextAlign.Center,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SummaryItem(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: androidx.compose.ui.graphics.Color = TextPrimary,
+private fun AssetPickerRowItem(
+    row: AssetPickerRow,
+    showDivider: Boolean,
+    onClick: () -> Unit,
 ) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            color = TextMuted,
-        )
-        Text(
-            text = value,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = valueColor,
-            fontFamily = FontFamily.Monospace,
-        )
+    Column {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onClick)
+                    .padding(horizontal = 2.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = row.name,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    val holdingQuantity = row.holdingQuantity
+                    if (holdingQuantity != null && holdingQuantity > 0) {
+                        HoldingPill(quantity = holdingQuantity)
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = if (row.typeName != null) "${row.typeName} · ${row.code}" else row.code,
+                    fontSize = 11.sp,
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Text(
+                text = row.pinYin.ifBlank { row.code },
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = TextSecondary,
+                maxLines = 1,
+            )
+        }
+
+        if (showDivider) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(Border.copy(alpha = 0.64f)),
+            )
+        }
     }
 }
+
+private fun HoldingDisplay.toPickerRow(): AssetPickerRow =
+    AssetPickerRow(
+        name = name,
+        code = code,
+        pinYin = pinYin,
+        typeName = null,
+        holdingQuantity = quantity,
+        selection = AssetPickerSelection.HoldingSelection(this),
+    )
+
+private fun HoldingDisplay.matchesQuery(query: String): Boolean {
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return true
+    return name.contains(trimmed, ignoreCase = true) ||
+        code.contains(trimmed, ignoreCase = true) ||
+        pinYin.contains(trimmed, ignoreCase = true)
+}
+
+private fun Double.formatAmount(): String = (if (this < 0) "-" else "") + abs(this).formatLocalized()
 
 @Composable
 private fun SectionWithLabel(
@@ -1038,7 +1432,7 @@ private fun SectionWithLabel(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 4.dp),
+                    .padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1059,3 +1453,18 @@ private fun SectionWithLabel(
         content()
     }
 }
+
+private sealed interface AssetPickerSelection {
+    data class AssetSelection(val asset: Asset) : AssetPickerSelection
+
+    data class HoldingSelection(val holding: HoldingDisplay) : AssetPickerSelection
+}
+
+private data class AssetPickerRow(
+    val name: String,
+    val code: String,
+    val pinYin: String,
+    val typeName: String?,
+    val holdingQuantity: Double?,
+    val selection: AssetPickerSelection,
+)
