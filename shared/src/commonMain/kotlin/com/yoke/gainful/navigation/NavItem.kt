@@ -32,6 +32,11 @@ val TOP_LEVEL_NAV_ITEMS: Map<NavKey, TopLevelNavItem> =
                 label = { stringResource(Res.string.nav_dashboard) },
                 icon = { DashboardIcon(isSelected = it) },
             ),
+        HoldingsNavKey to
+            TopLevelNavItem(
+                label = { stringResource(Res.string.nav_holdings) },
+                icon = { HoldingsIcon(isSelected = it) },
+            ),
         WatchlistNavKey to
             TopLevelNavItem(
                 label = { stringResource(Res.string.nav_watchlist) },
@@ -41,11 +46,6 @@ val TOP_LEVEL_NAV_ITEMS: Map<NavKey, TopLevelNavItem> =
             TopLevelNavItem(
                 label = { stringResource(Res.string.nav_transactions) },
                 icon = { RecordsIcon(isSelected = it) },
-            ),
-        HoldingsNavKey to
-            TopLevelNavItem(
-                label = { stringResource(Res.string.nav_holdings) },
-                icon = { HoldingsIcon(isSelected = it) },
             ),
         SettingsNavKey to
             TopLevelNavItem(
