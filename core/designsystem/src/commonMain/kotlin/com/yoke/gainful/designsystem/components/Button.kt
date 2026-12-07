@@ -55,6 +55,10 @@ import org.jetbrains.compose.resources.painterResource
 fun NavIconButton(
     icon: Painter,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    containerColor: Color = Surface,
+    contentColor: Color = TextSecondary,
+    borderColor: Color = Border,
     onClick: () -> Unit,
 ) {
     Box(
@@ -63,15 +67,15 @@ fun NavIconButton(
                 .size(36.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onClick)
-                .background(Surface)
-                .border(1.dp, Border, CircleShape),
+                .background(containerColor)
+                .border(1.dp, borderColor, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = icon,
-            contentDescription = null,
+            contentDescription = contentDescription,
             modifier = Modifier.size(16.dp),
-            tint = TextSecondary,
+            tint = contentColor,
         )
     }
 }

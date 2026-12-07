@@ -17,6 +17,10 @@ val Background = Color(0xFF070B15)
 val Surface = Color(0xFF0E1422)
 val Surface2 = Color(0xFF131B2E)
 val Card = Color(0xFF131B2E)
+val CardTop = Color(0xFF182238)
+
+val SheetGradientTop = Color(0xFF172137)
+val SheetGradientMid = Color(0xFF111828)
 
 val Blue = Color(0xFF4285F4)
 val BlueDark = Color(0xFF2A5FC1)

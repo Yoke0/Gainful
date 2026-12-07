@@ -6,14 +6,47 @@
     <string name="buy">买入</string>
     <string name="sell">卖出</string>
     <string name="dividend">股息</string>
-    <string name="summary_total">共</string>
-    <string name="summary_buy">买入</string>
-    <string name="summary_sell">卖出</string>
-    <string name="summary_dividend">股息</string>
     <string name="summary_fee">手续费</string>
-    <string name="no_trade_records_empty">暂无交易记录</string>
-    <string name="no_trade_records_hint">点击右上角添加你的第一笔交易</string>
+    <string name="no_trade_records_empty">还没有交易记录</string>
+    <string name="no_trade_records_hint">添加第一笔交易，开始记录你的投资。</string>
+    <string name="add_first_trade">添加交易</string>
     <string name="trade_count_unit">%1$d 笔</string>
+
+    <!-- Search / Empty States -->
+    <string name="search_open">搜索交易记录</string>
+    <string name="search_transactions_hint">搜索股票名称 / 代码 / 拼音</string>
+    <string name="search_result_line">搜索 “%1$s” · %2$d 笔</string>
+    <string name="clear">清除</string>
+    <string name="clear_search">清除搜索</string>
+    <string name="clear_filters">清除筛选</string>
+    <string name="view_all">查看全部</string>
+    <string name="no_match_records_title">没有匹配的记录</string>
+    <string name="no_match_records_hint">试试其他股票名称、代码或筛选条件。</string>
+
+    <!-- Summary -->
+    <string name="summary_all_trades">全部交易</string>
+    <string name="summary_buy_amount">买入金额</string>
+    <string name="summary_sell_amount">卖出金额</string>
+    <string name="summary_dividend_income">股息收入</string>
+    <string name="net_inflow">净流入</string>
+    <string name="net_outflow">净流出</string>
+    <string name="summary_fee_format">手续费 %1$s</string>
+
+    <!-- Transaction Detail -->
+    <string name="detail_trade_quantity">成交量</string>
+    <string name="detail_trade_amount">成交金额</string>
+    <string name="detail_trade_date">交易日期</string>
+    <string name="detail_trade_time">交易时间</string>
+    <string name="detail_dividend_type">类型</string>
+    <string name="detail_dividend_cash">现金分红</string>
+    <string name="detail_dividend_amount">到账金额</string>
+    <string name="detail_dividend_date">到账日期</string>
+    <string name="detail_status">状态</string>
+    <string name="detail_status_received">已到账</string>
+    <string name="delete_dialog_title">删除这笔记录？</string>
+    <string name="delete_dialog_message">删除后持仓和盈亏会重新计算，且无法恢复。</string>
+    <string name="delete_success">已删除 1 笔记录</string>
+    <string name="delete_failed">删除失败</string>
 
     <!-- Add Transaction -->
     <string name="add_transaction_title">新增交易</string>
@@ -48,14 +81,6 @@
     <string name="summary_amount">金额</string>
     <string name="summary_pnl">盈亏</string>
     <string name="summary_date">日期</string>
-
-    <!-- Time Groups -->
-    <string-array name="time_groups">
-        <item>今天</item>
-        <item>最近7天</item>
-        <item>本月</item>
-        <item>更早</item>
-    </string-array>
 
     <!-- Error/Success Messages -->
     <string name="save_failed">保存失败</string>

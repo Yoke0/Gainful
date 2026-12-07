@@ -9,4 +9,11 @@ kotlin {
             isStatic = true
         }
     }
+
+    sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+        }
+    }
 }

@@ -45,6 +45,7 @@
     <string name="weekday_sat">Sat</string>
     <string name="no_transactions">No transaction records</string>
     <string name="pnl_detail_total_pnl">Total P&amp;L</string>
+    <string name="pnl_detail_sheet_title">P&amp;L Details</string>
     <string name="pnl_detail_buy_fee">Buy Fee</string>
     <string name="pnl_detail_sell_fee">Sell Fee</string>
     <string name="pnl_detail_dividend">Dividend</string>

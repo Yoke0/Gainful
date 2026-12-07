@@ -45,6 +45,7 @@
     <string name="weekday_sat">六</string>
     <string name="no_transactions">暂无交易记录</string>
     <string name="pnl_detail_total_pnl">总盈亏</string>
+    <string name="pnl_detail_sheet_title">盈亏明细</string>
     <string name="pnl_detail_buy_fee">买入手续费</string>
     <string name="pnl_detail_sell_fee">卖出手续费</string>
     <string name="pnl_detail_dividend">股息</string>

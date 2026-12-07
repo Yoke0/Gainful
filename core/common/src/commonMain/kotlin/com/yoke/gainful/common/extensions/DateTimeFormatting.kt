@@ -2,6 +2,7 @@ package com.yoke.gainful.common.extensions
 
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -22,6 +23,13 @@ fun Long.formatLocalizedTime(): String {
     val tz = TimeZone.currentSystemDefault()
     val time = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
     return "${time.hour.pad2()}:${time.minute.pad2()}"
+}
+
+/** Short list label, e.g. `07-10 10:15`. */
+fun Long.formatLocalizedMonthDayTime(): String {
+    val tz = TimeZone.currentSystemDefault()
+    val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
+    return "${dateTime.month.number.pad2()}-${dateTime.day.pad2()} ${dateTime.hour.pad2()}:${dateTime.minute.pad2()}"
 }
 
 fun String.parseLocalizedDateTimeToEpochMillis(): Long {

@@ -9,17 +9,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Background
+import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Gold
@@ -53,35 +46,39 @@ import gainful.feature.dashboard.generated.resources.pnl_detail_no_records
 import gainful.feature.dashboard.generated.resources.pnl_detail_non_trading_day
 import gainful.feature.dashboard.generated.resources.pnl_detail_sell_fee
 import gainful.feature.dashboard.generated.resources.pnl_detail_sell_fee_total
+import gainful.feature.dashboard.generated.resources.pnl_detail_sheet_title
 import gainful.feature.dashboard.generated.resources.pnl_detail_total_pnl
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StockPnlDetailDialog(
     details: List<StockPnlDetail>,
     isNonTradingDay: Boolean = false,
+    dateLabel: String? = null,
     onDismiss: () -> Unit,
 ) {
-    val sheetState =
-        rememberBottomSheetState(
-            initialValue = SheetValue.Hidden,
-            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        )
-
-    ModalBottomSheet(
+    GainfulBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Background,
-        contentColor = TextPrimary,
+        header = {
+            Column {
+                Text(
+                    text = stringResource(Res.string.pnl_detail_sheet_title),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                )
+                if (dateLabel != null) {
+                    Text(
+                        text = dateLabel,
+                        fontSize = 11.sp,
+                        color = TextMuted,
+                    )
+                }
+            }
+        },
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp)
-                    .navigationBarsPadding(),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (details.isEmpty()) {

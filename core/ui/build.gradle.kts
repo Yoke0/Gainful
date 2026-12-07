@@ -6,6 +6,10 @@ dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
 
+compose.resources {
+    publicResClass = true
+}
+
 kotlin {
     sourceSets {
         commonMain.dependencies {

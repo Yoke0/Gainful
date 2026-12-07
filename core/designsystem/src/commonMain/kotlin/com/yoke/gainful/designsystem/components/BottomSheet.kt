@@ -1,0 +1,237 @@
+package com.yoke.gainful.designsystem.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.theme.Border
+import com.yoke.gainful.designsystem.theme.SheetGradientMid
+import com.yoke.gainful.designsystem.theme.SheetGradientTop
+import com.yoke.gainful.designsystem.theme.Surface
+import com.yoke.gainful.designsystem.theme.TextSecondary
+import gainful.core.designsystem.generated.resources.Res
+import gainful.core.designsystem.generated.resources.ic_close
+import gainful.core.designsystem.generated.resources.sheet_close
+import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+
+/**
+ * App-wide bottom sheet.
+ *
+ * Built on top of a plain platform dialog (not Material3) so every platform gets the same dark-gold
+ * panel: rounded top corners, gradient surface, grab handle, optional header row with a close button
+ * and a scrollable content area.
+ *
+ * The panel is edge-to-edge (background reaches the bottom of the screen) and slides fully off the
+ * bottom before [onDismissRequest] is invoked. The grab handle can be dragged down to dismiss.
+ * Set [dismissRequested] for programmatic dismissal through the same exit animation.
+ */
+@Composable
+fun GainfulBottomSheet(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+    showCloseButton: Boolean = true,
+    dismissRequested: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var panelHeightPx by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val motion = remember(scope) { BottomSheetMotion(scope) }
+    val currentOnDismiss by rememberUpdatedState(onDismissRequest)
+    val requestDismiss: () -> Unit = { motion.dismiss { currentOnDismiss() } }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { panelHeightPx }.first { it > 0 }
+        motion.enter()
+    }
+    LaunchedEffect(dismissRequested) {
+        if (dismissRequested) requestDismiss()
+    }
+
+    val dragModifier =
+        Modifier.pointerInput(panelHeightPx) {
+            if (panelHeightPx <= 0) return@pointerInput
+            detectVerticalDragGestures(
+                onDragStart = { motion.startDrag() },
+                onVerticalDrag = { change, dragAmount ->
+                    if (motion.dragBy(dragAmount / panelHeightPx)) change.consume()
+                },
+                onDragEnd = { motion.endDrag { currentOnDismiss() } },
+                onDragCancel = motion::cancelDrag,
+            )
+        }
+
+    PlatformSheetDialog(onDismissRequest = requestDismiss) {
+        BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val topInsetPx = WindowInsets.safeDrawing.getTop(density)
+            // Once the sheet reaches the top of the screen its content must clear the status bar.
+            val isFullHeight = panelHeightPx > 0 && panelHeightPx >= constraints.maxHeight - topInsetPx
+            val topInset = if (isFullHeight) with(density) { topInsetPx.toDp() } else 0.dp
+
+            // Transparent scrim tap target; the dialog itself already dims the content behind it.
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClickLabel = stringResource(Res.string.sheet_close),
+                            onClick = requestDismiss,
+                        ),
+            )
+
+            val translationY = motion.offsetFraction * panelHeightPx
+
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = maxHeight)
+                        .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
+                        .onSizeChanged { panelHeightPx = it.height }
+                        .offset { IntOffset(0, translationY.roundToInt()) }
+                        .clip(SheetShape)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(SheetGradientTop, SheetGradientMid, Surface),
+                            ),
+                        )
+                        // Keep taps on the panel from reaching the scrim below it.
+                        .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Spacer(modifier = Modifier.height(topInset))
+                SheetGrabHandle(modifier = dragModifier)
+
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                            .padding(start = 18.dp, end = 18.dp, top = 2.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        header?.invoke()
+                    }
+                    if (showCloseButton) {
+                        Spacer(modifier = Modifier.width(10.dp))
+                        SheetCloseButton(onClick = requestDismiss)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp)
+                            .windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                            )
+                            .padding(bottom = 24.dp),
+                ) {
+                    content()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetGrabHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .height(28.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .width(38.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(TextSecondary.copy(alpha = 0.32f)),
+        )
+    }
+}
+
+@Composable
+private fun SheetCloseButton(onClick: () -> Unit) {
+    Box(
+        modifier =
+            Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Surface)
+                .border(1.dp, Border, CircleShape)
+                .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(Res.drawable.ic_close),
+            contentDescription = stringResource(Res.string.sheet_close),
+            modifier = Modifier.size(13.dp),
+            tint = TextSecondary,
+        )
+    }
+}

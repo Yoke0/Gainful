@@ -1,0 +1,161 @@
+package com.yoke.gainful.feature.transactions.overview
+
+import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
+import com.yoke.gainful.model.Transaction
+import com.yoke.gainful.model.TransactionType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TransactionsViewModelTest {
+    @Test
+    fun deletion_emitsSuccessOnlyAfterCompletion() =
+        runTest {
+            val deletion = CompletableDeferred<Unit>()
+            val items = MutableStateFlow(listOf(item("a")))
+            withViewModel(items = { items }, delete = { id ->
+                assertEquals("a", id)
+                deletion.await()
+                items.value = emptyList()
+            }) { vm ->
+                val events = mutableListOf<TransactionsEvent>()
+                backgroundScope.launch { vm.events.collect { events += it } }
+                runCurrent()
+                vm.onIntent(TransactionsIntent.SelectTransaction("a"))
+                vm.onIntent(TransactionsIntent.DeleteTransaction("a"))
+                runCurrent()
+                assertTrue(events.isEmpty())
+                assertEquals(listOf("a"), vm.uiState.value.transactions.map { it.id })
+                assertNull(vm.uiState.value.selectedTransaction)
+                deletion.complete(Unit)
+                runCurrent()
+                assertEquals(listOf<TransactionsEvent>(TransactionsEvent.Deleted), events)
+                assertTrue(vm.uiState.value.transactions.isEmpty())
+            }
+        }
+
+    @Test
+    fun failedDeletion_emitsOnlyFailureAndKeepsRecord() =
+        runTest {
+            withViewModel(delete = { error("delete failed") }) { vm ->
+                val events = mutableListOf<TransactionsEvent>()
+                backgroundScope.launch { vm.events.collect { events += it } }
+                runCurrent()
+                vm.onIntent(TransactionsIntent.DeleteTransaction("a"))
+                runCurrent()
+                assertEquals(listOf<TransactionsEvent>(TransactionsEvent.DeleteFailed("delete failed")), events)
+                assertEquals(listOf("a"), vm.uiState.value.transactions.map { it.id })
+            }
+        }
+
+    @Test
+    fun cancelledDeletion_emitsNoSuccessOrFailure() =
+        runTest {
+            withViewModel(delete = { throw CancellationException("cancelled") }) { vm ->
+                val events = mutableListOf<TransactionsEvent>()
+                backgroundScope.launch { vm.events.collect { events += it } }
+                runCurrent()
+                vm.onIntent(TransactionsIntent.DeleteTransaction("a"))
+                runCurrent()
+                assertTrue(events.isEmpty())
+                assertEquals(listOf("a"), vm.uiState.value.transactions.map { it.id })
+            }
+        }
+
+    @Test
+    fun repeatedLoad_keepsOneActiveCollector() =
+        runTest {
+            val items = MutableStateFlow(listOf(item("a")))
+            var subscriptions = 0
+            withViewModel(items = {
+                flow {
+                    subscriptions++
+                    items.collect { emit(it) }
+                }
+            }) { vm ->
+                vm.onIntent(TransactionsIntent.LoadTransactions)
+                vm.onIntent(TransactionsIntent.LoadTransactions)
+                runCurrent()
+                assertEquals(1, subscriptions)
+                vm.onIntent(TransactionsIntent.LoadTransactions)
+                items.value = listOf(item("b"))
+                runCurrent()
+                assertEquals(1, subscriptions)
+                assertEquals(listOf("b"), vm.uiState.value.transactions.map { it.id })
+            }
+        }
+
+    @Test
+    fun transactionEmission_preservesFiltersAndUpdatesSelectedRecord() =
+        runTest {
+            val items = MutableStateFlow(listOf(item("a")))
+            withViewModel(items = { items }) { vm ->
+                runCurrent()
+                vm.onIntent(TransactionsIntent.SetFilter(TransactionType.BUY))
+                vm.onIntent(TransactionsIntent.SetSearchOpen(true))
+                vm.onIntent(TransactionsIntent.SetSearchQuery("a"))
+                vm.onIntent(TransactionsIntent.SelectTransaction("a"))
+                items.value = listOf(item("a", amount = 120.0))
+                runCurrent()
+                assertEquals(TransactionType.BUY, vm.uiState.value.filterType)
+                assertEquals("a", vm.uiState.value.searchQuery)
+                assertTrue(vm.uiState.value.isSearchOpen)
+                assertEquals(120.0, vm.uiState.value.selectedTransaction?.amount)
+                items.value = emptyList()
+                runCurrent()
+                assertNull(vm.uiState.value.selectedTransactionId)
+                assertEquals("a", vm.uiState.value.searchQuery)
+            }
+        }
+
+    private suspend fun TestScope.withViewModel(
+        items: () -> Flow<List<TransactionWithAsset>> = { MutableStateFlow(listOf(item("a"))) },
+        delete: suspend (String) -> Unit = {},
+        block: suspend TestScope.(TransactionsViewModel) -> Unit,
+    ) {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val vm = TransactionsViewModel(getTransactionsWithAssets = items, deleteTransactionAction = delete)
+        try {
+            block(vm)
+        } finally {
+            vm.viewModelScope.cancel()
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun item(id: String, amount: Double = 105.0) =
+        TransactionWithAsset(
+            transaction =
+                Transaction(
+                    id = id,
+                    assetId = id,
+                    type = TransactionType.BUY,
+                    quantity = 10.0,
+                    price = 10.0,
+                    amount = amount,
+                    tradeDate = 0L,
+                    timestamp = 0L,
+                ),
+            code = id,
+            name = id,
+            pinYin = id,
+        )
+}
