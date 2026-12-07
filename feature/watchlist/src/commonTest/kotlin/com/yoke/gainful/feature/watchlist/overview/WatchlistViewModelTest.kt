@@ -259,19 +259,74 @@ class WatchlistViewModelTest {
         }
 
     @Test
-    fun hidingHoldings_exitsEditWithoutSuccessEvent() =
+    fun editMode_staysAvailableForHoldingsOnlyUpdates() =
         runTest {
-            withViewModel { vm ->
-                val events = mutableListOf<WatchlistEvent>()
-                backgroundScope.launch { vm.events.collect { events += it } }
+            val items = MutableStateFlow(listOf(item("a", holding = true)))
+            withViewModel(items = { items }) { vm ->
                 runCurrent()
                 vm.onIntent(WatchlistIntent.ToggleEdit)
                 assertTrue(vm.uiState.value.editMode)
-                vm.onIntent(WatchlistIntent.ToggleShowHoldings)
+                items.value = listOf(item("a", price = 12.0, holding = true))
                 runCurrent()
-                assertFalse(vm.uiState.value.showHoldings)
+                assertTrue(vm.uiState.value.editMode)
+                assertEquals(12.0, vm.uiState.value.items.single().price)
+                assertTrue(vm.uiState.value.items.single().isHolding)
+            }
+        }
+
+    @Test
+    fun emptyList_cannotEnterEditAndClearingListExitsEdit() =
+        runTest {
+            val items = MutableStateFlow(emptyList<WatchlistItem>())
+            withViewModel(items = { items }) { vm ->
+                runCurrent()
+                vm.onIntent(WatchlistIntent.ToggleEdit)
                 assertFalse(vm.uiState.value.editMode)
-                assertTrue(events.isEmpty())
+
+                items.value = listOf(item("a", holding = true))
+                runCurrent()
+                vm.onIntent(WatchlistIntent.ToggleEdit)
+                assertTrue(vm.uiState.value.editMode)
+
+                items.value = emptyList()
+                runCurrent()
+                assertTrue(vm.uiState.value.items.isEmpty())
+                assertFalse(vm.uiState.value.editMode)
+            }
+        }
+
+    @Test
+    fun removingLastHolding_exitsEditWithoutObserverAcknowledgement() =
+        runTest {
+            withViewModel(items = { MutableStateFlow(listOf(item("a", holding = true))) }) { vm ->
+                runCurrent()
+                vm.onIntent(WatchlistIntent.ToggleEdit)
+                assertTrue(vm.uiState.value.editMode)
+                vm.onIntent(WatchlistIntent.RemoveItem("a"))
+                runCurrent()
+                assertTrue(vm.uiState.value.items.isEmpty())
+                assertFalse(vm.uiState.value.editMode)
+            }
+        }
+
+    @Test
+    fun mixedHoldings_canReorderCompleteListAndKeepBadges() =
+        runTest {
+            val items = MutableStateFlow(listOf(item("a", holding = true), item("b"), item("c", holding = true)))
+            val writes = mutableListOf<List<String>>()
+            withViewModel(items = { items }, reorder = { order ->
+                writes += order
+                val byId = items.value.associateBy { it.quoteId }
+                items.value = order.map { byId.getValue(it) }
+            }) { vm ->
+                runCurrent()
+                vm.onIntent(WatchlistIntent.ToggleEdit)
+                vm.onIntent(WatchlistIntent.CommitOrder(listOf("c", "b", "a")))
+                runCurrent()
+                assertEquals(listOf(listOf("c", "b", "a")), writes)
+                assertEquals(listOf("c", "b", "a"), vm.uiState.value.items.map { it.quoteId })
+                assertEquals(listOf(true, false, true), vm.uiState.value.items.map { it.isHolding })
+                assertTrue(vm.uiState.value.editMode)
             }
         }
 
@@ -423,11 +478,15 @@ class WatchlistViewModelTest {
             unifiedCode = quoteId,
         )
 
-    private fun item(quoteId: String, price: Double = 0.0) =
-        WatchlistItem(
-            quoteId = quoteId,
-            code = quoteId,
-            name = quoteId,
-            price = price,
-        )
+    private fun item(
+        quoteId: String,
+        price: Double = 0.0,
+        holding: Boolean = false,
+    ) = WatchlistItem(
+        quoteId = quoteId,
+        code = quoteId,
+        name = quoteId,
+        price = price,
+        isHolding = holding,
+    )
 }

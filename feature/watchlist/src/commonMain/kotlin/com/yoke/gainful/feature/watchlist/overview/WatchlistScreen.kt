@@ -39,7 +39,6 @@ import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.watchlist.overview.components.ReorderableWatchlist
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistEmptyState
-import com.yoke.gainful.feature.watchlist.overview.components.WatchlistFilteredEmptyState
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchBar
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchPanel
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistToolbar
@@ -205,11 +204,8 @@ private fun WatchlistScreen(
                     // Pinned below the search bar: only the list itself scrolls.
                     if (uiState.items.isNotEmpty()) {
                         WatchlistToolbar(
-                            count = uiState.visibleCount,
-                            showHoldings = uiState.showHoldings,
+                            count = uiState.items.size,
                             editMode = uiState.editMode,
-                            canEdit = uiState.canEdit,
-                            onToggleShowHoldings = { onIntent(WatchlistIntent.ToggleShowHoldings) },
                             onToggleEdit = { onIntent(WatchlistIntent.ToggleEdit) },
                         )
                     }
@@ -242,22 +238,9 @@ private fun WatchlistScreen(
                                 }
                             }
 
-                            uiState.visibleItems.isEmpty() -> {
-                                Column(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxSize()
-                                            .verticalScroll(rememberScrollState()),
-                                ) {
-                                    WatchlistFilteredEmptyState(
-                                        onShowHoldings = { onIntent(WatchlistIntent.ShowHoldings) },
-                                    )
-                                }
-                            }
-
                             else -> {
                                 ReorderableWatchlist(
-                                    items = uiState.visibleItems,
+                                    items = uiState.items,
                                     editMode = uiState.editMode,
                                     highlightedQuoteId = highlightedQuoteId,
                                     scrollState = scrollState,

@@ -2,7 +2,6 @@
     <!-- Watchlist -->
     <string name="watchlist_title">Watchlist</string>
     <string name="watchlist_count_label">watched</string>
-    <string name="show_holdings">Show holdings</string>
     <string name="edit">Edit</string>
     <string name="done">Done</string>
     <string name="holding_badge">Holding</string>
@@ -30,9 +29,6 @@
     <string name="empty_title">No stocks watched yet</string>
     <string name="empty_desc">Search by name, code or pinyin above,\nthen add the stocks you care about.</string>
     <string name="empty_action">Search stocks</string>
-    <string name="filtered_empty_title">Holdings hidden</string>
-    <string name="filtered_empty_desc">Only non-holding stocks are listed.\nTurn on “Show holdings” to see everything.</string>
-    <string name="filtered_empty_action">Show holdings</string>
 
     <!-- Footer -->
     <string name="market_updated">Quotes updated at %1$s</string>

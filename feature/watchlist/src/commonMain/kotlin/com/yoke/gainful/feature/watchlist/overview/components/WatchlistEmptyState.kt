@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,17 +28,11 @@ import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
 import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextPrimary
-import gainful.core.designsystem.generated.resources.ic_filter
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.empty_action
 import gainful.feature.watchlist.generated.resources.empty_desc
 import gainful.feature.watchlist.generated.resources.empty_title
-import gainful.feature.watchlist.generated.resources.filtered_empty_action
-import gainful.feature.watchlist.generated.resources.filtered_empty_desc
-import gainful.feature.watchlist.generated.resources.filtered_empty_title
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
 internal fun WatchlistEmptyState(onSearch: () -> Unit) {
@@ -51,24 +44,6 @@ internal fun WatchlistEmptyState(onSearch: () -> Unit) {
         description = stringResource(Res.string.empty_desc),
         actionLabel = stringResource(Res.string.empty_action),
         onAction = onSearch,
-    )
-}
-
-@Composable
-internal fun WatchlistFilteredEmptyState(onShowHoldings: () -> Unit) {
-    WatchlistEmptyCard(
-        icon = {
-            Icon(
-                painter = painterResource(DsRes.drawable.ic_filter),
-                contentDescription = null,
-                modifier = Modifier.size(26.dp),
-                tint = Gold,
-            )
-        },
-        title = stringResource(Res.string.filtered_empty_title),
-        description = stringResource(Res.string.filtered_empty_desc),
-        actionLabel = stringResource(Res.string.filtered_empty_action),
-        onAction = onShowHoldings,
     )
 }
 

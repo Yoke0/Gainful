@@ -2,7 +2,6 @@
     <!-- Watchlist -->
     <string name="watchlist_title">关注</string>
     <string name="watchlist_count_label">只关注</string>
-    <string name="show_holdings">显示持仓</string>
     <string name="edit">编辑</string>
     <string name="done">完成</string>
     <string name="holding_badge">持仓</string>
@@ -30,9 +29,6 @@
     <string name="empty_title">还没有关注的股票</string>
     <string name="empty_desc">在上方搜索名称、代码或拼音，\n把关心的股票加入自选。</string>
     <string name="empty_action">搜索股票</string>
-    <string name="filtered_empty_title">已隐藏持仓股</string>
-    <string name="filtered_empty_desc">当前列表只显示未持仓的关注股，\n打开「显示持仓」可查看全部。</string>
-    <string name="filtered_empty_action">显示持仓</string>
 
     <!-- Footer -->
     <string name="market_updated">行情更新于 %1$s</string>
