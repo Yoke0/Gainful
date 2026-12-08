@@ -69,6 +69,8 @@
     <string name="trade_amount">Trade Amount</string>
     <string name="fee_label">Fee</string>
     <string name="trade_date">Trade Date</string>
+    <string name="select_trade_time_title">Select trade time</string>
+    <string name="select_trade_time_subtitle">Date and time will be saved with this transaction</string>
     <string name="dividend_amount">Dividend Amount</string>
     <string name="dividend_date">Payment Date</string>
     <string name="badge_actual">Actual</string>

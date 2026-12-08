@@ -57,4 +57,27 @@
     <string name="kline_volume_format">%1$s手</string>
     <string name="kline_turnover">成交额</string>
     <string name="kline_turnover_rate">换手率</string>
+    <string name="month_day_format">%1$d月%2$d日</string>
+    <string name="year_format">%1$d年</string>
+    <string name="weekday_short_format">周%1$s</string>
+    <string name="yesterday">昨天</string>
+    <string name="day_before_yesterday">前天</string>
+    <string name="quick">快速</string>
+    <string name="future_date_unavailable">未来日期不可选</string>
+    <string name="select_month">选择月份</string>
+    <string name="back_to_calendar">返回日历</string>
+    <string name="future_month_unavailable">选择月份后返回日历，未来月份不可选</string>
+    <string name="swipe_months">上下滑动切换月份</string>
+    <string name="common_times">常用</string>
+    <string name="hour">小时</string>
+    <string name="minute">分钟</string>
+    <string name="scroll_time">上下滚动选择时间</string>
+    <string name="date_label">日期</string>
+    <string name="time_label">时间</string>
+    <string name="save">保存</string>
+    <string name="picker_confirm">确定</string>
+    <string name="previous_month">上个月</string>
+    <string name="next_month">下个月</string>
+    <string name="previous_year">上一年</string>
+    <string name="next_year">下一年</string>
 </resources>

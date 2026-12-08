@@ -6,6 +6,10 @@
     <string name="trading_hours_group">Trading Hours</string>
     <string name="open_time">Market Open</string>
     <string name="close_time">Market Close</string>
+    <string name="set_open_time_title">Set market open</string>
+    <string name="set_close_time_title">Set market close</string>
+    <string name="time_picker_subtitle">Used to determine the daily trading session. Takes effect immediately after saving.</string>
+    <string name="save">Save</string>
     <string name="about_group">About</string>
     <string name="app_version">APP Version</string>
     <string name="refresh_frequency_title">Refresh Frequency</string>

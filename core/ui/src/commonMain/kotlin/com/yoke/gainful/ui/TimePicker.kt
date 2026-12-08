@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -28,24 +29,28 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.yoke.gainful.common.extensions.pad2
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
@@ -56,9 +61,12 @@ import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.cancel
-import gainful.core.ui.generated.resources.confirm
+import gainful.core.ui.generated.resources.common_times
+import gainful.core.ui.generated.resources.hour
+import gainful.core.ui.generated.resources.minute
 import gainful.core.ui.generated.resources.now
+import gainful.core.ui.generated.resources.picker_confirm
+import gainful.core.ui.generated.resources.scroll_time
 import gainful.core.ui.generated.resources.select_time
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -76,12 +84,18 @@ internal val TIME_ITEM_HEIGHT = 44.dp
 internal const val VISIBLE_ITEMS = 5
 internal const val HALF_VISIBLE = VISIBLE_ITEMS / 2
 
+private val WheelShape = RoundedCornerShape(12.dp)
+
+private val CommonTimePresets: List<Pair<Int, Int>> =
+    listOf(0 to 0, 9 to 30, 12 to 0, 15 to 0, 18 to 0)
+
 @Composable
 internal fun TimePickerWheel(
     workingHour: Int,
     workingMinute: Int,
     onHourChanged: (Int) -> Unit,
     onMinuteChanged: (Int) -> Unit,
+    resetToken: Int = 0,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -91,21 +105,28 @@ internal fun TimePickerWheel(
         WheelColumn(
             valueRange = 0..23,
             initialValue = workingHour,
+            resetToken = resetToken,
             onValueChanged = onHourChanged,
         )
 
         Text(
             text = ":",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 25.sp,
+            lineHeight = 25.sp,
+            fontWeight = FontWeight.ExtraBold,
             color = TextSecondary,
             fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 4.dp),
+            textAlign = TextAlign.Center,
+            modifier =
+                Modifier
+                    .width(18.dp)
+                    .padding(bottom = 1.dp),
         )
 
         WheelColumn(
             valueRange = 0..59,
             initialValue = workingMinute,
+            resetToken = resetToken,
             onValueChanged = onMinuteChanged,
         )
     }
@@ -174,69 +195,135 @@ fun TimePickerDialog(
     initialSelectedTimeMillis: Long? = null,
     onTimeSelected: (hour: Int, minute: Int) -> Unit,
     onDismiss: () -> Unit,
+    title: String? = null,
+    subtitle: String? = null,
+    confirmLabel: String? = null,
 ) {
-    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val zone = TimeZone.currentSystemDefault()
+    val now = Clock.System.now().toLocalDateTime(zone)
     val initialTime =
         initialSelectedTimeMillis?.let {
-            Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault())
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
         } ?: now
-    var workingHour by remember { mutableIntStateOf(initialTime.hour.coerceIn(0, 23)) }
-    var workingMinute by remember { mutableIntStateOf(initialTime.minute.coerceIn(0, 59)) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
+    PickerSheet(
+        mode = PickerMode.TimeOnly,
+        title = title ?: stringResource(Res.string.select_time),
+        subtitle = subtitle,
+        initialDate = now.date,
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        selectableToTodayOnly = false,
+        confirmLabel = confirmLabel ?: stringResource(Res.string.picker_confirm),
+        onDismiss = onDismiss,
+        onConfirmTime = onTimeSelected,
+    )
+}
+
+@Composable
+internal fun TimePickerPanel(
+    hour: Int,
+    minute: Int,
+    onHourChanged: (Int) -> Unit,
+    onMinuteChanged: (Int) -> Unit,
+) {
+    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val selectionHaptic = rememberListIndexHaptic()
+    var resetToken by remember { mutableIntStateOf(0) }
+
+    fun applyTime(newHour: Int, newMinute: Int) {
+        selectionHaptic()
+        onHourChanged(newHour)
+        onMinuteChanged(newMinute)
+        resetToken++
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Card)
-                    .border(1.dp, Border, RoundedCornerShape(14.dp))
-                    .padding(20.dp),
+                    .height(28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                text = stringResource(Res.string.select_time),
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                modifier = Modifier.fillMaxWidth(),
+            PickerSectionLabel(stringResource(Res.string.common_times))
+            Spacer(modifier = Modifier.width(2.dp))
+            PickerQuickChip(
+                label = stringResource(Res.string.now),
+                selected = hour == now.hour && minute == now.minute,
+                onClick = {
+                    val current = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                    applyTime(current.hour, current.minute)
+                },
             )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            TimePickerWheel(
-                workingHour = workingHour,
-                workingMinute = workingMinute,
-                onHourChanged = { workingHour = it },
-                onMinuteChanged = { workingMinute = it },
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SecondaryButton(
-                    label = stringResource(Res.string.now),
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        val currentNow = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                        workingHour = currentNow.hour
-                        workingMinute = currentNow.minute
-                    },
-                )
-                SecondaryButton(
-                    label = stringResource(Res.string.cancel),
-                    modifier = Modifier.weight(1f),
-                    onClick = onDismiss,
-                )
-                PrimaryButton(
-                    label = stringResource(Res.string.confirm),
-                    modifier = Modifier.weight(1f),
-                    onClick = { onTimeSelected(workingHour, workingMinute) },
+            CommonTimePresets.forEach { (presetHour, presetMinute) ->
+                PickerQuickChip(
+                    label = "${presetHour.pad2()}:${presetMinute.pad2()}",
+                    selected = hour == presetHour && minute == presetMinute,
+                    onClick = { applyTime(presetHour, presetMinute) },
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(13.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.hour),
+                fontSize = 8.5.sp,
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(104.dp),
+            )
+            Spacer(modifier = Modifier.width(20.dp))
+            Text(
+                text = stringResource(Res.string.minute),
+                fontSize = 8.5.sp,
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.width(104.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        TimePickerWheel(
+            workingHour = hour,
+            workingMinute = minute,
+            onHourChanged = onHourChanged,
+            onMinuteChanged = onMinuteChanged,
+            resetToken = resetToken,
+        )
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PickerHintDot()
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = stringResource(Res.string.scroll_time),
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                color = TextMuted,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
@@ -245,50 +332,93 @@ internal fun WheelColumn(
     valueRange: IntRange,
     initialValue: Int,
     onValueChanged: (Int) -> Unit,
+    resetToken: Int = 0,
 ) {
     val itemCount = valueRange.count()
-    val repeatCount = 1000
+    val repeatCount = 100
     val totalItems = itemCount * repeatCount
     val middleOffset = (repeatCount / 2) * itemCount
-
-    val startIndex = middleOffset + (initialValue - valueRange.first)
+    val clampedInitial = initialValue.coerceIn(valueRange.first, valueRange.last)
+    val startIndex = middleOffset + (clampedInitial - valueRange.first)
+    val itemHeightPx = with(LocalDensity.current) { TIME_ITEM_HEIGHT.toPx() }
 
     val listState =
         rememberLazyListState(
             initialFirstVisibleItemIndex = startIndex - HALF_VISIBLE,
         )
-
     val snapBehavior = rememberSnapFlingBehavior(listState)
+    val scope = rememberCoroutineScope()
+    val selectionHaptic = rememberListIndexHaptic()
+    var lastHapticValue by remember { mutableStateOf<Int?>(null) }
 
-    LaunchedEffect(initialValue) {
-        val target = middleOffset + (initialValue - valueRange.first)
-        listState.scrollToItem(target - HALF_VISIBLE)
+    val centerFraction by remember(itemHeightPx) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex +
+                listState.firstVisibleItemScrollOffset / itemHeightPx +
+                HALF_VISIBLE
+        }
     }
 
     val currentValue by remember {
         derivedStateOf {
-            val centerIndex = listState.firstVisibleItemIndex + HALF_VISIBLE
-            val wrapped = ((centerIndex % itemCount) + itemCount) % itemCount
+            val wrapped = (((listState.firstVisibleItemIndex + HALF_VISIBLE) % itemCount) + itemCount) % itemCount
             (wrapped + valueRange.first).coerceIn(valueRange)
         }
     }
 
-    val centerIndex by remember {
-        derivedStateOf { listState.firstVisibleItemIndex + HALF_VISIBLE }
-    }
+    var syncing by remember { mutableStateOf(false) }
+    var pendingSyncValue by remember { mutableStateOf<Int?>(null) }
+    var syncToken by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(currentValue) {
-        onValueChanged(currentValue)
+        if (!syncing) {
+            val previous = lastHapticValue
+            lastHapticValue = currentValue
+            if (previous != null && previous != currentValue) selectionHaptic()
+            onValueChanged(currentValue)
+        }
+    }
+
+    LaunchedEffect(resetToken) {
+        if (resetToken != 0) {
+            pendingSyncValue = clampedInitial
+            syncToken++
+        }
+    }
+
+    LaunchedEffect(syncToken) {
+        val token = syncToken
+        val value = pendingSyncValue ?: return@LaunchedEffect
+        lastHapticValue = value
+        syncing = true
+        try {
+            val target = middleOffset + (value - valueRange.first)
+            listState.animateScrollToItem(target - HALF_VISIBLE)
+            onValueChanged(value)
+        } finally {
+            if (syncToken == token) {
+                syncing = false
+                pendingSyncValue = null
+                // A manual drag can interrupt the sync animation and leave the wheel centered on a
+                // different value whose change was suppressed while syncing. Commit the actual
+                // centered value so the summary and the confirmed result never diverge.
+                val settled = currentValue
+                if (settled != value) {
+                    lastHapticValue = settled
+                    onValueChanged(settled)
+                }
+            }
+        }
     }
 
     Box(
         modifier =
             Modifier
-                .width(96.dp)
+                .width(104.dp)
                 .height(TIME_ITEM_HEIGHT * VISIBLE_ITEMS)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(WheelShape)
                 .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(10.dp)),
+                .border(1.dp, Border, WheelShape),
     ) {
         Box(
             modifier =
@@ -300,13 +430,13 @@ internal fun WheelColumn(
                     .drawBehind {
                         val stroke = 1.dp.toPx()
                         drawLine(
-                            color = Gold,
+                            color = Gold.copy(alpha = 0.44f),
                             start = Offset(0f, stroke / 2),
                             end = Offset(size.width, stroke / 2),
                             strokeWidth = stroke,
                         )
                         drawLine(
-                            color = Gold,
+                            color = Gold.copy(alpha = 0.44f),
                             start = Offset(0f, size.height - stroke / 2),
                             end = Offset(size.width, size.height - stroke / 2),
                             strokeWidth = stroke,
@@ -321,30 +451,39 @@ internal fun WheelColumn(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             items(totalItems) { index ->
-                val valueIndex = index % itemCount
-                val value = valueIndex + valueRange.first
-
-                val distance = abs(index - centerIndex).toFloat()
-                val t = (distance / 2f).coerceIn(0f, 1f)
-
-                val fontSize = (24f - (24f - 16f) * t).sp
-                val fontWeight = if (distance < 0.5f) FontWeight.Bold else FontWeight.Medium
-                val alpha = 1f - 0.6f * t
-                val color = if (distance < 0.5f) TextPrimary else TextSecondary
+                val value = (index % itemCount) + valueRange.first
+                val distance = abs(index - centerFraction)
+                val progress = (1f - distance / 2f).coerceIn(0f, 1f)
+                val scale = 0.62f + 0.38f * progress
+                val alpha = 0.2f + 0.8f * progress
+                val isActive = distance < 0.5f
 
                 Box(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .height(TIME_ITEM_HEIGHT),
+                            .height(TIME_ITEM_HEIGHT)
+                            .clickable {
+                                selectionHaptic()
+                                onValueChanged(value)
+                                pendingSyncValue = value
+                                syncToken++
+                            }.semantics { selected = isActive },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = value.pad2(),
-                        fontSize = fontSize,
-                        fontWeight = fontWeight,
+                        fontSize = 24.sp,
+                        lineHeight = 26.sp,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        color = color.copy(alpha = alpha),
+                        color = lerp(TextSecondary, TextPrimary, progress),
+                        modifier =
+                            Modifier.graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                this.alpha = alpha
+                            },
                     )
                 }
             }
