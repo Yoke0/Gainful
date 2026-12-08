@@ -18,7 +18,7 @@ This document describes all stock-related calculation formulas and business logi
 | `tradeDate` | Long | Trade date (epoch ms) |
 | `fee` | Double | Computed property, not persisted |
 
-**Fee formula** (`Transaction.kt:13-18`):
+**Fee formula** (`Transaction.kt`):
 
 ```
 BUY:      fee = amount - price × quantity
@@ -65,7 +65,7 @@ DIVIDEND: totalDividends += amount
 
 Average cost: `averageCost = (totalBuys - totalDividends - totalSells) / quantity`
 
-### 2.3 HoldingDisplay Computed Properties (`HoldingDisplay.kt:19-26`)
+### 2.3 HoldingDisplay Computed Properties (`HoldingDisplay.kt`)
 
 ```
 totalMarketValue = currentPrice × quantity

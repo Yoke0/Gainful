@@ -31,8 +31,8 @@ Gainful/
 ├── core/                      # Core modules
 │   ├── common/                # Utilities, extensions, constants
 │   ├── model/                 # Data models (DTOs, Entities)
-│   ├── ui/                    # Common UI components, theme
-│   ├── designsystem/          # Design system tokens, shared styling
+│   ├── ui/                    # Charts, date/time pickers, and business UI components
+│   ├── designsystem/          # Design system components, theme, and style tokens
 │   ├── data/                  # Repository interfaces and offline implementations
 │   ├── database/              # Local data source (Room + BundledSQLiteDriver)
 │   ├── datastore/             # Preferences and Proto DataStore
@@ -55,7 +55,7 @@ Gainful/
 │   ├── watchlist/             # Watchlist (search, drag reorder, unfollow confirmation)
 │   ├── holdings/              # Holdings (overview/ + detail/ + di/)
 │   ├── transactions/          # Transactions (overview/ + add/ + di/)
-│   ├── settings/              # Settings
+│   ├── settings/              # Settings (preferences, transaction import/export)
 │   └── account/               # Account (login/ + register/ + avatar/ + di/)
 ├── api/                       # API contracts
 │   └── contract/              # Shared DTOs, API path constants
@@ -157,9 +157,12 @@ Backend server providing RESTful API, JWT authentication, and data management.
 | `PUT /api/users/me` | Update user profile |
 | `POST /api/users/avatar` | Upload avatar (multipart) |
 | `GET /api/users/sessions` | List sessions |
-| `DELETE /api/users/sessions` | Revoke other sessions |
-| `GET /api/transactions` | List transactions |
+| `DELETE /api/users/sessions/{sessionId}` | Revoke a specific session |
+| `DELETE /api/users/sessions` | Revoke the current session (sign out) |
+| `GET /api/transactions` | List transactions (supports `?since=` incremental queries) |
+| `GET /api/transactions/{id}` | Get a single transaction |
 | `POST /api/transactions` | Create transaction |
+| `PUT /api/transactions/{id}` | Update transaction |
 | `DELETE /api/transactions/{id}` | Delete transaction |
 
 > **Time Fields**: Transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`) use **Long (epoch millis)**. Client handles display format conversion.
@@ -176,7 +179,8 @@ server/
 │   ├── plugins/                # Ktor plugins (Security, Routing, Serialization)
 │   ├── routes/                 # Route handlers (Auth, User, Transaction)
 │   ├── security/token/         # JWT (TokenConfig, TokenService)
-│   └── service/                # Business logic (Auth, User, Session, Transaction)
+│   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar)
+│   └── util/                   # Password hashing and helpers
 ├── src/main/resources/
 │   ├── application.conf        # HOCON config
 │   └── openapi/documentation.yaml
@@ -194,31 +198,50 @@ server/
 - **Compose resources**: Each module maintains its own `src/commonMain/composeResources/values/strings.xml` (Chinese) and `values-en/strings.xml` (English)
 - **Generated resource IDs**: `gainful.<module>.generated.resources.*` (e.g., `gainful.feature.dashboard.generated.resources.*`)
 - **Format strings**: Use positional args: `%1$d`, `%2$s` (CMP requirement)
+- **Responsive navigation**: Compact windows use `BottomBar`; widths ≥ 840dp switch to `NavigationRail`. Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
 - **Network**: `publicHttpClient` includes platform-specific User-Agent (Android/iOS/Desktop), other clients don't
 
-### Shared UI Components (`core/ui`)
+### Shared UI Components
+
+Design-system components live in `core/designsystem`; charts, pickers, and business components live in `core/ui`.
+
+#### Design System (`core/designsystem`)
 
 | Component | File | Description |
 |-----------|------|-------------|
-| `GainfulScaffold` | `ScreenScaffold.kt` | Common screen layout container (optional top bar) |
-| `NavButton` | `Button.kt` | Circular navigation button (‹ ›) |
-| `PrimaryButton` | `Button.kt` | Filled button (customizable color) |
-| `SecondaryButton` | `Button.kt` | Outlined button |
-| `SelectChip` | `Button.kt` | Selectable chip with icon + label |
-| `SquareIconButton` | `Button.kt` | Square icon toggle button |
-| `GainfulDialog` | `Dialog.kt` | Generic dialog container (title + content + buttons) |
-| `ConfirmDialog` | `Dialog.kt` | Confirm dialog (customizable confirm button color) |
-| `GainfulTopAppBar` | `TopAppBar.kt` | Top navigation bar |
-| `BottomBar` / `Modifier.bottomBarPadding()` | `BottomBar.kt` | Bottom navigation bar / bottom padding modifier |
+| `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container (optional top bar) |
+| `GainfulTheme` | `theme/Theme.kt` | Dark theme and color tokens |
+| `NavIconButton` | `components/Button.kt` | Circular icon button |
+| `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
+| `SelectChip` | `components/Button.kt` | Selectable chip with icon + label |
+| `SquareIconButton` | `components/Button.kt` | Square icon button |
+| `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog |
+| `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
+| `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | Bottom navigation bar / item / bottom padding modifier |
+| `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
+| `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell |
+| `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
+| `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
+| `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | Navigation icons driven by a single progress value |
+
+#### Charts and Pickers (`core/ui`)
+
+| Component | File | Description |
+|-----------|------|-------------|
 | `DatePickerField` / `CalendarDialog` | `DatePicker.kt` | Date picker |
 | `TimePickerField` / `TimePickerDialog` | `TimePicker.kt` | Time picker |
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | Date-time picker |
-| `LoadingIndicator` | `Loading.kt` | Loading state indicator |
-| `TransactionCard` | `TransactionCard.kt` | Transaction card |
+| `PickerSheet` | `PickerSheet.kt` | Shared sheet shell for all three picker modes (internal) |
 | `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
 | `KLineChart` | `KLineChart.kt` | K-line candlestick chart (MA lines, volume bars, crosshair, tooltip) |
-| `BackNavigationIcon` / `NavIcons` | `NavIcons.kt` | Navigation icons |
+| `MarketCapTreemap` | `MarketCapTreemap.kt` | Holdings weight treemap (investment weight) |
+| `TransactionCard` | `TransactionCard.kt` | Transaction card |
+| `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |
+| `GainfulSnackbar` / `ObserveSnackbarEvents` | `Snackbar.kt` | Unified snackbar and event bridge |
+| `GainfulErrorPage` | `ErrorPage.kt` | Error page |
+| `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text |
+| `ProvideGainLossColors` | `GainLossColors.kt` | Gain/loss color context |
 
 ### Testing
 
