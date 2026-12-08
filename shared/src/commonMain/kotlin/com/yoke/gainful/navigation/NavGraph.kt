@@ -1,5 +1,6 @@
 package com.yoke.gainful.navigation
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +24,7 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.designsystem.components.BottomBar
 import com.yoke.gainful.designsystem.components.BottomBarItem
+import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
@@ -59,6 +62,11 @@ fun GainfulNavGraph(
         ) {
             navItems.forEachIndexed { index, item ->
                 val selected = index == selectedIndex
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) Gold else TextMuted,
+                    animationSpec = NavMotion.LabelColor,
+                    label = "railLabelColor",
+                )
                 NavigationRailItem(
                     onClick = { navigator.navigate(keys[index]) },
                     isSelected = selected,
@@ -68,7 +76,7 @@ fun GainfulNavGraph(
                             text = item.label(),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (selected) Gold else TextMuted,
+                            color = labelColor,
                         )
                     },
                 )
@@ -94,6 +102,11 @@ fun GainfulNavGraph(
             ) {
                 navItems.forEachIndexed { index, item ->
                     val selected = index == selectedIndex
+                    val labelColor by animateColorAsState(
+                        targetValue = if (selected) Gold else TextMuted,
+                        animationSpec = NavMotion.LabelColor,
+                        label = "barLabelColor",
+                    )
                     BottomBarItem(
                         onClick = { navigator.navigate(keys[index]) },
                         modifier = Modifier.weight(1f),
@@ -103,7 +116,7 @@ fun GainfulNavGraph(
                                 text = item.label(),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = if (selected) Gold else TextMuted,
+                                color = labelColor,
                             )
                         },
                     )

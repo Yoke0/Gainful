@@ -1,13 +1,13 @@
 package com.yoke.gainful.designsystem.components
 
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.Border
@@ -108,8 +110,21 @@ fun NavigationRailItem(
     label: @Composable () -> Unit,
 ) {
     val bgAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.15f else 0f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "railItemBackground",
+    )
+    val indicator by animateFloatAsState(
+        targetValue = if (isSelected) 1f else 0f,
+        animationSpec = NavMotion.Move,
+        label = "railItemIndicator",
+    )
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val iconScale by animateFloatAsState(
+        targetValue = if (pressed) NavMotion.PRESS_SCALE else 1f,
+        animationSpec = NavMotion.Press,
+        label = "railItemPress",
     )
 
     Box(
@@ -117,14 +132,19 @@ fun NavigationRailItem(
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(GoldDim.copy(alpha = bgAlpha))
-                .clickable(onClick = onClick)
+                .background(GoldDim.copy(alpha = 0.15f * bgAlpha))
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
                 .drawBehind {
-                    if (isSelected) {
+                    if (indicator > 0f) {
+                        val barHeight = 28.dp.toPx() * indicator
                         drawRoundRect(
-                            color = Gold,
-                            topLeft = Offset(4.dp.toPx(), (size.height / 2) - 14.dp.toPx()),
-                            size = Size(3.dp.toPx(), 28.dp.toPx()),
+                            color = Gold.copy(alpha = indicator),
+                            topLeft = Offset(4.dp.toPx(), (size.height - barHeight) / 2f),
+                            size = Size(3.dp.toPx(), barHeight),
                             cornerRadius = CornerRadius(4.dp.toPx()),
                         )
                     }
@@ -136,7 +156,15 @@ fun NavigationRailItem(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            icon()
+            Box(
+                modifier =
+                    Modifier.graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+            ) {
+                icon()
+            }
             label()
         }
     }
