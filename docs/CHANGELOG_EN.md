@@ -2,6 +2,46 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.2] - 2026-12-08
+
+### Added
+
+#### Transactions
+- Redesigned the transactions page with search, type filters, trade summary, sticky month headers, and compact cards, plus transaction detail and delete actions
+- Redesigned the add-transaction flow with a compact buy/sell/dividend switch, a unified asset picker sheet, automatic fees and amount summary, and added validation and accessibility labels
+- Added the shared `GainfulBottomSheet`; transaction details and dashboard P&L details now use the unified sheet with content/full height, system insets, and swipe-to-dismiss
+
+#### Settings
+- Unified the settings page with consistent rows and typography across the account card, trading hours, preferences, data, and about sections
+- Added gain/loss color and quote refresh interval options; export now has confirmation and result sheets and shows the record count, last export time, and cloud sync time
+- Added a logout confirmation that clearly states local transactions and pending sync records will be cleared
+
+#### Date & Time
+- Added a shared `PickerSheet` shell used by date+time, date-only, and time-only modes
+- The calendar supports vertical drag to switch months at a fixed height; the time wheel supports snap scrolling, selection haptics, and quick presets
+
+#### Navigation
+- Redrew the five navigation icons, unified bottom bar/rail switch motion, and added press feedback
+- Reordered the tabs to Dashboard / Holdings / Watchlist / Transactions / Settings and renamed "Records" to "Transactions"
+
+### Fixed
+
+- Fixed focused inputs being covered by the keyboard: Android now uses `adjustResize`, and the login and registration screens scroll the full field into view based on IME insets
+- Fixed the transactions month header summary not being right-aligned, with wrapping on narrow screens or large font sizes
+- Fixed the navigation pill sliding in the wrong direction in RTL, spring velocity resetting on rapid switches, and enter delays ignoring the system animation scale
+
+### Refactored
+
+- Removed the "show holdings" filter from the watchlist; all followed stocks are shown with the in-row holdings badge preserved
+- Unified the bottom sheet implementation; transaction details and P&L details no longer use Material3 `ModalBottomSheet`
+- Removed the custom `createDmg` task on desktop and standardized on jpackage's `packageDmg`
+- Synced the README, AGENTS, and stock calculation docs with the current architecture
+
+### Build & Dependencies
+
+- Increased Android versionCode to 9 and app version to 1.3.2
+- Increased iOS MARKETING_VERSION to 1.3.2 and CURRENT_PROJECT_VERSION to 9
+
 ## [1.3.1] - 2026-12-03
 
 ### Added
