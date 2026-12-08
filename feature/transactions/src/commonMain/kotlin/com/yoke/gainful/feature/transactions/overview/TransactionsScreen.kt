@@ -50,12 +50,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
@@ -699,38 +702,62 @@ private fun MonthHeader(
     netFlow: Double,
     isNetInflow: Boolean,
 ) {
+    val countLabel = stringResource(Res.string.trade_count_unit, count)
+    val flowLabel =
+        if (showFlow) {
+            stringResource(if (isNetInflow) Res.string.net_inflow else Res.string.net_outflow)
+        } else {
+            null
+        }
+    val meta =
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = TextMuted)) { append(countLabel) }
+            if (flowLabel != null) {
+                withStyle(SpanStyle(color = TextMuted)) { append(" · $flowLabel ") }
+                withStyle(SpanStyle(color = TextSecondary)) { append(abs(netFlow).formatLocalized()) }
+            }
+        }
+
     Column(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .background(Background),
     ) {
-        FlowRow(
+        BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(
-                text = label,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextSecondary,
-            )
-            Text(
-                text = stringResource(Res.string.trade_count_unit, count),
-                fontSize = 10.sp,
-                fontFamily = FontFamily.Monospace,
-                color = TextMuted,
-            )
-            if (showFlow) {
-                Text(
-                    text = "${stringResource(
-                        if (isNetInflow) Res.string.net_inflow else Res.string.net_outflow,
-                    )} ${abs(netFlow).formatLocalized()}",
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextSecondary,
-                )
+            val textMeasurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val labelStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            val metaStyle = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            val labelWidth =
+                textMeasurer.measure(
+                    text = AnnotatedString(label),
+                    style = labelStyle,
+                    softWrap = false,
+                ).size.width
+            val metaWidth =
+                textMeasurer.measure(
+                    text = meta,
+                    style = metaStyle,
+                    softWrap = false,
+                ).size.width
+            val minGap = with(density) { 12.dp.toPx() }
+            if (labelWidth + metaWidth + minGap <= constraints.maxWidth) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MonthLabel(label = label)
+                    MonthMeta(meta = meta)
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MonthLabel(label = label)
+                    MonthMeta(meta = meta, modifier = Modifier.align(Alignment.End))
+                }
             }
         }
 
@@ -742,6 +769,27 @@ private fun MonthHeader(
                     .background(Border.copy(alpha = 0.28f)),
         )
     }
+}
+
+@Composable
+private fun MonthLabel(label: String) {
+    Text(
+        text = label,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.ExtraBold,
+        color = TextSecondary,
+    )
+}
+
+@Composable
+private fun MonthMeta(meta: AnnotatedString, modifier: Modifier = Modifier) {
+    Text(
+        text = meta,
+        fontSize = 10.sp,
+        fontFamily = FontFamily.Monospace,
+        textAlign = TextAlign.End,
+        modifier = modifier,
+    )
 }
 
 @Composable
