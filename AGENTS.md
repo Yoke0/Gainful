@@ -16,8 +16,8 @@ UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
 - `core/` — Core modules (Clean Architecture)
   - `common/` — Utilities, extensions, constants
   - `model/` — Data models (DTOs, Entities)
-  - `ui/` — Common UI components, theme colors (see [UI Components](#ui-components) below)
-  - `designsystem/` — Design system tokens, shared styling
+  - `ui/` — Charts, date/time pickers, transaction card, snackbar (see [UI Components](#ui-components) below)
+  - `designsystem/` — Design system: theme, scaffold, buttons, dialogs, bottom sheets, navigation
   - `data/` — Repository interfaces + offline implementations
   - `database/` — Room with BundledSQLiteDriver (cross-platform)
   - `datastore/` — Preferences and Proto DataStore (settings and watchlist order)
@@ -32,7 +32,7 @@ UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
 
 - `feature/` — Feature modules (per business)
   - `dashboard/`, `watchlist/`, `holdings/`, `transactions/`, `settings/`, `account/`
-  - Sub-packages: `overview/` (main list), `add/` or `detail/` (secondary screens), `di/` (Koin modules)
+  - Sub-packages: `overview/` (main list), `add/` / `detail/` / `import/` (secondary screens), `components/` (screen-local UI), `di/` (Koin modules)
 - `androidApp/` — Android entry point (`MainActivity`)
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
 - `iosApp/` — iOS project (Xcode, Swift). Uses `MainViewController.kt` from `shared/iosMain`
@@ -86,13 +86,13 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 - Dependencies managed via Gradle version catalog (`gradle/libs.versions.toml`)
 - `TYPESAFE_PROJECT_ACCESSORS` enabled — use `projects.shared` (not `:shared`)
 - iOS framework name: `Shared` (static)
-- Compose resources in `shared/src/commonMain/composeResources/`
-- Generated resource IDs: `gainful.shared.generated.resources.*`
+- Compose resources in each module's `src/commonMain/composeResources/`
+- Generated resource IDs: `gainful.<module>.generated.resources.*`
 - **No fully-qualified references** — always import then use directly. E.g. `delay(1000)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
 
 ## Dependency Rules
 
-- `feature/` primarily depends on `core/domain/`, `core/model/`, and `core/ui/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists
+- `feature/` primarily depends on `core/domain/`, `core/model/`, `core/ui/`, and `core/designsystem/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists
 - `core/domain/` depends on `core/data/` and `core/model/`
 - `core/data/` defines repository interfaces and offline implementations; `core/database/` and `core/network/` provide lower-level storage and network implementations
 
@@ -102,11 +102,11 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 
 Located in `core/domain/src/commonMain/kotlin/com/yoke/gainful/domain/usecase/`:
 
-- **`asset/`** — `SearchAssetsUseCase`, `GetStockDetailUseCase`
+- **`asset/`** — `SearchAssetsUseCase`, `InsertAssetUseCase`
 - **`dashboard/`** — `ComputePnlUseCase` (daily PnL calculation), `GetPnlDataUseCase` (period PnL aggregation + stock detail)
-- **`holding/`** — `GetHoldingsUseCase`, `GetHoldingsDisplayUseCase` (with live quotes), `GetClosedPositionsUseCase`
+- **`holding/`** — `GetHoldingsUseCase`, `GetHoldingsDisplayUseCase` (with live quotes), `GetClosedPositionsUseCase`, `GetStockDetailUseCase`
 - **`quote/`** — `EnsureQuotesUseCase` (fetch and cache missing quotes/trends)
-- **`transaction/`** — `GetTransactionsUseCase`, `AddTransactionUseCase`, `UpdateTransactionUseCase`, `DeleteTransactionUseCase`, `GetTransactionDetailUseCase`
+- **`transaction/`** — `GetTransactionsUseCase`, `GetTransactionsWithAssetsUseCase`, `GetTransactionsWithAssetsOnceUseCase`, `AddTransactionUseCase`, `DeleteTransactionUseCase`
 - **`watchlist/`** — `GetWatchlistUseCase`, `AddToWatchlistUseCase`, `RemoveFromWatchlistUseCase`, `ReorderWatchlistUseCase`
 
 Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](docs/stock-calculation-rules.md).
@@ -115,7 +115,7 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 
 - `docs/stock-calculation-rules.md` — Stock calculation rules and formulas (PnL, holdings, fees, aggregation)
 - `docs/CHANGELOG.md` / `docs/CHANGELOG_EN.md` — Release changelogs
-- `README.en.md` — English version of the README
+- `README.md` / `README.en.md` — Project overview, architecture, and UI component index
 - `docs/private/` — Internal design specs (HTML mockups, API field references)
 
 ## Temporary Files
@@ -199,24 +199,40 @@ android screen capture -o .tmp/<task>/screen.png
 
 ## UI Components
 
-Reusable composables in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`:
+Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/`; charts, pickers, and business UI live in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`.
 
-- **ScreenScaffold.kt** — `GainfulScaffold` (common screen layout with optional top bar)
-- **components/BottomBar.kt** — `BottomBar`, `Modifier.bottomBarPadding()`
-- **components/Button.kt** — `NavButton`, `PrimaryButton`, `SecondaryButton`, `SelectChip`, `SquareIconButton`
-- **components/Dialog.kt** — `GainfulDialog`, `ConfirmDialog`
-- **components/TopAppBar.kt** — `GainfulTopAppBar`
-- **components/DatePicker.kt** — `DatePickerField`, `CalendarDialog`, `CalendarGrid`
-- **components/TimePicker.kt** — `TimePickerField`, `TimePickerDialog`
-- **components/DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerDialog`
-- **components/Loading.kt** — `LoadingIndicator`
-- **TransactionCard.kt** — `TransactionCard`
+**Design system** (`designsystem/components/`):
+
+- **Scaffold.kt** — `GainfulScaffold` (common screen layout with optional top bar)
+- **Button.kt** — `NavIconButton`, `PrimaryButton`, `SecondaryButton`, `SelectChip`, `SquareIconButton`
+- **Dialog.kt** — `GainfulDialog`, `ConfirmDialog`
+- **TopAppBar.kt** — `GainfulTopAppBar`, `BackNavigationIcon`
+- **BottomBar.kt** — `BottomBar`, `BottomBarItem`, `Modifier.bottomBarPadding()`
+- **NavigationRail.kt** — `NavigationRail`, `NavigationRailItem` (width ≥ 840dp)
+- **BottomSheet.kt** — `GainfulBottomSheet` (unified sheet shell with header/content/footer)
+- **TextField.kt** — `GainfulTextField`, `LabeledTextField`, `LabeledPasswordField`
+- **Loading.kt** — `LoadingDots`, `LoadingSpinner`
+- **NavIcons.kt** — `DashboardIcon`, `HoldingsIcon`, `WatchlistIcon`, `RecordsIcon`, `SettingsIcon` (single progress value drives fill and morph)
+- **theme/** — `GainfulTheme`, color tokens
+
+**Charts, pickers, and business UI** (`core/ui/`):
+
+- **DatePicker.kt** — `DatePickerField`, `CalendarDialog`
+- **TimePicker.kt** — `TimePickerField`, `TimePickerDialog`
+- **DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerDialog`
+- **PickerSheet.kt** — shared sheet shell for the three picker modes (internal)
 - **Sparkline.kt** — `Sparkline` (compact intraday trend line for holdings and watchlist rows)
 - **LineChart.kt** — `LineChart` (reusable line chart with trend lines, baseline, touch interaction)
 - **KLineChart.kt** — `KLineChart` (candlestick chart with MA lines, volume bars, crosshair, tooltip)
-- **components/NavIcons.kt** — `BackNavigationIcon`, nav icons
+- **MarketCapTreemap.kt** — `MarketCapTreemap` (holdings weight treemap / investment weight)
+- **TransactionCard.kt** — `TransactionCard`
+- **TransactionTypeUi.kt** — `TransactionTypeBadge`, transaction display helpers
+- **Snackbar.kt** — `GainfulSnackbar`, `ObserveSnackbarEvents`
+- **ErrorPage.kt** — `GainfulErrorPage`
+- **AutoSizeText.kt** — `AutoSizeText`
+- **GainLossColors.kt** — `ProvideGainLossColors`, `GainLossColorScheme`
 
-Button naming follows Material3 conventions: `PrimaryButton` (filled), `SecondaryButton` (outlined), `NavButton` (circular icon), `SelectChip` (toggleable chip), `SquareIconButton` (square icon).
+Button naming follows Material3 conventions: `PrimaryButton` (filled), `SecondaryButton` (outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), `SquareIconButton` (square icon).
 
 ## Screen Composition
 
@@ -259,7 +275,7 @@ GainfulScaffold(
 
 - `appTopBar` is optional — omit when no top bar needed (e.g., Loading/Error states)
 - `modifier` defaults to horizontal padding; callers override for additional modifiers
-- Located in `core/ui/ScreenScaffold.kt`
+- Located in `core/designsystem/components/Scaffold.kt`
 
 ### Inner Column
 
@@ -278,7 +294,8 @@ GainfulScaffold(
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.
 - `local.properties` is gitignored — SDK path must be set per machine
-- Android tests use `androidHostTest` source set (not the usual `androidTest`)
+- Tests live in each module's `commonTest` (shared logic) or `jvmTest` (Compose/desktop); server tests use `server/src/test` with H2
+- Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar`, widths ≥ 840dp use `NavigationRail`
 - Configuration cache is enabled — Gradle will re-run if scripts change
 - Room schemas stored in `core/database/schemas/` — checked in for migration tracking
 - Ktor HTTP client uses `expect`/`actual` — platform engines: OkHttp (Android), Darwin (iOS), Java (JVM)
@@ -310,9 +327,12 @@ Ktor backend server for API, authentication, and data management.
 - `PUT /api/users/me` — Update profile
 - `POST /api/users/avatar` — Upload avatar (multipart)
 - `GET /api/users/sessions` — List sessions
-- `DELETE /api/users/sessions` — Revoke other sessions
-- `GET /api/transactions` — List transactions
+- `DELETE /api/users/sessions/{sessionId}` — Revoke a specific session
+- `DELETE /api/users/sessions` — Revoke the current session (sign out)
+- `GET /api/transactions` — List transactions (supports `?since=` epoch-millis filter)
+- `GET /api/transactions/{id}` — Get a single transaction
 - `POST /api/transactions` — Create transaction
+- `PUT /api/transactions/{id}` — Update transaction
 - `DELETE /api/transactions/{id}` — Delete transaction
 - `GET /avatars/{filename}` — Static file serving for avatars
 

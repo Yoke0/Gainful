@@ -31,8 +31,8 @@ Gainful/
 ├── core/                      # 核心模块
 │   ├── common/                # 通用工具、扩展函数、常量
 │   ├── model/                 # 数据模型（DTO、Entity）
-│   ├── ui/                    # 通用 UI 组件、主题
-│   ├── designsystem/          # 设计系统 tokens、共享样式
+│   ├── ui/                    # 图表、日期时间选择器与业务 UI 组件
+│   ├── designsystem/          # 设计系统组件、主题与样式 tokens
 │   ├── data/                  # Repository 接口与离线实现
 │   ├── database/              # 本地数据源（Room + BundledSQLiteDriver）
 │   ├── datastore/             # 偏好设置与 Proto DataStore
@@ -55,7 +55,7 @@ Gainful/
 │   ├── watchlist/             # 关注列表（搜索、拖拽排序、确认取消关注）
 │   ├── holdings/              # 持仓（overview/ + detail/ + di/）
 │   ├── transactions/          # 交易记录（overview/ + add/ + di/）
-│   ├── settings/              # 设置
+│   ├── settings/              # 设置（偏好、交易导入/导出）
 │   └── account/               # 账户（login/ + register/ + avatar/ + di/）
 ├── api/                       # API 契约
 │   └── contract/              # 共享 DTO、API 路径常量
@@ -157,9 +157,12 @@ Gainful/
 | `PUT /api/users/me` | 更新用户信息 |
 | `POST /api/users/avatar` | 上传头像（multipart） |
 | `GET /api/users/sessions` | 列出会话 |
-| `DELETE /api/users/sessions` | 撤销其他会话 |
-| `GET /api/transactions` | 列出交易记录 |
+| `DELETE /api/users/sessions/{sessionId}` | 撤销指定会话 |
+| `DELETE /api/users/sessions` | 撤销当前会话（退出登录） |
+| `GET /api/transactions` | 列出交易记录（支持 `?since=` 增量查询） |
+| `GET /api/transactions/{id}` | 获取单笔交易 |
 | `POST /api/transactions` | 创建交易 |
+| `PUT /api/transactions/{id}` | 更新交易 |
 | `DELETE /api/transactions/{id}` | 删除交易 |
 
 > **时间字段**: 交易时间字段（`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`）使用 **Long（epoch 毫秒）**，客户端负责转换显示格式。
@@ -176,7 +179,8 @@ server/
 │   ├── plugins/                # Ktor 插件（Security, Routing, Serialization）
 │   ├── routes/                 # 路由处理（Auth, User, Transaction）
 │   ├── security/token/         # JWT 相关（TokenConfig, TokenService）
-│   └── service/                # 业务逻辑（Auth, User, Session, Transaction）
+│   ├── service/                # 业务逻辑（Auth, User, Session, Transaction, Avatar）
+│   └── util/                   # 密码哈希等工具
 ├── src/main/resources/
 │   ├── application.conf        # HOCON 配置
 │   └── openapi/documentation.yaml
@@ -194,32 +198,51 @@ server/
 - **Compose 资源**: 每个模块独立维护 `src/commonMain/composeResources/values/strings.xml`（中文）和 `values-en/strings.xml`（英文）
 - **生成的资源 ID**: `gainful.<module>.generated.resources.*`（如 `gainful.feature.dashboard.generated.resources.*`）
 - **格式化字符串**: 使用位置参数 `%1$d`、`%2$s`（CMP 要求）
+- **响应式导航**: 紧凑窗口使用 `BottomBar`，宽度 ≥ 840dp 时切换为 `NavigationRail`；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
 - **测试命令**: `./gradlew allTests` 运行所有平台测试
 - **网络请求**: `publicHttpClient` 添加平台标识 User-Agent（Android/iOS/Desktop），其他客户端不添加
 
-### 通用 UI 组件 (`core/ui`)
+### 通用 UI 组件
+
+设计系统组件位于 `core/designsystem`，图表、选择器与业务组件位于 `core/ui`。
+
+#### 设计系统 (`core/designsystem`)
 
 | 组件 | 文件 | 说明 |
 |------|------|------|
-| `GainfulScaffold` | `ScreenScaffold.kt` | 通用页面布局容器（可选顶栏） |
-| `NavButton` | `Button.kt` | 圆形导航按钮（‹ ›） |
-| `PrimaryButton` | `Button.kt` | 填充按钮（支持自定义颜色） |
-| `SecondaryButton` | `Button.kt` | 描边按钮 |
-| `SelectChip` | `Button.kt` | 可选中 chip，icon + label |
-| `SquareIconButton` | `Button.kt` | 方形图标按钮 |
-| `GainfulDialog` | `Dialog.kt` | 通用对话框容器（title + content + buttons） |
-| `ConfirmDialog` | `Dialog.kt` | 确认对话框（支持自定义确认按钮颜色） |
-| `GainfulTopAppBar` | `TopAppBar.kt` | 顶部导航栏 |
-| `BottomBar` / `Modifier.bottomBarPadding()` | `BottomBar.kt` | 底部导航栏 / 底部间距修饰符 |
+| `GainfulScaffold` | `components/Scaffold.kt` | 通用页面布局容器（可选顶栏） |
+| `GainfulTheme` | `theme/Theme.kt` | 深色主题与颜色 tokens |
+| `NavIconButton` | `components/Button.kt` | 圆形图标按钮 |
+| `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | 填充按钮 / 描边按钮 |
+| `SelectChip` | `components/Button.kt` | 可选中 chip，icon + label |
+| `SquareIconButton` | `components/Button.kt` | 方形图标按钮 |
+| `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | 通用对话框 / 确认对话框 |
+| `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | 顶部导航栏 / 返回图标 |
+| `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | 底部导航栏 / 导航项 / 底部间距修饰符 |
+| `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | 大屏侧边导航栏 |
+| `GainfulBottomSheet` | `components/BottomSheet.kt` | 统一底部面板外壳 |
+| `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | 状态化输入框与带标签输入框 |
+| `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | 加载状态指示器 |
+| `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | 导航图标（单一进度驱动形变） |
+
+#### 图表与选择器 (`core/ui`)
+
+| 组件 | 文件 | 说明 |
+|------|------|------|
 | `DatePickerField` / `CalendarDialog` | `DatePicker.kt` | 日期选择器 |
 | `TimePickerField` / `TimePickerDialog` | `TimePicker.kt` | 时间选择器 |
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | 日期时间选择器 |
-| `LoadingIndicator` | `Loading.kt` | 加载状态指示器 |
-| `TransactionCard` | `TransactionCard.kt` | 交易卡片 |
+| `PickerSheet` | `PickerSheet.kt` | 三种日期时间模式共享的面板外壳（内部） |
 | `Sparkline` | `Sparkline.kt` | 迷你走势折线图，复用于持仓卡片和关注列表 |
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
 | `KLineChart` | `KLineChart.kt` | K 线图组件（蜡烛图、MA 均线、成交量柱、十字光标、工具提示） |
-| `BackNavigationIcon` / `NavIcons` | `NavIcons.kt` | 导航图标 |
+| `MarketCapTreemap` | `MarketCapTreemap.kt` | 持仓占比热力图（投资权重） |
+| `TransactionCard` | `TransactionCard.kt` | 交易卡片 |
+| `TransactionTypeBadge` | `TransactionTypeUi.kt` | 交易类型徽标与展示辅助 |
+| `GainfulSnackbar` / `ObserveSnackbarEvents` | `Snackbar.kt` | 统一 Snackbar 与事件桥接 |
+| `GainfulErrorPage` | `ErrorPage.kt` | 错误页 |
+| `AutoSizeText` | `AutoSizeText.kt` | 自适应字号文本 |
+| `ProvideGainLossColors` | `GainLossColors.kt` | 涨跌配色上下文 |
 
 ### 测试
 
