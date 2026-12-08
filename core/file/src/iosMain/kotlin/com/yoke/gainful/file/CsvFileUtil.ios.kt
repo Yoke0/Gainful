@@ -54,7 +54,8 @@ private class IosFileUtil(
                 applicationActivities = null,
             )
         activityVC.completionWithItemsHandler = { _, completed, _, _ ->
-            onResult(completed)
+            // The settings success sheet must not present until the native share sheet is gone.
+            activityVC.dismissViewControllerAnimated(true) { onResult(completed) }
         }
         viewController.presentViewController(activityVC, animated = true, completion = null)
     }

@@ -16,14 +16,15 @@ class SettingsDataSource(
             val config = data.app_settings ?: AppSettingsProto()
             AppSettings(
                 refreshMinutes = config.refresh_minutes.ifZero { AppSettings().refreshMinutes },
-                openHour = config.open_hour.ifZero { AppSettings().openHour },
-                openMinute = config.open_minute.ifZero { AppSettings().openMinute },
-                closeHour = config.close_hour.ifZero { AppSettings().closeHour },
-                closeMinute = config.close_minute.ifZero { AppSettings().closeMinute },
+                openHour = config.open_hour ?: AppSettings().openHour,
+                openMinute = config.open_minute ?: AppSettings().openMinute,
+                closeHour = config.close_hour ?: AppSettings().closeHour,
+                closeMinute = config.close_minute ?: AppSettings().closeMinute,
                 gainLossColorScheme =
                     GainLossColorScheme.entries.getOrElse(config.gain_loss_color_scheme) {
                         GainLossColorScheme.RED_UP
                     },
+                lastExportAt = config.last_export_at,
             )
         }
 
@@ -52,6 +53,13 @@ class SettingsDataSource(
         dataStore.updateData { data ->
             val config = data.app_settings ?: AppSettingsProto()
             data.copy(app_settings = config.copy(gain_loss_color_scheme = scheme.ordinal))
+        }
+    }
+
+    suspend fun setLastExportAt(epochMillis: Long) {
+        dataStore.updateData { data ->
+            val config = data.app_settings ?: AppSettingsProto()
+            data.copy(app_settings = config.copy(last_export_at = epochMillis))
         }
     }
 

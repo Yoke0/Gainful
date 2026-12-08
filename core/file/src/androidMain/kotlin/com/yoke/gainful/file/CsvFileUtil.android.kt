@@ -26,7 +26,7 @@ actual fun rememberCsvFileUtil(): CsvFileUtil {
                 if (uri != null) {
                     runCatching {
                         val content = saveContent ?: return@runCatching false
-                        context.contentResolver.openOutputStream(uri)?.use { os ->
+                        checkNotNull(context.contentResolver.openOutputStream(uri)).use { os ->
                             os.write(content.toByteArray(Charsets.UTF_8))
                         }
                         true

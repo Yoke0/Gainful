@@ -1,44 +1,51 @@
 <resources>
     <string name="settings_title">设置</string>
     <string name="settings_data_group">数据</string>
-    <string name="refresh_frequency">股票数据刷新频率</string>
+    <string name="settings_preferences_group">偏好</string>
+    <string name="refresh_frequency">行情刷新</string>
+    <string name="refresh_frequency_desc">持仓与自选自动更新的间隔</string>
+    <string name="refresh_frequency_title">行情刷新</string>
     <string name="gain_loss_color">涨跌颜色</string>
+    <string name="gain_loss_color_desc">行情、持仓与盈亏统一使用</string>
+    <string name="gain_loss_color_title">涨跌颜色</string>
     <string name="trading_hours_group">交易时段</string>
     <string name="open_time">开盘时间</string>
+    <string name="open_time_desc">交易日的开始</string>
     <string name="close_time">收盘时间</string>
+    <string name="close_time_desc">交易日的结束</string>
     <string name="set_open_time_title">设置开盘时间</string>
     <string name="set_close_time_title">设置收盘时间</string>
-    <string name="time_picker_subtitle">用于判断每日交易时段，保存后立即生效</string>
+    <string name="time_picker_open_subtitle">交易日的开始时间</string>
+    <string name="time_picker_close_subtitle">交易日的结束时间</string>
     <string name="save">保存</string>
     <string name="about_group">关于</string>
-    <string name="app_version">APP 版本</string>
-    <string name="refresh_frequency_title">刷新频率</string>
+    <!-- Keep in sync with shared app_name. -->
+    <string name="about_app_name">盈迹</string>
+    <string name="about_slogan">让每一次增长，都有迹可循。</string>
     <string name="minutes_format">%1$d 分钟</string>
-    <string name="gain_loss_color_title">涨跌颜色标识</string>
     <string name="color_red_up">红涨绿跌</string>
     <string name="color_green_up">绿涨红跌</string>
-    <string name="gain_label">涨</string>
-    <string name="loss_label">跌</string>
-    <string name="file_name_label">文件名: %1$s.csv</string>
-    <string name="color_demo_up">▲ +2.5%%</string>
-    <string name="color_demo_down">▼ -1.2%%</string>
+    <string name="color_demo_up">▲ +2.5%</string>
+    <string name="color_demo_down">▼ -1.2%</string>
     <string name="cancel">取消</string>
     <string name="confirm">确认</string>
-    <string name="data_management_group">数据管理</string>
     <string name="export_transactions">导出交易记录</string>
-    <string name="export_format_label">CSV</string>
+    <string name="export_transactions_desc">%1$d 笔 · 导出为 CSV</string>
+    <string name="export_transactions_desc_last">%1$d 笔 · 上次导出 %2$s</string>
+    <string name="export_transactions_desc_just_now">%1$d 笔 · 刚刚导出</string>
     <string name="import_transactions">导入交易记录</string>
-    <string name="import_format_label">CSV</string>
-    <string name="export_dialog_title">导出交易记录</string>
-    <string name="export_format_group">导出格式</string>
-    <string name="export_time_range">时间范围</string>
-    <string name="export_start_date">开始</string>
-    <string name="export_end_date">结束</string>
-    <string name="export_record_count">共 %1$d 条记录</string>
+    <string name="import_transactions_desc">从 CSV 恢复 · 自动检测重复</string>
+    <string name="export_record_count_short">%1$d 笔</string>
     <string name="export_confirm">导出</string>
     <string name="export_success">导出成功</string>
-    <string name="export_success_msg">文件 %1$s.csv 已保存</string>
+    <string name="export_success_saved">文件已导出</string>
     <string name="export_done">完成</string>
+    <string name="export_sheet_subtitle">导出为 CSV，可用 Excel 打开</string>
+    <string name="export_sheet_success_subtitle">导出操作已完成</string>
+    <string name="export_detail_records">记录</string>
+    <string name="export_detail_format">格式</string>
+    <string name="export_detail_filename">文件名</string>
+    <string name="export_sheet_hint">包含交易日期、资产代码、名称、类型、股数、成交价与金额；确认后选择保存位置或分享方式。</string>
     <string name="import_dialog_title">导入交易记录</string>
     <string name="import_upload_hint">点击或拖拽选择文件</string>
     <string name="import_file_types">支持 CSV 格式</string>
@@ -61,6 +68,15 @@
     <string name="import_confirm_title">确认导入</string>
     <string name="import_confirm_duplicate_message">包含 %1$d 条重复记录，确定要导入吗？</string>
     <string name="import_loading">正在解析资产信息…</string>
+    <string name="option_color_subtitle">选择行情与盈亏的颜色标识</string>
+    <string name="option_color_red_desc">上涨用红色，下跌用绿色</string>
+    <string name="option_color_green_desc">上涨用绿色，下跌用红色</string>
+    <string name="option_color_hint">颜色会应用到行情、持仓、交易记录与盈亏。</string>
+    <string name="option_refresh_subtitle">设置持仓与自选行情的自动更新间隔</string>
+    <string name="option_refresh_1_desc">更及时，也更耗电</string>
+    <string name="option_refresh_3_desc">默认，平衡及时与耗电</string>
+    <string name="option_refresh_10_desc">更省电，行情更新较慢</string>
+    <string name="option_refresh_hint">刷新间隔越短，行情越及时，网络与电量消耗也越高。</string>
     <string-array name="csv_headers">
         <item>日期</item>
         <item>资产代码</item>
@@ -78,8 +94,26 @@
 
     <!-- User Card -->
     <string name="user_card_default_name">用户</string>
-    <string name="user_card_login_prompt">点击登录</string>
-    <string name="user_card_login_subtitle">登录后同步你的交易数据</string>
+    <string name="user_card_login_prompt">登录%1$s</string>
+    <string name="user_card_login_subtitle">同步交易记录\n换设备也能接着看</string>
+    <string name="user_card_login_action">登录</string>
     <string name="user_card_logout">登出</string>
+    <string name="user_card_avatar">修改头像</string>
     <string name="user_id_format">ID: GF-%1$s</string>
+    <string name="user_sync_idle">云端同步</string>
+    <string name="user_sync_just_now">云端同步 · 刚刚</string>
+    <string name="user_sync_minutes_ago">云端同步 · %1$d 分钟前</string>
+    <string name="user_sync_hours_ago">云端同步 · %1$d 小时前</string>
+    <string name="user_sync_date">云端同步 · %1$s</string>
+
+    <!-- Logout -->
+    <string name="logout_confirm_title">退出登录？</string>
+    <string name="logout_confirm_subtitle">退出将清空此设备的交易记录</string>
+    <string name="logout_confirm_body">退出将清空本地交易记录和待同步数据。未同步的记录会丢失，请先完成同步或导出备份。重新登录可恢复云端记录。</string>
+    <string name="logout_confirm_account">当前账号 · %1$s</string>
+    <string name="logout_confirm_action">退出登录</string>
+    <string name="export_error">导出失败，请重试。</string>
+    <string name="logout_error">退出失败，请重试。</string>
+    <string name="logout_in_progress">正在退出…</string>
+    <string name="export_history_error">导出已完成，但无法更新上次导出时间。</string>
 </resources>
