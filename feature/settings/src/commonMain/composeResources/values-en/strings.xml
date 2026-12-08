@@ -1,44 +1,51 @@
 <resources>
     <string name="settings_title">Settings</string>
     <string name="settings_data_group">Data</string>
-    <string name="refresh_frequency">Stock Data Refresh Frequency</string>
+    <string name="settings_preferences_group">Preferences</string>
+    <string name="refresh_frequency">Market Refresh</string>
+    <string name="refresh_frequency_desc">Holdings &amp; watchlist refresh</string>
+    <string name="refresh_frequency_title">Market Refresh</string>
     <string name="gain_loss_color">Gain/Loss Color</string>
+    <string name="gain_loss_color_desc">Used across quotes and P&amp;L</string>
+    <string name="gain_loss_color_title">Gain/Loss Color</string>
     <string name="trading_hours_group">Trading Hours</string>
     <string name="open_time">Market Open</string>
+    <string name="open_time_desc">Start of the trading day</string>
     <string name="close_time">Market Close</string>
+    <string name="close_time_desc">End of the trading day</string>
     <string name="set_open_time_title">Set market open</string>
     <string name="set_close_time_title">Set market close</string>
-    <string name="time_picker_subtitle">Used to determine the daily trading session. Takes effect immediately after saving.</string>
+    <string name="time_picker_open_subtitle">Start time of the trading day</string>
+    <string name="time_picker_close_subtitle">End time of the trading day</string>
     <string name="save">Save</string>
     <string name="about_group">About</string>
-    <string name="app_version">APP Version</string>
-    <string name="refresh_frequency_title">Refresh Frequency</string>
+    <!-- Keep in sync with shared app_name. -->
+    <string name="about_app_name">Gainful</string>
+    <string name="about_slogan">Track every growth, trace every gain.</string>
     <string name="minutes_format">%1$d minutes</string>
-    <string name="gain_loss_color_title">Gain/Loss Color Scheme</string>
     <string name="color_red_up">Red Up, Green Down</string>
     <string name="color_green_up">Green Up, Red Down</string>
-    <string name="gain_label">Up</string>
-    <string name="loss_label">Down</string>
-    <string name="file_name_label">Filename: %1$s.csv</string>
-    <string name="color_demo_up">▲ +2.5%%</string>
-    <string name="color_demo_down">▼ -1.2%%</string>
+    <string name="color_demo_up">▲ +2.5%</string>
+    <string name="color_demo_down">▼ -1.2%</string>
     <string name="cancel">Cancel</string>
     <string name="confirm">Confirm</string>
-    <string name="data_management_group">Data Management</string>
     <string name="export_transactions">Export Transactions</string>
-    <string name="export_format_label">CSV</string>
+    <string name="export_transactions_desc">%1$d trades · Export as CSV</string>
+    <string name="export_transactions_desc_last">%1$d trades · Last export %2$s</string>
+    <string name="export_transactions_desc_just_now">%1$d trades · Exported just now</string>
     <string name="import_transactions">Import Transactions</string>
-    <string name="import_format_label">CSV</string>
-    <string name="export_dialog_title">Export Transactions</string>
-    <string name="export_format_group">Export Format</string>
-    <string name="export_time_range">Time Range</string>
-    <string name="export_start_date">Start</string>
-    <string name="export_end_date">End</string>
-    <string name="export_record_count">%1$d records</string>
+    <string name="import_transactions_desc">Restore from CSV · duplicate detection</string>
+    <string name="export_record_count_short">%1$d trades</string>
     <string name="export_confirm">Export</string>
     <string name="export_success">Export Successful</string>
-    <string name="export_success_msg">File %1$s.csv saved</string>
+    <string name="export_success_saved">File exported</string>
     <string name="export_done">Done</string>
+    <string name="export_sheet_subtitle">Export as CSV, opens in Excel</string>
+    <string name="export_sheet_success_subtitle">Export completed</string>
+    <string name="export_detail_records">Records</string>
+    <string name="export_detail_format">Format</string>
+    <string name="export_detail_filename">File name</string>
+    <string name="export_sheet_hint">Includes trade date, asset code, name, type, shares, price and amount. Choose a save location or sharing option after confirming.</string>
     <string name="import_dialog_title">Import Transactions</string>
     <string name="import_upload_hint">Click or drag to select file</string>
     <string name="import_file_types">Supports CSV format</string>
@@ -61,6 +68,15 @@
     <string name="import_confirm_title">Confirm Import</string>
     <string name="import_confirm_duplicate_message">Contains %1$d duplicate records. Import anyway?</string>
     <string name="import_loading">Parsing asset info…</string>
+    <string name="option_color_subtitle">Choose how gains and losses are colored</string>
+    <string name="option_color_red_desc">Gains in red, losses in green</string>
+    <string name="option_color_green_desc">Gains in green, losses in red</string>
+    <string name="option_color_hint">Applies to quotes, holdings, transactions and P&amp;L.</string>
+    <string name="option_refresh_subtitle">Set the auto-refresh interval for holdings and watchlist</string>
+    <string name="option_refresh_1_desc">Most timely, uses more battery</string>
+    <string name="option_refresh_3_desc">Default balance of timeliness and battery</string>
+    <string name="option_refresh_10_desc">Saves battery, slower updates</string>
+    <string name="option_refresh_hint">Shorter intervals are more timely but use more network and battery.</string>
     <string-array name="csv_headers">
         <item>Date</item>
         <item>Asset Code</item>
@@ -78,8 +94,26 @@
 
     <!-- User Card -->
     <string name="user_card_default_name">User</string>
-    <string name="user_card_login_prompt">Click to login</string>
-    <string name="user_card_login_subtitle">Login to sync your transaction data</string>
+    <string name="user_card_login_prompt">Sign in to %1$s</string>
+    <string name="user_card_login_subtitle">Sync transactions\nPick up on any device</string>
+    <string name="user_card_login_action">Sign in</string>
     <string name="user_card_logout">Logout</string>
+    <string name="user_card_avatar">Change avatar</string>
     <string name="user_id_format">ID: GF-%1$s</string>
+    <string name="user_sync_idle">Cloud sync</string>
+    <string name="user_sync_just_now">Cloud sync · Just now</string>
+    <string name="user_sync_minutes_ago">Cloud sync · %1$d min ago</string>
+    <string name="user_sync_hours_ago">Cloud sync · %1$d hr ago</string>
+    <string name="user_sync_date">Cloud sync · %1$s</string>
+
+    <!-- Logout -->
+    <string name="logout_confirm_title">Sign out?</string>
+    <string name="logout_confirm_subtitle">Signing out clears local transactions</string>
+    <string name="logout_confirm_body">Signing out clears local transactions and pending sync data. Unsynced records will be lost; sync or export a backup first. Sign in again to restore cloud records.</string>
+    <string name="logout_confirm_account">Current account · %1$s</string>
+    <string name="logout_confirm_action">Sign out</string>
+    <string name="export_error">Export failed. Please try again.</string>
+    <string name="logout_error">Sign out failed. Please try again.</string>
+    <string name="logout_in_progress">Signing out…</string>
+    <string name="export_history_error">Export completed, but the last export time could not be updated.</string>
 </resources>

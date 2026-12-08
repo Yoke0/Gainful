@@ -25,4 +25,8 @@ class OfflineAppSettingsRepository(
     override suspend fun setGainLossColorScheme(scheme: GainLossColorScheme) {
         dataSource.setGainLossColorScheme(scheme)
     }
+
+    override suspend fun setLastExportAt(epochMillis: Long) {
+        dataSource.setLastExportAt(epochMillis)
+    }
 }

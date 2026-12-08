@@ -5,10 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.datastore.SyncDataSource
+import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
+import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.util.CsvUtil
 import com.yoke.gainful.model.GainLossColorScheme
+import com.yoke.gainful.model.Transaction
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,11 +27,29 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
-class SettingsViewModel(
+class SettingsViewModel internal constructor(
     private val repository: AppSettingsRepository,
-    private val getTransactionsWithAssetsOnceUseCase: GetTransactionsWithAssetsOnceUseCase,
     private val authRepository: AuthRepository,
+    private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
+    private val getTransactions: () -> Flow<List<Transaction>>,
+    private val lastTransactionSyncTime: Flow<Long>,
 ) : ViewModel() {
+    constructor(
+        repository: AppSettingsRepository,
+        getTransactionsWithAssetsOnceUseCase: GetTransactionsWithAssetsOnceUseCase,
+        authRepository: AuthRepository,
+        getTransactionsUseCase: GetTransactionsUseCase,
+        syncDataSource: SyncDataSource,
+    ) : this(
+        repository = repository,
+        authRepository = authRepository,
+        getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
+        getTransactions = { getTransactionsUseCase() },
+        lastTransactionSyncTime = syncDataSource.lastTransactionSyncTime,
+    )
+
+    private var exportJob: Job? = null
+    private var exportedRecordCount = 0
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
@@ -39,6 +64,7 @@ class SettingsViewModel(
                         closeHour = prefs.closeHour,
                         closeMinute = prefs.closeMinute,
                         gainLossColorScheme = prefs.gainLossColorScheme,
+                        lastExportAt = prefs.lastExportAt,
                     )
                 }
             }
@@ -75,6 +101,18 @@ class SettingsViewModel(
                 }
             }
         }
+
+        viewModelScope.launch {
+            getTransactions().collect { transactions ->
+                _uiState.update { it.copy(transactionCount = transactions.size) }
+            }
+        }
+
+        viewModelScope.launch {
+            lastTransactionSyncTime.collect { timestamp ->
+                _uiState.update { it.copy(lastSyncAt = timestamp) }
+            }
+        }
     }
 
     fun onIntent(intent: SettingsIntent) {
@@ -103,7 +141,7 @@ class SettingsViewModel(
                 }
             }
 
-            is SettingsIntent.DismissTimePicker -> {
+            SettingsIntent.DismissTimePicker -> {
                 _uiState.update {
                     it.copy(showTimePicker = false)
                 }
@@ -127,24 +165,28 @@ class SettingsViewModel(
                 }
             }
 
-            is SettingsIntent.ShowExportDialog -> {
-                showExportDialog(intent.show)
+            SettingsIntent.ShowExportSheet -> {
+                openExportSheet()
             }
 
             is SettingsIntent.ConfirmExport -> {
                 confirmExport(intent.csvConfig)
             }
 
-            is SettingsIntent.DismissExportResult -> {
-                _uiState.update {
-                    it.copy(showExportResult = false, exportResult = null)
-                }
+            SettingsIntent.DismissExportSheet -> {
+                dismissExportSheet()
             }
 
-            is SettingsIntent.Logout -> {
-                viewModelScope.launch {
-                    authRepository.logout()
-                }
+            SettingsIntent.ShowLogoutConfirm -> {
+                _uiState.update { it.copy(showLogoutConfirm = true, logoutError = false) }
+            }
+
+            SettingsIntent.DismissLogoutConfirm -> {
+                _uiState.update { it.copy(showLogoutConfirm = false) }
+            }
+
+            SettingsIntent.Logout -> {
+                logout()
             }
         }
     }
@@ -154,54 +196,117 @@ class SettingsViewModel(
         return "trades_${now.date.year}${now.date.month.number.pad2()}${now.date.day.pad2()}${now.hour.pad2()}${now.minute.pad2()}"
     }
 
-    private fun showExportDialog(show: Boolean) {
-        if (!show) {
-            _uiState.update { it.copy(showExportDialog = false) }
-            return
+    private fun openExportSheet() {
+        // A native save dialog cannot be cancelled through this screen. Do not start a
+        // second request while it owns the pending callback.
+        if (_uiState.value.exportInProgress && !_uiState.value.showExportSheet) return
+        exportJob?.cancel()
+        _uiState.update {
+            it.copy(
+                showExportSheet = true,
+                exportRequestId = it.exportRequestId + 1,
+                exportFileName = generateFileName(),
+                exportCsvContent = null,
+                exportInProgress = false,
+                exportResult = null,
+                exportError = false,
+            )
         }
-        viewModelScope.launch {
-            val txsWithAssets = getTransactionsWithAssetsOnceUseCase()
-            val fileName = generateFileName()
-            _uiState.update {
-                it.copy(
-                    showExportDialog = true,
-                    exportRecordCount = txsWithAssets.size,
-                    exportFileName = fileName,
-                )
-            }
+    }
+
+    private fun dismissExportSheet() {
+        exportJob?.cancel()
+        exportJob = null
+        _uiState.update {
+            it.copy(
+                showExportSheet = false,
+                exportRequestId = it.exportRequestId + 1,
+                exportCsvContent = null,
+                exportInProgress = false,
+                exportResult = null,
+                exportError = false,
+            )
         }
     }
 
     private fun confirmExport(csvConfig: CsvConfig) {
-        viewModelScope.launch {
-            val txsWithAssets = getTransactionsWithAssetsOnceUseCase()
-            val csv = CsvUtil.generateCsv(txsWithAssets, csvConfig)
-            val fileName = generateFileName()
-            _uiState.update {
-                it.copy(
-                    exportCsvContent = csv,
-                    exportFileName = fileName,
-                    showExportDialog = false,
-                )
+        val state = _uiState.value
+        if (state.exportInProgress || !state.showExportSheet) return
+
+        val requestId = state.exportRequestId + 1
+        val fileName = state.exportFileName.ifBlank { generateFileName() }
+        _uiState.update {
+            it.copy(exportInProgress = true, exportRequestId = requestId, exportError = false)
+        }
+        exportJob =
+            viewModelScope.launch {
+                try {
+                    val transactions = getTransactionsWithAssets()
+                    val csv = CsvUtil.generateCsv(transactions, csvConfig)
+                    if (_uiState.value.exportRequestId != requestId) return@launch
+                    exportedRecordCount = transactions.size
+                    _uiState.update {
+                        it.copy(
+                            // Remove the Compose dialog before presenting the native save UI.
+                            showExportSheet = false,
+                            exportCsvContent = csv,
+                            exportFileName = fileName,
+                        )
+                    }
+                } catch (e: CancellationException) {
+                    if (_uiState.value.exportRequestId == requestId) {
+                        _uiState.update { it.copy(exportInProgress = false) }
+                    }
+                    throw e
+                } catch (_: Exception) {
+                    if (_uiState.value.exportRequestId == requestId) {
+                        _uiState.update { it.copy(exportInProgress = false, exportError = true) }
+                    }
+                }
+            }
+    }
+
+    fun onExportFileSaved(success: Boolean, requestId: Long) {
+        val state = _uiState.value
+        if (state.exportRequestId != requestId || !state.exportInProgress || state.exportCsvContent == null) return
+        _uiState.update {
+            it.copy(
+                showExportSheet = true,
+                exportCsvContent = null,
+                exportInProgress = false,
+                exportResult = if (success) ExportResult(state.exportFileName, exportedRecordCount) else null,
+            )
+        }
+        if (success) {
+            viewModelScope.launch {
+                try {
+                    repository.setLastExportAt(Clock.System.now().toEpochMilliseconds())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    if (_uiState.value.exportRequestId == requestId) {
+                        _uiState.update { it.copy(exportError = true) }
+                    }
+                }
             }
         }
     }
 
-    fun onExportFileSaved(success: Boolean) {
-        if (success) {
-            _uiState.update {
-                it.copy(
-                    exportCsvContent = null,
-                    showExportResult = true,
-                    exportResult =
-                        ExportResult(
-                            fileName = it.exportFileName,
-                            recordCount = it.exportRecordCount,
-                        ),
-                )
+    private fun logout() {
+        if (_uiState.value.logoutInProgress) return
+        _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
+        viewModelScope.launch {
+            try {
+                authRepository.logout()
+                _uiState.update { it.copy(logoutInProgress = false, showLogoutConfirm = false) }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(logoutInProgress = false) }
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(logoutInProgress = false, logoutError = true, showLogoutConfirm = true)
+                }
             }
-        } else {
-            _uiState.update { it.copy(exportCsvContent = null) }
         }
     }
 }
@@ -217,12 +322,19 @@ data class SettingsUiState(
     val timePickerTarget: TimePickerTarget = TimePickerTarget.OPEN,
     val showFreqPicker: Boolean = false,
     val showColorPicker: Boolean = false,
-    val showExportDialog: Boolean = false,
-    val exportRecordCount: Int = 0,
+    val showExportSheet: Boolean = false,
     val exportFileName: String = "",
     val exportCsvContent: String? = null,
-    val showExportResult: Boolean = false,
+    val exportInProgress: Boolean = false,
+    val exportRequestId: Long = 0L,
+    val exportError: Boolean = false,
     val exportResult: ExportResult? = null,
+    val transactionCount: Int = 0,
+    val lastSyncAt: Long = 0L,
+    val lastExportAt: Long = 0L,
+    val showLogoutConfirm: Boolean = false,
+    val logoutInProgress: Boolean = false,
+    val logoutError: Boolean = false,
     val isLoggedIn: Boolean = false,
     val userId: String? = null,
     val userNickname: String? = null,

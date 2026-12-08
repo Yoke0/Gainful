@@ -20,11 +20,15 @@ sealed interface SettingsIntent {
 
     data class ShowColorPicker(val show: Boolean) : SettingsIntent
 
-    data class ShowExportDialog(val show: Boolean) : SettingsIntent
+    data object ShowExportSheet : SettingsIntent
 
     data class ConfirmExport(val csvConfig: CsvConfig) : SettingsIntent
 
-    data object DismissExportResult : SettingsIntent
+    data object DismissExportSheet : SettingsIntent
+
+    data object ShowLogoutConfirm : SettingsIntent
+
+    data object DismissLogoutConfirm : SettingsIntent
 
     data object Logout : SettingsIntent
 }

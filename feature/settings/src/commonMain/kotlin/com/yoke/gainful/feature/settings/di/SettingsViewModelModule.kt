@@ -7,6 +7,14 @@ import org.koin.dsl.module
 
 val settingsViewModelModule =
     module {
-        viewModel { SettingsViewModel(get(), get(), get()) }
+        viewModel {
+            SettingsViewModel(
+                repository = get(),
+                getTransactionsWithAssetsOnceUseCase = get(),
+                authRepository = get(),
+                getTransactionsUseCase = get(),
+                syncDataSource = get(),
+            )
+        }
         viewModel { ImportViewModel(get(), get(), get(), get(), get(), get(), get()) }
     }

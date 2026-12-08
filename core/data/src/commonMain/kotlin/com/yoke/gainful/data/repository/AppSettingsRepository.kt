@@ -14,4 +14,6 @@ interface AppSettingsRepository {
     suspend fun setCloseTime(hour: Int, minute: Int)
 
     suspend fun setGainLossColorScheme(scheme: GainLossColorScheme)
+
+    suspend fun setLastExportAt(epochMillis: Long)
 }
