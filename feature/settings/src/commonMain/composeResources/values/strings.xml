@@ -6,6 +6,10 @@
     <string name="trading_hours_group">交易时段</string>
     <string name="open_time">开盘时间</string>
     <string name="close_time">收盘时间</string>
+    <string name="set_open_time_title">设置开盘时间</string>
+    <string name="set_close_time_title">设置收盘时间</string>
+    <string name="time_picker_subtitle">用于判断每日交易时段，保存后立即生效</string>
+    <string name="save">保存</string>
     <string name="about_group">关于</string>
     <string name="app_version">APP 版本</string>
     <string name="refresh_frequency_title">刷新频率</string>

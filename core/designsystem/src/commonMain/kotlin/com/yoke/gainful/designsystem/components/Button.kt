@@ -116,12 +116,13 @@ fun SecondaryButton(
     label: String,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 15.sp,
+    height: Dp = 36.dp,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
             modifier
-                .height(36.dp)
+                .height(height)
                 .clip(RoundedCornerShape(50))
                 .background(Surface)
                 .border(1.dp, Border, RoundedCornerShape(50))

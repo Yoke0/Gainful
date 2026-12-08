@@ -72,7 +72,8 @@ private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
  *
  * Built on top of a plain platform dialog (not Material3) so every platform gets the same dark-gold
  * panel: rounded top corners, gradient surface, grab handle, optional header row with a close button
- * and a scrollable content area.
+ * and a scrollable content area. A [footer] stays pinned below the scroll area, which is useful for
+ * primary actions that must remain reachable while the body scrolls.
  *
  * The panel is edge-to-edge (background reaches the bottom of the screen) and slides fully off the
  * bottom before [onDismissRequest] is invoked. The grab handle can be dragged down to dismiss.
@@ -85,9 +86,16 @@ fun GainfulBottomSheet(
     header: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = true,
     dismissRequested: Boolean = false,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var panelHeightPx by remember { mutableIntStateOf(0) }
+    val contentInsetsSides =
+        if (footer == null) {
+            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+        } else {
+            WindowInsetsSides.Horizontal
+        }
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -187,9 +195,9 @@ fun GainfulBottomSheet(
                                 // Reserve IME space outside the scroll area, preserving other safe
                                 // insets without adding a keyboard-sized empty scroll tail.
                                 WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-                                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                    .only(contentInsetsSides),
                             )
-                            .padding(bottom = 24.dp),
+                            .padding(bottom = if (footer == null) 24.dp else 0.dp),
                 ) {
                     if (compact) {
                         // In short windows the header must scroll too, so search and results remain
@@ -202,6 +210,20 @@ fun GainfulBottomSheet(
                         Spacer(modifier = Modifier.height(14.dp))
                     }
                     content()
+                }
+
+                if (footer != null) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(
+                                    WindowInsets.safeDrawing
+                                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                                ).padding(horizontal = 18.dp),
+                    ) {
+                        footer()
+                    }
                 }
             }
         }

@@ -57,4 +57,27 @@
     <string name="kline_volume_format">%1$s lots</string>
     <string name="kline_turnover">Turnover</string>
     <string name="kline_turnover_rate">Rate</string>
+    <string name="month_day_format">%1$d/%2$d</string>
+    <string name="year_format">%1$d</string>
+    <string name="weekday_short_format">%1$s</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="day_before_yesterday">2 days ago</string>
+    <string name="quick">Quick</string>
+    <string name="future_date_unavailable">No future dates</string>
+    <string name="select_month">Select month</string>
+    <string name="back_to_calendar">Back to calendar</string>
+    <string name="future_month_unavailable">Future months unavailable</string>
+    <string name="swipe_months">Swipe up or down to change month</string>
+    <string name="common_times">Common</string>
+    <string name="hour">Hour</string>
+    <string name="minute">Minute</string>
+    <string name="scroll_time">Scroll to select time</string>
+    <string name="date_label">Date</string>
+    <string name="time_label">Time</string>
+    <string name="save">Save</string>
+    <string name="picker_confirm">Confirm</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
 </resources>

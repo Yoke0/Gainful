@@ -90,8 +90,12 @@ import gainful.feature.settings.generated.resources.minutes_format
 import gainful.feature.settings.generated.resources.open_time
 import gainful.feature.settings.generated.resources.refresh_frequency
 import gainful.feature.settings.generated.resources.refresh_frequency_title
+import gainful.feature.settings.generated.resources.save
+import gainful.feature.settings.generated.resources.set_close_time_title
+import gainful.feature.settings.generated.resources.set_open_time_title
 import gainful.feature.settings.generated.resources.settings_data_group
 import gainful.feature.settings.generated.resources.settings_title
+import gainful.feature.settings.generated.resources.time_picker_subtitle
 import gainful.feature.settings.generated.resources.trading_hours_group
 import gainful.feature.settings.generated.resources.user_card_default_name
 import gainful.feature.settings.generated.resources.user_card_login_prompt
@@ -158,6 +162,13 @@ fun SettingsScreen(
 
         TimePickerDialog(
             initialSelectedTimeMillis = initMillis,
+            title =
+                when (uiState.timePickerTarget) {
+                    TimePickerTarget.OPEN -> stringResource(Res.string.set_open_time_title)
+                    TimePickerTarget.CLOSE -> stringResource(Res.string.set_close_time_title)
+                },
+            subtitle = stringResource(Res.string.time_picker_subtitle),
+            confirmLabel = stringResource(Res.string.save),
             onTimeSelected = { hour, minute ->
                 when (uiState.timePickerTarget) {
                     TimePickerTarget.OPEN -> viewModel.onIntent(SettingsIntent.SetOpenTime(hour, minute))

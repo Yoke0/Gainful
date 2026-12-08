@@ -1,6 +1,5 @@
 package com.yoke.gainful.feature.transactions.add
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -146,6 +145,8 @@ import gainful.feature.transactions.generated.resources.search_stock_placeholder
 import gainful.feature.transactions.generated.resources.select_asset_dividend_hint
 import gainful.feature.transactions.generated.resources.select_asset_first
 import gainful.feature.transactions.generated.resources.select_asset_trade_hint
+import gainful.feature.transactions.generated.resources.select_trade_time_subtitle
+import gainful.feature.transactions.generated.resources.select_trade_time_title
 import gainful.feature.transactions.generated.resources.sell
 import gainful.feature.transactions.generated.resources.trade_amount
 import gainful.feature.transactions.generated.resources.trade_date
@@ -185,10 +186,12 @@ fun AddTransactionScreen(
         onIntent = viewModel::onIntent,
     )
 
-    AnimatedVisibility(visible = uiState.showCalendar) {
+    if (uiState.showCalendar) {
         DateTimePickerDialog(
             initialSelectedDateTimeMillis = uiState.dateTimeMillis,
             selectableToTodayOnly = true,
+            title = stringResource(Res.string.select_trade_time_title),
+            subtitle = stringResource(Res.string.select_trade_time_subtitle),
             onDateTimeSelected = {
                 viewModel.onIntent(AddTransactionIntent.DateTimeChanged(it))
                 viewModel.onIntent(AddTransactionIntent.HideCalendar)
