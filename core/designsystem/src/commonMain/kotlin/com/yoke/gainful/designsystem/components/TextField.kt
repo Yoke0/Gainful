@@ -7,11 +7,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
@@ -33,17 +37,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.theme.Background
@@ -61,6 +70,9 @@ import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
 
 private val LabeledTextFieldShape = RoundedCornerShape(8.dp)
+
+/** Gap kept between a focused field and the keyboard when scrolling it into view. */
+private val KeyboardFieldMargin = 12.dp
 
 /**
  * Creates saveable editing state and reports text changes using the official conforming approach.
@@ -96,9 +108,11 @@ fun GainfulTextField(
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+
     BasicTextField(
         state = state,
-        modifier = modifier,
+        modifier = Modifier.bringIntoViewAboveIme(bringIntoViewRequester).then(modifier),
         textStyle = textStyle,
         readOnly = readOnly,
         enabled = enabled,
@@ -119,6 +133,41 @@ fun GainfulTextField(
                 )
             },
     )
+}
+
+/**
+ * Keeps the whole decorated field above the keyboard.
+ *
+ * [BasicTextField] only asks for the cursor rectangle to stay visible, so a field sitting near the
+ * bottom edge ends up with its text visible while the box around it is still clipped by the IME.
+ * Re-requesting the full field bounds on every keyboard height change scrolls the box into view as
+ * the viewport shrinks.
+ */
+@Composable
+private fun Modifier.bringIntoViewAboveIme(requester: BringIntoViewRequester): Modifier {
+    var isFocused by remember { mutableStateOf(false) }
+    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
+    val marginPx = with(LocalDensity.current) { KeyboardFieldMargin.roundToPx() }
+    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(isFocused, imeBottom, fieldSize) {
+        if (isFocused && fieldSize.height > 0) {
+            // Let the frame that applies the new inset lay out before measuring the field.
+            withFrameNanos { }
+            requester.bringIntoView(
+                Rect(
+                    left = 0f,
+                    top = 0f,
+                    right = fieldSize.width.toFloat(),
+                    // Leave a little breathing room instead of resting on the keyboard edge.
+                    bottom = fieldSize.height.toFloat() + marginPx,
+                ),
+            )
+        }
+    }
+    return this
+        .bringIntoViewRequester(requester)
+        .onSizeChanged { fieldSize = it }
+        .onFocusChanged { isFocused = it.isFocused }
 }
 
 @Composable
@@ -198,6 +247,7 @@ fun LabeledPasswordField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     Column(modifier = modifier) {
         Text(
@@ -211,6 +261,7 @@ fun LabeledPasswordField(
             state = textFieldState,
             modifier =
                 Modifier
+                    .bringIntoViewAboveIme(bringIntoViewRequester)
                     .fillMaxWidth()
                     .height(52.dp)
                     .clip(LabeledTextFieldShape)
