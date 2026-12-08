@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.TextMuted
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
@@ -65,14 +68,23 @@ private const val DASHBOARD_FILL_SPAN = 0.70f
 
 /** One progress per icon: seeded at the target so a freshly composed icon never animates. */
 @Composable
-private fun rememberNavIconProgress(isSelected: Boolean): Animatable<Float, AnimationVector1D> {
+internal fun rememberNavIconProgress(isSelected: Boolean): Animatable<Float, AnimationVector1D> {
     val progress = remember { Animatable(if (isSelected) 1f else 0f) }
+    val animationScope = rememberCoroutineScope()
     LaunchedEffect(isSelected) {
-        if (isSelected) delay(NavMotion.ENTER_DELAY_MS)
-        progress.animateTo(
-            targetValue = if (isSelected) 1f else 0f,
-            animationSpec = if (isSelected) NavMotion.Enter else NavMotion.Exit,
-        )
+        if (isSelected) {
+            val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+            delay((NavMotion.ENTER_DELAY_MS * durationScale).toLong())
+        }
+        // The keyed effect owns only the pending delay. Animatable must interrupt the old spring
+        // itself: cancelling its coroutine first resets velocity and makes rapid switches stutter.
+        // This composition-scoped job is still cancelled when the icon leaves the composition.
+        animationScope.launch {
+            progress.animateTo(
+                targetValue = if (isSelected) 1f else 0f,
+                animationSpec = if (isSelected) NavMotion.Enter else NavMotion.Exit,
+            )
+        }
     }
     return progress
 }

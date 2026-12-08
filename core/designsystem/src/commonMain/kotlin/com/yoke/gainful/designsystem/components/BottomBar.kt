@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
@@ -45,6 +47,13 @@ val BottomBarHeight = 80.dp
 private val BottomBarShape = RoundedCornerShape(22.dp)
 
 private val BottomBarIndicatorShape = RoundedCornerShape(16.dp)
+
+/** The pill is placed at logical Start, but graphics-layer translation uses physical coordinates. */
+internal fun bottomBarPillTranslation(
+    progress: Float,
+    tabWidth: Float,
+    layoutDirection: LayoutDirection,
+): Float = progress * tabWidth * if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
 
 @Composable
 fun Modifier.bottomBarPadding(): Modifier =
@@ -93,13 +102,16 @@ fun BottomBar(
                     .padding(8.dp),
         ) {
             val tabWidth = maxWidth / itemCount.coerceAtLeast(1)
+            val layoutDirection = LocalLayoutDirection.current
 
             Box(
                 modifier =
                     Modifier
                         .width(tabWidth)
                         .fillMaxHeight()
-                        .graphicsLayer { translationX = pillProgress * size.width }
+                        .graphicsLayer {
+                            translationX = bottomBarPillTranslation(pillProgress, size.width, layoutDirection)
+                        }
                         .clip(BottomBarIndicatorShape)
                         .background(GoldDim)
                         .border(1.dp, Gold.copy(alpha = 0.20f), BottomBarIndicatorShape),
