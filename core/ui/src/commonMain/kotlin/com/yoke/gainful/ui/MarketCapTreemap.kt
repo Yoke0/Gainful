@@ -48,6 +48,7 @@ import org.jetbrains.compose.resources.stringResource
 data class TreemapItem(
     val name: String,
     val percentage: Float,
+    val key: String = name,
 )
 
 data class TreemapRect(
@@ -98,7 +99,7 @@ fun MarketCapTreemap(
         val rects =
             remember(sortedItems, widthPx, heightPx, densityValue) {
                 val processed = mergeSmallItems(sortedItems, widthPx, heightPx, densityValue, textMeasurer, otherLabel)
-                computeTreemapLayout(processed, 0f, 0f, widthPx, heightPx)
+                computeTreemapRects(processed, 0f, 0f, widthPx, heightPx)
             }
 
         rects.forEachIndexed { index, rect ->
@@ -207,7 +208,7 @@ private fun mergeSmallItems(
     var currentResult = keepItems.toList()
 
     while (keepItems.size > 1) {
-        val rects = computeTreemapLayout(currentResult, 0f, 0f, containerWidth, containerHeight)
+        val rects = computeTreemapRects(currentResult, 0f, 0f, containerWidth, containerHeight)
 
         // Check if all current items fit. The last one is the potential "Other" or the smallest.
         val lastIdx = currentResult.size - 1
@@ -267,12 +268,13 @@ private fun canFitText(
     return textWidth <= rect.width - padding * 2
 }
 
-private fun computeTreemapLayout(
+fun computeTreemapRects(
     items: List<TreemapItem>,
     x: Float,
     y: Float,
     width: Float,
     height: Float,
+    gapPx: Float = 3f,
 ): List<TreemapRect> {
     if (items.isEmpty()) return emptyList()
     if (items.size == 1) {
@@ -326,17 +328,17 @@ private fun computeTreemapLayout(
 
     val leftItems = items.subList(0, bestI)
     val rightItems = items.subList(bestI, items.size)
-    val pad = 3f
+    val pad = gapPx
 
     val result = mutableListOf<TreemapRect>()
     if (width >= height) {
         val lw = (width * bestLeftSum / total).toFloat()
-        result.addAll(computeTreemapLayout(leftItems, x, y, maxOf(0f, lw - pad), height))
-        result.addAll(computeTreemapLayout(rightItems, x + lw, y, maxOf(0f, width - lw), height))
+        result.addAll(computeTreemapRects(leftItems, x, y, maxOf(0f, lw - pad), height, pad))
+        result.addAll(computeTreemapRects(rightItems, x + lw, y, maxOf(0f, width - lw), height, pad))
     } else {
         val lh = (height * bestLeftSum / total).toFloat()
-        result.addAll(computeTreemapLayout(leftItems, x, y, width, maxOf(0f, lh - pad)))
-        result.addAll(computeTreemapLayout(rightItems, x, y + lh, width, maxOf(0f, height - lh)))
+        result.addAll(computeTreemapRects(leftItems, x, y, width, maxOf(0f, lh - pad), pad))
+        result.addAll(computeTreemapRects(rightItems, x, y + lh, width, maxOf(0f, height - lh), pad))
     }
     return result
 }

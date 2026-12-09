@@ -7,34 +7,54 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 /**
  * Makes sure every requested quote is available in the local quote cache.
  *
- * Cached ids are skipped; missing ones are fetched in parallel (quote + intraday trends)
- * and persisted as [QuoteSnapshot]s so the UI can observe them reactively.
+ * Cached ids are skipped unless [force] is true; missing (or forced) ids are fetched in parallel
+ * (quote + intraday trends) and persisted as [QuoteSnapshot]s so the UI can observe them reactively.
+ *
+ * @return the number of quotes that were fetched and written successfully.
  */
 class EnsureQuotesUseCase(
     private val marketRepository: MarketRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
 ) {
-    suspend operator fun invoke(quoteIds: List<String>) {
+    private val refreshMutex = Mutex()
+
+    suspend operator fun invoke(
+        quoteIds: List<String>,
+        force: Boolean = false,
+    ): Int {
         val requestedIds = quoteIds.filter { it.isNotBlank() }.distinct()
-        if (requestedIds.isEmpty()) return
+        if (requestedIds.isEmpty()) return 0
 
-        val cachedIds = quoteCacheRepository.getByQuoteIds(requestedIds).map { it.quoteId }.toSet()
-        val missingIds = requestedIds.filterNot { it in cachedIds }
-        if (missingIds.isEmpty()) return
+        // Serialize batches on the shared instance so a slow initial load cannot
+        // overwrite a later forced refresh. IDs within a batch still load in parallel.
+        return refreshMutex.withLock {
+            val cachedIds =
+                if (force) {
+                    emptySet()
+                } else {
+                    quoteCacheRepository.getByQuoteIds(requestedIds).map { it.quoteId }.toSet()
+                }
+            val missingIds = requestedIds.filterNot { it in cachedIds }
+            if (missingIds.isEmpty()) return@withLock 0
 
-        coroutineScope {
-            missingIds.map { quoteId -> async { fetchAndCache(quoteId) } }.awaitAll()
+            val results =
+                coroutineScope {
+                    missingIds.map { quoteId -> async { fetchAndCache(quoteId) } }.awaitAll()
+                }
+            results.count { it }
         }
     }
 
-    private suspend fun fetchAndCache(quoteId: String) {
-        try {
-            val quote = marketRepository.getQuote(quoteId) ?: return
+    private suspend fun fetchAndCache(quoteId: String): Boolean {
+        return try {
+            val quote = marketRepository.getQuote(quoteId) ?: return false
             val trends =
                 try {
                     marketRepository.getTrends(quoteId)
@@ -55,10 +75,12 @@ class EnsureQuotesUseCase(
                     lastUpdated = Clock.System.now().toEpochMilliseconds(),
                 ),
             )
+            true
         } catch (exception: CancellationException) {
             throw exception
         } catch (_: Exception) {
             // Isolate a failed quote so the remaining entries can still be cached.
+            false
         }
     }
 }

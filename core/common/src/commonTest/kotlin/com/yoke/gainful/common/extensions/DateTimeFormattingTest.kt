@@ -34,6 +34,12 @@ class DateTimeFormattingTest {
     }
 
     @Test
+    fun formatLocalizedMonthDayKeepsMonthAndDay() {
+        val epoch = referenceInstant("2025-07-10T10:15:00")
+        assertEquals("07-10", epoch.formatLocalizedMonthDay())
+    }
+
+    @Test
     fun formatLocalizedDateTimeConvertsEpochMillis() {
         val epoch = referenceInstant("2025-06-20T08:15:30")
         assertEquals("2025-06-20 08:15:30", epoch.formatLocalizedDateTime())

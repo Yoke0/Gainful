@@ -89,6 +89,7 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 - Compose resources in each module's `src/commonMain/composeResources/`
 - Generated resource IDs: `gainful.<module>.generated.resources.*`
 - **No fully-qualified references** — always import then use directly. E.g. `delay(1000)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
+- **English-only source code and comments** — use English for identifiers, comments, docstrings, and developer-facing text. Keep localized UI copy in `composeResources/`; do not hardcode Chinese text in source files. Preserve Chinese UI translations in `values/strings.xml` and provide English translations in `values-en/strings.xml`.
 
 ## Dependency Rules
 

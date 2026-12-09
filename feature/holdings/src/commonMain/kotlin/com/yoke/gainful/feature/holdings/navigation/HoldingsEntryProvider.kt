@@ -10,9 +10,11 @@ import com.yoke.gainful.navigation.Navigator
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
-fun EntryProviderScope<NavKey>.holdingsEntry(navigator: Navigator) {
+fun EntryProviderScope<NavKey>.holdingsEntry(
+    navigator: Navigator,
+    viewModel: HoldingsViewModel,
+) {
     entry<HoldingsNavKey> {
-        val viewModel = koinViewModel<HoldingsViewModel>()
         HoldingsScreen(
             viewModel = viewModel,
             onStockClick = { code, name, pinYin -> navigator.navigate(StockDetailNavKey(code, name, pinYin)) },

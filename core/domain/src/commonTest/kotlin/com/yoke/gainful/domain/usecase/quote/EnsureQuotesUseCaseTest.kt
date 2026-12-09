@@ -10,14 +10,19 @@ import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EnsureQuotesUseCaseTest {
     @Test
     fun invoke_skipsCachedBlankAndDuplicateIds() =
@@ -97,8 +102,108 @@ class EnsureQuotesUseCaseTest {
             }
         }
 
+    @Test
+    fun force_refetchesCachedIdsAndReturnsWrittenCount() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached")))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"), force = true)
+
+            assertEquals(1, written)
+            assertEquals(listOf("cached"), market.quoteRequests)
+            assertEquals(listOf("cached"), cache.written.map { it.quoteId })
+        }
+
+    @Test
+    fun returnsOnlySuccessfullyWrittenCount() =
+        runTest {
+            val market =
+                FakeMarketRepository(quote = { id ->
+                    if (id == "missing") null else stockQuote(id)
+                })
+            val cache = FakeQuoteCacheRepository()
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf("good", "missing"))
+
+            assertEquals(1, written)
+            assertEquals(listOf("good"), cache.written.map { it.quoteId })
+        }
+
+    @Test
+    fun forcedRefreshWaitsForInitialLoadAndRemainsTheFinalSnapshot() =
+        runTest {
+            val initialQuoteStarted = CompletableDeferred<Unit>()
+            val releaseInitialQuote = CompletableDeferred<Unit>()
+            var requests = 0
+            val market =
+                FakeMarketRepository(quote = { id ->
+                    requests++
+                    if (requests == 1) {
+                        initialQuoteStarted.complete(Unit)
+                        releaseInitialQuote.await()
+                        stockQuote(id).copy(latestPrice = 10.0)
+                    } else {
+                        stockQuote(id).copy(latestPrice = 20.0)
+                    }
+                })
+            val cache = FakeQuoteCacheRepository()
+            val useCase = EnsureQuotesUseCase(market, cache)
+            val initial = async { useCase(listOf("q")) }
+            initialQuoteStarted.await()
+            val forced = async { useCase(listOf("q"), force = true) }
+            runCurrent()
+
+            assertEquals(1, requests)
+            assertTrue(cache.written.isEmpty())
+            releaseInitialQuote.complete(Unit)
+            assertEquals(1, initial.await())
+            assertEquals(1, forced.await())
+            assertEquals(listOf(10.0, 20.0), cache.written.map { it.quote.latestPrice })
+            assertEquals(20.0, cache.getByQuoteIds(listOf("q")).single().quote.latestPrice)
+        }
+
+    @Test
+    fun concurrentInitialLoadsRecheckCacheAfterWaiting() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val market =
+                FakeMarketRepository(quote = { id ->
+                    started.complete(Unit)
+                    release.await()
+                    stockQuote(id)
+                })
+            val cache = FakeQuoteCacheRepository()
+            val useCase = EnsureQuotesUseCase(market, cache)
+            val first = async { useCase(listOf("q")) }
+            started.await()
+            val second = async { useCase(listOf("q")) }
+            release.complete(Unit)
+
+            assertEquals(1, first.await())
+            assertEquals(0, second.await())
+            assertEquals(listOf("q"), market.quoteRequests)
+        }
+
+    @Test
+    fun cancellationReleasesBatchLockForSubsequentRefresh() =
+        runTest {
+            var requests = 0
+            val market =
+                FakeMarketRepository(quote = { id ->
+                    requests++
+                    if (requests == 1) throw CancellationException("cancelled")
+                    stockQuote(id)
+                })
+            val useCase = EnsureQuotesUseCase(market, FakeQuoteCacheRepository())
+
+            assertFailsWith<CancellationException> { useCase(listOf("q")) }
+            assertEquals(1, useCase(listOf("q"), force = true))
+        }
+
     private class FakeMarketRepository(
-        private val quote: (String) -> StockQuote? = { stockQuote(it) },
+        private val quote: suspend (String) -> StockQuote? = { stockQuote(it) },
         private val trends: (String) -> List<StockTrend> = { emptyList() },
     ) : MarketRepository {
         val quoteRequests = mutableListOf<String>()
@@ -133,7 +238,8 @@ class EnsureQuotesUseCaseTest {
     ) : QuoteCacheRepository {
         val written = mutableListOf<QuoteSnapshot>()
 
-        override suspend fun getByQuoteIds(quoteIds: List<String>): List<QuoteSnapshot> = cached
+        override suspend fun getByQuoteIds(quoteIds: List<String>): List<QuoteSnapshot> =
+            (cached + written).associateBy { it.quoteId }.values.filter { it.quoteId in quoteIds }
 
         override fun getByQuoteIdsFlow(quoteIds: List<String>): Flow<List<QuoteSnapshot>> = flowOf(cached)
 

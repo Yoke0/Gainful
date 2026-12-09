@@ -1,65 +1,98 @@
 package com.yoke.gainful.feature.holdings.overview
 
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
+import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
+import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
+import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
+import com.yoke.gainful.designsystem.theme.Background
+import com.yoke.gainful.designsystem.theme.Border
+import com.yoke.gainful.designsystem.theme.Gold
+import com.yoke.gainful.designsystem.theme.GoldDim
+import com.yoke.gainful.designsystem.theme.Surface
 import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.feature.holdings.overview.components.AllocationCard
+import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
+import com.yoke.gainful.feature.holdings.overview.components.ClosedListHeader
+import com.yoke.gainful.feature.holdings.overview.components.DetailCell
+import com.yoke.gainful.feature.holdings.overview.components.HoldingDetailSheet
+import com.yoke.gainful.feature.holdings.overview.components.HoldingSheetData
+import com.yoke.gainful.feature.holdings.overview.components.HoldingsListCard
+import com.yoke.gainful.feature.holdings.overview.components.HoldingsListHeader
+import com.yoke.gainful.feature.holdings.overview.components.HoldingsSummaryCard
+import com.yoke.gainful.feature.holdings.overview.components.QuoteRowModel
+import com.yoke.gainful.feature.holdings.overview.components.buildAllocationItems
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.LocalSnackbarHostState
-import com.yoke.gainful.ui.MarketCapTreemap
 import com.yoke.gainful.ui.ObserveSnackbarEvents
-import com.yoke.gainful.ui.Sparkline
-import com.yoke.gainful.ui.TreemapItem
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
+import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.feature.holdings.generated.resources.Res
-import gainful.feature.holdings.generated.resources.closed_positions
-import gainful.feature.holdings.generated.resources.cost
-import gainful.feature.holdings.generated.resources.holdings_detail_header
+import gainful.feature.holdings.generated.resources.closed_amount
+import gainful.feature.holdings.generated.resources.closed_date
+import gainful.feature.holdings.generated.resources.closed_quantity
+import gainful.feature.holdings.generated.resources.detail_closed_kicker
+import gainful.feature.holdings.generated.resources.detail_holding_kicker
+import gainful.feature.holdings.generated.resources.holding_cost_value
+import gainful.feature.holdings.generated.resources.holding_market_value
+import gainful.feature.holdings.generated.resources.holding_pnl
+import gainful.feature.holdings.generated.resources.holding_quantity
+import gainful.feature.holdings.generated.resources.holding_quantity_label
 import gainful.feature.holdings.generated.resources.holdings_title
-import gainful.feature.holdings.generated.resources.investment_weight
 import gainful.feature.holdings.generated.resources.liquidation_price
 import gainful.feature.holdings.generated.resources.load_failed
-import gainful.feature.holdings.generated.resources.market_value
-import gainful.feature.holdings.generated.resources.profit_loss
 import gainful.feature.holdings.generated.resources.profit_loss_rate
-import gainful.feature.holdings.generated.resources.shares
-import gainful.feature.holdings.generated.resources.total_assets
+import gainful.feature.holdings.generated.resources.quotes_refresh_failed
+import gainful.feature.holdings.generated.resources.quotes_refreshed
+import gainful.feature.holdings.generated.resources.realized_pnl
+import gainful.feature.holdings.generated.resources.refresh_quotes
+import gainful.feature.holdings.generated.resources.return_rate
+import gainful.feature.holdings.generated.resources.today_pnl
+import gainful.feature.holdings.generated.resources.trade_note_closed
+import gainful.feature.holdings.generated.resources.trade_note_holding
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
 fun HoldingsScreen(
@@ -70,347 +103,373 @@ fun HoldingsScreen(
     val snackbarHostState = LocalSnackbarHostState.current
 
     val loadFailedMessage = stringResource(Res.string.load_failed)
+    val refreshedMessage = stringResource(Res.string.quotes_refreshed)
+    val refreshFailedMessage = stringResource(Res.string.quotes_refresh_failed)
+
     ObserveSnackbarEvents(
         events = viewModel.events,
         snackbarHostState = snackbarHostState,
         fallbackMessage = loadFailedMessage,
     )
 
+    LaunchedEffect(viewModel.refreshEvents) {
+        viewModel.refreshEvents.collect { event ->
+            snackbarHostState.showSnackbar(
+                if (event is HoldingsEvent.Refreshed) refreshedMessage else refreshFailedMessage,
+            )
+        }
+    }
+
     HoldingsScreen(
-        holdings = uiState.holdings,
-        closedPositions = uiState.closedPositions,
-        totalValue = uiState.totalValue,
-        totalPnl = uiState.totalPnl,
-        totalPnlPct = uiState.totalPnlPct,
+        uiState = uiState,
+        onIntent = viewModel::onIntent,
         onStockClick = onStockClick,
     )
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun HoldingsScreen(
-    holdings: List<HoldingDisplay>,
-    closedPositions: List<ClosedPosition>,
-    totalValue: Double,
-    totalPnl: Double,
-    totalPnlPct: Double,
+    uiState: HoldingsUiState,
+    onIntent: (HoldingsIntent) -> Unit,
     onStockClick: (String, String, String) -> Unit,
 ) {
+    val liveItems =
+        remember(uiState.holdings, uiState.totalValue) {
+            buildAllocationItems(uiState.holdings, uiState.totalValue)
+        }
+    val overlayState = LocalAllocationOverlayState.current
+
+    HoldingsContent(
+        uiState = uiState,
+        allocationItems = overlayState?.items ?: liveItems,
+        allocationOpen = overlayState?.visibility?.targetState ?: uiState.isAllocationOpen,
+        allocationOverlayMounted = overlayState?.mounted ?: uiState.isAllocationOpen,
+        onIntent = onIntent,
+        sharedTransitionScope = LocalSharedTransitionScope.current,
+    )
+    val selection = uiState.selectedDetail
+    val selectedHolding =
+        (selection as? SelectedDetail.Holding)?.let { selected ->
+            uiState.holdings.firstOrNull { it.assetId == selected.assetId }
+        }
+    val selectedClosed =
+        (selection as? SelectedDetail.Closed)?.let { selected ->
+            uiState.closedPositions.firstOrNull { it.assetId == selected.assetId }
+        }
+
+    LaunchedEffect(selection, selectedHolding, selectedClosed) {
+        if (selection != null && selectedHolding == null && selectedClosed == null) {
+            onIntent(HoldingsIntent.DismissDetail)
+        }
+    }
+
+    if (selectedHolding != null) {
+        key(selectedHolding.assetId) {
+            HoldingDetailSheet(
+                data = selectedHolding.toSheetData(),
+                transactions = uiState.detailTransactions,
+                onDismiss = { onIntent(HoldingsIntent.DismissDetail) },
+                onViewStock = {
+                    onIntent(HoldingsIntent.DismissDetail)
+                    onStockClick(selectedHolding.code, selectedHolding.name, selectedHolding.pinYin)
+                },
+            )
+        }
+    }
+
+    if (selectedClosed != null) {
+        key(selectedClosed.assetId) {
+            HoldingDetailSheet(
+                data = selectedClosed.toSheetData(),
+                transactions = uiState.detailTransactions,
+                onDismiss = { onIntent(HoldingsIntent.DismissDetail) },
+                onViewStock = {
+                    onIntent(HoldingsIntent.DismissDetail)
+                    onStockClick(selectedClosed.code, selectedClosed.name, selectedClosed.pinYin)
+                },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun HoldingsContent(
+    uiState: HoldingsUiState,
+    allocationItems: List<AllocationItem>,
+    allocationOpen: Boolean,
+    allocationOverlayMounted: Boolean,
+    onIntent: (HoldingsIntent) -> Unit,
+    sharedTransitionScope: SharedTransitionScope?,
+) {
+    var allocationCardHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val allocationCardHeight = with(density) { allocationCardHeightPx.toDp() }
+
     GainfulScaffold(
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp)
+                .then(
+                    if (allocationOverlayMounted) {
+                        Modifier.semantics { hideFromAccessibility() }
+                    } else {
+                        Modifier
+                    },
+                ),
         appTopBar = {
-            GainfulTopAppBar(title = stringResource(Res.string.holdings_title))
+            GainfulTopAppBar(
+                title = stringResource(Res.string.holdings_title),
+                actions = {
+                    RefreshAction(
+                        isRefreshing = uiState.isRefreshing,
+                        enabled = uiState.holdings.isNotEmpty() || uiState.closedPositions.isNotEmpty(),
+                        onClick = { onIntent(HoldingsIntent.Refresh) },
+                    )
+                },
+            )
         },
     ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            TotalCard(totalValue, totalPnl, totalPnlPct)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
+            ) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-            if (holdings.isNotEmpty()) {
-                val treemapItems =
-                    remember(holdings, totalValue) {
-                        holdings.map { holding ->
-                            val pct = if (totalValue > 0) (holding.totalMarketValue / totalValue) * 100 else 0.0
-                            TreemapItem(name = holding.name, percentage = pct.toFloat())
-                        }
+                HoldingsSummaryCard(
+                    totalValue = uiState.totalValue,
+                    totalDayPnl = uiState.totalDayPnl,
+                    totalDayPnlPct = uiState.totalDayPnlPct,
+                    totalPnl = uiState.totalPnl,
+                    totalPnlPct = uiState.totalPnlPct,
+                )
+
+                if (allocationItems.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (allocationOpen && allocationCardHeightPx > 0) {
+                                        Modifier.height(allocationCardHeight)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                    ) {
+                        AllocationCard(
+                            items = allocationItems,
+                            allocationOpen = allocationOpen,
+                            onOpenAllocation = { onIntent(HoldingsIntent.OpenAllocation) },
+                            modifier = Modifier.onSizeChanged { allocationCardHeightPx = it.height },
+                            sharedTransitionScope = sharedTransitionScope,
+                        )
                     }
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(Card)
-                            .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    SectionHeader(title = stringResource(Res.string.investment_weight))
-                    MarketCapTreemap(items = treemapItems)
                 }
-            }
 
-            ListSection(
-                title = stringResource(Res.string.holdings_detail_header),
-                items = holdings.sortedByDescending { it.quantity },
-            ) { holding ->
-                HoldingCard(holding, onStockClick)
-            }
-
-            if (closedPositions.isNotEmpty()) {
-                ListSection(
-                    title = stringResource(Res.string.closed_positions),
-                    items = closedPositions,
-                ) { position ->
-                    ClosedPositionItem(position, onStockClick)
+                if (uiState.holdings.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HoldingsListHeader(
+                        count = uiState.holdings.size,
+                        sort = uiState.sort,
+                        onSortSelected = { onIntent(HoldingsIntent.SetSort(it)) },
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HoldingsListCard(
+                        rows = uiState.holdings.map { it.toQuoteRowModel() },
+                        onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.assetId)) },
+                    )
                 }
-            }
 
-            Spacer(modifier = Modifier.bottomBarPadding())
+                if (uiState.closedPositions.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    ClosedListHeader(count = uiState.closedPositions.size)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HoldingsListCard(
+                        rows = uiState.closedPositions.map { it.toQuoteRowModel() },
+                        onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.assetId)) },
+                    )
+                }
+
+                Spacer(modifier = Modifier.bottomBarPadding())
+            }
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(108.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        Color.Transparent,
+                                        Background.copy(alpha = 0.82f),
+                                        Background,
+                                    ),
+                            ),
+                        ),
+            )
         }
     }
 }
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = TextSecondary,
+private fun RefreshAction(
+    isRefreshing: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val transition = rememberInfiniteTransition(label = "refresh")
+    val rotation by
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec =
+                infiniteRepeatable(
+                    animation = tween(durationMillis = 650),
+                    repeatMode = RepeatMode.Restart,
+                ),
+            label = "refreshRotation",
+        )
+
+    NavIconButton(
+        icon = painterResource(DsRes.drawable.ic_refresh),
+        contentDescription = stringResource(Res.string.refresh_quotes),
+        containerColor = if (isRefreshing) GoldDim else Surface,
+        contentColor = if (isRefreshing) Gold else TextSecondary,
+        borderColor = if (isRefreshing) Gold.copy(alpha = 0.45f) else Border,
+        modifier =
+            Modifier.graphicsLayer {
+                rotationZ = if (isRefreshing) rotation else 0f
+                alpha = if (enabled) 1f else 0.5f
+            },
+        onClick = {
+            if (enabled && !isRefreshing) onClick()
+        },
     )
 }
 
 @Composable
-private fun <T> ListSection(
-    title: String,
-    items: List<T>,
-    modifier: Modifier = Modifier,
-    itemContent: @Composable (T) -> Unit,
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SectionHeader(title)
-        items.forEach { itemContent(it) }
-    }
+private fun HoldingDisplay.toSheetData(): HoldingSheetData {
+    val hasQuote = this.hasQuote
+    val pnlColor = if (totalGain >= 0) gainColor else lossColor
+    val dayColor = if (dayPnl >= 0) gainColor else lossColor
+
+    return HoldingSheetData(
+        kicker = stringResource(Res.string.detail_holding_kicker),
+        name = name,
+        code = code,
+        price = currentPrice,
+        changeAmount = changeAmount,
+        changePercent = changePercent,
+        hasQuote = hasQuote,
+        cells =
+            listOf(
+                DetailCell(
+                    label = stringResource(Res.string.holding_market_value),
+                    value = if (hasQuote) totalMarketValue.formatLocalized() else "--",
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.holding_cost_value),
+                    value = totalCost.formatLocalized(),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.holding_quantity_label),
+                    value = stringResource(Res.string.holding_quantity, quantity.toInt()),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.holding_pnl),
+                    value = if (hasQuote) totalGain.formatSigned() else "--",
+                    color = pnlColor,
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.profit_loss_rate),
+                    value = if (hasQuote) "${totalGainPercent.formatSigned()}%" else "--",
+                    color = pnlColor,
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.today_pnl),
+                    value = if (hasQuote) dayPnl.formatSigned() else "--",
+                    color = dayColor,
+                ),
+            ),
+        note = stringResource(Res.string.trade_note_holding),
+    )
 }
 
 @Composable
-private fun TotalCard(totalValue: Double, totalPnl: Double, totalPnlPct: Double) {
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Card)
-                .padding(20.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.total_assets),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextMuted,
-            letterSpacing = 0.5.sp,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = totalValue.formatLocalized(),
-            fontSize = 28.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary,
-            fontFamily = FontFamily.Monospace,
-            letterSpacing = (-0.5).sp,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = totalPnl.formatSigned(),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                color = if (totalPnl >= 0) gainColor else lossColor,
-            )
-            Text(
-                text = totalPnlPct.formatSigned() + "%",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                color = if (totalPnlPct >= 0) gainColor else lossColor,
-            )
-        }
-    }
+private fun ClosedPosition.toSheetData(): HoldingSheetData {
+    val pnlColor = if (realizedGain >= 0) gainColor else lossColor
+
+    return HoldingSheetData(
+        kicker = stringResource(Res.string.detail_closed_kicker),
+        name = name,
+        code = code,
+        price = currentPrice,
+        changeAmount = changeAmount,
+        changePercent = changePercent,
+        hasQuote = hasQuote,
+        cells =
+            listOf(
+                DetailCell(
+                    label = stringResource(Res.string.liquidation_price),
+                    value = lastSellPrice.formatLocalized(),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.closed_quantity),
+                    value = stringResource(Res.string.holding_quantity, quantity.toInt()),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.closed_date),
+                    value = lastSellDate.formatLocalizedDate(),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.closed_amount),
+                    value = totalSells.formatLocalized(),
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.realized_pnl),
+                    value = realizedGain.formatSigned(),
+                    color = pnlColor,
+                ),
+                DetailCell(
+                    label = stringResource(Res.string.return_rate),
+                    value = "${realizedGainPercent.formatSigned()}%",
+                    color = pnlColor,
+                ),
+            ),
+        note = stringResource(Res.string.trade_note_closed),
+    )
 }
 
-@Composable
-private fun HoldingCard(
-    holding: HoldingDisplay,
-    onStockClick: (String, String, String) -> Unit,
-) {
-    val isPositive = holding.changeAmount >= 0
-    val change = holding.changeAmount
-    val strokeColor = if (isPositive) gainColor else lossColor
+private fun HoldingDisplay.toQuoteRowModel(): QuoteRowModel =
+    QuoteRowModel(
+        assetId = assetId,
+        name = name,
+        code = code,
+        price = currentPrice,
+        changeAmount = changeAmount,
+        changePercent = changePercent,
+        trends = trends,
+        preClose = preClose,
+        hasQuote = hasQuote,
+    )
 
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Card)
-                .clickable { onStockClick(holding.code, holding.name, holding.pinYin) }
-                .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = holding.name,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                Text(
-                    text = holding.pinYin.ifBlank { holding.code },
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
-                    modifier = Modifier.alignByBaseline(),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = holding.currentPrice.formatLocalized(),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextPrimary,
-                    letterSpacing = (-0.5).sp,
-                )
-                Text(
-                    text = change.formatSigned(),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (isPositive) gainColor else lossColor,
-                )
-                Text(
-                    text = holding.changePercent.formatSigned() + "%",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = FontFamily.Monospace,
-                    color = if (isPositive) gainColor else lossColor,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                MetaText(stringResource(Res.string.market_value), holding.totalMarketValue.formatLocalized())
-                MetaText(stringResource(Res.string.cost), holding.averageCost.formatLocalized())
-                MetaText(stringResource(Res.string.shares), "${holding.quantity.toInt()}")
-                MetaText(
-                    stringResource(Res.string.profit_loss),
-                    holding.totalGain.formatLocalized(),
-                    valueColor = if (holding.totalGain > 0) gainColor else lossColor,
-                )
-                MetaText(
-                    stringResource(Res.string.profit_loss_rate),
-                    holding.totalGainPercent.formatLocalized() + "%",
-                    valueColor = if (holding.totalGainPercent > 0) gainColor else lossColor,
-                )
-            }
-        }
-
-        Sparkline(
-            trends = holding.trends,
-            preClose = holding.preClose,
-            modifier =
-                Modifier
-                    .width(72.dp)
-                    .height(44.dp),
-            strokeColor = strokeColor,
-        )
-    }
-}
-
-@Composable
-private fun MetaText(label: String, value: String, modifier: Modifier = Modifier, valueColor: Color = TextPrimary) {
-    Row(modifier = modifier) {
-        Text(
-            text = "$label ",
-            fontSize = 10.sp,
-            color = TextMuted,
-            maxLines = 1,
-        )
-        Text(
-            text = value,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            color = valueColor,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun ClosedPositionItem(position: ClosedPosition, onStockClick: (String, String, String) -> Unit) {
-    val isPositive = position.realizedGain >= 0
-
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Card)
-                .clickable { onStockClick(position.code, position.name, position.pinYin) }
-                .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = position.name,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                    modifier = Modifier.alignByBaseline(),
-                )
-                Text(
-                    text = position.pinYin.ifBlank { position.code },
-                    fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
-                    modifier = Modifier.alignByBaseline(),
-                )
-            }
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                MetaText(
-                    stringResource(Res.string.liquidation_price),
-                    position.lastSellPrice.formatLocalized(),
-                )
-                MetaText(
-                    stringResource(Res.string.profit_loss_rate),
-                    position.realizedGainPercent.formatLocalized() + "%",
-                    valueColor = if (isPositive) gainColor else lossColor,
-                )
-            }
-        }
-        Text(
-            text = "${if (isPositive) "+" else ""}${position.realizedGain.formatLocalized()}",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = if (isPositive) gainColor else lossColor,
-        )
-    }
-}
+private fun ClosedPosition.toQuoteRowModel(): QuoteRowModel =
+    QuoteRowModel(
+        assetId = assetId,
+        name = name,
+        code = code,
+        price = currentPrice,
+        changeAmount = changeAmount,
+        changePercent = changePercent,
+        trends = trends,
+        preClose = preClose,
+        hasQuote = hasQuote,
+    )

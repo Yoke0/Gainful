@@ -1,0 +1,409 @@
+package com.yoke.gainful.feature.holdings.overview.components
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
+import com.yoke.gainful.designsystem.theme.Border
+import com.yoke.gainful.designsystem.theme.Card
+import com.yoke.gainful.designsystem.theme.Surface
+import com.yoke.gainful.designsystem.theme.TextPrimary
+import com.yoke.gainful.designsystem.theme.TextSecondary
+import gainful.core.designsystem.generated.resources.ic_close
+import gainful.core.designsystem.generated.resources.ic_fullscreen
+import gainful.feature.holdings.generated.resources.Res
+import gainful.feature.holdings.generated.resources.close
+import gainful.feature.holdings.generated.resources.fullscreen
+import gainful.feature.holdings.generated.resources.investment_weight
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import gainful.core.designsystem.generated.resources.Res as DsRes
+
+@Composable
+internal fun rememberAllocationButtonProgress(open: Boolean): Float {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        progress.animateTo(
+            targetValue = if (open) 1f else 0f,
+            animationSpec =
+                tween(
+                    durationMillis = 160,
+                    easing = AllocationMorphEasing,
+                ),
+        )
+    }
+    return progress.value
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun AllocationCard(
+    items: List<AllocationItem>,
+    allocationOpen: Boolean,
+    onOpenAllocation: () -> Unit,
+    modifier: Modifier = Modifier,
+    sharedTransitionScope: SharedTransitionScope? = null,
+) {
+    if (items.isEmpty() || sharedTransitionScope == null) return
+
+    val progress = rememberAllocationProgress(allocationOpen)
+    val buttonProgress = rememberAllocationButtonProgress(allocationOpen)
+    val labelOverlay = LocalSharedLabelOverlay.current
+    val labelClip = rememberAllocationLabelClip()
+    val legendScrollState = rememberScrollState()
+
+    SideEffect {
+        labelOverlay.progress = progress
+    }
+
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth(),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .allocationSharedElement(
+                        key = AllocationContainerKey,
+                        sharedTransitionScope = sharedTransitionScope,
+                        visible = !allocationOpen,
+                        zIndexInOverlay = -2f,
+                    ),
+        ) {
+            AllocationPanelSurface(
+                progress = progress,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 13.dp, top = 11.dp, end = 13.dp, bottom = 10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
+            ) {
+                AnimatedVisibility(
+                    visible = !allocationOpen,
+                    enter = fadeIn(tween(1)),
+                    exit = fadeOut(tween(ALLOCATION_MORPH_DURATION)),
+                ) {
+                    Text(
+                        text = stringResource(Res.string.investment_weight),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1,
+                        modifier =
+                            Modifier.allocationSharedBounds(
+                                key = AllocationTitleKey,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = this,
+                                zIndexInOverlay = 3f,
+                            ),
+                    )
+                }
+
+                Box(
+                    modifier =
+                        Modifier
+                            .height(27.dp)
+                            .wrapContentWidth()
+                            .allocationSharedElement(
+                                key = AllocationButtonKey,
+                                sharedTransitionScope = sharedTransitionScope,
+                                visible = !allocationOpen,
+                                zIndexInOverlay = 4f,
+                            ),
+                ) {
+                    AllocationButton(
+                        progress = progress,
+                        faceProgress = buttonProgress,
+                        isCloseButton = false,
+                        modifier =
+                            Modifier
+                                .fillMaxHeight()
+                                .wrapContentWidth(),
+                        onClick = onOpenAllocation,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(lerpDp(5f, 6f, progress))),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                items.forEachIndexed { index, item ->
+                    key(item.assetId) {
+                        val intro = remember { Animatable(0f) }
+                        LaunchedEffect(Unit) {
+                            intro.animateTo(
+                                targetValue = 1f,
+                                animationSpec =
+                                    tween(
+                                        durationMillis = 500,
+                                        delayMillis = index * 38,
+                                        easing = AllocationSegInEasing,
+                                    ),
+                            )
+                        }
+                        LaunchedEffect(allocationOpen) {
+                            if (allocationOpen) intro.snapTo(1f)
+                        }
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .weight(item.percentage)
+                                    .fillMaxHeight()
+                                    .graphicsLayer {
+                                        alpha = intro.value
+                                        scaleX = 0.25f + 0.75f * intro.value
+                                        // Design grows each segment from its left edge.
+                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                    },
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .matchParentSize()
+                                        .allocationSharedElement(
+                                            key = AllocationSharedKey(item.assetId),
+                                            sharedTransitionScope = sharedTransitionScope,
+                                            visible = !allocationOpen,
+                                            zIndexInOverlay = 1f,
+                                        ),
+                            ) {
+                                AllocationSegment(
+                                    progress = progress,
+                                    color = item.color,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            AnimatedVisibility(
+                visible = !allocationOpen,
+                enter = fadeIn(tween(1)),
+                exit = fadeOut(tween(ALLOCATION_MORPH_DURATION)),
+            ) {
+                val legendScope = this
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(legendScrollState)
+                                .onGloballyPositioned { labelOverlay.viewport = it.boundsInRoot() },
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items.forEach { item ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(5.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(item.color),
+                                )
+                                Text(
+                                    text = item.name,
+                                    fontSize = 9.sp,
+                                    color = TextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier =
+                                        Modifier
+                                            .widthIn(max = 64.dp)
+                                            .allocationSharedBounds(
+                                                key = AllocationNameKey(item.assetId),
+                                                sharedTransitionScope = sharedTransitionScope,
+                                                animatedVisibilityScope = legendScope,
+                                                zIndexInOverlay = 2f,
+                                                clipInOverlayDuringTransition = labelClip,
+                                            ),
+                                )
+                                Text(
+                                    text = "${item.percentage.formatPercentage()}%",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = TextPrimary,
+                                    maxLines = 1,
+                                    modifier =
+                                        Modifier.allocationSharedBounds(
+                                            key = AllocationPctKey(item.assetId),
+                                            sharedTransitionScope = sharedTransitionScope,
+                                            animatedVisibilityScope = legendScope,
+                                            zIndexInOverlay = 2f,
+                                            clipInOverlayDuringTransition = labelClip,
+                                        ),
+                                )
+                            }
+                        }
+                    }
+
+                    if (legendScrollState.canScrollBackward) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .matchParentSize()
+                                    .drawBehind {
+                                        drawRect(
+                                            brush =
+                                                Brush.horizontalGradient(
+                                                    0f to Card,
+                                                    0.14f to Color.Transparent,
+                                                    1f to Color.Transparent,
+                                                ),
+                                        )
+                                    },
+                        )
+                    }
+                    if (legendScrollState.canScrollForward) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .matchParentSize()
+                                    .drawBehind {
+                                        drawRect(
+                                            brush =
+                                                Brush.horizontalGradient(
+                                                    0f to Color.Transparent,
+                                                    0.86f to Color.Transparent,
+                                                    1f to Card,
+                                                ),
+                                        )
+                                    },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Shared button used by the card's fullscreen icon and the fullscreen close button. The container is
+ * measured at the animated shared bounds; the two faces crossfade over the first 160ms.
+ */
+@Composable
+internal fun AllocationButton(
+    progress: Float,
+    faceProgress: Float,
+    isCloseButton: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(lerpDp(8f, 18f, progress))
+    val fullscreenLabel = stringResource(Res.string.fullscreen)
+    val closeLabel = stringResource(Res.string.close)
+
+    Box(
+        modifier =
+            modifier
+                .clip(shape)
+                .background(Surface)
+                .border(1.dp, Border, shape)
+                .semantics {
+                    contentDescription = if (isCloseButton) closeLabel else fullscreenLabel
+                }
+                .clickable(
+                    role = Role.Button,
+                    onClickLabel = if (isCloseButton) closeLabel else fullscreenLabel,
+                    onClick = onClick,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_fullscreen),
+            contentDescription = null,
+            modifier =
+                Modifier
+                    .graphicsLayer { alpha = 1f - faceProgress }
+                    .padding(horizontal = 8.dp)
+                    .size(11.dp),
+            tint = TextSecondary,
+        )
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_close),
+            contentDescription = null,
+            modifier =
+                Modifier
+                    .size(16.dp)
+                    .graphicsLayer { alpha = faceProgress },
+            tint = TextSecondary,
+        )
+    }
+}
+
+private fun lerpDp(start: Float, stop: Float, fraction: Float) = (start + (stop - start) * fraction).dp

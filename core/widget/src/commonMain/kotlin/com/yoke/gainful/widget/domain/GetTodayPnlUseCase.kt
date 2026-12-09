@@ -9,11 +9,11 @@ class GetTodayPnlUseCase(
     private val getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
 ) {
     suspend fun compute(title: String, noDataText: String): PnlWidgetData {
-        val holdings = getHoldingsDisplayUseCase().firstOrNull() ?: emptyList()
+        val holdings = getHoldingsDisplayUseCase(awaitQuotes = true).firstOrNull() ?: emptyList()
 
         if (holdings.isEmpty()) return PnlWidgetData(title = title, noDataText = noDataText)
 
-        val totalDailyGain = holdings.sumOf { it.changeAmount * it.quantity }
+        val totalDailyGain = holdings.sumOf { it.dayPnl }
         val totalMarketValue = holdings.sumOf { it.currentPrice * it.quantity }
         val previousDayValue = totalMarketValue - totalDailyGain
         val totalDailyGainPercent =

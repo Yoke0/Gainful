@@ -4,75 +4,180 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
+import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
+import com.yoke.gainful.domain.usecase.transaction.GetTransactionsByAssetUseCase
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
+import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.ui.EventChannel
 import com.yoke.gainful.ui.SnackbarEvent
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class HoldingsViewModel(
-    private val getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
-    private val getClosedPositionsUseCase: GetClosedPositionsUseCase,
+@OptIn(ExperimentalCoroutinesApi::class)
+class HoldingsViewModel internal constructor(
+    private val getHoldings: () -> Flow<List<HoldingDisplay>>,
+    private val getClosed: () -> Flow<List<ClosedPosition>>,
+    private val getTransactionsByAsset: (String) -> Flow<List<Transaction>>,
+    private val refreshQuotes: suspend (List<String>) -> Int,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(HoldingsUiState())
-    val uiState: StateFlow<HoldingsUiState> = _uiState.asStateFlow()
+    constructor(
+        getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
+        getClosedPositionsUseCase: GetClosedPositionsUseCase,
+        getTransactionsByAssetUseCase: GetTransactionsByAssetUseCase,
+        ensureQuotesUseCase: EnsureQuotesUseCase,
+    ) : this(
+        getHoldings = { getHoldingsDisplayUseCase() },
+        getClosed = { getClosedPositionsUseCase() },
+        getTransactionsByAsset = { assetId -> getTransactionsByAssetUseCase(assetId) },
+        refreshQuotes = { quoteIds -> ensureQuotesUseCase(quoteIds, force = true) },
+    )
+
+    private val sort = MutableStateFlow(HoldingsSort.Quantity)
+    private val isRefreshing = MutableStateFlow(false)
+    private val isAllocationOpen = MutableStateFlow(false)
+    private val selectedDetail = MutableStateFlow<SelectedDetail?>(null)
 
     private val _events = EventChannel<SnackbarEvent>()
     val events = _events.events
 
-    init {
-        onIntent(HoldingsIntent.LoadHoldings)
-    }
+    private val _refreshEvents = EventChannel<HoldingsEvent>()
+    val refreshEvents = _refreshEvents.events
+
+    private val holdingsFlow =
+        getHoldings().catch { error ->
+            _events.send(SnackbarEvent.Error(error.message))
+            emit(emptyList())
+        }
+
+    private val closedFlow =
+        getClosed().catch { error ->
+            _events.send(SnackbarEvent.Error(error.message))
+            emit(emptyList())
+        }
+
+    private val portfolioFlow =
+        combine(holdingsFlow, closedFlow) { holdings, closed ->
+            Portfolio(holdings = holdings, closed = closed)
+        }
+
+    private val modalFlow =
+        selectedDetail.flatMapLatest { selection ->
+            if (selection == null) {
+                flowOf(ModalState(selection = null, transactions = emptyList()))
+            } else {
+                getTransactionsByAsset(selection.assetId)
+                    .map { transactions -> ModalState(selection = selection, transactions = transactions) }
+                    .onStart { emit(ModalState(selection = selection, transactions = emptyList())) }
+                    .catch { error ->
+                        _events.send(SnackbarEvent.Error(error.message))
+                        emit(ModalState(selection = selection, transactions = emptyList()))
+                    }
+            }
+        }
+
+    private val preferencesFlow =
+        combine(sort, isRefreshing, isAllocationOpen) { sort, refreshing, allocationOpen ->
+            Preferences(
+                sort = sort,
+                isRefreshing = refreshing,
+                isAllocationOpen = allocationOpen,
+            )
+        }
+
+    val uiState: StateFlow<HoldingsUiState> =
+        combine(portfolioFlow, preferencesFlow, modalFlow) { portfolio, preferences, modal ->
+            val totalValue = portfolio.holdings.sumOf { it.totalMarketValue }
+            val totalPnl = portfolio.holdings.sumOf { it.totalGain }
+            val totalBuys = portfolio.holdings.sumOf { it.totalBuys }
+            val totalDayPnl = portfolio.holdings.sumOf { it.dayPnl }
+            val previousValue = totalValue - totalDayPnl
+
+            HoldingsUiState(
+                holdings = portfolio.holdings.sortedBySort(preferences.sort),
+                closedPositions = portfolio.closed.sortedByDescending { it.lastSellDate },
+                totalValue = totalValue,
+                totalPnl = totalPnl,
+                totalPnlPct = if (totalBuys > 0) (totalPnl / totalBuys) * 100 else 0.0,
+                totalDayPnl = totalDayPnl,
+                totalDayPnlPct = if (previousValue > 0) (totalDayPnl / previousValue) * 100 else 0.0,
+                sort = preferences.sort,
+                isRefreshing = preferences.isRefreshing,
+                isAllocationOpen = preferences.isAllocationOpen,
+                selectedDetail = modal.selection,
+                detailTransactions = modal.transactions,
+            )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = HoldingsUiState(),
+        )
 
     fun onIntent(intent: HoldingsIntent) {
         when (intent) {
-            is HoldingsIntent.LoadHoldings -> loadHoldings()
-            is HoldingsIntent.Refresh -> loadHoldings()
+            HoldingsIntent.Refresh -> refresh()
+            is HoldingsIntent.SetSort -> sort.value = intent.sort
+            is HoldingsIntent.OpenHoldingDetail -> selectedDetail.value = SelectedDetail.Holding(intent.assetId)
+            is HoldingsIntent.OpenClosedDetail -> selectedDetail.value = SelectedDetail.Closed(intent.assetId)
+            HoldingsIntent.DismissDetail -> selectedDetail.value = null
+            HoldingsIntent.OpenAllocation -> isAllocationOpen.value = true
+            HoldingsIntent.DismissAllocation -> isAllocationOpen.value = false
         }
     }
 
-    private fun loadHoldings() {
-        _uiState.value = _uiState.value.copy(isLoading = true)
+    private fun refresh() {
+        if (!isRefreshing.compareAndSet(expect = false, update = true)) return
         viewModelScope.launch {
-            runCatching {
-                getHoldingsDisplayUseCase().collect { holdings ->
-                    val totalValue = holdings.sumOf { it.totalMarketValue }
-                    val totalPnl = holdings.sumOf { it.totalGain }
-                    val totalBuys = holdings.sumOf { it.totalBuys }
-                    val totalPnlPct = if (totalBuys > 0) (totalPnl / totalBuys) * 100 else 0.0
-                    _uiState.value =
-                        _uiState.value.copy(
-                            holdings = holdings,
-                            totalValue = totalValue,
-                            totalPnl = totalPnl,
-                            totalPnlPct = totalPnlPct,
-                            isLoading = false,
-                        )
-                }
-            }.onFailure {
-                _uiState.update { it.copy(isLoading = false) }
-                _events.send(SnackbarEvent.Error(message = it.message))
+            val quoteIds =
+                (uiState.value.holdings.map { it.quoteId } + uiState.value.closedPositions.map { it.quoteId })
+                    .filter { it.isNotBlank() }
+                    .distinct()
+
+            if (quoteIds.isEmpty()) {
+                isRefreshing.value = false
+                return@launch
             }
-        }
-        viewModelScope.launch {
-            runCatching {
-                getClosedPositionsUseCase().collect { closed ->
-                    _uiState.value = _uiState.value.copy(closedPositions = closed)
+
+            val updated =
+                try {
+                    refreshQuotes(quoteIds)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    0
+                } finally {
+                    isRefreshing.value = false
                 }
-            }
+
+            _refreshEvents.send(if (updated > 0) HoldingsEvent.Refreshed else HoldingsEvent.RefreshFailed)
         }
     }
+
+    private data class Portfolio(
+        val holdings: List<HoldingDisplay>,
+        val closed: List<ClosedPosition>,
+    )
+
+    private data class Preferences(
+        val sort: HoldingsSort,
+        val isRefreshing: Boolean,
+        val isAllocationOpen: Boolean,
+    )
+
+    private data class ModalState(
+        val selection: SelectedDetail?,
+        val transactions: List<Transaction>,
+    )
 }
-
-data class HoldingsUiState(
-    val isLoading: Boolean = false,
-    val holdings: List<HoldingDisplay> = emptyList(),
-    val closedPositions: List<ClosedPosition> = emptyList(),
-    val totalValue: Double = 0.0,
-    val totalPnl: Double = 0.0,
-    val totalPnlPct: Double = 0.0,
-)
