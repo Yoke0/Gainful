@@ -68,6 +68,7 @@ import com.yoke.gainful.model.ChartPeriod
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.model.currentPricePnl
 import com.yoke.gainful.ui.GainfulErrorPage
 import com.yoke.gainful.ui.KLineChart
 import com.yoke.gainful.ui.LineChart
@@ -697,12 +698,7 @@ private fun TradeItem(
             TransactionType.DIVIDEND -> stringResource(Res.string.cash_dividend)
         }
     val isDividend = trade.type == TransactionType.DIVIDEND
-    val pnl =
-        when (trade.type) {
-            TransactionType.BUY -> (currentPrice - trade.price) * trade.quantity - trade.fee
-            TransactionType.SELL -> (trade.price - currentPrice) * trade.quantity - trade.fee
-            TransactionType.DIVIDEND -> trade.amount
-        }
+    val pnl = trade.currentPricePnl(currentPrice)
     val pnlColor =
         when {
             isDividend -> Gold

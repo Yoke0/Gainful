@@ -11,6 +11,7 @@ import com.yoke.gainful.domain.usecase.holding.GetStockDetailUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.transaction.AddTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.DeleteTransactionUseCase
+import com.yoke.gainful.domain.usecase.transaction.GetTransactionsByAssetUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsUseCase
@@ -26,14 +27,15 @@ val domainModule =
         factory { GetPnlDataUseCase(get(), get()) }
         factory { GetHoldingsUseCase(get()) }
         factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }
-        factory { GetClosedPositionsUseCase(get(), get()) }
+        factory { GetClosedPositionsUseCase(get(), get(), get(), get()) }
         factory { GetStockDetailUseCase(get(), get(), get()) }
-        factory { EnsureQuotesUseCase(get(), get()) }
+        single { EnsureQuotesUseCase(get(), get()) }
         factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }
         factory { AddToWatchlistUseCase(get(), get()) }
         factory { RemoveFromWatchlistUseCase(get()) }
         factory { ReorderWatchlistUseCase(get()) }
         factory { GetTransactionsUseCase(get()) }
+        factory { GetTransactionsByAssetUseCase(get()) }
         factory { GetTransactionsWithAssetsUseCase(get(), get()) }
         factory { GetTransactionsWithAssetsOnceUseCase(get(), get()) }
         factory { SearchAssetsUseCase(get()) }

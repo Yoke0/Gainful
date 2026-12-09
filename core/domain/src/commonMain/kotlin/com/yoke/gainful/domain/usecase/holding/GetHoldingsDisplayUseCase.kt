@@ -11,18 +11,28 @@ import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class GetHoldingsDisplayUseCase(
     private val transactionRepository: TransactionRepository,
     private val assetRepository: AssetRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val ensureQuotes: EnsureQuotesUseCase,
+    private val now: () -> Instant = { Clock.System.now() },
 ) {
+    /** Set [awaitQuotes] for one-shot consumers that require missing quotes before their first result. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(): Flow<List<HoldingDisplay>> {
+    operator fun invoke(awaitQuotes: Boolean = false): Flow<List<HoldingDisplay>> {
         return combine(
             transactionRepository.getTransactions(),
             assetRepository.getAssets(),
@@ -30,40 +40,34 @@ class GetHoldingsDisplayUseCase(
             Pair(transactions, assets)
         }.flatMapLatest { (transactions, assets) ->
             val holdings = computeHoldings(transactions, assets)
-            val quoteIds = resolveQuoteIds(holdings, assets)
-            if (quoteIds.isNotEmpty()) {
-                ensureQuotes(quoteIds)
+            val quoteIds = holdings.map { it.quoteId }.filter { it.isNotBlank() }.distinct()
+            if (quoteIds.isEmpty()) {
+                flowOf(holdings.withEmptyQuotes())
+            } else {
+                channelFlow {
+                    if (awaitQuotes) {
+                        ensureQuotes(quoteIds)
+                    } else {
+                        launch { ensureQuotes(quoteIds) }
+                    }
+                    quoteCacheRepository.getByQuoteIdsFlow(quoteIds)
+                        .collect { snapshots ->
+                            // Re-evaluate today's cash flows as quotes update across midnight.
+                            send(mergeWithSnapshots(computeHoldings(transactions, assets), snapshots))
+                        }
+                }
             }
-            observeHoldingsWithQuotes(holdings, quoteIds, assets)
         }
-    }
-
-    private fun observeHoldingsWithQuotes(
-        holdings: List<HoldingDisplay>,
-        quoteIds: List<String>,
-        assets: List<Asset>,
-    ): Flow<List<HoldingDisplay>> {
-        if (quoteIds.isEmpty()) {
-            return flowOf(holdings.withEmptyQuotes())
-        }
-
-        return quoteCacheRepository.getByQuoteIdsFlow(quoteIds)
-            .combine(flowOf(holdings)) { snapshots, hds ->
-                mergeWithSnapshots(hds, snapshots, assets)
-            }
     }
 
     private fun mergeWithSnapshots(
         holdings: List<HoldingDisplay>,
         snapshots: List<QuoteSnapshot>,
-        assets: List<Asset>,
     ): List<HoldingDisplay> {
         val snapshotMap = snapshots.associateBy { it.quoteId }
-        val assetQuoteMap = buildAssetQuoteMap(holdings, assets)
 
         return holdings.map { hd ->
-            val quoteId = assetQuoteMap[hd.id] ?: return@map hd
-            val snapshot = snapshotMap[quoteId] ?: return@map hd
+            val snapshot = snapshotMap[hd.quoteId] ?: return@map hd
             hd.copy(
                 currentPrice = snapshot.quote.latestPrice,
                 preClose = snapshot.quote.preClose,
@@ -74,28 +78,8 @@ class GetHoldingsDisplayUseCase(
         }
     }
 
-    private fun buildAssetQuoteMap(
-        holdings: List<HoldingDisplay>,
-        assets: List<Asset>,
-    ): Map<String, String> {
-        return holdings.associate { hd ->
-            val asset = assets.firstOrNull { it.unifiedCode.ifBlank { it.code } == hd.assetId }
-            hd.id to (asset?.quoteId ?: "")
-        }
-    }
-
     private fun List<HoldingDisplay>.withEmptyQuotes(): List<HoldingDisplay> {
         return map { it.copy(currentPrice = 0.0, changePercent = 0.0, changeAmount = 0.0, trends = emptyList()) }
-    }
-
-    private fun resolveQuoteIds(
-        holdings: List<HoldingDisplay>,
-        assets: List<Asset>,
-    ): List<String> {
-        return holdings.mapNotNull { hd ->
-            val asset = assets.firstOrNull { it.unifiedCode.ifBlank { it.code } == hd.assetId }
-            asset?.quoteId
-        }.distinct()
     }
 
     private fun computeHoldings(
@@ -107,35 +91,54 @@ class GetHoldingsDisplayUseCase(
                 .groupBy { it.unifiedCode.ifBlank { it.code } }
                 .mapValues { (_, group) -> group.firstOrNull { it.quoteId.isNotBlank() } ?: group.first() }
 
+        val timeZone = TimeZone.currentSystemDefault()
+        val today = now().toLocalDateTime(timeZone).date
         return transactions
             .groupBy { it.assetId }
-            .mapNotNull { (assetId, txList) -> computeSingleHolding(assetId, txList, assetMap) }
+            .mapNotNull { (assetId, txList) -> computeSingleHolding(assetId, txList, assetMap, today, timeZone) }
     }
 
     private fun computeSingleHolding(
         assetId: String,
         transactions: List<Transaction>,
         assetMap: Map<String, Asset>,
+        today: LocalDate,
+        timeZone: TimeZone,
     ): HoldingDisplay? {
         var quantity = 0.0
         var totalBuys = 0.0
         var totalSells = 0.0
         var totalDividends = 0.0
+        var todayBuyQuantity = 0.0
+        var todaySellQuantity = 0.0
+        var todayBuyAmount = 0.0
+        var todaySellAmount = 0.0
+        var todayDividendAmount = 0.0
 
         transactions.sortedBy { it.timestamp }.forEach { tx ->
+            val isToday = Instant.fromEpochMilliseconds(tx.tradeDate).toLocalDateTime(timeZone).date == today
             when (tx.type) {
                 TransactionType.BUY -> {
                     totalBuys += tx.amount
                     quantity += tx.quantity
+                    if (isToday) {
+                        todayBuyQuantity += tx.quantity
+                        todayBuyAmount += tx.amount
+                    }
                 }
 
                 TransactionType.SELL -> {
                     totalSells += tx.amount
                     quantity -= tx.quantity
+                    if (isToday) {
+                        todaySellQuantity += tx.quantity
+                        todaySellAmount += tx.amount
+                    }
                 }
 
                 TransactionType.DIVIDEND -> {
                     totalDividends += tx.amount
+                    if (isToday) todayDividendAmount += tx.amount
                 }
             }
         }
@@ -160,6 +163,11 @@ class GetHoldingsDisplayUseCase(
             totalBuys = totalBuys,
             totalSells = totalSells,
             totalDividends = totalDividends,
+            todayBuyQuantity = todayBuyQuantity,
+            todaySellQuantity = todaySellQuantity,
+            todayBuyAmount = todayBuyAmount,
+            todaySellAmount = todaySellAmount,
+            todayDividendAmount = todayDividendAmount,
         )
     }
 }

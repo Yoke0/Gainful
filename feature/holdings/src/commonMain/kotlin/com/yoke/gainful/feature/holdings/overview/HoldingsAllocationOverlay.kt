@@ -1,0 +1,95 @@
+package com.yoke.gainful.feature.holdings.overview
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
+import com.yoke.gainful.feature.holdings.overview.components.ALLOCATION_OVERLAY_HOLD_DURATION
+import com.yoke.gainful.feature.holdings.overview.components.AllocationFullscreen
+import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
+import com.yoke.gainful.feature.holdings.overview.components.buildAllocationItems
+import kotlinx.coroutines.flow.first
+
+internal data class AllocationOverlayState(
+    val items: List<AllocationItem>,
+    val visibility: MutableTransitionState<Boolean>,
+) {
+    val mounted: Boolean
+        get() = visibility.currentState || visibility.targetState || !visibility.isIdle
+}
+
+internal val LocalAllocationOverlayState = staticCompositionLocalOf<AllocationOverlayState?> { null }
+
+/** One snapshot for both shared-element endpoints, retained until the overlay actually exits. */
+@Composable
+internal fun rememberAllocationOverlayState(
+    uiState: HoldingsUiState,
+    isHoldingsActive: Boolean,
+): AllocationOverlayState {
+    val liveItems =
+        remember(uiState.holdings, uiState.totalValue) {
+            buildAllocationItems(uiState.holdings, uiState.totalValue)
+        }
+    val visibility = remember { MutableTransitionState(false) }
+    var frozenItems by remember { mutableStateOf<List<AllocationItem>?>(null) }
+    val open = uiState.isAllocationOpen && isHoldingsActive
+    visibility.targetState = open
+
+    LaunchedEffect(open) {
+        if (open) {
+            // Reversing an unfinished exit must retain the same shared-element keys and geometry.
+            if (frozenItems == null) frozenItems = liveItems
+        } else {
+            snapshotFlow { visibility.isIdle && !visibility.currentState }.first { it }
+            frozenItems = null
+        }
+    }
+    return AllocationOverlayState(items = frozenItems ?: liveItems, visibility = visibility)
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalComposeUiApi::class)
+@Composable
+internal fun HoldingsAllocationOverlay(
+    state: AllocationOverlayState,
+    onDismiss: () -> Unit,
+) {
+    val sharedTransitionScope = LocalSharedTransitionScope.current ?: return
+    val focusRequester = remember { FocusRequester() }
+
+    BackHandler(enabled = state.mounted, onBack = onDismiss)
+
+    AnimatedVisibility(
+        visibleState = state.visibility,
+        enter = EnterTransition.None,
+        exit = fadeOut(tween(durationMillis = 1, delayMillis = ALLOCATION_OVERLAY_HOLD_DURATION)),
+    ) {
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        Box(modifier = Modifier.focusRequester(focusRequester).focusable()) {
+            AllocationFullscreen(
+                items = state.items,
+                allocationOpen = state.visibility.targetState,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = this@AnimatedVisibility,
+                onDismiss = onDismiss,
+            )
+        }
+    }
+}

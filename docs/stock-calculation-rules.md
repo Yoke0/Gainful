@@ -73,6 +73,16 @@ totalCost        = averageCost × quantity = totalBuys - totalDividends - totalS
 totalGain        = totalMarketValue - totalCost = -totalBuys + totalSells + totalDividends + totalMarketValue
 ```
 
+The holdings page's **today PnL** uses current quotes and same-day transactions (dates use the system time zone, consistent with dashboard calculations):
+
+```
+todayNetQuantity = todayBuyQuantity - todaySellQuantity
+todayCashFlow    = todaySellAmounts - todayBuyAmounts + todayDividends
+dayPnl           = changeAmount × currentQuantity + preClose × todayNetQuantity + todayCashFlow
+```
+
+Transaction amounts already include BUY fees and exclude SELL fees, so fees must not be subtracted again. Without a quote, `dayPnl` is zero and the detail UI displays `--`. This holding-level metric covers currently held assets, not realized daily PnL for assets that are already fully closed.
+
 ### 2.4 Closed Positions (GetClosedPositionsUseCase)
 
 Returned when `quantity == 0` AND `totalSells > 0`:
@@ -212,6 +222,8 @@ The project does not parse SH/SZ/HK prefixes locally. It relies entirely on stru
 - **Quote snapshots**: Room database table `quote_snapshots`
 - **KLine data**: Room database table `kline_cache`, incremental updates
 - **Polling**: `StockPriceFetchService` background polling, runs only during market hours
+- **Reactive holdings**: observe cached positions immediately while missing quotes load in parallel; one-shot widget reads use `GetHoldingsDisplayUseCase(awaitQuotes = true)` to wait for the best-effort quote load before reading the first result
+- **Manual refresh**: forces quote fetching even for cached IDs; `EnsureQuotesUseCase` serializes batches on its shared instance while fetching IDs within each batch in parallel
 
 ### 7.3 Field Priority
 

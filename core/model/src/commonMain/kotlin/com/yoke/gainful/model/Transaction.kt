@@ -18,3 +18,17 @@ data class Transaction(
             TransactionType.DIVIDEND -> 0.0
         }
 }
+
+/**
+ * Per-trade P&L measured against the current price, matching the stock detail trade list.
+ *
+ * BUY: profit if the current price is above the execution price.
+ * SELL: "opportunity" P&L if the current price is below the execution price.
+ * DIVIDEND: the received amount.
+ */
+fun Transaction.currentPricePnl(currentPrice: Double): Double =
+    when (type) {
+        TransactionType.BUY -> (currentPrice - price) * quantity - fee
+        TransactionType.SELL -> (price - currentPrice) * quantity - fee
+        TransactionType.DIVIDEND -> amount
+    }

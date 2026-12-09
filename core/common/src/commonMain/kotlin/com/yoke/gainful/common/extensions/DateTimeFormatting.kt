@@ -14,6 +14,13 @@ fun Long.formatLocalizedDate(): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).date.toString()
 }
 
+/** Short chart label, e.g. `07-10`. */
+fun Long.formatLocalizedMonthDay(): String {
+    val tz = TimeZone.currentSystemDefault()
+    val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
+    return "${dateTime.month.number.pad2()}-${dateTime.day.pad2()}"
+}
+
 fun Long.formatLocalizedDateTime(): String {
     val tz = TimeZone.currentSystemDefault()
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).toString().replace("T", " ")

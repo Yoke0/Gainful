@@ -7,6 +7,13 @@ import org.koin.dsl.module
 
 val holdingsViewModelModule =
     module {
-        viewModel { HoldingsViewModel(get(), get()) }
+        viewModel {
+            HoldingsViewModel(
+                getHoldingsDisplayUseCase = get(),
+                getClosedPositionsUseCase = get(),
+                getTransactionsByAssetUseCase = get(),
+                ensureQuotesUseCase = get(),
+            )
+        }
         viewModel { params -> StockDetailViewModel(get(), params.get(), params.get(), params.get()) }
     }

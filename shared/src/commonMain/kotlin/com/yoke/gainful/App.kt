@@ -26,11 +26,13 @@ import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.feature.account.navigation.AvatarNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
+import com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.dashboard.navigation.dashboardEntry
+import com.yoke.gainful.feature.holdings.navigation.HoldingsFeatureHost
+import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
-import com.yoke.gainful.feature.holdings.navigation.holdingsEntry
 import com.yoke.gainful.feature.settings.navigation.settingsEntry
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
@@ -156,36 +158,45 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                 )
                             val navigator = remember { Navigator(navigationState) }
 
-                            val entryProvider =
-                                entryProvider {
-                                    dashboardEntry()
-                                    watchlistEntry(
-                                        onStockClick = { code, name, pinYin ->
-                                            navigator.navigate(StockDetailNavKey(code, name, pinYin))
-                                        },
-                                    )
-                                    transactionsEntry(navigator)
-                                    holdingsEntry(navigator)
-                                    settingsEntry(
-                                        navigator,
-                                        onNavigateToLogin = { navigator.navigate(LoginNavKey) },
-                                        onNavigateToAvatar = { navigator.navigate(AvatarNavKey) },
-                                    )
-                                    accountEntry(navigator)
-                                }
+                            HoldingsFeatureHost(
+                                isHoldingsActive = navigationState.currentKey == HoldingsNavKey,
+                            ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
+                                val entryProvider =
+                                    entryProvider {
+                                        dashboardEntry()
+                                        watchlistEntry(
+                                            onStockClick = { code, name, pinYin ->
+                                                navigator.navigate(StockDetailNavKey(code, name, pinYin))
+                                            },
+                                        )
+                                        transactionsEntry(navigator)
+                                        registerHoldings(this, navigator)
+                                        settingsEntry(
+                                            navigator,
+                                            onNavigateToLogin = { navigator.navigate(LoginNavKey) },
+                                            onNavigateToAvatar = { navigator.navigate(AvatarNavKey) },
+                                        )
+                                        accountEntry(navigator)
+                                    }
 
-                            GainfulNavGraph(
-                                navigationState = navigationState,
-                                navigator = navigator,
-                                entryProvider = entryProvider,
-                            )
-
-                            // Navigate to login on token expiry
-                            navigateToLoginWithUsername?.let { username ->
-                                navigateToLoginWithUsername = null
-                                navigator.navigate(
-                                    com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey(username, sessionExpired = true),
+                                GainfulNavGraph(
+                                    navigationState = navigationState,
+                                    navigator = navigator,
+                                    entryProvider = entryProvider,
+                                    allocationOverlay = allocationOverlay,
+                                    allocationOverlayMounted = allocationOverlayMounted,
                                 )
+
+                                // Navigate to login on token expiry
+                                navigateToLoginWithUsername?.let { username ->
+                                    navigateToLoginWithUsername = null
+                                    navigator.navigate(
+                                        LoginWithUsernameNavKey(
+                                            username,
+                                            sessionExpired = true,
+                                        ),
+                                    )
+                                }
                             }
                         }
                     }

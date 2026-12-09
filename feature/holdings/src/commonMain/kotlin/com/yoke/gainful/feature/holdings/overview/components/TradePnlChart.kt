@@ -1,0 +1,620 @@
+package com.yoke.gainful.feature.holdings.overview.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yoke.gainful.common.extensions.formatLocalized
+import com.yoke.gainful.common.extensions.formatLocalizedMonthDay
+import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.designsystem.theme.Border
+import com.yoke.gainful.designsystem.theme.Gold
+import com.yoke.gainful.designsystem.theme.GoldDim
+import com.yoke.gainful.designsystem.theme.Surface
+import com.yoke.gainful.designsystem.theme.TextMuted
+import com.yoke.gainful.designsystem.theme.TextPrimary
+import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.model.Transaction
+import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.model.currentPricePnl
+import com.yoke.gainful.ui.gainColor
+import com.yoke.gainful.ui.gainDimColor
+import com.yoke.gainful.ui.lossColor
+import com.yoke.gainful.ui.lossDimColor
+import gainful.feature.holdings.generated.resources.Res
+import gainful.feature.holdings.generated.resources.buy_badge
+import gainful.feature.holdings.generated.resources.dividend_badge
+import gainful.feature.holdings.generated.resources.quantity_unit
+import gainful.feature.holdings.generated.resources.sell_badge
+import gainful.feature.holdings.generated.resources.trade_bar_content_description
+import gainful.feature.holdings.generated.resources.trade_bar_dividend_content_description
+import gainful.feature.holdings.generated.resources.trade_count_unit
+import gainful.feature.holdings.generated.resources.trade_hint_end
+import gainful.feature.holdings.generated.resources.trade_hint_scroll
+import gainful.feature.holdings.generated.resources.trade_legend_dividend
+import gainful.feature.holdings.generated.resources.trade_legend_gain
+import gainful.feature.holdings.generated.resources.trade_legend_loss
+import gainful.feature.holdings.generated.resources.trade_no_data
+import gainful.feature.holdings.generated.resources.trade_no_quote
+import gainful.feature.holdings.generated.resources.trade_pnl_compact_value
+import gainful.feature.holdings.generated.resources.trade_pnl_subtitle
+import gainful.feature.holdings.generated.resources.trade_pnl_title
+import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+
+private val TradePlotHeight = 112.dp
+private val TradeBarWidth = 22.dp
+private val TradeColumnWidth = 47.dp
+private val TradeColumnGap = 6.dp
+private val TradePlotPadding = 14.dp
+private val TradeTrackHeight = 170.dp
+private val TradeFadeWidth = 14.dp
+
+internal data class TradePnlBar(
+    val id: String,
+    val tradeDate: Long,
+    val type: TransactionType,
+    val pnl: Double,
+    val quantity: Double,
+    val price: Double,
+    val amount: Double,
+)
+
+internal data class TradeBarGeometry(
+    val top: Dp,
+    val height: Dp,
+    val labelTop: Dp,
+)
+
+internal data class TradeChartGeometry(
+    val zeroY: Dp,
+    val bars: List<TradeBarGeometry>,
+)
+
+internal fun buildTradePnlBars(
+    trades: List<Transaction>,
+    currentPrice: Double,
+): List<TradePnlBar> =
+    trades
+        .sortedWith(compareBy({ it.tradeDate }, { it.timestamp }))
+        .map { trade ->
+            TradePnlBar(
+                id = trade.id,
+                tradeDate = trade.tradeDate,
+                type = trade.type,
+                pnl = trade.currentPricePnl(currentPrice),
+                quantity = trade.quantity,
+                price = trade.price,
+                amount = trade.amount,
+            )
+        }
+
+internal fun computeTradeChartGeometry(
+    pnls: List<Double>,
+    plotHeight: Dp = TradePlotHeight,
+    padding: Dp = TradePlotPadding,
+): TradeChartGeometry {
+    val usable = plotHeight - padding * 2f
+    val maxPos = maxOf(0.0, pnls.maxOrNull() ?: 0.0)
+    val maxNeg = maxOf(0.0, -(pnls.minOrNull() ?: 0.0))
+    val totalRange = maxPos + maxNeg
+    val zeroY = if (totalRange > 0.0) padding + usable * (maxPos / totalRange).toFloat() else plotHeight / 2f
+
+    val bars =
+        pnls.map { pnl ->
+            val height =
+                if (totalRange > 0.0) {
+                    maxOf(2.dp, usable * (abs(pnl) / totalRange).toFloat())
+                } else {
+                    2.dp
+                }
+            val top = if (pnl >= 0.0) zeroY - height else zeroY
+            val labelTop = if (pnl >= 0.0) top - 12.dp else top + height + 2.dp
+            TradeBarGeometry(top = top, height = height, labelTop = labelTop)
+        }
+    return TradeChartGeometry(zeroY = zeroY, bars = bars)
+}
+
+internal fun formatChartPnl(value: Double): String {
+    if (value == 0.0) return "0"
+    return if (abs(value) >= 10_000.0) formatTenThousands(value) else formatWhole(value)
+}
+
+private fun formatTenThousands(value: Double): String {
+    val sign = if (value >= 0.0) "+" else "-"
+    val absolute = abs(value) / 10_000.0
+    var whole = absolute.toLong()
+    var fraction = ((absolute - whole) * 100.0).roundToInt()
+    if (fraction == 100) {
+        whole += 1
+        fraction = 0
+    }
+    return "$sign$whole.${fraction.toString().padStart(2, '0')}"
+}
+
+private fun formatWhole(value: Double): String {
+    val rounded = value.roundToLong()
+    val sign = if (rounded >= 0L) "+" else "-"
+    val digits = abs(rounded).toString()
+    val grouped = digits.reversed().chunked(3).joinToString(",").reversed()
+    return "$sign$grouped"
+}
+
+@Composable
+internal fun TradePnlChart(
+    trades: List<Transaction>,
+    currentPrice: Double,
+    modifier: Modifier = Modifier,
+) {
+    if (trades.isEmpty()) {
+        TradeChartEmpty(message = stringResource(Res.string.trade_no_data), modifier = modifier)
+        return
+    }
+    if (currentPrice <= 0.0) {
+        TradeChartEmpty(message = stringResource(Res.string.trade_no_quote), modifier = modifier)
+        return
+    }
+
+    val bars = remember(trades, currentPrice) { buildTradePnlBars(trades, currentPrice) }
+    val geometry = remember(bars) { computeTradeChartGeometry(bars.map { it.pnl }) }
+    val hasDividend = bars.any { it.type == TransactionType.DIVIDEND }
+
+    Column(modifier = modifier.chartCard()) {
+        TradeChartHeader(count = bars.size)
+        Spacer(modifier = Modifier.height(9.dp))
+
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val chartWidth = maxWidth
+            val visibleCount =
+                ((maxWidth + TradeColumnGap) / (TradeColumnWidth + TradeColumnGap))
+                    .toInt()
+                    .coerceAtLeast(1)
+            val scrollable = bars.size > visibleCount
+            val trackWidth =
+                TradeColumnWidth * bars.size.toFloat() +
+                    TradeColumnGap * (bars.size - 1).coerceAtLeast(0).toFloat()
+            val scrollState = rememberScrollState()
+            val fadePx = with(LocalDensity.current) { TradeFadeWidth.toPx() }
+            val isFading by remember(scrollState, scrollable) {
+                derivedStateOf { scrollable && scrollState.value < scrollState.maxValue }
+            }
+            val atEnd by remember(scrollState) {
+                derivedStateOf { scrollState.maxValue == 0 || scrollState.value >= scrollState.maxValue }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                if (scrollable) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isFading) {
+                                        Modifier.graphicsLayer {
+                                            compositingStrategy = CompositingStrategy.Offscreen
+                                        }.drawWithContent {
+                                            drawContent()
+                                            if (size.width > 0f) {
+                                                val start = (1f - fadePx / size.width).coerceIn(0f, 1f)
+                                                drawRect(
+                                                    brush =
+                                                        Brush.horizontalGradient(
+                                                            0f to Color.White,
+                                                            start to Color.White,
+                                                            1f to Color.Transparent,
+                                                        ),
+                                                    blendMode = BlendMode.DstIn,
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                    ) {
+                        Box(modifier = Modifier.horizontalScroll(scrollState)) {
+                            TradeChartTrack(
+                                bars = bars,
+                                geometry = geometry,
+                                width = trackWidth,
+                                center = false,
+                            )
+                        }
+                    }
+                } else {
+                    TradeChartTrack(
+                        bars = bars,
+                        geometry = geometry,
+                        width = chartWidth,
+                        center = true,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                TradeChartFooter(
+                    hasDividend = hasDividend,
+                    scrollable = scrollable,
+                    atEnd = atEnd,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TradeChartHeader(count: Int) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top,
+    ) {
+        Column {
+            Text(
+                text = stringResource(Res.string.trade_pnl_title),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary,
+            )
+            Text(
+                text = stringResource(Res.string.trade_pnl_subtitle),
+                fontSize = 9.sp,
+                color = TextMuted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = count.toString(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = Gold,
+            )
+            Text(
+                text = stringResource(Res.string.trade_count_unit),
+                fontSize = 9.sp,
+                color = TextMuted,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TradeChartTrack(
+    bars: List<TradePnlBar>,
+    geometry: TradeChartGeometry,
+    width: Dp,
+    center: Boolean,
+) {
+    Box(
+        modifier =
+            Modifier
+                .width(width)
+                .height(TradeTrackHeight),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .offset(y = geometry.zeroY)
+                    .height(1.dp)
+                    .background(TextSecondary.copy(alpha = 0.2f)),
+        )
+
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(TradeTrackHeight),
+            horizontalArrangement =
+                if (center) {
+                    Arrangement.spacedBy(TradeColumnGap, Alignment.CenterHorizontally)
+                } else {
+                    Arrangement.spacedBy(TradeColumnGap)
+                },
+            verticalAlignment = Alignment.Top,
+        ) {
+            bars.forEachIndexed { index, bar ->
+                TradeBarColumn(
+                    bar = bar,
+                    geometry = geometry.bars[index],
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TradeBarColumn(
+    bar: TradePnlBar,
+    geometry: TradeBarGeometry,
+) {
+    val isDividend = bar.type == TransactionType.DIVIDEND
+    val barColor =
+        when {
+            isDividend -> Gold
+            bar.pnl > 0.0 -> gainColor
+            bar.pnl < 0.0 -> lossColor
+            else -> TextMuted
+        }
+    val barBrush =
+        when {
+            isDividend -> {
+                Brush.verticalGradient(listOf(Gold.copy(alpha = 0.98f), Gold.copy(alpha = 0.48f)))
+            }
+
+            bar.pnl > 0.0 -> {
+                Brush.verticalGradient(listOf(gainColor.copy(alpha = 0.98f), gainColor.copy(alpha = 0.5f)))
+            }
+
+            bar.pnl < 0.0 -> {
+                Brush.verticalGradient(listOf(lossColor.copy(alpha = 0.5f), lossColor.copy(alpha = 0.98f)))
+            }
+
+            else -> {
+                SolidColor(TextMuted.copy(alpha = 0.55f))
+            }
+        }
+    val typeLabel =
+        when (bar.type) {
+            TransactionType.BUY -> stringResource(Res.string.buy_badge)
+            TransactionType.SELL -> stringResource(Res.string.sell_badge)
+            TransactionType.DIVIDEND -> stringResource(Res.string.dividend_badge)
+        }
+    val typeColor =
+        when (bar.type) {
+            TransactionType.BUY -> gainColor
+            TransactionType.SELL -> lossColor
+            TransactionType.DIVIDEND -> Gold
+        }
+    val typeBackground =
+        when (bar.type) {
+            TransactionType.BUY -> gainDimColor
+            TransactionType.SELL -> lossDimColor
+            TransactionType.DIVIDEND -> GoldDim
+        }
+    val dateLabel = bar.tradeDate.formatLocalizedMonthDay()
+    val formattedPnl = formatChartPnl(bar.pnl)
+    val valueLabel =
+        if (abs(bar.pnl) >= 10_000.0) {
+            stringResource(Res.string.trade_pnl_compact_value, formattedPnl)
+        } else {
+            formattedPnl
+        }
+    val description =
+        if (isDividend) {
+            stringResource(
+                Res.string.trade_bar_dividend_content_description,
+                dateLabel,
+                typeLabel,
+                bar.amount.formatLocalized(),
+            )
+        } else {
+            stringResource(
+                Res.string.trade_bar_content_description,
+                dateLabel,
+                typeLabel,
+                bar.quantity.toInt(),
+                stringResource(Res.string.quantity_unit),
+                bar.price.formatLocalized(),
+                bar.pnl.formatSigned(),
+            )
+        }
+
+    Column(
+        modifier =
+            Modifier
+                .width(TradeColumnWidth)
+                .clearAndSetSemantics { contentDescription = description },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(TradePlotHeight),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = geometry.top)
+                        .width(TradeBarWidth)
+                        .height(geometry.height)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(barBrush),
+            )
+            Text(
+                text = valueLabel,
+                modifier =
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .offset(y = geometry.labelTop)
+                        .width(TradeColumnWidth),
+                fontSize = 8.sp,
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                color = barColor,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
+
+        Text(
+            text = dateLabel,
+            fontSize = 8.sp,
+            fontFamily = FontFamily.Monospace,
+            color = TextMuted,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        Text(
+            text = typeLabel,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = typeColor,
+            maxLines = 1,
+            modifier =
+                Modifier
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(typeBackground)
+                    .padding(horizontal = 4.dp, vertical = 1.dp),
+        )
+    }
+}
+
+@Composable
+private fun TradeChartFooter(
+    hasDividend: Boolean,
+    scrollable: Boolean,
+    atEnd: Boolean,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    drawLine(
+                        color = Border.copy(alpha = 0.55f),
+                        start = Offset.Zero,
+                        end = Offset(size.width, 0f),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }.padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChartLegendItem(color = gainColor, label = stringResource(Res.string.trade_legend_gain))
+            ChartLegendItem(color = lossColor, label = stringResource(Res.string.trade_legend_loss))
+            if (hasDividend) {
+                ChartLegendItem(color = Gold, label = stringResource(Res.string.trade_legend_dividend))
+            }
+        }
+        if (scrollable) {
+            Text(
+                text =
+                    stringResource(
+                        if (atEnd) Res.string.trade_hint_end else Res.string.trade_hint_scroll,
+                    ),
+                fontSize = 8.sp,
+                color = TextMuted,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChartLegendItem(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .width(5.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(color),
+        )
+        Text(
+            text = label,
+            fontSize = 8.sp,
+            color = TextMuted,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TradeChartEmpty(
+    message: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.chartCard()) {
+        Text(
+            text = stringResource(Res.string.trade_pnl_title),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimary,
+        )
+        Text(
+            text = stringResource(Res.string.trade_pnl_subtitle),
+            fontSize = 9.sp,
+            color = TextMuted,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(80.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = message,
+                fontSize = 10.sp,
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+private fun Modifier.chartCard(): Modifier =
+    this
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(14.dp))
+        .border(1.dp, Border, RoundedCornerShape(14.dp))
+        .background(Surface.copy(alpha = 0.54f))
+        .padding(11.dp)
