@@ -65,7 +65,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-private val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+internal val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 /**
  * App-wide bottom sheet.
@@ -231,7 +231,7 @@ fun GainfulBottomSheet(
 }
 
 @Composable
-private fun SheetHeader(
+internal fun SheetHeader(
     header: (@Composable () -> Unit)?,
     showCloseButton: Boolean,
     onDismiss: () -> Unit,
@@ -256,7 +256,7 @@ private fun SheetHeader(
 }
 
 @Composable
-private fun SheetGrabHandle(modifier: Modifier = Modifier) {
+internal fun SheetGrabHandle(modifier: Modifier = Modifier) {
     Box(
         modifier =
             modifier

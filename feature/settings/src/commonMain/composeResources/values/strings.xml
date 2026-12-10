@@ -47,27 +47,95 @@
     <string name="export_detail_filename">文件名</string>
     <string name="export_sheet_hint">包含交易日期、资产代码、名称、类型、股数、成交价与金额；确认后选择保存位置或分享方式。</string>
     <string name="import_dialog_title">导入交易记录</string>
-    <string name="import_upload_hint">点击或拖拽选择文件</string>
-    <string name="import_file_types">支持 CSV 格式</string>
-    <string name="import_preview">预览</string>
-    <string name="import_stat_total">总行数</string>
     <string name="import_stat_valid">有效</string>
     <string name="import_stat_duplicate">重复</string>
     <string name="import_stat_invalid">无效</string>
-    <string name="import_confirm">导入</string>
     <string name="import_success">导入成功</string>
     <string name="import_success_msg">成功导入 %1$d 条交易记录</string>
     <string name="import_done">完成</string>
     <string name="import_error_format">CSV 格式不正确\n\n正确格式: 日期,资产代码,股票名称,交易类型,股数,成交价格,成交金额\n\n示例:\n2024-01-15 09:30,SH600000,浦发银行,买入,100,10.50,1060.00</string>
-    <string name="import_error_headers">缺少必需列：%1$s\n请检查 CSV 表头</string>
-    <string name="import_summary_total">共 %1$d 笔</string>
     <string name="import_summary_buy">买入</string>
     <string name="import_summary_sell">卖出</string>
     <string name="import_summary_dividend">股息</string>
     <string name="import_duplicate_count">%1$d 条重复</string>
-    <string name="import_confirm_title">确认导入</string>
-    <string name="import_confirm_duplicate_message">包含 %1$d 条重复记录，确定要导入吗？</string>
     <string name="import_loading">正在解析资产信息…</string>
+    <string name="import_entry_pick">选择 CSV 文件</string>
+    <string name="import_entry_hint">UTF-8 · CSV</string>
+    <string name="import_entry_parsing">正在解析文件…</string>
+    <string name="import_entry_parsing_hint">校验表头与数据格式</string>
+    <string name="import_entry_template">下载模板</string>
+    <string name="import_entry_guide">格式说明</string>
+    <string name="import_entry_guide_collapse">收起说明</string>
+    <string name="import_guide_headers_label">表头</string>
+    <string name="import_guide_headers_value">日期 / 资产代码 / 股票名称 / 交易类型 / 股数 / 成交价格 / 成交金额</string>
+    <string name="import_guide_date_label">日期</string>
+    <string name="import_guide_date_value">2026-12-05 09:30 · 也支持 2026-12-05</string>
+    <string name="import_guide_dividend_label">股息</string>
+    <string name="import_guide_dividend_value">股数与价格填 0，成交金额填到账金额</string>
+    <string name="import_guide_encoding_label">编码</string>
+    <string name="import_guide_encoding_value">UTF-8 · 逗号分隔 · 缺少必需列时会提示错误</string>
+    <string name="import_recent_title">最近导入</string>
+    <string name="import_recent_meta">%1$s · %2$d 条 · 跳过 %3$d 重复</string>
+    <string name="import_recent_success">成功</string>
+    <string name="import_settings_subtitle">CSV · 上次导入 %1$s · %2$d 条</string>
+    <string name="import_recent_empty_title">还没有导入记录</string>
+    <string name="import_recent_empty_meta">导入成功后会显示在这里</string>
+    <string name="import_entry_footnote">导入前可逐条检查；重复记录默认跳过，不会覆盖已有数据。</string>
+    <string name="import_step_pick">选择文件</string>
+    <string name="import_step_preview">校验预览</string>
+    <string name="import_step_done">完成</string>
+    <string name="import_file_meta">%1$s · %2$d 行 · UTF-8</string>
+    <string name="import_change_file">重选</string>
+    <string name="import_rows_total">共 %1$d 行</string>
+    <string name="import_rows_count">%1$d 条</string>
+    <string name="import_section_summary">校验结果</string>
+    <string name="import_section_rows">交易记录</string>
+    <string name="import_filter_all">全部</string>
+    <string name="import_filter_valid">有效</string>
+    <string name="import_filter_duplicate">重复</string>
+    <string name="import_filter_invalid">无效</string>
+    <string name="import_status_duplicate">重复</string>
+    <string name="import_status_invalid">无效</string>
+    <string name="import_amount_label">成交金额</string>
+    <string name="import_not_imported">未导入</string>
+    <string name="import_reason_bad_date">日期无法识别</string>
+    <string name="import_reason_bad_quantity">股数无法识别</string>
+    <string name="import_reason_bad_price">价格无法识别</string>
+    <string name="import_reason_bad_amount">金额无法识别</string>
+    <string name="import_reason_blank_code">资产代码为空</string>
+    <string name="import_reason_unknown_type">交易类型无法识别</string>
+    <string name="import_reason_column_count">列数与表头不一致</string>
+    <string name="import_invalid_notice">%1$d 条无效 · 已自动排除</string>
+    <string name="import_bulk_remove_all">移除全部</string>
+    <string name="import_removed_toast">已移除 %1$d 条</string>
+    <string name="import_undo">撤销</string>
+    <string name="import_dup_existing">与已有记录重复</string>
+    <string name="import_dup_in_file">与文件第 %1$d 行重复</string>
+    <string name="import_dup_skipped">默认跳过</string>
+    <string name="import_remove">移除</string>
+    <string name="import_footer_will_import">将导入</string>
+    <string name="import_footer_import">导入</string>
+    <string name="import_footer_all_valid">全部记录校验通过</string>
+    <string name="import_footer_skipped">跳过 %1$d 重复</string>
+    <string name="import_footer_invalid">忽略 %1$d 无效</string>
+    <string name="import_footer_empty">没有可导入的记录</string>
+    <string name="import_footer_importing">正在写入本地记录…</string>
+    <string name="import_footer_writing">写入中</string>
+    <string name="import_footer_unit">条</string>
+    <string name="import_empty_filtered">当前分类下没有记录</string>
+    <string name="import_write_error">写入本地失败，请重试</string>
+    <string name="import_done_skipped">跳过 %1$d 条重复记录</string>
+    <string name="import_done_invalid">忽略 %1$d 条无效记录</string>
+    <string name="import_done_all_processed">全部记录已处理</string>
+    <string name="import_done_transactions">查看交易记录</string>
+    <string name="import_done_again">再导入一份</string>
+    <string name="import_leave_title">放弃本次导入？</string>
+    <string name="import_leave_body">已校验的记录不会保留，需要重新选择文件。</string>
+    <string name="import_leave_continue">继续导入</string>
+    <string name="import_leave_discard">放弃</string>
+    <string name="import_error_read_existing">无法读取已有交易记录，请重试。</string>
+    <string name="import_quantity_price">%1$s 股 × %2$s</string>
+    <string name="import_parse_error_missing">缺少必需列：%1$s</string>
     <string name="option_color_subtitle">选择行情与盈亏的颜色标识</string>
     <string name="option_color_red_desc">上涨用红色，下跌用绿色</string>
     <string name="option_color_green_desc">上涨用绿色，下跌用红色</string>
@@ -90,6 +158,58 @@
         <item>买入</item>
         <item>卖出</item>
         <item>股息</item>
+    </string-array>
+    <string-array name="csv_date_aliases">
+        <item>成交日期</item>
+        <item>交易日期</item>
+        <item>成交时间</item>
+        <item>日期时间</item>
+    </string-array>
+    <string-array name="csv_code_aliases">
+        <item>证券代码</item>
+        <item>股票代码</item>
+        <item>代码</item>
+    </string-array>
+    <string-array name="csv_name_aliases">
+        <item>证券名称</item>
+        <item>股票名称</item>
+        <item>名称</item>
+    </string-array>
+    <string-array name="csv_type_aliases">
+        <item>买卖标志</item>
+        <item>业务名称</item>
+        <item>交易类别</item>
+        <item>类型</item>
+    </string-array>
+    <string-array name="csv_quantity_aliases">
+        <item>成交数量</item>
+        <item>成交股数</item>
+        <item>成交量</item>
+        <item>数量</item>
+    </string-array>
+    <string-array name="csv_price_aliases">
+        <item>成交均价</item>
+        <item>成交价</item>
+        <item>均价</item>
+        <item>价格</item>
+    </string-array>
+    <string-array name="csv_amount_aliases">
+        <item>发生金额</item>
+        <item>成交额</item>
+        <item>发生额</item>
+        <item>金额</item>
+    </string-array>
+    <string-array name="csv_buy_aliases">
+        <item>证券买入</item>
+        <item>买</item>
+    </string-array>
+    <string-array name="csv_sell_aliases">
+        <item>证券卖出</item>
+        <item>卖</item>
+    </string-array>
+    <string-array name="csv_dividend_aliases">
+        <item>红利</item>
+        <item>分红</item>
     </string-array>
 
     <!-- User Card -->

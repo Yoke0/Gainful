@@ -35,6 +35,7 @@ import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
 import com.yoke.gainful.feature.settings.navigation.settingsEntry
 import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
+import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.AppSettings
@@ -176,7 +177,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                         transactionsEntry(navigator)
                                         registerHoldings(this, navigator)
                                         settingsEntry(
-                                            navigator,
+                                            onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
                                             onNavigateToLogin = { navigator.navigate(LoginNavKey) },
                                             onNavigateToAvatar = { navigator.navigate(AvatarNavKey) },
                                         )

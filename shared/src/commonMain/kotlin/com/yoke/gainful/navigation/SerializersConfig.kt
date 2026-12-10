@@ -9,7 +9,6 @@ import com.yoke.gainful.feature.account.navigation.RegisterNavKey
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
-import com.yoke.gainful.feature.settings.navigation.ImportTransactionsNavKey
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
@@ -29,7 +28,6 @@ val serializersConfig =
                     subclass(HoldingsNavKey::class, HoldingsNavKey.serializer())
                     subclass(SettingsNavKey::class, SettingsNavKey.serializer())
                     subclass(AddTransactionNavKey::class, AddTransactionNavKey.serializer())
-                    subclass(ImportTransactionsNavKey::class, ImportTransactionsNavKey.serializer())
                     subclass(StockDetailNavKey::class, StockDetailNavKey.serializer())
                     subclass(LoginNavKey::class, LoginNavKey.serializer())
                     subclass(LoginWithUsernameNavKey::class, LoginWithUsernameNavKey.serializer())

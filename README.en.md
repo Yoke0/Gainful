@@ -220,6 +220,9 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | Bottom navigation bar / item / bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell |
+| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
+| `GainfulFilterChip` | `components/FilterChip.kt` | Counted filters shared by transactions and import |
+| `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
 | `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | Navigation icons driven by a single progress value |

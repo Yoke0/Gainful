@@ -47,27 +47,95 @@
     <string name="export_detail_filename">File name</string>
     <string name="export_sheet_hint">Includes trade date, asset code, name, type, shares, price and amount. Choose a save location or sharing option after confirming.</string>
     <string name="import_dialog_title">Import Transactions</string>
-    <string name="import_upload_hint">Click or drag to select file</string>
-    <string name="import_file_types">Supports CSV format</string>
-    <string name="import_preview">Preview</string>
-    <string name="import_stat_total">Total</string>
     <string name="import_stat_valid">Valid</string>
     <string name="import_stat_duplicate">Duplicate</string>
     <string name="import_stat_invalid">Invalid</string>
-    <string name="import_confirm">Import</string>
     <string name="import_success">Import Successful</string>
     <string name="import_success_msg">Successfully imported %1$d transactions</string>
     <string name="import_done">Done</string>
     <string name="import_error_format">Invalid CSV format\n\nExpected format: Date,Asset Code,Stock Name,Type,Shares,Price,Amount\n\nExample:\n2024-01-15 09:30,SH600000,SPDBank,Buy,100,10.50,1060.00</string>
-    <string name="import_error_headers">Missing required columns: %1$s\nPlease check the CSV header</string>
-    <string name="import_summary_total">%1$d trades</string>
     <string name="import_summary_buy">Buy</string>
     <string name="import_summary_sell">Sell</string>
     <string name="import_summary_dividend">Dividend</string>
     <string name="import_duplicate_count">%1$d duplicates</string>
-    <string name="import_confirm_title">Confirm Import</string>
-    <string name="import_confirm_duplicate_message">Contains %1$d duplicate records. Import anyway?</string>
     <string name="import_loading">Parsing asset info…</string>
+    <string name="import_entry_pick">Choose CSV file</string>
+    <string name="import_entry_hint">UTF-8 · CSV</string>
+    <string name="import_entry_parsing">Parsing file…</string>
+    <string name="import_entry_parsing_hint">Checking headers and rows</string>
+    <string name="import_entry_template">Download template</string>
+    <string name="import_entry_guide">Format guide</string>
+    <string name="import_entry_guide_collapse">Hide guide</string>
+    <string name="import_guide_headers_label">Header</string>
+    <string name="import_guide_headers_value">Date / Asset Code / Stock Name / Type / Shares / Price / Amount</string>
+    <string name="import_guide_date_label">Date</string>
+    <string name="import_guide_date_value">2026-12-05 09:30 · 2026-12-05 also works</string>
+    <string name="import_guide_dividend_label">Dividend</string>
+    <string name="import_guide_dividend_value">Set shares and price to 0; amount is the cash received</string>
+    <string name="import_guide_encoding_label">Encoding</string>
+    <string name="import_guide_encoding_value">UTF-8 · comma separated · missing required columns show an error</string>
+    <string name="import_recent_title">Recent import</string>
+    <string name="import_recent_meta">%1$s · %2$d rows · %3$d duplicates skipped</string>
+    <string name="import_recent_success">Done</string>
+    <string name="import_settings_subtitle">CSV · Last import %1$s · %2$d rows</string>
+    <string name="import_recent_empty_title">No imports yet</string>
+    <string name="import_recent_empty_meta">Your last import will appear here</string>
+    <string name="import_entry_footnote">Review every row before importing; duplicates are skipped by default and never overwrite existing data.</string>
+    <string name="import_step_pick">Select file</string>
+    <string name="import_step_preview">Review</string>
+    <string name="import_step_done">Done</string>
+    <string name="import_file_meta">%1$s · %2$d rows · UTF-8</string>
+    <string name="import_change_file">Change</string>
+    <string name="import_rows_total">%1$d rows</string>
+    <string name="import_rows_count">%1$d rows</string>
+    <string name="import_section_summary">Validation</string>
+    <string name="import_section_rows">Transactions</string>
+    <string name="import_filter_all">All</string>
+    <string name="import_filter_valid">Valid</string>
+    <string name="import_filter_duplicate">Duplicate</string>
+    <string name="import_filter_invalid">Invalid</string>
+    <string name="import_status_duplicate">Duplicate</string>
+    <string name="import_status_invalid">Invalid</string>
+    <string name="import_amount_label">Amount</string>
+    <string name="import_not_imported">Not imported</string>
+    <string name="import_reason_bad_date">Unrecognized date</string>
+    <string name="import_reason_bad_quantity">Unrecognized shares</string>
+    <string name="import_reason_bad_price">Unrecognized price</string>
+    <string name="import_reason_bad_amount">Unrecognized amount</string>
+    <string name="import_reason_blank_code">Asset code is empty</string>
+    <string name="import_reason_unknown_type">Unrecognized transaction type</string>
+    <string name="import_reason_column_count">Column count does not match the header</string>
+    <string name="import_invalid_notice">%1$d invalid · excluded automatically</string>
+    <string name="import_bulk_remove_all">Remove all</string>
+    <string name="import_removed_toast">Removed %1$d rows</string>
+    <string name="import_undo">Undo</string>
+    <string name="import_dup_existing">Matches an existing transaction</string>
+    <string name="import_dup_in_file">Matches row %1$d in this file</string>
+    <string name="import_dup_skipped">Skipped by default</string>
+    <string name="import_remove">Remove</string>
+    <string name="import_footer_will_import">Will import</string>
+    <string name="import_footer_import">Import</string>
+    <string name="import_footer_all_valid">All rows passed validation</string>
+    <string name="import_footer_skipped">Skip %1$d duplicates</string>
+    <string name="import_footer_invalid">Ignore %1$d invalid</string>
+    <string name="import_footer_empty">Nothing to import</string>
+    <string name="import_footer_importing">Writing to local records…</string>
+    <string name="import_footer_writing">Writing</string>
+    <string name="import_footer_unit">rows</string>
+    <string name="import_empty_filtered">No rows in this filter</string>
+    <string name="import_write_error">Could not write locally. Try again.</string>
+    <string name="import_done_skipped">Skipped %1$d duplicate rows</string>
+    <string name="import_done_invalid">Ignored %1$d invalid rows</string>
+    <string name="import_done_all_processed">All rows processed</string>
+    <string name="import_done_transactions">View transactions</string>
+    <string name="import_done_again">Import another</string>
+    <string name="import_leave_title">Discard this import?</string>
+    <string name="import_leave_body">Validated rows will not be kept. Choose the file again to restart.</string>
+    <string name="import_leave_continue">Keep importing</string>
+    <string name="import_leave_discard">Discard</string>
+    <string name="import_error_read_existing">Could not read existing transactions. Try again.</string>
+    <string name="import_quantity_price">%1$s shares × %2$s</string>
+    <string name="import_parse_error_missing">Missing required columns: %1$s</string>
     <string name="option_color_subtitle">Choose how gains and losses are colored</string>
     <string name="option_color_red_desc">Gains in red, losses in green</string>
     <string name="option_color_green_desc">Gains in green, losses in red</string>
@@ -90,6 +158,55 @@
         <item>Buy</item>
         <item>Sell</item>
         <item>Dividend</item>
+    </string-array>
+    <string-array name="csv_date_aliases">
+        <item>Trade Date</item>
+        <item>Transaction Date</item>
+        <item>Date/Time</item>
+        <item>Date Time</item>
+    </string-array>
+    <string-array name="csv_code_aliases">
+        <item>Symbol</item>
+        <item>Ticker</item>
+        <item>Asset Code</item>
+        <item>Code</item>
+    </string-array>
+    <string-array name="csv_name_aliases">
+        <item>Security Name</item>
+        <item>Stock Name</item>
+        <item>Name</item>
+    </string-array>
+    <string-array name="csv_type_aliases">
+        <item>Action</item>
+        <item>Side</item>
+        <item>Transaction Type</item>
+    </string-array>
+    <string-array name="csv_quantity_aliases">
+        <item>Quantity</item>
+        <item>Qty</item>
+        <item>Shares</item>
+    </string-array>
+    <string-array name="csv_price_aliases">
+        <item>Trade Price</item>
+        <item>Avg Price</item>
+        <item>Price</item>
+    </string-array>
+    <string-array name="csv_amount_aliases">
+        <item>Total</item>
+        <item>Net Amount</item>
+        <item>Amount</item>
+    </string-array>
+    <string-array name="csv_buy_aliases">
+        <item>Purchase</item>
+        <item>B</item>
+    </string-array>
+    <string-array name="csv_sell_aliases">
+        <item>Sale</item>
+        <item>S</item>
+    </string-array>
+    <string-array name="csv_dividend_aliases">
+        <item>Div</item>
+        <item>Dividend Income</item>
     </string-array>
 
     <!-- User Card -->

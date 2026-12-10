@@ -3,6 +3,7 @@ package com.yoke.gainful.datastore
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
+import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.proto.AppSettingsProto
 import com.yoke.gainful.proto.GainfulDataProto
 import com.yoke.gainful.proto.SyncStateProto
@@ -62,6 +63,34 @@ class SettingsDataSourceTest {
             assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
             source.setRefreshMinutes(10)
             assertEquals(123_456L, SettingsDataSource(store).appSettings.first().lastExportAt)
+        }
+
+    @Test
+    fun lastImport_persistsInItsOwnState() =
+        runTest {
+            val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_transaction_sync_time = 42L)))
+            val settings = SettingsDataSource(store)
+            settings.setRefreshMinutes(10)
+            settings.setLastExportAt(456L)
+            val source = ImportDataSource(store)
+            assertEquals(LastImportSummary(), source.lastImport.first())
+            source.setLastImport(
+                LastImportSummary(
+                    at = 123_456L,
+                    fileName = "trades.csv",
+                    imported = 12,
+                    skipped = 2,
+                ),
+            )
+            settings.setOpenTime(12, 0)
+            val lastImport = ImportDataSource(MemoryDataStore(store.data.first())).lastImport.first()
+            assertEquals(10, settings.appSettings.first().refreshMinutes)
+            assertEquals(456L, settings.appSettings.first().lastExportAt)
+            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(123_456L, lastImport.at)
+            assertEquals("trades.csv", lastImport.fileName)
+            assertEquals(12, lastImport.imported)
+            assertEquals(2, lastImport.skipped)
         }
 
     @Test
