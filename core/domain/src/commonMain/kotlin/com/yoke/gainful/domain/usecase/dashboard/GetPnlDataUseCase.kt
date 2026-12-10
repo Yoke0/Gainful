@@ -11,6 +11,7 @@ import com.yoke.gainful.model.StockPnlDetail
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -22,6 +23,9 @@ import kotlin.time.Instant
 class GetPnlDataUseCase(
     private val pnlCacheRepository: PnlCacheRepository,
     private val kLineCacheRepository: KLineCacheRepository,
+    private val today: () -> LocalDate = {
+        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    },
 ) {
     suspend operator fun invoke(
         transactions: List<Transaction>,
@@ -48,6 +52,7 @@ class GetPnlDataUseCase(
     ): List<StockPnlDetail> {
         val dailyPositions = computeDailyPositions(transactions)
         val klineData = fetchKlineData(transactions)
+        val transactionsByDate = transactions.groupBy { it.tradeDate.toLocalDate() }
 
         // Aggregate details across date range
         val aggregated = mutableMapOf<String, StockPnlDetail>()
@@ -55,109 +60,43 @@ class GetPnlDataUseCase(
         var currentDate = date
         while (currentDate <= endDate) {
             val positions = dailyPositions[currentDate] ?: emptyMap()
-            val dayTransactions = transactions.filter { it.tradeDate.toLocalDate() == currentDate }
+            val dayTransactions = transactionsByDate[currentDate].orEmpty().groupBy { it.assetId }
+            val assetIds = positions.filterValues { it > 0.0 }.keys + dayTransactions.keys
 
-            // Position-based PnL
-            for ((assetId, quantity) in positions) {
-                if (quantity <= 0) continue
-
-                val kline = klineData[assetId]?.find { it.date == currentDate.toString() }
-                val sellTx = dayTransactions.firstOrNull { it.assetId == assetId && it.type == TransactionType.SELL }
-                val buyTx = dayTransactions.firstOrNull { it.assetId == assetId && it.type == TransactionType.BUY }
-                val sellQty = sellTx?.quantity ?: 0.0
-
-                val heldQuantity = quantity - sellQty
-                val positionPnl = if (kline != null && heldQuantity > 0) kline.changeAmount * heldQuantity else 0.0
-
+            // Process every asset once per day, regardless of earlier dates or dividend records.
+            for (assetId in assetIds) {
+                val assetTransactions = dayTransactions[assetId].orEmpty()
+                val buys = assetTransactions.filter { it.type == TransactionType.BUY }
+                val sells = assetTransactions.filter { it.type == TransactionType.SELL }
+                val heldQuantity = ((positions[assetId] ?: 0.0) - sells.sumOf { it.quantity }).coerceAtLeast(0.0)
                 val dateStr = currentDate.toString()
-                val klines = klineData[assetId]
-                val yesterdayClose = klines?.findLast { it.date < dateStr }?.close
-
-                val tx = buyTx ?: sellTx
+                val klines = klineData[assetId].orEmpty()
+                val kline = klines.find { it.date == dateStr }
+                val yesterdayClose = klines.filter { it.date < dateStr }.maxByOrNull { it.date }?.close
+                val positionPnl = (kline?.changeAmount ?: 0.0) * heldQuantity
                 val tradePnl =
-                    when {
-                        buyTx != null -> if (kline != null) (kline.close - buyTx.price) * buyTx.quantity else 0.0
-                        sellTx != null -> if (yesterdayClose != null) (sellTx.price - yesterdayClose) * sellTx.quantity else 0.0
-                        else -> 0.0
-                    }
+                    buys.sumOf { tx -> if (kline != null) (kline.close - tx.price) * tx.quantity else 0.0 } +
+                        sells.sumOf { tx -> if (yesterdayClose != null) (tx.price - yesterdayClose) * tx.quantity else 0.0 }
+                val buyFee = buys.sumOf { it.fee }
+                val sellFee = sells.sumOf { it.fee }
+                val dividend = assetTransactions.filter { it.type == TransactionType.DIVIDEND }.sumOf { it.amount }
+                val trades = buys + sells
+                val existing = aggregated[assetId] ?: StockPnlDetail(assetId = assetId, stockName = stockNames[assetId] ?: assetId)
 
-                val txFee = tx?.fee ?: 0.0
-                val existing = aggregated[assetId]
-                if (existing != null) {
-                    aggregated[assetId] =
-                        existing.copy(
-                            positionPnl = existing.positionPnl + positionPnl,
-                            positionQuantity = existing.positionQuantity + heldQuantity,
-                            tradePnl = existing.tradePnl + tradePnl,
-                            fee = existing.fee + txFee,
-                            buyFee = existing.buyFee + if (tx?.type == TransactionType.BUY) txFee else 0.0,
-                            sellFee = existing.sellFee + if (tx?.type == TransactionType.SELL) txFee else 0.0,
-                            dividend = existing.dividend + if (tx?.type == TransactionType.DIVIDEND) tradePnl else 0.0,
-                            dailyPnl = existing.dailyPnl + positionPnl + tradePnl,
-                        )
-                } else {
-                    aggregated[assetId] =
-                        StockPnlDetail(
-                            assetId = assetId,
-                            stockName = stockNames[assetId] ?: assetId,
-                            positionPnl = positionPnl,
-                            positionQuantity = heldQuantity,
-                            tradePnl = tradePnl,
-                            tradeType = tx?.type,
-                            tradePrice = tx?.price,
-                            tradeQuantity = tx?.quantity ?: 0.0,
-                            fee = txFee,
-                            buyFee = if (tx?.type == TransactionType.BUY) txFee else 0.0,
-                            sellFee = if (tx?.type == TransactionType.SELL) txFee else 0.0,
-                            dividend = if (tx?.type == TransactionType.DIVIDEND) tradePnl else 0.0,
-                            dailyPnl = positionPnl + tradePnl,
-                        )
-                }
-            }
-
-            // Trade-only PnL (stocks not in position)
-            for (tx in dayTransactions) {
-                if (aggregated.containsKey(tx.assetId)) continue
-
-                val dateStr = currentDate.toString()
-                val klines = klineData[tx.assetId]
-                val yesterdayClose = klines?.findLast { it.date < dateStr }?.close
-                val kline = klines?.find { it.date == dateStr }
-
-                val tradePnl =
-                    when (tx.type) {
-                        TransactionType.BUY -> if (kline != null) (kline.close - tx.price) * tx.quantity else 0.0
-                        TransactionType.SELL -> if (yesterdayClose != null) (tx.price - yesterdayClose) * tx.quantity else 0.0
-                        TransactionType.DIVIDEND -> tx.amount
-                    }
-
-                val existing = aggregated[tx.assetId]
-                if (existing != null) {
-                    aggregated[tx.assetId] =
-                        existing.copy(
-                            tradePnl = existing.tradePnl + tradePnl,
-                            fee = existing.fee + tx.fee,
-                            buyFee = existing.buyFee + if (tx.type == TransactionType.BUY) tx.fee else 0.0,
-                            sellFee = existing.sellFee + if (tx.type == TransactionType.SELL) tx.fee else 0.0,
-                            dividend = existing.dividend + if (tx.type == TransactionType.DIVIDEND) tradePnl else 0.0,
-                            dailyPnl = existing.dailyPnl + if (tx.type == TransactionType.DIVIDEND) 0.0 else tradePnl,
-                        )
-                } else {
-                    aggregated[tx.assetId] =
-                        StockPnlDetail(
-                            assetId = tx.assetId,
-                            stockName = stockNames[tx.assetId] ?: tx.assetId,
-                            tradePnl = tradePnl,
-                            tradeType = tx.type,
-                            tradePrice = tx.price,
-                            tradeQuantity = tx.quantity,
-                            fee = tx.fee,
-                            buyFee = if (tx.type == TransactionType.BUY) tx.fee else 0.0,
-                            sellFee = if (tx.type == TransactionType.SELL) tx.fee else 0.0,
-                            dividend = if (tx.type == TransactionType.DIVIDEND) tradePnl else 0.0,
-                            dailyPnl = if (tx.type == TransactionType.DIVIDEND) 0.0 else tradePnl,
-                        )
-                }
+                aggregated[assetId] =
+                    existing.copy(
+                        positionPnl = existing.positionPnl + positionPnl,
+                        positionQuantity = existing.positionQuantity + heldQuantity,
+                        tradePnl = existing.tradePnl + tradePnl,
+                        tradeType = existing.tradeType ?: trades.firstOrNull()?.type,
+                        tradePrice = existing.tradePrice ?: trades.firstOrNull()?.price,
+                        tradeQuantity = existing.tradeQuantity + trades.sumOf { it.quantity },
+                        fee = existing.fee + buyFee + sellFee,
+                        buyFee = existing.buyFee + buyFee,
+                        sellFee = existing.sellFee + sellFee,
+                        dividend = existing.dividend + dividend,
+                        dailyPnl = existing.dailyPnl + positionPnl + tradePnl,
+                    )
             }
 
             currentDate = currentDate.plus(1, DateTimeUnit.DAY)
@@ -166,12 +105,85 @@ class GetPnlDataUseCase(
         return aggregated.values.sortedByDescending { it.pnl }
     }
 
+    /**
+     * Returns the net PnL for each of the last [days] trading days for the requested assets.
+     *
+     * Daily PnL is market movement + intraday trade PnL - fees. Dividends are intentionally
+     * excluded: they are displayed separately in the P&L detail sheet and never affect PnL.
+     */
+    suspend fun getHoldingDailyPnl(
+        transactions: List<Transaction>,
+        assetIds: List<String>,
+        days: Int = 22,
+    ): Map<String, List<Double>> {
+        if (assetIds.isEmpty() || days <= 0) return emptyMap()
+
+        val dailyPositions = computeDailyPositions(transactions)
+        val today = today()
+        val transactionsByAsset = transactions.groupBy { it.assetId }
+
+        return assetIds.distinct().associateWith { assetId ->
+            val assetTransactions = transactionsByAsset[assetId].orEmpty()
+            val firstTradeDate =
+                assetTransactions.minOfOrNull { it.tradeDate.toLocalDate() } ?: return@associateWith emptyList()
+            val klines =
+                kLineCacheRepository
+                    .getByAssetId(assetId)
+                    .mapNotNull { kline ->
+                        runCatching { LocalDate.parse(kline.date) }.getOrNull()?.let { date -> date to kline }
+                    }.filter { (date, _) -> date <= today && date >= firstTradeDate }
+                    .sortedBy { (date, _) -> date }
+
+            if (klines.isEmpty()) return@associateWith emptyList()
+
+            klines.takeLast(days).map { (date, kline) ->
+                val dayTransactions = assetTransactions.filter { it.tradeDate.toLocalDate() == date }
+                val startQuantity = dailyPositions[date]?.get(assetId) ?: 0.0
+                val sellQuantity =
+                    dayTransactions
+                        .filter { it.type == TransactionType.SELL }
+                        .sumOf { it.quantity }
+                val positionQuantity = (startQuantity - sellQuantity).coerceAtLeast(0.0)
+                val positionPnl = kline.changeAmount * positionQuantity
+                val previousClose =
+                    klines.lastOrNull { (previousDate, _) -> previousDate < date }?.second?.close
+                        ?: (kline.close - kline.changeAmount)
+                val tradePnl =
+                    dayTransactions.sumOf { tx ->
+                        when (tx.type) {
+                            TransactionType.BUY -> (kline.close - tx.price) * tx.quantity
+                            TransactionType.SELL -> (tx.price - previousClose) * tx.quantity
+                            TransactionType.DIVIDEND -> 0.0
+                        }
+                    }
+                val fee =
+                    dayTransactions
+                        .filter { it.type == TransactionType.BUY || it.type == TransactionType.SELL }
+                        .sumOf { it.fee }
+                positionPnl + tradePnl - fee
+            }
+        }
+    }
+
     // region Cache reading
 
     private suspend fun getDailyPnlFromCache(transactions: List<Transaction>): Map<LocalDate, Double> {
         val firstTxDate = getFirstTransactionDate(transactions) ?: return emptyMap()
-        val cached = pnlCacheRepository.getDailyPnl(firstTxDate.toString(), today().toString())
-        return cached.mapKeys { LocalDate.parse(it.key) }
+        val currentDate = today()
+        val cached = pnlCacheRepository.getDailyPnl(firstTxDate.toString(), currentDate.toString())
+        val dailyPnl = cached.mapKeys { LocalDate.parse(it.key) }.toMutableMap()
+        // Older caches included dividends. Recalculate affected dates instead of subtracting an
+        // amount that may already have been excluded by a newer cache writer.
+        val dividendDates =
+            transactions
+                .filter { it.type == TransactionType.DIVIDEND }
+                .map { it.tradeDate.toLocalDate() }
+                .filter { it <= currentDate }
+                .distinct()
+        for (date in dividendDates) {
+            dailyPnl[date] = getStockPnlDetails(transactions, date).sumOf { it.pnl }
+        }
+        return dailyPnl
     }
 
     private fun getFirstTransactionDate(transactions: List<Transaction>): LocalDate? {
@@ -199,7 +211,7 @@ class GetPnlDataUseCase(
             val date = LocalDate(year, month, day)
             val isFuture = date > today
             val isBeforeTransaction = firstTxDate != null && date < firstTxDate
-            val dayPnl = if (isFuture) null else dailyPnl[date]
+            val dayPnl = if (isFuture || date.isWeekend()) null else dailyPnl[date]
 
             cells.add(
                 PnlCell(
@@ -230,7 +242,7 @@ class GetPnlDataUseCase(
 
         // Find the first Monday on or before the first day of the month
         var currentWeekStart = firstDayOfMonth
-        while (currentWeekStart.dayOfWeek != kotlinx.datetime.DayOfWeek.MONDAY) {
+        while (currentWeekStart.dayOfWeek != DayOfWeek.MONDAY) {
             currentWeekStart = currentWeekStart.minus(1, DateTimeUnit.DAY)
         }
 
@@ -251,9 +263,10 @@ class GetPnlDataUseCase(
         var weekNumber = getWeekNumber(firstDayOfMonth)
 
         for (week in weeksInMonth) {
-            // Calculate PnL only for days up to today
-            val weekPnl = week.filter { it <= today }.sumOf { dailyPnl[it] ?: 0.0 }
-            val hasPastDays = week.any { it <= today }
+            // Calculate PnL only for elapsed trading days.
+            val pastTradingDays = week.filter { it <= today && !it.isWeekend() }
+            val weekPnl = pastTradingDays.sumOf { dailyPnl[it] ?: 0.0 }
+            val hasPastDays = pastTradingDays.isNotEmpty()
 
             cells.add(
                 PnlCell(
@@ -290,7 +303,15 @@ class GetPnlDataUseCase(
 
         for (month in 1..12) {
             val isFuture = LocalDate(year, month, 1) > today
-            val monthPnl = if (isFuture) 0.0 else (1..daysInMonth(year, month)).sumOf { dailyPnl[LocalDate(year, month, it)] ?: 0.0 }
+            val monthPnl =
+                if (isFuture) {
+                    0.0
+                } else {
+                    (1..daysInMonth(year, month)).sumOf { day ->
+                        val date = LocalDate(year, month, day)
+                        if (date.isWeekend()) 0.0 else dailyPnl[date] ?: 0.0
+                    }
+                }
 
             cells.add(
                 PnlCell(
@@ -321,9 +342,11 @@ class GetPnlDataUseCase(
                 if (isFuture) {
                     0.0
                 } else {
-                    (1..12).sumOf {
-                        month ->
-                        (1..daysInMonth(year, month)).sumOf { dailyPnl[LocalDate(year, month, it)] ?: 0.0 }
+                    (1..12).sumOf { month ->
+                        (1..daysInMonth(year, month)).sumOf { day ->
+                            val date = LocalDate(year, month, day)
+                            if (date.isWeekend()) 0.0 else dailyPnl[date] ?: 0.0
+                        }
                     }
                 }
 
@@ -431,8 +454,8 @@ class GetPnlDataUseCase(
 
     // region Utilities
 
-    private fun today(): LocalDate =
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    private fun LocalDate.isWeekend(): Boolean =
+        dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY
 
     private fun Long.toLocalDate(): LocalDate =
         Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date

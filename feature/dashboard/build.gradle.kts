@@ -15,9 +15,11 @@ kotlin {
             implementation(projects.core.data)
             implementation(projects.core.sync)
             implementation(projects.core.widget)
+            implementation(libs.compose.material3.adaptive)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

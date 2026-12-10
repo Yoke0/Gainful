@@ -10,15 +10,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
@@ -36,17 +40,15 @@ import com.yoke.gainful.model.StockPnlDetail
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.dashboard.generated.resources.Res
-import gainful.feature.dashboard.generated.resources.pnl_detail_buy_fee
-import gainful.feature.dashboard.generated.resources.pnl_detail_buy_fee_total
+import gainful.feature.dashboard.generated.resources.pnl_detail_current_pnl
 import gainful.feature.dashboard.generated.resources.pnl_detail_dividend
-import gainful.feature.dashboard.generated.resources.pnl_detail_dividend_total
+import gainful.feature.dashboard.generated.resources.pnl_detail_dividend_note
+import gainful.feature.dashboard.generated.resources.pnl_detail_fee
 import gainful.feature.dashboard.generated.resources.pnl_detail_gain
-import gainful.feature.dashboard.generated.resources.pnl_detail_gain_total
 import gainful.feature.dashboard.generated.resources.pnl_detail_no_records
 import gainful.feature.dashboard.generated.resources.pnl_detail_non_trading_day
-import gainful.feature.dashboard.generated.resources.pnl_detail_sell_fee
-import gainful.feature.dashboard.generated.resources.pnl_detail_sell_fee_total
 import gainful.feature.dashboard.generated.resources.pnl_detail_sheet_title
+import gainful.feature.dashboard.generated.resources.pnl_detail_stock_count
 import gainful.feature.dashboard.generated.resources.pnl_detail_total_pnl
 import org.jetbrains.compose.resources.stringResource
 
@@ -57,188 +59,64 @@ internal fun StockPnlDetailDialog(
     dateLabel: String? = null,
     onDismiss: () -> Unit,
 ) {
-    GainfulBottomSheet(
-        onDismissRequest = onDismiss,
-        header = {
-            Column {
-                Text(
-                    text = stringResource(Res.string.pnl_detail_sheet_title),
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                )
-                if (dateLabel != null) {
+    ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)) {
+        GainfulBottomSheet(
+            onDismissRequest = onDismiss,
+            header = {
+                Column {
                     Text(
-                        text = dateLabel,
-                        fontSize = 11.sp,
+                        text = stringResource(Res.string.pnl_detail_sheet_title),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Gold,
+                        letterSpacing = 1.6.sp,
+                    )
+                    if (dateLabel != null) {
+                        Text(
+                            text = dateLabel,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = TextPrimary,
+                            modifier = Modifier.padding(top = 7.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(Res.string.pnl_detail_stock_count, details.size),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
                         color = TextMuted,
+                        modifier = Modifier.padding(top = 4.dp),
                     )
                 }
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            },
         ) {
-            if (details.isEmpty()) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 40.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text =
-                            if (isNonTradingDay) {
-                                stringResource(Res.string.pnl_detail_non_trading_day)
-                            } else {
-                                stringResource(Res.string.pnl_detail_no_records)
-                            },
-                        fontSize = 14.sp,
-                        color = TextMuted,
-                    )
-                }
-            } else {
-                details.forEach { detail ->
-                    StockPnlDetailItem(detail)
-                }
-
-                // Summary card
-                StockPnlDetailSummary(details)
-            }
-        }
-    }
-}
-
-@Composable
-internal fun StockPnlDetailItem(detail: StockPnlDetail) {
-    val iconColors =
-        listOf(
-            Color(0xFF3B82F6) to Color(0xFF1E3A5F),
-            Color(0xFF8B5CF6) to Color(0xFF3B1F6E),
-            Color(0xFFF59E0B) to Color(0xFF5C3D0A),
-            Color(0xFF14B8A6) to Color(0xFF0D4F47),
-            Color(0xFFEC4899) to Color(0xFF5C1A3D),
-            Color(0xFF6366F1) to Color(0xFF2E2D6E),
-            Color(0xFFF43F5E) to Color(0xFF5C1428),
-        )
-    val colorIndex = (detail.assetId.hashCode() and Int.MAX_VALUE) % iconColors.size
-    val (iconBg, iconFg) = iconColors[colorIndex]
-    val abbreviation = detail.stockName.take(2)
-
-    Column(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(Card)
-                .border(1.dp, Border, RoundedCornerShape(14.dp))
-                .padding(18.dp),
-    ) {
-        // Stock header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // Icon
-            Box(
-                modifier =
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(iconBg),
-                contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = abbreviation,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = iconFg,
-                )
-            }
-
-            // Name + code
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = detail.stockName,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
-                )
-                Text(
-                    text = detail.assetId,
-                    fontSize = 13.sp,
-                    color = TextMuted,
-                )
-            }
-
-            // Total PnL
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = stringResource(Res.string.pnl_detail_total_pnl),
-                    fontSize = 13.sp,
-                    color = TextMuted,
-                )
-                Text(
-                    text = detail.pnl.formatSigned(),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = if (detail.pnl >= 0) gainColor else lossColor,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        // Detail grid — only show non-zero items
-        val gridItems =
-            listOf(
-                Triple(
-                    stringResource(Res.string.pnl_detail_buy_fee),
-                    if (detail.buyFee > 0) "-${detail.buyFee.formatLocalized()}" else null,
-                    if (detail.buyFee > 0) lossColor else null,
-                ),
-                Triple(
-                    stringResource(Res.string.pnl_detail_sell_fee),
-                    if (detail.sellFee > 0) "-${detail.sellFee.formatLocalized()}" else null,
-                    if (detail.sellFee > 0) lossColor else null,
-                ),
-                Triple(
-                    stringResource(Res.string.pnl_detail_dividend),
-                    if (detail.dividend > 0) "+${detail.dividend.formatLocalized()}" else null,
-                    if (detail.dividend > 0) gainColor else null,
-                ),
-                Triple(
-                    stringResource(Res.string.pnl_detail_gain),
-                    detail.dailyPnl.formatSigned(),
-                    if (detail.dailyPnl > 0) {
-                        gainColor
-                    } else if (detail.dailyPnl < 0) {
-                        lossColor
-                    } else {
-                        null
-                    },
-                ),
-            ).filter { it.third != null }
-
-        if (gridItems.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                gridItems.chunked(2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { (label, value, color) ->
-                            PnlDetailGridItem(
-                                modifier = Modifier.weight(1f),
-                                label = label,
-                                value = value.orEmpty(),
-                                color = color ?: TextSecondary,
-                            )
-                        }
-                        if (row.size < 2) {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                if (details.isEmpty()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text =
+                                if (isNonTradingDay) {
+                                    stringResource(Res.string.pnl_detail_non_trading_day)
+                                } else {
+                                    stringResource(Res.string.pnl_detail_no_records)
+                                },
+                            fontSize = 11.sp,
+                            color = TextMuted,
+                        )
+                    }
+                } else {
+                    PnlDetailSummary(details)
+                    details.forEach { detail ->
+                        StockPnlDetailItem(detail)
                     }
                 }
             }
@@ -247,41 +125,10 @@ internal fun StockPnlDetailItem(detail: StockPnlDetail) {
 }
 
 @Composable
-internal fun PnlDetailGridItem(
-    modifier: Modifier = Modifier,
-    label: String,
-    value: String,
-    color: Color,
-) {
-    Column(
-        modifier =
-            modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(Surface)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextMuted,
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-        )
-    }
-}
-
-@Composable
-internal fun StockPnlDetailSummary(details: List<StockPnlDetail>) {
-    val totalBuyFee = details.sumOf { it.buyFee }
-    val totalSellFee = details.sumOf { it.sellFee }
+private fun PnlDetailSummary(details: List<StockPnlDetail>) {
+    val totalFee = details.sumOf { it.fee }
+    val totalGain = details.sumOf { it.dailyPnl }
     val totalDividend = details.sumOf { it.dividend }
-    val totalDailyGain = details.sumOf { it.dailyPnl }
     val totalPnl = details.sumOf { it.pnl }
 
     Column(
@@ -289,89 +136,189 @@ internal fun StockPnlDetailSummary(details: List<StockPnlDetail>) {
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
-                .border(1.5.dp, Gold, RoundedCornerShape(14.dp))
+                .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
                 .background(GoldDim)
-                .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(13.dp),
     ) {
-        if (totalBuyFee > 0) {
-            SummaryRow(
-                label = stringResource(Res.string.pnl_detail_buy_fee_total),
-                value = "-${totalBuyFee.formatLocalized()}",
-                color = lossColor,
-            )
-        }
-        if (totalSellFee > 0) {
-            SummaryRow(
-                label = stringResource(Res.string.pnl_detail_sell_fee_total),
-                value = "-${totalSellFee.formatLocalized()}",
-                color = lossColor,
-            )
-        }
-        if (totalDividend > 0) {
-            SummaryRow(
-                label = stringResource(Res.string.pnl_detail_dividend_total),
-                value = "+${totalDividend.formatLocalized()}",
-                color = gainColor,
-            )
-        }
-        SummaryRow(
-            label = stringResource(Res.string.pnl_detail_gain_total),
-            value = totalDailyGain.formatSigned(),
-            color = if (totalDailyGain >= 0) gainColor else lossColor,
+        Text(
+            text = stringResource(Res.string.pnl_detail_current_pnl),
+            fontSize = 9.sp,
+            color = TextMuted,
         )
-
-        // Divider
-        Spacer(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Gold.copy(alpha = 0.2f)),
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = totalPnl.formatSigned(),
+            fontSize = 26.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = FontFamily.Monospace,
+            color = if (totalPnl >= 0) gainColor else lossColor,
         )
-
-        // Total
+        Spacer(modifier = Modifier.height(9.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SummaryStat(
+                label = stringResource(Res.string.pnl_detail_fee),
+                value = if (totalFee > 0) "-${totalFee.formatLocalized()}" else 0.0.formatLocalized(),
+                color = if (totalFee > 0) lossColor else TextMuted,
+                modifier = Modifier.weight(1f),
+            )
+            SummaryStat(
+                label = stringResource(Res.string.pnl_detail_gain),
+                value = totalGain.formatSigned(),
+                color = if (totalGain >= 0) gainColor else lossColor,
+                modifier = Modifier.weight(1f),
+            )
+            SummaryStat(
+                label = stringResource(Res.string.pnl_detail_dividend),
+                value = if (totalDividend > 0) "+${totalDividend.formatLocalized()}" else "--",
+                color = if (totalDividend > 0) gainColor else TextMuted,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(Res.string.pnl_detail_dividend_note),
+            fontSize = 9.sp,
+            color = TextSecondary,
+        )
+    }
+}
+
+@Composable
+private fun SummaryStat(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            color = TextMuted,
+        )
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(
+            text = value,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            color = color,
+        )
+    }
+}
+
+@Composable
+private fun StockPnlDetailItem(detail: StockPnlDetail) {
+    val pnlColor = if (detail.pnl >= 0) gainColor else lossColor
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Card)
+                .border(1.dp, Border, RoundedCornerShape(14.dp))
+                .padding(13.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = stringResource(Res.string.pnl_detail_total_pnl),
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = detail.stockName,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = detail.assetId,
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextMuted,
+                    letterSpacing = 0.2.sp,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = stringResource(Res.string.pnl_detail_total_pnl),
+                    fontSize = 8.sp,
+                    color = TextMuted,
+                )
+                Text(
+                    text = detail.pnl.formatSigned(),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    color = pnlColor,
+                    modifier = Modifier.padding(top = 3.dp),
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            MetricCell(
+                label = stringResource(Res.string.pnl_detail_fee),
+                value = if (detail.fee > 0) "-${detail.fee.formatLocalized()}" else 0.0.formatLocalized(),
+                color = if (detail.fee > 0) lossColor else TextMuted,
+                modifier = Modifier.weight(1f),
             )
-            Text(
-                text = totalPnl.formatSigned(),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (totalPnl >= 0) gainColor else lossColor,
+            MetricCell(
+                label = stringResource(Res.string.pnl_detail_gain),
+                value = detail.dailyPnl.formatSigned(),
+                color = if (detail.dailyPnl >= 0) gainColor else lossColor,
+                modifier = Modifier.weight(1f),
+            )
+            MetricCell(
+                label = stringResource(Res.string.pnl_detail_dividend),
+                value = if (detail.dividend > 0) "+${detail.dividend.formatLocalized()}" else "--",
+                color = if (detail.dividend > 0) gainColor else TextMuted,
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
 @Composable
-internal fun SummaryRow(
+private fun MetricCell(
     label: String,
     value: String,
     color: Color,
+    modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+    Column(
+        modifier =
+            modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(Surface)
+                .padding(horizontal = 9.dp, vertical = 7.dp),
     ) {
         Text(
             text = label,
-            fontSize = 14.sp,
-            color = TextSecondary,
+            fontSize = 9.sp,
+            color = TextMuted,
+            maxLines = 1,
         )
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
             text = value,
-            fontSize = 14.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
             color = color,
+            maxLines = 1,
         )
     }
 }

@@ -53,7 +53,8 @@ class ComputePnlUseCase(
 
         for (date in dates) {
             val pnl = calculateDayPnl(transactions, klineData, dailyPositions, date)
-            if (pnl != null && pnl != 0.0) {
+            // Persist zero values too, replacing legacy dividend-only cache entries on recompute.
+            if (pnl != null) {
                 result[date] = pnl
             }
         }
@@ -182,9 +183,8 @@ class ComputePnlUseCase(
                     totalPnl -= tx.fee
                 }
 
-                TransactionType.DIVIDEND -> {
-                    totalPnl += tx.amount
-                }
+                // Dividends are displayed separately and do not contribute to daily PnL.
+                TransactionType.DIVIDEND -> {}
             }
         }
 

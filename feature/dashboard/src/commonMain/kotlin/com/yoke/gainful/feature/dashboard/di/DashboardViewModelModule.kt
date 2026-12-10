@@ -6,5 +6,15 @@ import org.koin.dsl.module
 
 val dashboardViewModelModule =
     module {
-        viewModel { DashboardViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModel {
+            DashboardViewModel(
+                getHoldingsDisplayUseCase = get(),
+                getTransactionsUseCase = get(),
+                getPnlDataUseCase = get(),
+                getTodayPnlUseCase = get(),
+                assetRepository = get(),
+                stockPriceFetchService = get(),
+                appSettingsRepository = get(),
+            )
+        }
     }
