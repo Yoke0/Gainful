@@ -296,7 +296,13 @@ private fun HoldingsContent(
                     )
                 }
 
-                Spacer(modifier = Modifier.bottomBarPadding())
+                // Keep the last section clear of the floating bar and its bottom fade.
+                Spacer(
+                    modifier =
+                        Modifier
+                            .padding(top = 14.dp)
+                            .bottomBarPadding(),
+                )
             }
             Box(
                 modifier =
