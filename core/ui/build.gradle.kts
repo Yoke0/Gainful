@@ -20,5 +20,8 @@ kotlin {
             implementation(libs.kotlinx.datetime)
             implementation(libs.compose.uiToolingPreview)
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }

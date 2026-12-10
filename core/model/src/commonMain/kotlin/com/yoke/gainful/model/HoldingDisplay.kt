@@ -35,12 +35,12 @@ data class HoldingDisplay(
     val totalGainPercent: Double
         get() = if (totalCost > 0) (totalGain / totalCost) * 100 else 0.0
 
-    /** Market movement plus today's trade cash flows; amounts already include fees. */
+    /** Market movement plus today's BUY/SELL cash flows; fees are embedded, dividends excluded. */
     val dayPnl: Double
         get() =
             if (hasQuote) {
                 changeAmount * quantity + preClose * (todayBuyQuantity - todaySellQuantity) +
-                    todaySellAmount - todayBuyAmount + todayDividendAmount
+                    todaySellAmount - todayBuyAmount
             } else {
                 0.0
             }

@@ -3,6 +3,8 @@ package com.yoke.gainful.feature.dashboard
 import com.yoke.gainful.model.HoldingDisplay
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class DashboardUiStateTest {
     @Test
@@ -81,6 +83,41 @@ class DashboardUiStateTest {
         assertEquals(9_800.0, state.totalCost)
     }
 
+    @Test
+    fun portfolioMetricsMatchTheHoldingsDefinition() {
+        val state =
+            DashboardUiState(
+                holdings =
+                    listOf(
+                        holding(
+                            quantity = 100.0,
+                            currentPrice = 12.0,
+                            totalBuys = 1_000.0,
+                            changeAmount = 1.0,
+                            quoteId = "quote",
+                        ),
+                    ),
+                totalBuys = 1_000.0,
+            )
+
+        assertEquals(100.0, state.dayPnl)
+        assertEquals(1_200.0, state.totalMarketValue)
+        assertEquals(9.09, state.dayPnlPercent, 0.01)
+        assertEquals(200.0, state.holdingsPnl)
+        assertEquals(20.0, state.holdingsPnlPercent, 0.01)
+        assertTrue(state.hasPortfolioData)
+    }
+
+    @Test
+    fun emptyStateHasNoPortfolioData() {
+        assertFalse(DashboardUiState().hasPortfolioData)
+    }
+
+    @Test
+    fun cashflowsWithoutOpenHoldingsStillCountAsPortfolioData() {
+        assertTrue(DashboardUiState(totalBuys = 1_000.0, totalSells = 1_200.0).hasPortfolioData)
+    }
+
     private fun holding(
         id: String = "600000",
         assetId: String = "600000",
@@ -90,6 +127,8 @@ class DashboardUiStateTest {
         totalBuys: Double,
         totalSells: Double = 0.0,
         totalDividends: Double = 0.0,
+        changeAmount: Double = 0.0,
+        quoteId: String = "",
     ) = HoldingDisplay(
         id = id,
         assetId = assetId,
@@ -100,9 +139,10 @@ class DashboardUiStateTest {
         currentPrice = currentPrice,
         preClose = currentPrice,
         changePercent = 0.0,
-        changeAmount = 0.0,
+        changeAmount = changeAmount,
         totalBuys = totalBuys,
         totalSells = totalSells,
         totalDividends = totalDividends,
+        quoteId = quoteId,
     )
 }

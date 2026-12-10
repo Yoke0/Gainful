@@ -2,39 +2,31 @@
     <string name="dashboard_title">Dashboard</string>
     <string name="syncing_badge">Syncing</string>
     <string name="countdown_badge">%1$ds</string>
-    <string name="total_pnl">Total P&amp;L</string>
+    <string name="refresh_data">Refresh quotes</string>
+
+    <!-- Portfolio summary -->
+    <string name="total_assets">Total Assets</string>
+    <string name="today_pnl">Today</string>
+    <string name="holdings_pnl">Holdings P&amp;L</string>
+
+    <!-- P&L overview -->
     <string name="pnl_overview">P&amp;L Overview</string>
-    <string name="total_market_value_label">Market Value: </string>
-    <string name="total_cost_label">Total Cost: </string>
-    <string name="holdings_trend">Holdings Trend</string>
-    <string name="today_badge">Today</string>
-    <string name="no_trend_data">No trend data available</string>
-    <string name="holdings_overview">Holdings Overview</string>
-    <string name="holdings_count">%1$d holdings</string>
-    <string name="holdings_overflow">%1$d more holdings…</string>
-    <string name="holdings_quantity_label">Quantity: </string>
-    <string name="total_pnl_label">Total P&amp;L: </string>
-    <string name="daily_pnl">Daily P&amp;L</string>
-    <string name="buy">Buy</string>
-    <string name="sell">Sell</string>
-    <string name="dividend">Dividend</string>
     <string name="pnl_period_day">Day</string>
     <string name="pnl_period_week">Week</string>
     <string name="pnl_period_month">Month</string>
     <string name="pnl_period_year">Year</string>
-    <string name="pnl_previous_period">◀ Prev</string>
-    <string name="pnl_next_period">Next ▶</string>
-    <string name="pnl_current_period">Period P&amp;L</string>
+    <string name="pnl_previous_period">Previous period</string>
+    <string name="pnl_next_period">Next period</string>
     <string name="pnl_details">Details</string>
+    <string name="pnl_weekend_marker">-</string>
+    <string name="pnl_no_data_marker">--</string>
     <string name="pnl_year_month_label">%1$d/%2$d</string>
     <string name="pnl_year_label">%1$d</string>
-    <string name="pnl_week_range_label">W%1$d · %2$d-%3$d</string>
     <string name="pnl_week_cell_label">W%1$d(%2$d-%3$d)</string>
     <string name="pnl_month_label">%1$d</string>
     <string name="pnl_day_label">%1$d</string>
     <string name="pnl_year_cell_label">%1$d</string>
-    <string name="pnl_year_cell_first_label">%1$d\nFrom %2$d</string>
-    <string name="pnl_total_label">All</string>
+    <string name="pnl_year_cell_first_label">%1$d.%2$s+</string>
     <string name="pnl_total_period_label">%1$d.%2$s - Now</string>
     <string name="weekday_sun">Sun</string>
     <string name="weekday_mon">Mon</string>
@@ -43,19 +35,39 @@
     <string name="weekday_thu">Thu</string>
     <string name="weekday_fri">Fri</string>
     <string name="weekday_sat">Sat</string>
+
+    <!-- Holdings trend -->
+    <string name="trend_high">High</string>
+    <string name="trend_low">Low</string>
+    <string name="trend_close">Close</string>
+    <string name="holdings_trend">Holdings Trend</string>
+    <string name="today_badge">Today</string>
+    <string name="no_trend_data">No trend data available</string>
+
+    <!-- Holdings overview -->
+    <string name="holdings_overview">Holdings</string>
+    <string name="holdings_count_unit">positions</string>
+    <string name="view_all_holdings">View all holdings</string>
+
+    <!-- Empty state -->
     <string name="no_transactions">No transaction records</string>
-    <string name="pnl_detail_total_pnl">Total P&amp;L</string>
+    <string name="dashboard_empty_title">No investments yet</string>
+    <string name="dashboard_empty_hint">Add your first trade to see P&amp;L and portfolio trends here</string>
+    <string name="dashboard_empty_action">Add a trade</string>
+
+    <!-- P&L detail -->
     <string name="pnl_detail_sheet_title">P&amp;L Details</string>
-    <string name="pnl_detail_buy_fee">Buy Fee</string>
-    <string name="pnl_detail_sell_fee">Sell Fee</string>
-    <string name="pnl_detail_dividend">Dividend</string>
+    <string name="pnl_detail_current_pnl">Period P&amp;L</string>
+    <string name="pnl_detail_total_pnl">Total P&amp;L</string>
+    <string name="pnl_detail_fee">Fee</string>
     <string name="pnl_detail_gain">Gain</string>
+    <string name="pnl_detail_dividend">Dividend</string>
+    <string name="pnl_detail_dividend_note">Dividends are shown but excluded from P&amp;L</string>
+    <string name="pnl_detail_stock_count">%1$d stocks</string>
+    <string name="pnl_detail_day_format">%1$d/%2$d/%3$d</string>
+    <string name="pnl_detail_date_range">%1$s – %2$s</string>
     <string name="pnl_detail_no_records">No records</string>
     <string name="pnl_detail_non_trading_day">Non-trading day</string>
-    <string name="pnl_detail_buy_fee_total">Total Buy Fee</string>
-    <string name="pnl_detail_sell_fee_total">Total Sell Fee</string>
-    <string name="pnl_detail_dividend_total">Total Dividend</string>
-    <string name="pnl_detail_gain_total">Total Gain</string>
 
     <!-- Error Messages -->
     <string name="load_failed">Failed to load data</string>

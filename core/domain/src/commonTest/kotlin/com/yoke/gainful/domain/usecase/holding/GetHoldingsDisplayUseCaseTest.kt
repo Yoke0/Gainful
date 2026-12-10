@@ -145,7 +145,7 @@ class GetHoldingsDisplayUseCaseTest {
             assertEquals(223.0, holding.todayBuyAmount)
             assertEquals(647.0, holding.todaySellAmount)
             assertEquals(10.0, holding.todayDividendAmount)
-            assertEquals(274.0, holding.dayPnl)
+            assertEquals(264.0, holding.dayPnl)
         }
 
     private fun localInstant(date: String): Instant =

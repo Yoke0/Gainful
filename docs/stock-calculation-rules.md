@@ -77,11 +77,11 @@ The holdings page's **today PnL** uses current quotes and same-day transactions 
 
 ```
 todayNetQuantity = todayBuyQuantity - todaySellQuantity
-todayCashFlow    = todaySellAmounts - todayBuyAmounts + todayDividends
+todayCashFlow    = todaySellAmounts - todayBuyAmounts
 dayPnl           = changeAmount × currentQuantity + preClose × todayNetQuantity + todayCashFlow
 ```
 
-Transaction amounts already include BUY fees and exclude SELL fees, so fees must not be subtracted again. Without a quote, `dayPnl` is zero and the detail UI displays `--`. This holding-level metric covers currently held assets, not realized daily PnL for assets that are already fully closed.
+Transaction amounts already include BUY fees and exclude SELL fees, so fees must not be subtracted again. Same-day dividends are retained for display but excluded from `dayPnl`. Cumulative `totalCost`, `totalGain`, and closed-position realized gain still include dividend cash flows; they are not the sum of dividend-excluding daily PnL. Without a quote, `dayPnl` is zero and the detail UI displays `--`. This holding-level metric covers currently held assets, not realized daily PnL for assets that are already fully closed.
 
 ### 2.4 Closed Positions (GetClosedPositionsUseCase)
 
@@ -123,7 +123,7 @@ for each asset where startOfDayQuantity > 0:
 ```
 BUY:      totalPnl += (todayClose - execPrice) × quantity;  totalPnl -= fee
 SELL:     totalPnl += (execPrice - yesterdayClose) × quantity;  totalPnl -= fee
-DIVIDEND: totalPnl += amount
+DIVIDEND: no contribution (display-only)
 ```
 
 > `yesterdayClose` = the most recent KLine entry whose date is strictly before today.
@@ -148,10 +148,12 @@ pnl           = positionPnl + tradePnl - fee
 ```
 tradePnl = (kline.close - buyPrice) × quantity                  // BUY
            (sellPrice - yesterdayClose) × quantity               // SELL
-           amount                                                // DIVIDEND
-dailyPnl = tradePnl (BUY/SELL) or 0.0 (DIVIDEND)
+           0.0                                                   // DIVIDEND
+dailyPnl = tradePnl
 pnl      = tradePnl - fee
 ```
+
+For both held and trade-only stocks, aggregate all BUY and SELL transactions and their embedded fees for each asset and date. Dividend amounts are summed separately into `dividend`, including dividend-only assets with zero PnL. A date-range detail sums each day's components; a prior dividend record must not suppress later trades or held-position PnL.
 
 ### 4.3 Field Reference
 
@@ -163,8 +165,9 @@ pnl      = tradePnl - fee
 | `fee` | Commission (BUY or SELL) |
 | `buyFee` | BUY commission (non-zero only for BUY) |
 | `sellFee` | SELL commission (non-zero only for SELL) |
-| `dividend` | Dividend amount (non-zero only for DIVIDEND) |
-| `dailyPnl` | Daily total = positionPnl + tradePnl |
+| `dividend` | Dividend amount, display-only and excluded from PnL |
+| `dailyPnl` | Gross daily total = positionPnl + tradePnl, excluding dividends |
+| `pnl` | Net daily total = dailyPnl − fee, excluding dividends |
 
 ---
 
@@ -221,6 +224,7 @@ The project does not parse SH/SZ/HK prefixes locally. It relies entirely on stru
 
 - **Quote snapshots**: Room database table `quote_snapshots`
 - **KLine data**: Room database table `kline_cache`, incremental updates
+- **Daily PnL**: Room database table `pnl_cache`, with dividends excluded. Recomputations persist zero values as well as nonzero values so upserts overwrite legacy dividend-only entries. On read, dividend dates are recalculated from the current transaction/KLine detail formula instead of trusting legacy cached amounts; this is safe for both old and newly computed caches and requires no database schema migration.
 - **Polling**: `StockPriceFetchService` background polling, runs only during market hours
 - **Reactive holdings**: observe cached positions immediately while missing quotes load in parallel; one-shot widget reads use `GetHoldingsDisplayUseCase(awaitQuotes = true)` to wait for the best-effort quote load before reading the first result
 - **Manual refresh**: forces quote fetching even for cached IDs; `EnsureQuotesUseCase` serializes batches on its shared instance while fetching IDs within each batch in parallel
@@ -246,7 +250,7 @@ PnL data is aggregated into four periods (calendar/week/month/year):
 | MONTH | Monthly | Monthly cumulative PnL per year |
 | YEAR | Yearly | Annual cumulative PnL |
 
-All periods: `totalPnl` = sum of cell `value`s.
+All periods: `totalPnl` = sum of cell `value`s. Saturday and Sunday cells are empty and excluded from DAY/WEEK/MONTH/YEAR aggregates. All daily and period PnL values exclude dividends, which remain visible separately in stock details. Holding sparklines use the latest 22 available trading-day KLine entries and the same net daily PnL formula (market movement + BUY/SELL execution PnL − fees), excluding dividends.
 
 ---
 

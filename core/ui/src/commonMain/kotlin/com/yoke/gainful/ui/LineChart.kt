@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,13 +46,10 @@ fun LineChart(
 ) {
     if (data.size < 2) return
 
-    val yValues = data.map { it.second }
-    val minVal = yValues.min()
-    val maxVal = yValues.max()
-    val range = maxVal - minVal
+    val axis = calculateLineChartAxis(data.map { it.second }, showBaseline, baselineY)
 
     Canvas(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().clipToBounds(),
     ) {
         val w = size.width
         val h = size.height
@@ -73,9 +71,9 @@ fun LineChart(
             }
         }
 
-        if (showBaseline) {
-            val normalizedBaseline =
-                if (range > 0) (baselineY - minVal) / range else 0.5f
+        if (axis.includesBaseline) {
+            val normalizedBaseline = axis.normalize(baselineY)
+            // The baseline is part of the actual axis range, not clamped to an edge.
             val baselineScreenY = padTop + chartH * (1f - normalizedBaseline)
             val resolvedBaselineColor = if (baselineColor != Color.Unspecified) baselineColor else lineColor
             val dashLen = (w / 40f).coerceIn(4f, 12f)
@@ -94,7 +92,7 @@ fun LineChart(
 
         data.forEachIndexed { index, (_, yValue) ->
             val x = index * stepX
-            val normalized = if (range > 0) (yValue - minVal) / range else 0.5f
+            val normalized = axis.normalize(yValue)
             val y = padTop + chartH * (1f - normalized)
 
             if (index == 0) {

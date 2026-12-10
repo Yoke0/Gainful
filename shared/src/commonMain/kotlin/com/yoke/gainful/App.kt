@@ -34,6 +34,7 @@ import com.yoke.gainful.feature.holdings.navigation.HoldingsFeatureHost
 import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
 import com.yoke.gainful.feature.settings.navigation.settingsEntry
+import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.AppSettings
@@ -163,7 +164,10 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                             ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
                                 val entryProvider =
                                     entryProvider {
-                                        dashboardEntry()
+                                        dashboardEntry(
+                                            onViewAllHoldings = { navigator.navigate(HoldingsNavKey) },
+                                            onAddTransaction = { navigator.navigate(AddTransactionNavKey) },
+                                        )
                                         watchlistEntry(
                                             onStockClick = { code, name, pinYin ->
                                                 navigator.navigate(StockDetailNavKey(code, name, pinYin))
