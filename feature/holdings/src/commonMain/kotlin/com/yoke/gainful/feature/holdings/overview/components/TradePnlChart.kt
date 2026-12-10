@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
+import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDay
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.common.extensions.localYear
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
@@ -87,12 +89,17 @@ private val TradeBarWidth = 22.dp
 private val TradeColumnWidth = 47.dp
 private val TradeColumnGap = 6.dp
 private val TradePlotPadding = 14.dp
-private val TradeTrackHeight = 170.dp
+private val TradeYearRowHeight = 12.dp
+private val TradeYearRowGap = 3.dp
+private val TradeChartBodyHeight = 170.dp
+private val TradeTrackHeight = TradeChartBodyHeight + TradeYearRowHeight + TradeYearRowGap
 private val TradeFadeWidth = 14.dp
 
 internal data class TradePnlBar(
     val id: String,
     val tradeDate: Long,
+    val year: Int,
+    val isYearStart: Boolean,
     val type: TransactionType,
     val pnl: Double,
     val quantity: Double,
@@ -114,20 +121,29 @@ internal data class TradeChartGeometry(
 internal fun buildTradePnlBars(
     trades: List<Transaction>,
     currentPrice: Double,
-): List<TradePnlBar> =
-    trades
-        .sortedWith(compareBy({ it.tradeDate }, { it.timestamp }))
-        .map { trade ->
-            TradePnlBar(
-                id = trade.id,
-                tradeDate = trade.tradeDate,
-                type = trade.type,
-                pnl = trade.currentPricePnl(currentPrice),
-                quantity = trade.quantity,
-                price = trade.price,
-                amount = trade.amount,
-            )
-        }
+): List<TradePnlBar> {
+    val sorted =
+        trades.sortedWith(
+            compareByDescending<Transaction> { it.tradeDate }.thenByDescending { it.timestamp },
+        )
+    var previousYear: Int? = null
+    return sorted.map { trade ->
+        val year = trade.tradeDate.localYear()
+        val isYearStart = year != previousYear
+        previousYear = year
+        TradePnlBar(
+            id = trade.id,
+            tradeDate = trade.tradeDate,
+            year = year,
+            isYearStart = isYearStart,
+            type = trade.type,
+            pnl = trade.currentPricePnl(currentPrice),
+            quantity = trade.quantity,
+            price = trade.price,
+            amount = trade.amount,
+        )
+    }
+}
 
 internal fun computeTradeChartGeometry(
     pnls: List<Double>,
@@ -204,7 +220,6 @@ internal fun TradePnlChart(
         Spacer(modifier = Modifier.height(9.dp))
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val chartWidth = maxWidth
             val visibleCount =
                 ((maxWidth + TradeColumnGap) / (TradeColumnWidth + TradeColumnGap))
                     .toInt()
@@ -257,7 +272,6 @@ internal fun TradePnlChart(
                                 bars = bars,
                                 geometry = geometry,
                                 width = trackWidth,
-                                center = false,
                             )
                         }
                     }
@@ -265,8 +279,7 @@ internal fun TradePnlChart(
                     TradeChartTrack(
                         bars = bars,
                         geometry = geometry,
-                        width = chartWidth,
-                        center = true,
+                        width = trackWidth,
                     )
                 }
 
@@ -327,7 +340,6 @@ private fun TradeChartTrack(
     bars: List<TradePnlBar>,
     geometry: TradeChartGeometry,
     width: Dp,
-    center: Boolean,
 ) {
     Box(
         modifier =
@@ -339,7 +351,7 @@ private fun TradeChartTrack(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .offset(y = geometry.zeroY)
+                    .offset(y = TradeYearRowHeight + TradeYearRowGap + geometry.zeroY)
                     .height(1.dp)
                     .background(TextSecondary.copy(alpha = 0.2f)),
         )
@@ -349,18 +361,14 @@ private fun TradeChartTrack(
                 Modifier
                     .fillMaxWidth()
                     .height(TradeTrackHeight),
-            horizontalArrangement =
-                if (center) {
-                    Arrangement.spacedBy(TradeColumnGap, Alignment.CenterHorizontally)
-                } else {
-                    Arrangement.spacedBy(TradeColumnGap)
-                },
+            horizontalArrangement = Arrangement.spacedBy(TradeColumnGap),
             verticalAlignment = Alignment.Top,
         ) {
             bars.forEachIndexed { index, bar ->
                 TradeBarColumn(
                     bar = bar,
                     geometry = geometry.bars[index],
+                    showYearSeparator = bar.isYearStart && index > 0,
                 )
             }
         }
@@ -371,6 +379,7 @@ private fun TradeChartTrack(
 private fun TradeBarColumn(
     bar: TradePnlBar,
     geometry: TradeBarGeometry,
+    showYearSeparator: Boolean,
 ) {
     val isDividend = bar.type == TransactionType.DIVIDEND
     val barColor =
@@ -417,6 +426,7 @@ private fun TradeBarColumn(
             TransactionType.DIVIDEND -> GoldDim
         }
     val dateLabel = bar.tradeDate.formatLocalizedMonthDay()
+    val fullDateLabel = bar.tradeDate.formatLocalizedDate()
     val formattedPnl = formatChartPnl(bar.pnl)
     val valueLabel =
         if (abs(bar.pnl) >= 10_000.0) {
@@ -428,14 +438,14 @@ private fun TradeBarColumn(
         if (isDividend) {
             stringResource(
                 Res.string.trade_bar_dividend_content_description,
-                dateLabel,
+                fullDateLabel,
                 typeLabel,
                 bar.amount.formatLocalized(),
             )
         } else {
             stringResource(
                 Res.string.trade_bar_content_description,
-                dateLabel,
+                fullDateLabel,
                 typeLabel,
                 bar.quantity.toInt(),
                 stringResource(Res.string.quantity_unit),
@@ -448,9 +458,31 @@ private fun TradeBarColumn(
         modifier =
             Modifier
                 .width(TradeColumnWidth)
+                .then(
+                    if (showYearSeparator) {
+                        Modifier.drawBehind {
+                            val x = -TradeColumnGap.toPx() / 2f
+                            drawLine(
+                                brush =
+                                    Brush.verticalGradient(
+                                        colors = listOf(Gold.copy(alpha = 0.55f), Gold.copy(alpha = 0.05f)),
+                                        startY = 0f,
+                                        endY = size.height,
+                                    ),
+                                start = Offset(x, 0f),
+                                end = Offset(x, size.height),
+                                strokeWidth = 1.dp.toPx(),
+                            )
+                        }
+                    } else {
+                        Modifier
+                    },
+                )
                 .clearAndSetSemantics { contentDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        TradeYearLabel(bar = bar)
+        Spacer(modifier = Modifier.height(TradeYearRowGap))
         Box(
             modifier =
                 Modifier
@@ -505,6 +537,30 @@ private fun TradeBarColumn(
                     .background(typeBackground)
                     .padding(horizontal = 4.dp, vertical = 1.dp),
         )
+    }
+}
+
+@Composable
+private fun TradeYearLabel(bar: TradePnlBar) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(TradeYearRowHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (bar.isYearStart) {
+            Text(
+                text = bar.year.toString(),
+                fontSize = 9.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Monospace,
+                letterSpacing = 0.5.sp,
+                color = Gold.copy(alpha = 0.9f),
+                maxLines = 1,
+            )
+        }
     }
 }
 

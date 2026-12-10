@@ -50,12 +50,12 @@
     <string name="return_rate">收益率</string>
     <string name="trade_pnl_title">交易盈亏</string>
     <string name="trade_pnl_compact_value">%1$s万</string>
-    <string name="trade_pnl_subtitle">按现价 · 含手续费 · 时间正序</string>
+    <string name="trade_pnl_subtitle">按现价 · 含手续费 · 时间倒序</string>
     <string name="trade_legend_gain">盈利</string>
     <string name="trade_legend_loss">亏损</string>
     <string name="trade_legend_dividend">分红</string>
-    <string name="trade_hint_scroll">向右滑动查看最新 →</string>
-    <string name="trade_hint_end">已到最新一笔</string>
+    <string name="trade_hint_scroll">向右滑动查看更早 →</string>
+    <string name="trade_hint_end">已到最早一笔</string>
     <string name="trade_note_holding">单笔盈亏按现价与成交价比较，含手续费</string>
     <string name="trade_note_closed">已清仓 · 单笔盈亏按现价与成交价比较</string>
     <string name="trade_no_data">暂无交易记录，无法绘制逐笔盈亏</string>
