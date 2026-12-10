@@ -1,0 +1,228 @@
+package com.yoke.gainful.designsystem.components
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.theme.SheetGradientMid
+import com.yoke.gainful.designsystem.theme.SheetGradientTop
+import com.yoke.gainful.designsystem.theme.Surface
+import kotlin.math.roundToInt
+
+/**
+ * A bottom sheet that grows from a content-sized half sheet into a full-height workspace.
+ *
+ * The collapsed panel is measured from its content (capped at 82% of the window); the expanded
+ * panel reaches the status bar. Header, progress and panel chrome are shared by both states, so
+ * only the body crossfades and resizes. Secondary sheets should be rendered through [overlay]
+ * inside this dialog instead of opening nested dialogs, which is unreliable on iOS.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun GainfulExpandableSheet(
+    expanded: Boolean,
+    dismissRequested: Boolean,
+    onCloseRequest: () -> Unit,
+    onDismissed: () -> Unit,
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    progress: (@Composable () -> Unit)? = null,
+    onCollapseRequest: () -> Unit = {},
+    overlay: @Composable BoxScope.() -> Unit = {},
+    content: @Composable SharedTransitionScope.(expanded: Boolean, animatedVisibilityScope: AnimatedVisibilityScope) -> Unit,
+) {
+    var panelHeightPx by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+    val motion = remember(scope) { BottomSheetMotion(scope) }
+    val currentOnClose by rememberUpdatedState(onCloseRequest)
+    val currentOnDismissed by rememberUpdatedState(onDismissed)
+    val requestClose: () -> Unit = { currentOnClose() }
+
+    LaunchedEffect(panelHeightPx) {
+        if (panelHeightPx > 0) motion.enter()
+    }
+    LaunchedEffect(dismissRequested) {
+        if (dismissRequested) motion.dismiss { currentOnDismissed() }
+    }
+
+    PlatformSheetDialog(onDismissRequest = requestClose) {
+        val density = LocalDensity.current
+        val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
+        val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
+        BoxWithConstraints(
+            modifier =
+                modifier
+                    .fillMaxSize()
+                    .padding(bottom = imeInset),
+        ) {
+            val topInsetPx = WindowInsets.safeDrawing.getTop(density)
+            val topInset = with(density) { topInsetPx.toDp() }
+            var chromeHeightPx by remember { mutableIntStateOf(0) }
+            val chromeHeight = with(density) { chromeHeightPx.toDp() }
+            val expandedContentHeight = (maxHeight - topInset - chromeHeight).coerceAtLeast(0.dp)
+            val collapsedMaxHeight = (maxHeight * 0.82f - chromeHeight).coerceAtLeast(0.dp)
+
+            val dragModifier =
+                Modifier.pointerInput(panelHeightPx, expanded) {
+                    if (panelHeightPx <= 0) return@pointerInput
+                    detectVerticalDragGestures(
+                        onDragStart = { motion.startDrag() },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (motion.dragBy(dragAmount / panelHeightPx)) change.consume()
+                        },
+                        onDragEnd = {
+                            motion.finishExpandableSheetDrag(
+                                expanded = expanded,
+                                onCollapseRequest = onCollapseRequest,
+                                onCloseRequest = requestClose,
+                            )
+                        },
+                        onDragCancel = motion::cancelDrag,
+                    )
+                }
+
+            val scrimAlpha by animateFloatAsState(
+                targetValue = if (expanded) 0.72f else 0.46f,
+                label = "sheetScrim",
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = scrimAlpha))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = requestClose,
+                        ),
+            )
+
+            val translationY = motion.offsetFraction * panelHeightPx
+
+            Column(
+                modifier =
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .widthIn(max = 640.dp)
+                        .fillMaxWidth()
+                        .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
+                        .onSizeChanged { panelHeightPx = it.height }
+                        .offset { IntOffset(0, translationY.roundToInt()) }
+                        .clip(SheetShape)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(SheetGradientTop, SheetGradientMid, Surface),
+                            ),
+                        )
+                        // Keep taps on the panel from reaching the scrim below it.
+                        .pointerInput(Unit) { detectTapGestures { } },
+            ) {
+                Column(modifier = Modifier.onSizeChanged { chromeHeightPx = it.height }) {
+                    SheetGrabHandle(modifier = dragModifier)
+                    SheetHeader(
+                        header = header,
+                        showCloseButton = true,
+                        onDismiss = requestClose,
+                        modifier = Modifier.padding(horizontal = 18.dp),
+                    )
+                    if (progress != null) {
+                        Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                            progress()
+                        }
+                    }
+                }
+
+                SharedTransitionLayout {
+                    val sharedScope = this
+                    AnimatedContent(
+                        targetState = expanded,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInVertically { it / 24 }) togetherWith
+                                fadeOut(tween(140)) using
+                                SizeTransform(clip = false) { _, _ ->
+                                    tween(320, easing = FastOutSlowInEasing)
+                                }
+                        },
+                        label = "expandableSheetContent",
+                    ) { isExpanded ->
+                        val contentModifier =
+                            if (isExpanded) {
+                                Modifier.height(expandedContentHeight)
+                            } else {
+                                Modifier.heightIn(max = collapsedMaxHeight)
+                            }
+                        Box(modifier = contentModifier.fillMaxWidth()) {
+                            with(sharedScope) {
+                                content(isExpanded, this@AnimatedContent)
+                            }
+                        }
+                    }
+                }
+            }
+
+            overlay()
+        }
+    }
+}
+
+/** A drag requests a state change; only an accepted dismissal may start the exit animation. */
+internal fun BottomSheetMotion.finishExpandableSheetDrag(
+    expanded: Boolean,
+    onCollapseRequest: () -> Unit,
+    onCloseRequest: () -> Unit,
+) {
+    val requestCollapse = expanded && offsetFraction > 0.2f
+    val requestClose = !expanded && offsetFraction > 0.3f
+    cancelDrag()
+    when {
+        requestCollapse -> onCollapseRequest()
+        requestClose -> onCloseRequest()
+    }
+}

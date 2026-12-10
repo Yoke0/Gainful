@@ -62,6 +62,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
+import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
@@ -284,7 +285,7 @@ private fun TypeSection(
     selectedType: TransactionType,
     onIntent: (AddTransactionIntent) -> Unit,
 ) {
-    SectionWithLabel(stringResource(Res.string.type_label)) {
+    GainfulSectionHeading(stringResource(Res.string.type_label)) {
         Row(
             modifier =
                 Modifier
@@ -376,7 +377,7 @@ private fun AssetSection(
     uiState: AddTransactionUiState,
     onIntent: (AddTransactionIntent) -> Unit,
 ) {
-    SectionWithLabel(stringResource(Res.string.asset_section)) {
+    GainfulSectionHeading(stringResource(Res.string.asset_section)) {
         val selectedAsset = uiState.selectedAsset
         if (selectedAsset != null) {
             SelectedAssetCard(
@@ -528,7 +529,7 @@ private fun DetailSection(
     onIntent: (AddTransactionIntent) -> Unit,
 ) {
     val isDividend = uiState.type == TransactionType.DIVIDEND
-    SectionWithLabel(
+    GainfulSectionHeading(
         title =
             stringResource(
                 if (isDividend) Res.string.dividend_details_section else Res.string.trade_details_section,
@@ -1424,38 +1425,6 @@ private fun HoldingDisplay.matchesQuery(query: String): Boolean {
 }
 
 private fun Double.formatAmount(): String = (if (this < 0) "-" else "") + abs(this).formatLocalized()
-
-@Composable
-private fun SectionWithLabel(
-    title: String,
-    content: @Composable () -> Unit,
-) {
-    Column {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextSecondary,
-            )
-            Spacer(modifier = Modifier.width(10.dp))
-            Box(
-                modifier =
-                    Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(Border),
-            )
-        }
-        content()
-    }
-}
 
 private sealed interface AssetPickerSelection {
     data class AssetSelection(val asset: Asset) : AssetPickerSelection

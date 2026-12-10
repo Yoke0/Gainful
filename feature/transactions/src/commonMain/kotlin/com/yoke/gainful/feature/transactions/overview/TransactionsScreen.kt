@@ -62,6 +62,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
+import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
@@ -415,65 +416,29 @@ private fun FilterChipsRow(
                 .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        FilterChip(
+        GainfulFilterChip(
             label = stringResource(Res.string.all),
             count = totalCount,
             isSelected = filterType == null,
             onClick = { onFilterSelected(null) },
         )
-        FilterChip(
+        GainfulFilterChip(
             label = stringResource(Res.string.buy),
             count = buyCount,
             isSelected = filterType == TransactionType.BUY,
             onClick = { onFilterSelected(TransactionType.BUY) },
         )
-        FilterChip(
+        GainfulFilterChip(
             label = stringResource(Res.string.sell),
             count = sellCount,
             isSelected = filterType == TransactionType.SELL,
             onClick = { onFilterSelected(TransactionType.SELL) },
         )
-        FilterChip(
+        GainfulFilterChip(
             label = stringResource(Res.string.dividend),
             count = dividendCount,
             isSelected = filterType == TransactionType.DIVIDEND,
             onClick = { onFilterSelected(TransactionType.DIVIDEND) },
-        )
-    }
-}
-
-@Composable
-private fun FilterChip(
-    label: String,
-    count: Int,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-) {
-    val shape = RoundedCornerShape(50)
-    Row(
-        modifier =
-            Modifier
-                .heightIn(min = 30.dp)
-                .clip(shape)
-                .background(if (isSelected) GoldDim else Surface)
-                .border(1.dp, if (isSelected) Gold.copy(alpha = 0.46f) else Border, shape)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 11.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isSelected) Gold else TextSecondary,
-        )
-        Text(
-            text = "$count",
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = FontFamily.Monospace,
-            color = if (isSelected) Gold.copy(alpha = 0.72f) else TextMuted,
         )
     }
 }

@@ -3,7 +3,10 @@ package com.yoke.gainful.feature.settings.util
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.tryParseLocalizedDateTimeToEpochMillis
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
+import com.yoke.gainful.feature.settings.model.CsvColumnMapping
 import com.yoke.gainful.feature.settings.model.CsvConfig
+import com.yoke.gainful.feature.settings.model.CsvField
+import com.yoke.gainful.feature.settings.model.DuplicateSource
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlin.math.roundToLong
@@ -43,11 +46,13 @@ data class CsvParseResult(
     val validCount: Int,
     val duplicateCount: Int,
     val invalidCount: Int,
-    val duplicateIndices: Set<Int>,
     val invalidIndices: Set<Int>,
+    val duplicateSources: Map<Int, DuplicateSource> = emptyMap(),
     /** Non-empty when required columns are missing from the header row. */
     val missingColumns: List<String> = emptyList(),
-)
+) {
+    val duplicateIndices: Set<Int> get() = duplicateSources.keys
+}
 
 /**
  * Business key used to detect duplicate transactions:
@@ -89,7 +94,7 @@ data class TransactionFingerprint(
     }
 }
 
-/** Resolved column indices for a CSV table against the configured headers. */
+/** Resolved column indices for a CSV table against a [CsvColumnMapping]. */
 class CsvColumnMap(
     val headerCount: Int,
     val dateIndex: Int,
@@ -112,16 +117,22 @@ class CsvColumnMap(
 
     companion object {
         fun from(config: CsvConfig, headers: List<String>): CsvColumnMap {
-            fun indexOf(name: String): Int = headers.indexOf(name)
+            val mapping = CsvUtil.autoMap(config, headers)
+
+            fun indexOf(field: CsvField): Int =
+                mapping.header(field)?.let { header ->
+                    headers.indexOfFirst { it.equals(header, ignoreCase = true) }
+                } ?: -1
+
             return CsvColumnMap(
                 headerCount = headers.size,
-                dateIndex = indexOf(config.dateHeader),
-                codeIndex = indexOf(config.assetCodeHeader),
-                nameIndex = indexOf(config.assetNameHeader).takeIf { it >= 0 },
-                typeIndex = indexOf(config.typeHeader).takeIf { it >= 0 },
-                quantityIndex = indexOf(config.quantityHeader),
-                priceIndex = indexOf(config.priceHeader),
-                amountIndex = indexOf(config.amountHeader),
+                dateIndex = indexOf(CsvField.DATE),
+                codeIndex = indexOf(CsvField.CODE),
+                nameIndex = indexOf(CsvField.NAME).takeIf { it >= 0 },
+                typeIndex = indexOf(CsvField.TYPE).takeIf { it >= 0 },
+                quantityIndex = indexOf(CsvField.QUANTITY),
+                priceIndex = indexOf(CsvField.PRICE),
+                amountIndex = indexOf(CsvField.AMOUNT),
             )
         }
     }
@@ -133,27 +144,70 @@ object CsvUtil {
         config: CsvConfig,
     ): String {
         val sb = StringBuilder()
-        sb.appendLine(config.headers.joinToString(","))
+        sb.appendLine(config.headers.joinToString(",", transform = ::escapeField))
         transactions.forEach { tx ->
-            val typeStr =
-                when (tx.transaction.type) {
-                    TransactionType.BUY -> config.buyType
-                    TransactionType.SELL -> config.sellType
-                    TransactionType.DIVIDEND -> config.dividendType
-                }
-            val dateStr = tx.transaction.tradeDate.formatLocalizedDateTime()
             sb.appendLine(
-                "$dateStr,${tx.transaction.assetId},${tx.name},$typeStr,${tx.transaction.quantity},${tx.transaction.price},${tx.transaction.amount}",
+                listOf(
+                    tx.transaction.tradeDate.formatLocalizedDateTime(),
+                    tx.transaction.assetId,
+                    tx.name,
+                    config.typeValue(tx.transaction.type),
+                    tx.transaction.quantity.toString(),
+                    tx.transaction.price.toString(),
+                    tx.transaction.amount.toString(),
+                ).joinToString(",", transform = ::escapeField),
             )
         }
         return sb.toString()
+    }
+
+    private fun escapeField(value: String): String =
+        if (value.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+            "\"${value.replace("\"", "\"\"")}\""
+        } else {
+            value
+        }
+
+    /** Header + three example rows, UTF-8 BOM so spreadsheet apps detect the encoding. */
+    fun generateTemplate(config: CsvConfig): String =
+        buildString {
+            append('\uFEFF')
+            appendLine(config.headers.joinToString(","))
+            appendLine("2026-12-05 09:30,600519,,${config.buyType},100,1800.00,180006.00")
+            appendLine("2026-12-04 14:05,300750,,${config.sellType},200,245.60,49113.20")
+            appendLine("2026-12-03 10:00,510300,,${config.dividendType},0,0,128.50")
+        }
+
+    /**
+     * Matches localized headers to logical columns. Exact canonical names win, then the
+     * configured aliases. A header can only be assigned to one logical column.
+     */
+    fun autoMap(config: CsvConfig, headers: List<String>): CsvColumnMapping {
+        val used = mutableSetOf<Int>()
+        val columns = mutableMapOf<CsvField, String>()
+        CsvField.entries.forEach { field ->
+            val aliases = config.aliasesFor(field)
+            val index =
+                aliases.firstNotNullOfOrNull { alias ->
+                    headers.indices.firstOrNull { i ->
+                        i !in used && alias.isNotBlank() &&
+                            headers[i].trim().equals(alias.trim(), ignoreCase = true)
+                    }
+                }
+            if (index != null) {
+                used += index
+                columns[field] = headers[index].trim()
+            }
+        }
+        return CsvColumnMapping(columns)
     }
 
     /**
      * Parses CSV content into a [CsvParseResult].
      *
      * Returns `null` when the file has no data rows. When required columns are missing,
-     * the result is returned with a non-empty [CsvParseResult.missingColumns].
+     * the result is returned with a non-empty [CsvParseResult.missingColumns] so the UI can
+     * explain which headers are expected.
      *
      * Duplicates are detected against [existing] transactions (DB) and within the file itself
      * using [TransactionFingerprint].
@@ -174,59 +228,18 @@ object CsvUtil {
                 validCount = 0,
                 duplicateCount = 0,
                 invalidCount = 0,
-                duplicateIndices = emptySet(),
                 invalidIndices = emptySet(),
                 missingColumns = missingColumns,
             )
         }
 
-        val dbFingerprints = existing.map { TransactionFingerprint.from(it.transaction) }.toMutableSet()
-        val seenFingerprints = mutableSetOf<TransactionFingerprint>()
-
-        var validCount = 0
-        var duplicateCount = 0
-        var invalidCount = 0
-        val duplicateIndices = mutableSetOf<Int>()
-        val invalidIndices = mutableSetOf<Int>()
-        val rows = mutableListOf<CsvRow>()
-
-        table.rows.forEachIndexed { index, raw ->
-            val row = parseRow(raw, columnMap, config)
-            if (row.status == RowStatus.VALID) {
-                val fingerprint = TransactionFingerprint.from(row)
-                val isDuplicate = fingerprint in dbFingerprints || !seenFingerprints.add(fingerprint)
-                if (isDuplicate) {
-                    duplicateCount++
-                    duplicateIndices.add(index)
-                    rows.add(row.copy(status = RowStatus.DUPLICATE))
-                } else {
-                    validCount++
-                    rows.add(row)
-                }
-            } else {
-                invalidCount++
-                invalidIndices.add(index)
-                rows.add(row)
-            }
-        }
-
-        return CsvParseResult(
-            headers = table.headers,
-            rows = rows,
-            totalCount = table.rows.size,
-            validCount = validCount,
-            duplicateCount = duplicateCount,
-            invalidCount = invalidCount,
-            duplicateIndices = duplicateIndices,
-            invalidIndices = invalidIndices,
-        )
+        return parseRows(table.headers, table.rows, columnMap, config, existing)
     }
 
     /**
      * Converts a [CsvParseResult] into [Transaction]s.
      *
-     * Rows marked as deleted or invalid are skipped; duplicate rows are kept
-     * (the user has already confirmed importing them).
+     * Invalid, duplicate and removed rows are skipped.
      */
     fun toTransactions(
         result: CsvParseResult,
@@ -234,7 +247,7 @@ object CsvUtil {
     ): List<Transaction> {
         val now = Clock.System.now().toEpochMilliseconds()
         return result.rows.mapIndexedNotNull { index, row ->
-            if (index in deletedIndices || row.status == RowStatus.INVALID) return@mapIndexedNotNull null
+            if (index in deletedIndices || row.status != RowStatus.VALID) return@mapIndexedNotNull null
             Transaction(
                 id = Uuid.random().toString(),
                 assetId = row.code,
@@ -256,16 +269,142 @@ object CsvUtil {
     )
 
     private fun parseCsvTable(csvContent: String): CsvTable? {
-        val lines = csvContent.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        if (lines.size < 2) return null
+        val normalized =
+            csvContent
+                .removePrefix("\uFEFF")
+                .replace("\r\n", "\n")
+                .replace('\r', '\n')
+        val records = parseRecords(normalized)?.filter { record -> record.any { it.isNotBlank() } } ?: return null
+        if (records.size < 2) return null
 
-        val headers = lines[0].removePrefix("\uFEFF").split(",").map { it.trim() }
-        val rows = mutableListOf<List<String>>()
-        for (i in 1 until lines.size) {
-            rows.add(lines[i].split(",").map { it.trim() })
-        }
+        val headers = records.first().map { it.trim() }
+        val rows = records.drop(1).map { record -> record.map { it.trim() } }
         if (rows.isEmpty()) return null
         return CsvTable(headers, rows)
+    }
+
+    /**
+     * RFC 4180-style scanner: quoted fields may contain commas, escaped quotes and newlines;
+     * empty trailing fields are preserved.
+     */
+    private fun parseRecords(text: String): List<List<String>>? {
+        val records = mutableListOf<List<String>>()
+        var fields = mutableListOf<String>()
+        val field = StringBuilder()
+        var inQuotes = false
+        var afterQuote = false
+        var index = 0
+
+        while (index < text.length) {
+            val char = text[index]
+            when {
+                inQuotes -> {
+                    if (char == '"') {
+                        if (index + 1 < text.length && text[index + 1] == '"') {
+                            field.append('"')
+                            index++
+                        } else {
+                            inQuotes = false
+                            afterQuote = true
+                        }
+                    } else {
+                        field.append(char)
+                    }
+                }
+
+                char == ',' -> {
+                    fields.add(field.toString())
+                    field.clear()
+                    afterQuote = false
+                }
+
+                char == '\n' -> {
+                    fields.add(field.toString())
+                    records.add(fields)
+                    fields = mutableListOf()
+                    field.clear()
+                    afterQuote = false
+                }
+
+                afterQuote -> {
+                    if (!char.isWhitespace()) return null
+                }
+
+                char == '"' -> {
+                    if (field.isNotEmpty()) return null
+                    inQuotes = true
+                }
+
+                else -> {
+                    field.append(char)
+                }
+            }
+            index++
+        }
+
+        if (inQuotes) return null
+        if (field.isNotEmpty() || fields.isNotEmpty() || afterQuote) {
+            fields.add(field.toString())
+            records.add(fields)
+        }
+        return records
+    }
+
+    private fun parseRows(
+        headers: List<String>,
+        rawRows: List<List<String>>,
+        columnMap: CsvColumnMap,
+        config: CsvConfig,
+        existing: List<TransactionWithAsset>,
+    ): CsvParseResult {
+        val dbFingerprints = existing.mapTo(mutableSetOf()) { TransactionFingerprint.from(it.transaction) }
+        val seenFingerprints = mutableMapOf<TransactionFingerprint, Int>()
+
+        var validCount = 0
+        var duplicateCount = 0
+        var invalidCount = 0
+        val duplicateSources = mutableMapOf<Int, DuplicateSource>()
+        val invalidIndices = mutableSetOf<Int>()
+        val rows = mutableListOf<CsvRow>()
+
+        rawRows.forEachIndexed { index, raw ->
+            val row = parseRow(raw, columnMap, config)
+            if (row.status == RowStatus.INVALID) {
+                invalidCount++
+                invalidIndices.add(index)
+                rows.add(row)
+                return@forEachIndexed
+            }
+
+            val fingerprint = TransactionFingerprint.from(row)
+            val source =
+                when {
+                    fingerprint in dbFingerprints -> DuplicateSource.Existing
+                    seenFingerprints.containsKey(fingerprint) -> DuplicateSource.InFile(seenFingerprints.getValue(fingerprint))
+                    else -> null
+                }
+
+            if (source != null) {
+                duplicateCount++
+                duplicateSources[index] = source
+                rows.add(row.copy(status = RowStatus.DUPLICATE))
+            } else {
+                validCount++
+                seenFingerprints[fingerprint] = index
+                rows.add(row)
+            }
+        }
+
+        return CsvParseResult(
+            headers = headers,
+            rows = rows,
+            totalCount = rawRows.size,
+            validCount = validCount,
+            duplicateCount = duplicateCount,
+            invalidCount = invalidCount,
+            invalidIndices = invalidIndices,
+            duplicateSources = duplicateSources,
+        )
     }
 
     private fun parseRow(
@@ -276,32 +415,34 @@ object CsvUtil {
         if (raw.size != columnMap.headerCount) {
             return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "column_count")
         }
-        val code = raw[columnMap.codeIndex].trim()
+        val code = raw.getOrNull(columnMap.codeIndex)?.trim().orEmpty()
         if (code.isBlank()) {
             return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "blank_code")
         }
-        val typeStr = columnMap.typeIndex?.let { raw[it] } ?: config.buyType
+
+        val typeIndex = columnMap.typeIndex
         val type =
-            when (typeStr) {
-                config.buyType -> TransactionType.BUY
-                config.sellType -> TransactionType.SELL
-                config.dividendType -> TransactionType.DIVIDEND
-                else -> return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "unknown_type")
+            if (typeIndex == null) {
+                TransactionType.BUY
+            } else {
+                resolveType(raw.getOrNull(typeIndex).orEmpty(), config)
+                    ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "unknown_type")
             }
+
         val quantity =
-            raw[columnMap.quantityIndex].toDoubleOrNull()
+            raw.getOrNull(columnMap.quantityIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_quantity")
         val price =
-            raw[columnMap.priceIndex].toDoubleOrNull()
+            raw.getOrNull(columnMap.priceIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_price")
         val amount =
-            raw[columnMap.amountIndex].toDoubleOrNull()
+            raw.getOrNull(columnMap.amountIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_amount")
-        val dateStr = raw[columnMap.dateIndex].trim()
+        val dateStr = raw.getOrNull(columnMap.dateIndex)?.trim().orEmpty()
         val tradeDateMs =
             dateStr.tryParseLocalizedDateTimeToEpochMillis()
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_date")
-        val name = columnMap.nameIndex?.let { raw[it] } ?: ""
+        val name = columnMap.nameIndex?.let { raw.getOrNull(it) }.orEmpty()
 
         return CsvRow(
             raw = raw,
@@ -314,5 +455,16 @@ object CsvUtil {
             tradeDateMs = tradeDateMs,
             status = RowStatus.VALID,
         )
+    }
+
+    private fun resolveType(
+        value: String,
+        config: CsvConfig,
+    ): TransactionType? {
+        val normalized = value.trim()
+        if (normalized.isEmpty()) return null
+        return TransactionType.entries.firstOrNull { type ->
+            config.typeAliasesFor(type).any { alias -> alias.equals(normalized, ignoreCase = true) }
+        }
     }
 }

@@ -117,13 +117,14 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 - `docs/stock-calculation-rules.md` — Stock calculation rules and formulas (PnL, holdings, fees, aggregation)
 - `docs/CHANGELOG.md` / `docs/CHANGELOG_EN.md` — Release changelogs
 - `README.md` / `README.en.md` — Project overview, architecture, and UI component index
-- `docs/private/` — Internal design specs (HTML mockups, API field references)
+
+Design prototypes and screenshots live in `.tmp/<task>/` and are not project documentation.
 
 ## Temporary Files
 
 - All temporary artifacts (mockups, screenshots, scripts, exports) go in the gitignored repo-root `.tmp/`, one folder per task.
 - Test/verification screenshots (including `android screen capture`) also go under `.tmp/<task>/`, not the system `/tmp`.
-- Never commit or push `.tmp/`; anything worth keeping belongs in `docs/`.
+- Never commit or push `.tmp/`; design prototypes, screenshots, and plans stay in `.tmp/<task>/`. Durable project docs belong in `docs/` and are tracked.
 
 ## Git Commit Convention
 
@@ -211,6 +212,9 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **BottomBar.kt** — `BottomBar`, `BottomBarItem`, `Modifier.bottomBarPadding()`
 - **NavigationRail.kt** — `NavigationRail`, `NavigationRailItem` (width ≥ 840dp)
 - **BottomSheet.kt** — `GainfulBottomSheet` (unified sheet shell with header/content/footer)
+- **ExpandableSheet.kt** — `GainfulExpandableSheet` (content-sized entry sheet that expands into a full-height workspace)
+- **FilterChip.kt** — `GainfulFilterChip` (counted filters shared by transactions and import)
+- **SectionHeading.kt** — `GainfulSectionHeading` (section title and divider with optional metadata)
 - **TextField.kt** — `GainfulTextField`, `LabeledTextField`, `LabeledPasswordField`
 - **Loading.kt** — `LoadingDots`, `LoadingSpinner`
 - **NavIcons.kt** — `DashboardIcon`, `HoldingsIcon`, `WatchlistIcon`, `RecordsIcon`, `SettingsIcon` (single progress value drives fill and morph)

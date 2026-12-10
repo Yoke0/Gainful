@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+message ImportStateProto {
+  int64 last_import_at = 1;
+  string last_import_file_name = 2;
+  int32 last_import_count = 3;
+  int32 last_import_skipped = 4;
+}

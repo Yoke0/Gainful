@@ -221,6 +221,9 @@ server/
 | `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | 底部导航栏 / 导航项 / 底部间距修饰符 |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | 大屏侧边导航栏 |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | 统一底部面板外壳 |
+| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | 内容自适应入口面板，可展开为全屏工作区 |
+| `GainfulFilterChip` | `components/FilterChip.kt` | 带数量的交易与导入筛选标签 |
+| `GainfulSectionHeading` | `components/SectionHeading.kt` | 分区标题与分隔线，可附加元信息 |
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | 状态化输入框与带标签输入框 |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | 加载状态指示器 |
 | `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | 导航图标（单一进度驱动形变） |

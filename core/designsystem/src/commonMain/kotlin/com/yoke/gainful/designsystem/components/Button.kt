@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -117,15 +118,16 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 15.sp,
     height: Dp = 36.dp,
+    shape: Shape = RoundedCornerShape(50),
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
             modifier
                 .height(height)
-                .clip(RoundedCornerShape(50))
+                .clip(shape)
                 .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(50))
+                .border(1.dp, Border, shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,

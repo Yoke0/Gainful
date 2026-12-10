@@ -16,5 +16,5 @@ val settingsViewModelModule =
                 syncDataSource = get(),
             )
         }
-        viewModel { ImportViewModel(get(), get(), get(), get(), get(), get(), get()) }
+        viewModel { ImportViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
     }

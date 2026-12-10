@@ -1,29 +1,44 @@
-
 @file:Suppress("ktlint:standard:package-name")
 
 package com.yoke.gainful.feature.settings.`import`
 
 import com.yoke.gainful.feature.settings.model.CsvConfig
-import com.yoke.gainful.ui.TransactionDisplayItem
+import com.yoke.gainful.feature.settings.model.ImportFilter
 
 sealed interface ImportIntent {
-    data class ParseCsv(
-        val csvContent: String,
+    data object OpenEntry : ImportIntent
+
+    /** Close button, scrim or system back; the ViewModel decides whether to close or ask. */
+    data object RequestClose : ImportIntent
+
+    /** Final reset after the sheet exit animation. */
+    data object Close : ImportIntent
+
+    data object Collapse : ImportIntent
+
+    data object ToggleGuide : ImportIntent
+
+    data class SelectFile(
+        val content: String,
         val fileName: String,
         val csvConfig: CsvConfig,
     ) : ImportIntent
 
-    data class DeleteItem(val index: Int) : ImportIntent
+    data class ChangeFilter(val filter: ImportFilter) : ImportIntent
+
+    data class RemoveRow(val index: Int) : ImportIntent
+
+    data class RemoveAll(val filter: ImportFilter) : ImportIntent
+
+    data object UndoRemove : ImportIntent
+
+    data object DismissUndo : ImportIntent
 
     data object ConfirmImport : ImportIntent
 
-    data object Reset : ImportIntent
+    data object Reimport : ImportIntent
 
-    data class ShowDeleteDialog(val index: Int, val item: TransactionDisplayItem) : ImportIntent
+    data object DismissLeave : ImportIntent
 
-    data object DismissDeleteDialog : ImportIntent
-
-    data object ShowDuplicateConfirm : ImportIntent
-
-    data object DismissDuplicateConfirm : ImportIntent
+    data object DiscardAndClose : ImportIntent
 }

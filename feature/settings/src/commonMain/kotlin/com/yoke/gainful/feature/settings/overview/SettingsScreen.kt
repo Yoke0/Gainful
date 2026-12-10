@@ -25,9 +25,15 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.bottomBarPadding
 import com.yoke.gainful.designsystem.theme.TextSecondary
-import com.yoke.gainful.feature.settings.model.CsvConfig
+import com.yoke.gainful.feature.settings.import.ImportIntent
+import com.yoke.gainful.feature.settings.import.ImportSheet
+import com.yoke.gainful.feature.settings.import.ImportViewModel
+import com.yoke.gainful.feature.settings.import.lastImportTime
+import com.yoke.gainful.feature.settings.model.ImportPresentation
+import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
+import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.ui.TimePickerDialog
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.designsystem.generated.resources.ic_download
@@ -43,14 +49,13 @@ import gainful.feature.settings.generated.resources.close_time
 import gainful.feature.settings.generated.resources.close_time_desc
 import gainful.feature.settings.generated.resources.color_green_up
 import gainful.feature.settings.generated.resources.color_red_up
-import gainful.feature.settings.generated.resources.csv_headers
-import gainful.feature.settings.generated.resources.csv_type_values
 import gainful.feature.settings.generated.resources.export_transactions
 import gainful.feature.settings.generated.resources.export_transactions_desc
 import gainful.feature.settings.generated.resources.export_transactions_desc_just_now
 import gainful.feature.settings.generated.resources.export_transactions_desc_last
 import gainful.feature.settings.generated.resources.gain_loss_color
 import gainful.feature.settings.generated.resources.gain_loss_color_desc
+import gainful.feature.settings.generated.resources.import_settings_subtitle
 import gainful.feature.settings.generated.resources.import_transactions
 import gainful.feature.settings.generated.resources.import_transactions_desc
 import gainful.feature.settings.generated.resources.minutes_format
@@ -80,7 +85,6 @@ import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
-import org.jetbrains.compose.resources.stringArrayResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -90,18 +94,15 @@ import gainful.core.ui.generated.resources.Res as UiRes
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onNavigateToImport: () -> Unit = {},
+    importViewModel: ImportViewModel,
+    onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onNavigateToAvatar: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val importUiState by importViewModel.uiState.collectAsState()
     val fileUtil = rememberCsvFileUtil()
-    val csvHeaders = stringArrayResource(Res.array.csv_headers)
-    val csvTypeValues = stringArrayResource(Res.array.csv_type_values)
-    val csvConfig =
-        remember(csvHeaders, csvTypeValues) {
-            CsvConfig(headers = csvHeaders, typeValues = csvTypeValues)
-        }
+    val csvConfig = rememberCsvConfig()
 
     LaunchedEffect(uiState.exportRequestId, uiState.exportCsvContent) {
         uiState.exportCsvContent?.let { csv ->
@@ -118,10 +119,20 @@ fun SettingsScreen(
     SettingsScreen(
         uiState = uiState,
         onIntent = viewModel::onIntent,
-        onNavigateToImport = onNavigateToImport,
+        onOpenImport = { importViewModel.onIntent(ImportIntent.OpenEntry) },
+        lastImport = importUiState.lastImport,
         onNavigateToLogin = onNavigateToLogin,
         onNavigateToAvatar = onNavigateToAvatar,
     )
+
+    if (importUiState.presentation != ImportPresentation.CLOSED) {
+        ImportSheet(
+            uiState = importUiState,
+            onIntent = importViewModel::onIntent,
+            csvConfig = csvConfig,
+            onNavigateToTransactions = onNavigateToTransactions,
+        )
+    }
 
     if (uiState.showTimePicker) {
         val (initHour, initMinute) =
@@ -203,7 +214,8 @@ fun SettingsScreen(
 private fun SettingsScreen(
     uiState: SettingsUiState,
     onIntent: (SettingsIntent) -> Unit,
-    onNavigateToImport: () -> Unit,
+    onOpenImport: () -> Unit,
+    lastImport: LastImportSummary,
     onNavigateToLogin: () -> Unit,
     onNavigateToAvatar: () -> Unit,
 ) {
@@ -343,10 +355,19 @@ private fun SettingsScreen(
                         )
                     },
                     title = stringResource(Res.string.import_transactions),
-                    subtitle = stringResource(Res.string.import_transactions_desc),
+                    subtitle =
+                        if (lastImport.at > 0) {
+                            stringResource(
+                                Res.string.import_settings_subtitle,
+                                lastImportTime(lastImport.at),
+                                lastImport.imported,
+                            )
+                        } else {
+                            stringResource(Res.string.import_transactions_desc)
+                        },
                     meta = "CSV",
                     showDivider = false,
-                    onClick = onNavigateToImport,
+                    onClick = onOpenImport,
                 )
             }
 

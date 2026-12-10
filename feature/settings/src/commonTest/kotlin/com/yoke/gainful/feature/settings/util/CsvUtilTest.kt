@@ -2,7 +2,9 @@ package com.yoke.gainful.feature.settings.util
 
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
+import com.yoke.gainful.feature.settings.model.CsvField
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
+import com.yoke.gainful.feature.settings.model.DuplicateSource
 import com.yoke.gainful.feature.settings.model.toDisplayItems
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -332,19 +334,30 @@ class CsvUtilTest {
     // ---------- toTransactions ----------
 
     @Test
-    fun toTransactionsSkipsInvalidAndDeletedButKeepsDuplicates() {
+    fun toTransactionsSkipsInvalidAndDuplicates() {
         val row = "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.50,1060.00"
-        val result = CsvUtil.parseCsv(csv(row, row, "bad-date,SH600000,浦发银行,买入,100,10.50,1060.00"), config)
+        val other = "2024-01-16 09:30,SH600519,贵州茅台,卖出,10,1800.00,17950.00"
+        val result =
+            CsvUtil.parseCsv(
+                csv(
+                    row,
+                    other,
+                    row,
+                    "bad-date,SH600000,浦发银行,买入,100,10.50,1060.00",
+                ),
+                config,
+            )
         assertNotNull(result)
 
-        // no deletions: duplicates kept, invalid skipped
+        // valid rows only; the duplicate and the invalid row are skipped
         val all = CsvUtil.toTransactions(result)
         assertEquals(2, all.size)
-        assertTrue(all.all { it.assetId == "SH600000" })
+        assertTrue(all.all { it.assetId in setOf("SH600000", "SH600519") })
 
-        // delete the first duplicate (row index 0): only the second duplicate remains
+        // removing the first valid row leaves the other valid row
         val afterDelete = CsvUtil.toTransactions(result, deletedIndices = setOf(0))
         assertEquals(1, afterDelete.size)
+        assertEquals("SH600519", afterDelete[0].assetId)
     }
 
     @Test
@@ -380,10 +393,10 @@ class CsvUtilTest {
         assertEquals(1, preview.validCount)
         assertEquals(0, preview.invalidCount)
 
-        preview.deletedIndices.add(1)
-        assertEquals(0, preview.duplicateCount)
-        // display items stay row-index aligned (all rows); the UI hides deleted rows
-        assertEquals(2, preview.toDisplayItems().size)
+        val afterRemoval = preview.copy(removedIndices = setOf(1))
+        assertEquals(0, afterRemoval.duplicateCount)
+        // display items stay row-index aligned (all rows); the UI hides removed rows
+        assertEquals(2, afterRemoval.toDisplayItems().size)
     }
 
     @Test
@@ -398,6 +411,190 @@ class CsvUtilTest {
         assertEquals(1, preview.invalidCount)
         assertEquals(setOf(0), preview.invalidIndices)
         assertEquals(1, preview.toDisplayItems().size)
+    }
+
+    // ---------- quoted fields / line endings ----------
+
+    @Test
+    fun parsesQuotedFieldsWithCommasAndEscapedQuotes() {
+        val result =
+            CsvUtil.parseCsv(
+                csv("2024-01-15 09:30,SH600000,\"Pu\"\"Fa, Bank\",买入,100,10.50,1060.00"),
+                config,
+            )
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals("Pu\"Fa, Bank", result.rows[0].name)
+    }
+
+    @Test
+    fun parsesNewlineInsideQuotedField() {
+        val result =
+            CsvUtil.parseCsv(
+                csv("2024-01-15 09:30,SH600000,\"Pu\nFa\",买入,100,10.50,1060.00"),
+                config,
+            )
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals("Pu\nFa", result.rows[0].name)
+    }
+
+    @Test
+    fun preservesTrailingEmptyColumnWithCrlf() {
+        val configWithFee = config.copy(headers = config.headers + "手续费")
+        val headerLine = configWithFee.headers.joinToString(",")
+        val content =
+            "$headerLine\r\n" +
+                "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.50,1060.00,\r\n"
+        val result = CsvUtil.parseCsv(content, configWithFee)
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals(8, result.rows[0].raw.size)
+        assertEquals("", result.rows[0].raw.last())
+    }
+
+    // ---------- column mapping ----------
+
+    @Test
+    fun autoMapsAliasedHeadersAndTypeValues() {
+        val aliasedConfig =
+            config.copy(
+                headerAliases =
+                    mapOf(
+                        CsvField.DATE to listOf("成交日期"),
+                        CsvField.CODE to listOf("证券代码"),
+                        CsvField.NAME to listOf("证券名称"),
+                        CsvField.TYPE to listOf("买卖标志"),
+                        CsvField.QUANTITY to listOf("成交数量"),
+                        CsvField.PRICE to listOf("成交均价"),
+                        CsvField.AMOUNT to listOf("发生金额"),
+                    ),
+                typeAliases = mapOf(TransactionType.BUY to listOf("证券买入")),
+            )
+        val content =
+            "成交日期,证券代码,证券名称,买卖标志,成交数量,成交均价,发生金额\n" +
+                "2024-01-15 09:30,SH600000,浦发银行,证券买入,100,10.50,1060.00"
+        val result = CsvUtil.parseCsv(content, aliasedConfig)
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals(TransactionType.BUY, result.rows[0].type)
+        assertEquals("SH600000", result.rows[0].code)
+    }
+
+    // ---------- duplicate source ----------
+
+    @Test
+    fun duplicateSourcesDistinguishExistingAndInFile() {
+        val row = "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.50,1060.00"
+        val inFile = CsvUtil.parseCsv(csv(row, row), config)
+        assertNotNull(inFile)
+        assertEquals(DuplicateSource.InFile(0), inFile.duplicateSources[1])
+
+        val existing = listOf(txWithAsset(tx()))
+        val againstDb = CsvUtil.parseCsv(csv(row), config, existing = existing)
+        assertNotNull(againstDb)
+        assertEquals(DuplicateSource.Existing, againstDb.duplicateSources[0])
+    }
+
+    // ---------- template ----------
+
+    @Test
+    fun generatedTemplateCanBeParsedBack() {
+        val template = CsvUtil.generateTemplate(config)
+        val result = CsvUtil.parseCsv(template, config)
+        assertNotNull(result)
+        assertEquals(3, result.totalCount)
+        assertEquals(3, result.validCount)
+        assertEquals(0, result.invalidCount)
+    }
+
+    @Test
+    fun canonicalHeaderWinsOverEarlierAlias() {
+        val aliasedConfig = config.copy(headerAliases = mapOf(CsvField.AMOUNT to listOf("发生金额")))
+        val baseHeaders = config.headers.dropLast(1).joinToString(",")
+        val baseRow = "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.5"
+        listOf(
+            "$baseHeaders,发生金额,成交金额\n$baseRow,1050,1060",
+            "$baseHeaders,成交金额,发生金额\n$baseRow,1060,1050",
+        ).forEach { content ->
+            val result = CsvUtil.parseCsv(content, aliasedConfig)
+            assertNotNull(result)
+            assertEquals(1, result.validCount)
+            assertEquals(1060.0, result.rows.single().amount)
+        }
+    }
+
+    @Test
+    fun configuredAliasOrderWinsOverHeaderOrder() {
+        val aliasedConfig = config.copy(headerAliases = mapOf(CsvField.AMOUNT to listOf("发生金额", "金额")))
+        val baseHeaders = config.headers.dropLast(1).joinToString(",")
+        val content = "$baseHeaders,金额,发生金额\n2024-01-15 09:30,SH600000,浦发银行,买入,100,10.5,1050,1060"
+        val result = CsvUtil.parseCsv(content, aliasedConfig)
+        assertNotNull(result)
+        assertEquals(1060.0, result.rows.single().amount)
+    }
+
+    @Test
+    fun rejectsMalformedQuoting() {
+        listOf(
+            "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.5,\"1060",
+            "2024-01-15 09:30,SH600000,Pu\"Fa,买入,100,10.5,1060",
+            "2024-01-15 09:30,SH600000,\"Pu\"Fa,买入,100,10.5,1060",
+            "2024-01-15 09:30,SH600000,浦发银行,买入,100,10.5,\"1060\"x",
+        ).forEach { row ->
+            assertNull(CsvUtil.parseCsv("$headers\n$row", config))
+        }
+        val unterminated = "2024-01-15 09:30,SH600000,\"Pu,买入,100,10.5,1060"
+        val nextRow = "2024-01-16 09:30,SH600000,浦发银行,买入,100,10.5,1060"
+        assertNull(CsvUtil.parseCsv(csv(unterminated, nextRow), config))
+    }
+
+    @Test
+    fun permitsWhitespaceAfterClosingQuote() {
+        val result =
+            CsvUtil.parseCsv(
+                csv("2024-01-15 09:30,SH600000,\"Pu, Fa\" \t,买入,100,10.5,\"1060\" \t"),
+                config,
+            )
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals("Pu, Fa", result.rows.single().name)
+        assertEquals(1060.0, result.rows.single().amount)
+    }
+
+    @Test
+    fun marksNonFiniteNumericFieldsInvalidWithoutThrowing() {
+        listOf("NaN", "Infinity", "-Infinity", "1e309", "-1e309").forEach { value ->
+            listOf(4 to "bad_quantity", 5 to "bad_price", 6 to "bad_amount").forEach { (index, reason) ->
+                val fields = mutableListOf("2024-01-15 09:30", "SH600000", "Test", "买入", "100", "10.5", "1060")
+                fields[index] = value
+                val result = CsvUtil.parseCsv(csv(fields.joinToString(",")), config)
+                assertNotNull(result)
+                assertEquals(1, result.invalidCount)
+                assertEquals(reason, result.rows.single().invalidReason)
+                assertTrue(CsvUtil.toTransactions(result).isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun generatedCsvEscapesHeadersAndFieldsForRoundTrip() {
+        val escapedConfig =
+            config.copy(
+                headers = config.headers.map { "$it,\"field\"\nvalue" },
+                typeValues = config.typeValues.map { "$it,\"type\"\nvalue" },
+            )
+        val transaction = tx(assetId = "SH,\"600\n000")
+        val original = txWithAsset(transaction).copy(name = "Pu, \"Fa\"\nBank")
+        val generated = CsvUtil.generateCsv(listOf(original), escapedConfig)
+        val result = CsvUtil.parseCsv(generated, escapedConfig, existing = listOf(original))
+        assertNotNull(result)
+        assertEquals(escapedConfig.headers, result.headers)
+        assertEquals(1, result.totalCount)
+        assertEquals(1, result.duplicateCount)
+        assertEquals(original.name, result.rows.single().name)
+        assertEquals(transaction.assetId, result.rows.single().code)
+        assertEquals(transaction.type, result.rows.single().type)
     }
 
     @Test
