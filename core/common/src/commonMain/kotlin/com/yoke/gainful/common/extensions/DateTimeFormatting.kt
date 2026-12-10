@@ -21,6 +21,12 @@ fun Long.formatLocalizedMonthDay(): String {
     return "${dateTime.month.number.pad2()}-${dateTime.day.pad2()}"
 }
 
+/** Local calendar year, e.g. `2026`. */
+fun Long.localYear(): Int {
+    val tz = TimeZone.currentSystemDefault()
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).year
+}
+
 fun Long.formatLocalizedDateTime(): String {
     val tz = TimeZone.currentSystemDefault()
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).toString().replace("T", " ")

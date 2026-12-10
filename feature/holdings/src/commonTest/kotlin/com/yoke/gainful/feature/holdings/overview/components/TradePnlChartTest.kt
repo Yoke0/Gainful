@@ -3,12 +3,15 @@ package com.yoke.gainful.feature.holdings.overview.components
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TradePnlChartTest {
     @Test
-    fun barsAreSortedChronologicallyAndUseCurrentPricePnl() {
+    fun barsAreSortedNewestFirstAndUseCurrentPricePnl() {
         val trades =
             listOf(
                 transaction(id = "new", type = TransactionType.BUY, quantity = 10.0, price = 10.0, amount = 100.0, date = 3),
@@ -17,9 +20,42 @@ class TradePnlChartTest {
 
         val bars = buildTradePnlBars(trades, currentPrice = 15.0)
 
-        assertEquals(listOf("old", "new"), bars.map { it.id })
+        assertEquals(listOf("new", "old"), bars.map { it.id })
         assertEquals(50.0, bars[0].pnl, 1e-9)
         assertEquals(50.0, bars[1].pnl, 1e-9)
+    }
+
+    @Test
+    fun barsMarkYearStartWhenYearChanges() {
+        val trades =
+            listOf(
+                transaction(id = "2026-late", type = TransactionType.BUY, date = epoch(2026, 5, 10)),
+                transaction(id = "2026-early", type = TransactionType.BUY, date = epoch(2026, 1, 5)),
+                transaction(id = "2025-late", type = TransactionType.BUY, date = epoch(2025, 12, 18)),
+                transaction(id = "2025-early", type = TransactionType.BUY, date = epoch(2025, 6, 30)),
+            )
+
+        val bars = buildTradePnlBars(trades, currentPrice = 10.0)
+
+        assertEquals(
+            listOf("2026-late", "2026-early", "2025-late", "2025-early"),
+            bars.map { it.id },
+        )
+        assertEquals(listOf(2026, 2026, 2025, 2025), bars.map { it.year })
+        assertEquals(listOf(true, false, true, false), bars.map { it.isYearStart })
+    }
+
+    @Test
+    fun sameDayTradesAreSortedByTimestampNewestFirst() {
+        val trades =
+            listOf(
+                transaction(id = "morning", type = TransactionType.BUY, date = 1, timestamp = 1),
+                transaction(id = "afternoon", type = TransactionType.BUY, date = 1, timestamp = 2),
+            )
+
+        val bars = buildTradePnlBars(trades, currentPrice = 15.0)
+
+        assertEquals(listOf("afternoon", "morning"), bars.map { it.id })
     }
 
     @Test
@@ -77,6 +113,11 @@ class TradePnlChartTest {
         assertEquals("-1.49", formatChartPnl(-14_900.0))
     }
 
+    private fun epoch(year: Int, month: Int, day: Int): Long {
+        val tz = TimeZone.currentSystemDefault()
+        return LocalDateTime(year, month, day, 12, 0).toInstant(tz).toEpochMilliseconds()
+    }
+
     private fun transaction(
         id: String,
         type: TransactionType,
@@ -84,6 +125,7 @@ class TradePnlChartTest {
         price: Double = 0.0,
         amount: Double = 0.0,
         date: Long,
+        timestamp: Long = date,
     ) = Transaction(
         id = id,
         assetId = "a",
@@ -92,6 +134,6 @@ class TradePnlChartTest {
         price = price,
         amount = amount,
         tradeDate = date,
-        timestamp = date,
+        timestamp = timestamp,
     )
 }

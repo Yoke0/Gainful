@@ -50,12 +50,12 @@
     <string name="return_rate">Return</string>
     <string name="trade_pnl_title">Trade P&amp;L</string>
     <string name="trade_pnl_compact_value">%1$s × 10k</string>
-    <string name="trade_pnl_subtitle">Current price · Fees included · Chronological</string>
+    <string name="trade_pnl_subtitle">Current price · Fees included · Newest first</string>
     <string name="trade_legend_gain">Gain</string>
     <string name="trade_legend_loss">Loss</string>
     <string name="trade_legend_dividend">Dividend</string>
-    <string name="trade_hint_scroll">Swipe right for latest →</string>
-    <string name="trade_hint_end">Latest trade</string>
+    <string name="trade_hint_scroll">Swipe right for earlier →</string>
+    <string name="trade_hint_end">Earliest trade</string>
     <string name="trade_note_holding">Per-trade P&amp;L compares current and execution price, fees included</string>
     <string name="trade_note_closed">Closed · Per-trade P&amp;L compares current and execution price</string>
     <string name="trade_no_data">No trade records to chart</string>
