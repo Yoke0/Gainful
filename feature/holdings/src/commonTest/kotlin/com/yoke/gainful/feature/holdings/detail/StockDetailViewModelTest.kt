@@ -147,7 +147,7 @@ class StockDetailViewModelTest {
                     assertFalse(success(vm).isChartLoading)
                     select(vm, ChartPeriod.DAILY)
                     select(vm, ChartPeriod.WEEKLY)
-                    assertEquals(3, requests.size)
+                    assertEquals(5, requests.size)
                     assertEquals(listOf(line("new-week")), success(vm).kLines)
                 } finally {
                     firstWeekly.complete(emptyList())
@@ -202,12 +202,16 @@ class StockDetailViewModelTest {
         }
 
     @Test
-    fun emptyPeriodCanBeRetriedAndSuccessfulPeriodIsCached() =
+    fun emptyPeriodCanBeRetriedAndPeriodSwitchRefreshesCachedBars() =
         runTest {
             val requests = mutableListOf<ChartPeriod>()
             withViewModel(fetchKLines = { _, period ->
                 requests += period
-                if (requests.size == 1) emptyList() else listOf(line("week"))
+                when {
+                    requests.size == 1 -> emptyList()
+                    period == ChartPeriod.DAILY -> listOf(line("daily"))
+                    else -> listOf(line("week"))
+                }
             }) { vm ->
                 finishLoad()
                 select(vm, ChartPeriod.WEEKLY)
@@ -219,7 +223,10 @@ class StockDetailViewModelTest {
                 assertEquals(listOf(line("daily")), success(vm).kLines)
                 select(vm, ChartPeriod.WEEKLY)
                 select(vm, ChartPeriod.WEEKLY)
-                assertEquals(listOf(ChartPeriod.WEEKLY, ChartPeriod.WEEKLY), requests)
+                assertEquals(
+                    listOf(ChartPeriod.WEEKLY, ChartPeriod.WEEKLY, ChartPeriod.DAILY, ChartPeriod.WEEKLY),
+                    requests,
+                )
                 assertEquals(listOf(line("week")), success(vm).kLines)
             }
         }
@@ -305,6 +312,254 @@ class StockDetailViewModelTest {
                 select(vm, ChartPeriod.WEEKLY)
                 assertEquals(listOf(line("recovered")), success(vm).kLines)
                 assertEquals(2, calls)
+            }
+        }
+
+    @Test
+    fun cachedDetailIsPublishedBeforeRefreshCompletes() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily")), quote = quote()) },
+                getStockDetail = { refresh.await() },
+            ) { vm ->
+                val cached = success(vm)
+                assertEquals(listOf(line("cached-daily")), cached.kLines)
+                assertEquals(quote(), cached.quote)
+                assertTrue(cached.isChartLoading)
+
+                refresh.complete(detail(kLines = listOf(line("fresh-daily")), quote = quote(price = 13.0)))
+                runCurrent()
+
+                assertEquals(listOf(line("fresh-daily")), success(vm).kLines)
+                assertEquals(13.0, success(vm).price)
+            }
+        }
+
+    @Test
+    fun refreshFailureKeepsCachedDetail() =
+        runTest {
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily")), quote = quote()) },
+                getStockDetail = { error("offline") },
+            ) { vm ->
+                val state = success(vm)
+                assertEquals(listOf(line("cached-daily")), state.kLines)
+                assertEquals(quote(), state.quote)
+            }
+        }
+
+    @Test
+    fun periodSwitchShowsCachedKLinesBeforeIncrementalRefresh() =
+        runTest {
+            val refresh = CompletableDeferred<List<KLine>>()
+            withViewModel(
+                getCachedKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) listOf(line("cached-week")) else emptyList()
+                },
+                fetchKLines = { _, _ -> refresh.await() },
+            ) { vm ->
+                finishLoad()
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(listOf(line("cached-week")), success(vm).kLines)
+                assertTrue(success(vm).isChartLoading)
+
+                refresh.complete(listOf(line("fresh-week")))
+                runCurrent()
+                assertEquals(listOf(line("fresh-week")), success(vm).kLines)
+                assertFalse(success(vm).isChartLoading)
+            }
+        }
+
+    @Test
+    fun returningToLocallyCachedPeriodRestartsCancelledRefresh() =
+        runTest {
+            val firstWeekly = CompletableDeferred<List<KLine>>()
+            var weeklyRequests = 0
+            withViewModel(
+                getCachedKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) listOf(line("cached-week")) else emptyList()
+                },
+                fetchKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) {
+                        weeklyRequests += 1
+                        if (weeklyRequests == 1) firstWeekly.await() else listOf(line("fresh-week"))
+                    } else {
+                        listOf(line("month"))
+                    }
+                },
+            ) { vm ->
+                finishLoad()
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(listOf(line("cached-week")), success(vm).kLines)
+                assertTrue(success(vm).isChartLoading)
+                select(vm, ChartPeriod.MONTHLY)
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(2, weeklyRequests)
+                assertEquals(listOf(line("fresh-week")), success(vm).kLines)
+                assertFalse(success(vm).isChartLoading)
+                select(vm, ChartPeriod.MONTHLY)
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(3, weeklyRequests)
+            }
+        }
+
+    @Test
+    fun returningToRefreshedPeriodKeepsMemoryBarsOverStaleDatabaseWhenRefreshFails() =
+        runTest {
+            val refresh = CompletableDeferred<List<KLine>>()
+            var weeklyRequests = 0
+            withViewModel(
+                getCachedKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) listOf(line("stale-db-week")) else emptyList()
+                },
+                fetchKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) {
+                        weeklyRequests += 1
+                        if (weeklyRequests == 1) listOf(line("first-week")) else refresh.await()
+                    } else {
+                        listOf(line("month"))
+                    }
+                },
+            ) { vm ->
+                finishLoad()
+                select(vm, ChartPeriod.WEEKLY)
+                select(vm, ChartPeriod.MONTHLY)
+                vm.onIntent(StockDetailIntent.SelectPeriod(ChartPeriod.WEEKLY))
+                assertEquals(listOf(line("first-week")), success(vm).kLines)
+                assertTrue(success(vm).isChartLoading)
+                runCurrent()
+                assertEquals(2, weeklyRequests)
+                assertEquals(listOf(line("first-week")), success(vm).kLines)
+                refresh.completeExceptionally(IllegalStateException("offline"))
+                runCurrent()
+                assertEquals(listOf(line("first-week")), success(vm).kLines)
+                assertFalse(success(vm).isChartLoading)
+            }
+        }
+
+    @Test
+    fun failedRefreshOfLocallyCachedPeriodCanBeRetriedBySwitchingBack() =
+        runTest {
+            var requests = 0
+            withViewModel(
+                getCachedKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) listOf(line("cached-week")) else emptyList()
+                },
+                fetchKLines = { _, period ->
+                    if (period == ChartPeriod.WEEKLY) {
+                        requests += 1
+                        if (requests == 1) error("offline") else listOf(line("fresh-week"))
+                    } else {
+                        listOf(line("month"))
+                    }
+                },
+            ) { vm ->
+                finishLoad()
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(listOf(line("cached-week")), success(vm).kLines)
+                assertFalse(success(vm).isChartLoading)
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(1, requests)
+                select(vm, ChartPeriod.MONTHLY)
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(2, requests)
+                assertEquals(listOf(line("fresh-week")), success(vm).kLines)
+            }
+        }
+
+    @Test
+    fun pendingMainDailyRefreshSuppressesDuplicateDailyFetchAcrossPeriodSwitches() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            val chartRequests = mutableListOf<ChartPeriod>()
+            withViewModel(
+                getCachedDetail = { detail(quote = quote(), kLines = emptyList()) },
+                getStockDetail = { refresh.await() },
+                fetchKLines = { _, period ->
+                    chartRequests += period
+                    listOf(line("fresh-week"))
+                },
+            ) { vm ->
+                assertTrue(success(vm).isChartLoading)
+                select(vm, ChartPeriod.DAILY)
+                assertTrue(chartRequests.isEmpty())
+                select(vm, ChartPeriod.WEEKLY)
+                assertEquals(listOf(line("fresh-week")), success(vm).kLines)
+                select(vm, ChartPeriod.DAILY)
+                assertEquals(listOf(ChartPeriod.WEEKLY), chartRequests)
+                assertTrue(success(vm).isChartLoading)
+                assertTrue(success(vm).kLines.isEmpty())
+                refresh.complete(detail(kLines = listOf(line("main-daily"))))
+                runCurrent()
+                assertEquals(listOf(line("main-daily")), success(vm).kLines)
+                assertFalse(success(vm).isChartLoading)
+                select(vm, ChartPeriod.DAILY)
+                assertEquals(listOf(ChartPeriod.WEEKLY), chartRequests)
+            }
+        }
+
+    @Test
+    fun emptyMainDailyRefreshPermitsDailyRetryAfterCompletion() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            var requests = 0
+            withViewModel(
+                getCachedDetail = { detail(quote = quote(), kLines = emptyList()) },
+                getStockDetail = { refresh.await() },
+                fetchKLines = { _, period ->
+                    assertEquals(ChartPeriod.DAILY, period)
+                    requests += 1
+                    listOf(line("retried-daily"))
+                },
+            ) { vm ->
+                select(vm, ChartPeriod.DAILY)
+                assertEquals(0, requests)
+                refresh.complete(detail(kLines = emptyList()))
+                runCurrent()
+                assertFalse(success(vm).isChartLoading)
+                select(vm, ChartPeriod.DAILY)
+                assertEquals(1, requests)
+                assertEquals(listOf(line("retried-daily")), success(vm).kLines)
+            }
+        }
+
+    @Test
+    fun failedMainRefreshClearsDailyLoadingAndPermitsRetryBySwitchingBack() =
+        runTest {
+            var requests = 0
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily"))) },
+                getStockDetail = { error("offline") },
+                fetchKLines = { _, _ ->
+                    requests += 1
+                    listOf(line("retried-daily"))
+                },
+            ) { vm ->
+                assertFalse(success(vm).isChartLoading)
+                select(vm, ChartPeriod.WEEKLY)
+                select(vm, ChartPeriod.DAILY)
+                assertEquals(2, requests)
+                assertEquals(listOf(line("retried-daily")), success(vm).kLines)
+            }
+        }
+
+    @Test
+    fun refreshPreservesSelectedPeriodAndTradeFilter() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily"))) },
+                getStockDetail = { refresh.await() },
+            ) { vm ->
+                select(vm, ChartPeriod.WEEKLY)
+                vm.onIntent(StockDetailIntent.SelectTradeFilter(TradeFilter.BUY))
+                refresh.complete(detail(kLines = listOf(line("fresh-daily"))))
+                runCurrent()
+
+                val state = success(vm)
+                assertEquals(ChartPeriod.WEEKLY, state.selectedPeriod)
+                assertEquals(TradeFilter.BUY, state.tradeFilter)
             }
         }
 
@@ -419,6 +674,8 @@ class StockDetailViewModelTest {
     private suspend fun TestScope.withViewModel(
         getStockDetail: suspend (String) -> StockDetailResult = { detail() },
         fetchKLines: suspend (String, ChartPeriod) -> List<KLine> = { _, _ -> emptyList() },
+        getCachedDetail: suspend (String) -> StockDetailResult? = { null },
+        getCachedKLines: suspend (String, ChartPeriod) -> List<KLine> = { _, _ -> emptyList() },
         block: suspend TestScope.(StockDetailViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -426,6 +683,8 @@ class StockDetailViewModelTest {
             StockDetailViewModel(
                 getStockDetail = getStockDetail,
                 fetchKLines = fetchKLines,
+                getCachedDetail = getCachedDetail,
+                getCachedKLines = getCachedKLines,
                 stockCode = "stock",
                 stockName = "Stock name",
                 stockPinYin = "stockpinyin",

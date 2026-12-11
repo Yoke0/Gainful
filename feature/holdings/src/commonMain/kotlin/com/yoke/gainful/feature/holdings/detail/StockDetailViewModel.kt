@@ -33,6 +33,8 @@ enum class TradeFilter {
 class StockDetailViewModel internal constructor(
     private val getStockDetail: suspend (String) -> StockDetailResult,
     private val fetchKLines: suspend (String, ChartPeriod) -> List<KLine>,
+    private val getCachedDetail: suspend (String) -> StockDetailResult? = { null },
+    private val getCachedKLines: suspend (String, ChartPeriod) -> List<KLine> = { _, _ -> emptyList() },
     private val stockCode: String,
     stockName: String,
     stockPinYin: String,
@@ -45,6 +47,8 @@ class StockDetailViewModel internal constructor(
     ) : this(
         getStockDetail = { getStockDetailUseCase(it) },
         fetchKLines = { quoteId, period -> getStockDetailUseCase.fetchKLines(quoteId, period) },
+        getCachedDetail = { getStockDetailUseCase.getCachedDetail(it) },
+        getCachedKLines = { quoteId, period -> getStockDetailUseCase.getCachedKLines(quoteId, period) },
         stockCode = stockCode,
         stockName = stockName,
         stockPinYin = stockPinYin,
@@ -58,6 +62,7 @@ class StockDetailViewModel internal constructor(
 
     private var quoteId: String? = null
     private val kLinesCache = mutableMapOf<ChartPeriod, List<KLine>>()
+    private var mainDailyPending = false
     private var loadJob: Job? = null
     private var chartJob: Job? = null
     private var loadGeneration = 0L
@@ -93,45 +98,92 @@ class StockDetailViewModel internal constructor(
         chartJob?.cancel()
         quoteId = null
         kLinesCache.clear()
+        mainDailyPending = true
         _uiState.value = StockDetailUiState.Loading(code = stockCode, name = name, pinYin = pinYin)
         loadJob =
             viewModelScope.launch {
-                val result =
-                    runCatching {
-                        val start = TimeSource.Monotonic.markNow()
-                        val data = getStockDetail(stockCode)
-                        delay((MIN_LOADING_MS - start.elapsedNow().inWholeMilliseconds).coerceAtLeast(0).milliseconds)
-                        data
-                    }
+                val start = TimeSource.Monotonic.markNow()
+                val cached = runCatching { getCachedDetail(stockCode) }
+                cached.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                currentCoroutineContext().ensureActive()
+                if (generation != loadGeneration) return@launch
+                val cachedDetail = cached.getOrNull()
+                var hasCache = false
+                if (cachedDetail != null && cachedDetail.hasDisplayableCache()) {
+                    applyResult(cachedDetail, resetUi = true)
+                    hasCache = true
+                }
+
+                val result = runCatching { getStockDetail(stockCode) }
                 result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
                 currentCoroutineContext().ensureActive()
                 if (generation != loadGeneration) return@launch
-                result.onSuccess { data ->
-                    quoteId = data.quoteId
-                    if (data.kLines.isNotEmpty()) {
-                        kLinesCache[ChartPeriod.DAILY] = data.kLines
-                    }
-                    _uiState.value =
-                        StockDetailUiState.Success(
-                            code = data.code,
-                            name = data.quote?.name ?: data.name,
-                            pinYin = data.pinYin,
-                            quote = data.quote,
-                            position = data.position,
-                            transactions = data.transactions,
-                            kLines = data.kLines,
-                            selectedPeriod = ChartPeriod.DAILY,
-                        )
-                }.onFailure { e ->
-                    _uiState.value =
-                        StockDetailUiState.Error(
-                            code = stockCode,
-                            name = name,
-                            pinYin = pinYin,
-                            errorMessage = e.message ?: "Unknown error",
-                        )
+                mainDailyPending = false
+                val state = _uiState.value as? StockDetailUiState.Success
+                if (state?.selectedPeriod == ChartPeriod.DAILY) {
+                    _uiState.value = state.copy(isChartLoading = false)
                 }
+                result
+                    .onSuccess { data ->
+                        if (!hasCache) {
+                            delay(
+                                (MIN_LOADING_MS - start.elapsedNow().inWholeMilliseconds)
+                                    .coerceAtLeast(0)
+                                    .milliseconds,
+                            )
+                            currentCoroutineContext().ensureActive()
+                            if (generation != loadGeneration) return@launch
+                        }
+                        applyResult(data, resetUi = !hasCache)
+                    }.onFailure { e ->
+                        if (!hasCache) {
+                            _uiState.value =
+                                StockDetailUiState.Error(
+                                    code = stockCode,
+                                    name = name,
+                                    pinYin = pinYin,
+                                    errorMessage = e.message ?: "Unknown error",
+                                )
+                        }
+                    }
             }
+    }
+
+    private fun applyResult(
+        result: StockDetailResult,
+        resetUi: Boolean,
+    ) {
+        val previous = _uiState.value as? StockDetailUiState.Success
+        quoteId = result.quoteId
+        if (result.kLines.isNotEmpty()) {
+            kLinesCache[ChartPeriod.DAILY] = result.kLines
+        }
+
+        val selectedPeriod = if (resetUi) ChartPeriod.DAILY else previous?.selectedPeriod ?: ChartPeriod.DAILY
+        val kLines =
+            when {
+                selectedPeriod == ChartPeriod.DAILY -> result.kLines.ifEmpty { previous?.kLines.orEmpty() }
+                else -> kLinesCache[selectedPeriod] ?: previous?.kLines.orEmpty()
+            }
+        val base = if (resetUi) null else previous
+
+        _uiState.value =
+            StockDetailUiState.Success(
+                code = result.code,
+                name = result.quote?.name ?: result.name,
+                pinYin = result.pinYin,
+                quote = result.quote ?: previous?.quote,
+                position = result.position,
+                transactions = result.transactions,
+                kLines = kLines,
+                selectedPeriod = selectedPeriod,
+                isChartLoading =
+                    if (selectedPeriod == ChartPeriod.DAILY) mainDailyPending else previous?.isChartLoading ?: false,
+                tradeFilter = base?.tradeFilter ?: TradeFilter.ALL,
+                expandedTradeId = base?.expandedTradeId,
+                highlightedTradeId = base?.highlightedTradeId,
+                highlightNonce = base?.highlightNonce ?: 0,
+            )
     }
 
     private fun selectPeriod(period: ChartPeriod) {
@@ -142,8 +194,10 @@ class StockDetailViewModel internal constructor(
         val generation = loadGeneration
         chartJob?.cancel()
         val cached = kLinesCache[period]
-        if (cached != null) {
-            _uiState.value = current.copy(selectedPeriod = period, kLines = cached, isChartLoading = false)
+        // The detail refresh owns DAILY until it completes; avoid racing a second DAILY fetch.
+        if (period == ChartPeriod.DAILY && mainDailyPending) {
+            _uiState.value =
+                current.copy(selectedPeriod = period, kLines = cached.orEmpty(), isChartLoading = true)
             return
         }
 
@@ -153,23 +207,44 @@ class StockDetailViewModel internal constructor(
             return
         }
 
-        _uiState.value = current.copy(selectedPeriod = period, kLines = emptyList(), isChartLoading = true)
+        _uiState.value = current.copy(selectedPeriod = period, kLines = cached.orEmpty(), isChartLoading = true)
         chartJob =
             viewModelScope.launch {
+                val cachedFromDb = runCatching { getCachedKLines(qid, period) }
+                cachedFromDb.exceptionOrNull()?.let { if (it is CancellationException) throw it }
+                currentCoroutineContext().ensureActive()
+                if (generation != loadGeneration || request != chartRequest) return@launch
+                val localKLines = cached.orEmpty().ifEmpty { cachedFromDb.getOrDefault(emptyList()) }
+                if (localKLines.isNotEmpty()) {
+                    kLinesCache[period] = localKLines
+                    publishChart(period, localKLines, isChartLoading = true)
+                }
+
                 val result = runCatching { fetchKLines(qid, period) }
                 result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
                 currentCoroutineContext().ensureActive()
                 if (generation != loadGeneration || request != chartRequest) return@launch
-                val kLines = result.getOrDefault(emptyList())
+                val refreshed = result.getOrDefault(emptyList())
+                val kLines = refreshed.ifEmpty { localKLines }
                 if (kLines.isNotEmpty()) {
                     kLinesCache[period] = kLines
                 }
-                val state = _uiState.value
-                if (state is StockDetailUiState.Success && state.selectedPeriod == period) {
-                    _uiState.value = state.copy(kLines = kLines, isChartLoading = false)
-                }
+                publishChart(period, kLines, isChartLoading = false)
             }
     }
+
+    private fun publishChart(
+        period: ChartPeriod,
+        kLines: List<KLine>,
+        isChartLoading: Boolean,
+    ) {
+        val state = _uiState.value
+        if (state is StockDetailUiState.Success && state.selectedPeriod == period) {
+            _uiState.value = state.copy(kLines = kLines, isChartLoading = isChartLoading)
+        }
+    }
+
+    private fun StockDetailResult.hasDisplayableCache(): Boolean = quote != null || kLines.isNotEmpty()
 
     private fun selectTradeFilter(filter: TradeFilter) {
         val current = _uiState.value as? StockDetailUiState.Success ?: return

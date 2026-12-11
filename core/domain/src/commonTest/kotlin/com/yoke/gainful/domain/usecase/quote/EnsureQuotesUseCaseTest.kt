@@ -51,6 +51,50 @@ class EnsureQuotesUseCaseTest {
         }
 
     @Test
+    fun invoke_recoversTrendsForQuoteOnlyCachedSnapshot() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached").copy(trends = emptyList())))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
+
+            assertEquals(1, written)
+            assertEquals(listOf("cached"), market.quoteRequests)
+            assertEquals(listOf("cached"), market.trendRequests)
+            assertEquals(listOf(StockTrend("09:30", 12.0)), cache.getByQuoteIds(listOf("cached")).single().trends)
+        }
+
+    @Test
+    fun invoke_preservesUsableQuoteWhenMissingTrendsFetchFails() =
+        runTest {
+            val market = FakeMarketRepository(trends = { error("trends unavailable") })
+            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached").copy(trends = emptyList())))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
+
+            assertEquals(1, written)
+            assertEquals(listOf("cached"), market.quoteRequests)
+            assertEquals(listOf("cached"), market.trendRequests)
+            val result = cache.getByQuoteIds(listOf("cached")).single()
+            assertEquals(12.0, result.quote.latestPrice)
+            assertTrue(result.trends.isEmpty())
+        }
+
+    @Test
+    fun invoke_retainsQuoteOnlySnapshotWhenQuoteRefreshFails() =
+        runTest {
+            val market = FakeMarketRepository(quote = { error("quote unavailable") })
+            val original = snapshot("cached").copy(trends = emptyList())
+            val cache = FakeQuoteCacheRepository(listOf(original))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
+
+            assertEquals(0, written)
+            assertEquals(original, cache.getByQuoteIds(listOf("cached")).single())
+            assertTrue(cache.written.isEmpty())
+        }
+
+    @Test
     fun invoke_isolatesFailedAndMissingQuotes() =
         runTest {
             val market =
@@ -204,7 +248,7 @@ class EnsureQuotesUseCaseTest {
 
     private class FakeMarketRepository(
         private val quote: suspend (String) -> StockQuote? = { stockQuote(it) },
-        private val trends: (String) -> List<StockTrend> = { emptyList() },
+        private val trends: (String) -> List<StockTrend> = { listOf(StockTrend("09:30", 12.0)) },
     ) : MarketRepository {
         val quoteRequests = mutableListOf<String>()
         val trendRequests = mutableListOf<String>()
@@ -258,7 +302,7 @@ class EnsureQuotesUseCaseTest {
                 code = id,
                 name = id,
                 quote = stockQuote(id),
-                trends = emptyList(),
+                trends = listOf(StockTrend("09:30", 12.0)),
                 lastUpdated = 42L,
             )
 

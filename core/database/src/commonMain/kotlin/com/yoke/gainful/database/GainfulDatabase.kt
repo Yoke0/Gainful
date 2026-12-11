@@ -10,12 +10,14 @@ import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.yoke.gainful.database.dao.AssetDao
 import com.yoke.gainful.database.dao.KLineCacheDao
+import com.yoke.gainful.database.dao.KLineCacheMetaDao
 import com.yoke.gainful.database.dao.PnlCacheDao
 import com.yoke.gainful.database.dao.QuoteSnapshotDao
 import com.yoke.gainful.database.dao.SyncQueueDao
 import com.yoke.gainful.database.dao.TransactionDao
 import com.yoke.gainful.database.model.AssetEntity
 import com.yoke.gainful.database.model.KLineCacheEntity
+import com.yoke.gainful.database.model.KLineCacheMetaEntity
 import com.yoke.gainful.database.model.PnlCacheEntity
 import com.yoke.gainful.database.model.QuoteSnapshotEntity
 import com.yoke.gainful.database.model.SyncQueueEntity
@@ -27,10 +29,11 @@ import com.yoke.gainful.database.model.TransactionEntity
         TransactionEntity::class,
         QuoteSnapshotEntity::class,
         KLineCacheEntity::class,
+        KLineCacheMetaEntity::class,
         PnlCacheEntity::class,
         SyncQueueEntity::class,
     ],
-    version = 7,
+    version = 8,
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(GainfulDatabaseConstructor::class)
@@ -44,6 +47,8 @@ abstract class GainfulDatabase : RoomDatabase() {
     abstract fun quoteSnapshotDao(): QuoteSnapshotDao
 
     abstract fun kLineCacheDao(): KLineCacheDao
+
+    abstract fun kLineCacheMetaDao(): KLineCacheMetaDao
 
     abstract fun pnlCacheDao(): PnlCacheDao
 
@@ -172,6 +177,58 @@ abstract class GainfulDatabase : RoomDatabase() {
                     connection.execSQL("UPDATE `transactions` SET `updated_at` = `timestamp` WHERE `updated_at` = 0")
                     connection.execSQL(
                         "CREATE TABLE IF NOT EXISTS `sync_queue` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `entity_type` TEXT NOT NULL, `entity_id` TEXT NOT NULL, `operation` TEXT NOT NULL, `created_at` INTEGER NOT NULL)",
+                    )
+                }
+            }
+
+        val MIGRATION_7_8 =
+            object : Migration(7, 8) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `kline_cache_new` (
+                            `asset_id` TEXT NOT NULL,
+                            `fq_type` INTEGER NOT NULL,
+                            `period` INTEGER NOT NULL,
+                            `date` TEXT NOT NULL,
+                            `open` REAL NOT NULL,
+                            `close` REAL NOT NULL,
+                            `high` REAL NOT NULL,
+                            `low` REAL NOT NULL,
+                            `volume` INTEGER NOT NULL,
+                            `turnover` REAL NOT NULL,
+                            `amplitude` REAL NOT NULL,
+                            `change_percent` REAL NOT NULL,
+                            `change_amount` REAL NOT NULL,
+                            `turnover_rate` REAL NOT NULL,
+                            `last_updated` INTEGER NOT NULL,
+                            PRIMARY KEY(`asset_id`, `fq_type`, `period`, `date`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `kline_cache_new`
+                            (`asset_id`, `fq_type`, `period`, `date`, `open`, `close`, `high`, `low`, `volume`,
+                             `turnover`, `amplitude`, `change_percent`, `change_amount`, `turnover_rate`, `last_updated`)
+                        SELECT `asset_id`, 1, 101, `date`, `open`, `close`, `high`, `low`, `volume`,
+                             `turnover`, 0.0, `change_percent`, `change_amount`, 0.0, `last_updated`
+                        FROM `kline_cache`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `kline_cache`")
+                    connection.execSQL("ALTER TABLE `kline_cache_new` RENAME TO `kline_cache`")
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `kline_cache_meta` (
+                            `asset_id` TEXT NOT NULL,
+                            `fq_type` INTEGER NOT NULL,
+                            `period` INTEGER NOT NULL,
+                            `full_history` INTEGER NOT NULL,
+                            `last_updated` INTEGER NOT NULL,
+                            PRIMARY KEY(`asset_id`, `fq_type`, `period`)
+                        )
+                        """.trimIndent(),
                     )
                 }
             }

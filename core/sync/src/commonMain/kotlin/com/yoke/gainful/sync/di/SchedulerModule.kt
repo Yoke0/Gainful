@@ -19,6 +19,6 @@ val syncModule =
                 transactionRepository = get<TransactionRepository>(),
             )
         }
-        single { KLineFetchService(get(), get(), get(), get(), get()) }
+        single { KLineFetchService(get(), get(), get(), get()) }
         single { TransactionSyncService(get(), get(), get(), get(), get(), get(), get(), get()) }
     }

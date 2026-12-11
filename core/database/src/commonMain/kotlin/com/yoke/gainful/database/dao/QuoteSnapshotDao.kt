@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.yoke.gainful.database.model.QuoteSnapshotEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -16,8 +17,24 @@ interface QuoteSnapshotDao {
     fun getByQuoteIdsFlow(quoteIds: List<String>): Flow<List<QuoteSnapshotEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(snapshot: QuoteSnapshotEntity)
+    suspend fun insertSnapshot(snapshot: QuoteSnapshotEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAll(snapshots: List<QuoteSnapshotEntity>)
+    @Transaction
+    suspend fun upsert(snapshot: QuoteSnapshotEntity) {
+        val current = getByQuoteIds(listOf(snapshot.quoteId)).firstOrNull()
+        if (current != null && current.lastUpdated > snapshot.lastUpdated) return
+        insertSnapshot(snapshot)
+    }
+
+    @Transaction
+    suspend fun upsertQuote(snapshot: QuoteSnapshotEntity) {
+        val current = getByQuoteIds(listOf(snapshot.quoteId)).firstOrNull()
+        if (current != null && current.lastUpdated > snapshot.lastUpdated) return
+        insertSnapshot(snapshot.copy(trendData = current?.trendData.orEmpty()))
+    }
+
+    @Transaction
+    suspend fun upsertAll(snapshots: List<QuoteSnapshotEntity>) {
+        snapshots.forEach { upsert(it) }
+    }
 }

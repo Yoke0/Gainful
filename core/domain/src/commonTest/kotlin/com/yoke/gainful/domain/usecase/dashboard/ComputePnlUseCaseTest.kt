@@ -3,7 +3,9 @@ package com.yoke.gainful.domain.usecase.dashboard
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
+import com.yoke.gainful.model.KLinePeriod
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.coroutines.flow.Flow
@@ -170,12 +172,25 @@ class ComputePnlUseCaseTest {
     }
 
     private class FakeKLineCacheRepository(private val values: Map<String, List<KLine>>) : KLineCacheRepository {
-        override suspend fun getByAssetId(assetId: String): List<KLine> = values[assetId].orEmpty()
+        override suspend fun getByAssetId(
+            assetId: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ): List<KLine> = values[assetId].orEmpty()
 
-        override suspend fun getByAssetIdAndDate(assetId: String, date: String): KLine? =
-            values[assetId]?.firstOrNull { it.date == date }
+        override suspend fun getByAssetIdAndDate(
+            assetId: String,
+            date: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ): KLine? = values[assetId]?.firstOrNull { it.date == date }
 
-        override suspend fun insertAll(assetId: String, klines: List<KLine>) = Unit
+        override suspend fun insertAll(
+            assetId: String,
+            klines: List<KLine>,
+            period: KLinePeriod,
+            fqType: FqType,
+        ) = Unit
 
         override suspend fun deleteByAssetId(assetId: String) = Unit
     }

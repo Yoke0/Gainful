@@ -103,7 +103,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
-private val DayPointMinWidth = 0.6.dp
+private val DayPointMinWidth = 0.3.dp
 private val DayPointMaxWidth = 10.dp
 private val DayPointDefaultWidth = 3.2.dp
 private val DayPadLeft = 6.dp
