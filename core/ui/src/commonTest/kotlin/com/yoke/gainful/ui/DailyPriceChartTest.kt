@@ -1,8 +1,6 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -151,11 +149,30 @@ class DailyPriceChartTest {
     }
 
     @Test
-    fun candlestickStatsIncludeTheSameLeftEdgeAsDrawing() {
-        assertEquals(92..159, kLineVisibleIndices(600f, 400f, 6f, 44f, 200))
-        assertEquals(0..59, kLineVisibleIndices(0f, 400f, 6f, 44f, 200))
-        assertTrue(kLineVisibleIndices(0f, 0f, 6f, 44f, 200).isEmpty())
-        assertTrue(kLineVisibleIndices(0f, 400f, 6f, 44f, 0).isEmpty())
+    fun candlestickVisibleIndicesUseTheFixedCandleSlot() {
+        assertEquals(100..166, kLineVisibleIndices(600f, 400f, 6f, 200))
+        assertEquals(0..66, kLineVisibleIndices(0f, 400f, 6f, 200))
+        assertTrue(kLineVisibleIndices(0f, 0f, 6f, 200).isEmpty())
+        assertTrue(kLineVisibleIndices(0f, 400f, 6f, 0).isEmpty())
+    }
+
+    @Test
+    fun shortCandleSeriesStaysLeftAligned() {
+        assertEquals(0f, kLineMaxScroll(24, 9.5f, 278f))
+        assertEquals(0..23, kLineVisibleIndices(0f, 278f, 9.5f, 24))
+
+        val maxScroll = kLineMaxScroll(54, 9.5f, 278f)
+        assertEquals(235f, maxScroll, 0.01f)
+        val latest = kLineVisibleIndices(maxScroll, 278f, 9.5f, 54)
+        assertEquals(53, latest.last)
+        assertTrue(latest.first > 0)
+    }
+
+    @Test
+    fun singleCandleDateLabelStaysInsideThePlot() {
+        assertEquals(6f, kLineSingleLabelLeft(center = 10.75f, labelWidth = 30f, plotLeft = 6f, plotWidth = 278f))
+        assertEquals(254f, kLineSingleLabelLeft(center = 280f, labelWidth = 30f, plotLeft = 6f, plotWidth = 278f))
+        assertEquals(85f, kLineSingleLabelLeft(center = 100f, labelWidth = 30f, plotLeft = 6f, plotWidth = 278f))
     }
 
     @Test
@@ -168,12 +185,16 @@ class DailyPriceChartTest {
     }
 
     @Test
-    fun tooltipUsesActualViewportHeightAndStaysWithinBounds() {
-        val tooltip = IntSize(100, 100)
-        assertEquals(IntOffset(62, 412), kLineTooltipOffset(50f, 400f, tooltip, 400f, 1000f, 12f))
-        assertEquals(IntOffset(62, 138), kLineTooltipOffset(50f, 250f, tooltip, 400f, 300f, 12f))
-        assertEquals(IntOffset(268, 178), kLineTooltipOffset(380f, 290f, tooltip, 400f, 300f, 12f))
-        assertEquals(IntOffset(4, 4), kLineTooltipOffset(10f, 10f, IntSize(500, 500), 400f, 300f, 12f))
+    fun kLineLegendValuesFollowTheSelectedOrLatestVisibleIndex() {
+        val maData =
+            listOf(
+                listOf(null, 1.0),
+                listOf(null, 2.0),
+                listOf(null, 3.0),
+            )
+
+        assertEquals(KLineLegend(), kLineLegendAt(maData, 0))
+        assertEquals(KLineLegend(ma5 = 1.0, ma10 = 2.0, ma20 = 3.0), kLineLegendAt(maData, 1))
     }
 
     private fun at(
