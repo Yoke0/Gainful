@@ -1,6 +1,17 @@
 package com.yoke.gainful.feature.dashboard.components
 
-import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,23 +29,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
@@ -44,8 +60,12 @@ import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.dashboard.DashboardIntent
 import com.yoke.gainful.feature.dashboard.DashboardUiState
+import com.yoke.gainful.feature.dashboard.PnlPeriodRequest
+import com.yoke.gainful.feature.dashboard.matches
+import com.yoke.gainful.feature.dashboard.nextPnlRequest
+import com.yoke.gainful.feature.dashboard.previousPnlRequest
 import com.yoke.gainful.model.PnlCell
-import com.yoke.gainful.model.PnlPeriod
+import com.yoke.gainful.model.PnlData
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
@@ -88,6 +108,9 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
+private const val PNL_LOADING_ALPHA = 0.55f
+private const val PNL_SIZE_ANIMATION_MILLIS = 300
+
 @Composable
 internal fun PnlOverviewCard(
     uiState: DashboardUiState,
@@ -95,65 +118,77 @@ internal fun PnlOverviewCard(
     onIntent: (DashboardIntent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pnlData = uiState.pnlData
-    val period = pnlData?.period
+    val selectedPeriod = uiState.selectedPnlPeriod
+    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val periodBounds = uiState.pnlNavigationState(today)
+    val selection = PnlPeriodRequest(selectedPeriod, uiState.pnlYear, uiState.pnlMonth)
+    val previousData = uiState.previousPnlData?.takeIf { uiState.previousPnlRequest(today)?.matches(it.period) == true }
+    val nextData = uiState.nextPnlData?.takeIf { uiState.nextPnlRequest(today)?.matches(it.period) == true }
+    // Swipes require the exact preloaded neighbour. Arrow availability depends only on real
+    // period boundaries so loading does not toggle their disabled style.
+    val navigation =
+        PnlNavigationState(
+            canPrevious = periodBounds.canPrevious && previousData != null,
+            canNext = periodBounds.canNext && nextData != null,
+        )
+    val contentAlpha =
+        animateFloatAsState(
+            targetValue = if (uiState.isPnlLoading) PNL_LOADING_ALPHA else 1f,
+            animationSpec = tween(durationMillis = 160),
+            label = "pnlLoadingAlpha",
+        )
+    // Keep the callbacks stable so the fixed period header and pager can skip unrelated
+    // recompositions (loading, quote refreshes, drag frames) instead of rebuilding their children.
+    val currentOnIntent = rememberUpdatedState(onIntent)
+    val selectPeriod: (PnlPeriodType) -> Unit =
+        remember {
+            { periodType -> currentOnIntent.value(DashboardIntent.SelectPnlPeriod(periodType)) }
+        }
+    val navigatePeriod: (Int) -> Unit =
+        remember {
+            { direction -> currentOnIntent.value(DashboardIntent.NavigatePnlPeriod(direction)) }
+        }
+    val selectCell: (PnlCell, PnlPeriodType) -> Unit =
+        remember {
+            { cell, periodType ->
+                currentOnIntent.value(
+                    DashboardIntent.SelectPnlCell(
+                        year = cell.year,
+                        month = cell.month,
+                        day = cell.day,
+                        periodType = periodType,
+                        weekStartDay = cell.weekStartDay,
+                        weekEndDay = cell.weekEndDay,
+                    ),
+                )
+            }
+        }
 
     DashboardCard(modifier = modifier) {
         DashboardCardHeader(title = stringResource(Res.string.pnl_overview))
 
         PnlPeriodTabs(
-            selectedPeriod = uiState.selectedPnlPeriod,
-            onPeriodSelected = { onIntent(DashboardIntent.SelectPnlPeriod(it)) },
+            selectedPeriod = selectedPeriod,
+            onPeriodSelected = selectPeriod,
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (uiState.selectedPnlPeriod == PnlPeriodType.YEAR) {
-            PnlPeriodLabel(
-                label =
+        PnlPeriodNavigation(
+            periodLabel =
+                if (selectedPeriod == PnlPeriodType.YEAR) {
                     stringResource(
                         Res.string.pnl_total_period_label,
                         uiState.firstTransactionYear,
                         uiState.firstTransactionMonth.pad2(),
-                    ),
-            )
-        } else {
-            val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            val isCurrentPeriod =
-                when (uiState.selectedPnlPeriod) {
-                    PnlPeriodType.DAY, PnlPeriodType.WEEK -> {
-                        uiState.pnlYear == today.year && uiState.pnlMonth == today.month.ordinal + 1
-                    }
-
-                    PnlPeriodType.MONTH -> {
-                        uiState.pnlYear == today.year
-                    }
-
-                    PnlPeriodType.YEAR -> {
-                        true
-                    }
-                }
-            val isFirstPeriod =
-                when (uiState.selectedPnlPeriod) {
-                    PnlPeriodType.DAY, PnlPeriodType.WEEK -> {
-                        uiState.pnlYear == uiState.firstTransactionYear && uiState.pnlMonth == uiState.firstTransactionMonth
-                    }
-
-                    PnlPeriodType.MONTH -> {
-                        uiState.pnlYear == uiState.firstTransactionYear
-                    }
-
-                    PnlPeriodType.YEAR -> {
-                        true
-                    }
-                }
-            PnlPeriodNavigation(
-                periodLabel = periodNavLabel(period, uiState.selectedPnlPeriod),
-                showPrevious = !isFirstPeriod,
-                showNext = !isCurrentPeriod,
-                onNavigate = { direction -> onIntent(DashboardIntent.NavigatePnlPeriod(direction)) },
-            )
-        }
+                    )
+                } else {
+                    periodNavLabel(selectedPeriod, uiState.pnlYear, uiState.pnlMonth)
+                },
+            previousEnabled = periodBounds.canPrevious,
+            nextEnabled = periodBounds.canNext,
+            onNavigate = navigatePeriod,
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
 
@@ -171,43 +206,123 @@ internal fun PnlOverviewCard(
                     color = TextMuted,
                 )
             }
-        } else if (pnlData != null) {
-            val columns =
-                when (uiState.selectedPnlPeriod) {
-                    PnlPeriodType.DAY -> 7
-                    PnlPeriodType.WEEK -> if (expanded) 4 else 3
-                    PnlPeriodType.MONTH -> if (expanded) 6 else 3
-                    PnlPeriodType.YEAR -> if (expanded) 4 else 3
+        } else {
+            AnimatedContent(
+                targetState = uiState.pnlData,
+                contentKey = { it?.period?.type },
+                transitionSpec = { pnlTypeContentTransform() },
+                contentAlignment = Alignment.TopCenter,
+                label = "pnlContent",
+            ) { data ->
+                if (data == null) {
+                    PnlLoadingPlaceholder(loading = uiState.isPnlLoading)
+                } else {
+                    val matchesSelectedPeriod = selection.matches(data.period)
+                    PnlPager(
+                        current = data,
+                        selection = selection,
+                        previous = if (matchesSelectedPeriod) previousData else null,
+                        next = if (matchesSelectedPeriod) nextData else null,
+                        navigation = if (matchesSelectedPeriod) navigation else PnlNavigationState(false, false),
+                        expanded = expanded,
+                        firstYear = uiState.firstTransactionYear,
+                        firstMonth = uiState.firstTransactionMonth,
+                        cellsEnabled = matchesSelectedPeriod && !uiState.isPnlLoading,
+                        onCellClick = selectCell,
+                        onNavigate = navigatePeriod,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .graphicsLayer {
+                                    alpha = contentAlpha.value
+                                },
+                    )
                 }
-
-            Column(modifier = Modifier.animateContentSize()) {
-                if (uiState.selectedPnlPeriod == PnlPeriodType.DAY) {
-                    WeekdayHeader()
-                    Spacer(modifier = Modifier.height(5.dp))
-                }
-
-                PnlGrid(
-                    cells = pnlData.cells,
-                    columns = columns,
-                    periodType = uiState.selectedPnlPeriod,
-                    expanded = expanded,
-                    firstYear = uiState.firstTransactionYear,
-                    firstMonth = uiState.firstTransactionMonth,
-                    onCellClick = { year, month, day, weekStartDay, weekEndDay ->
-                        onIntent(
-                            DashboardIntent.SelectPnlCell(
-                                year = year,
-                                month = month,
-                                day = day,
-                                periodType = uiState.selectedPnlPeriod,
-                                weekStartDay = weekStartDay,
-                                weekEndDay = weekEndDay,
-                            ),
-                        )
-                    },
-                )
             }
         }
+    }
+}
+
+private fun AnimatedContentTransitionScope<PnlData?>.pnlTypeContentTransform(): ContentTransform {
+    val sizeTransform =
+        SizeTransform(clip = true) { _, _ ->
+            tween(durationMillis = PNL_SIZE_ANIMATION_MILLIS, easing = FastOutSlowInEasing)
+        }
+    val initialType = initialState?.period?.type
+    val targetType = targetState?.period?.type
+
+    return if (initialType == null || targetType == null) {
+        (fadeIn(tween(220)) togetherWith fadeOut(tween(140))) using sizeTransform
+    } else {
+        val forward = targetType.ordinal > initialType.ordinal
+        (
+            fadeIn(tween(220)) +
+                slideInVertically(tween(240)) { height -> if (forward) height / 24 else -height / 24 }
+        ) togetherWith (
+            fadeOut(tween(140)) +
+                slideOutVertically(tween(200)) { height -> if (forward) -height / 24 else height / 24 }
+        ) using sizeTransform
+    }
+}
+
+@Composable
+private fun PnlLoadingPlaceholder(loading: Boolean) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(120.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (loading) {
+            LoadingDots()
+        }
+    }
+}
+
+@Composable
+internal fun PnlPeriodContent(
+    data: PnlData,
+    expanded: Boolean,
+    firstYear: Int,
+    firstMonth: Int,
+    cellsEnabled: Boolean,
+    onCellClick: (PnlCell, PnlPeriodType) -> Unit,
+) {
+    val periodType = data.period.type
+    val columns =
+        when (periodType) {
+            PnlPeriodType.DAY -> 7
+            PnlPeriodType.WEEK -> if (expanded) 4 else 3
+            PnlPeriodType.MONTH -> if (expanded) 6 else 3
+            PnlPeriodType.YEAR -> if (expanded) 4 else 3
+        }
+    // Day/Week months can need fewer than six rows. Reserving the six-row height keeps pager pages
+    // equally tall; shorter months distribute the extra space between rows in PnlGrid.
+    val fixedHeight =
+        when (periodType) {
+            PnlPeriodType.DAY -> pnlDayGridHeight(expanded)
+            PnlPeriodType.WEEK -> pnlWeekGridHeight(expanded)
+            else -> null
+        }
+
+    Column {
+        if (periodType == PnlPeriodType.DAY) {
+            WeekdayHeader()
+            Spacer(modifier = Modifier.height(5.dp))
+        }
+
+        PnlGrid(
+            cells = data.cells,
+            columns = columns,
+            periodType = periodType,
+            expanded = expanded,
+            firstYear = firstYear,
+            firstMonth = firstMonth,
+            cellsEnabled = cellsEnabled,
+            fixedHeight = fixedHeight,
+            onCellClick = onCellClick,
+        )
     }
 }
 
@@ -259,54 +374,80 @@ private fun PnlPeriodTabs(
     }
 }
 
+private val PnlPeriodLabelWidth = 112.dp
+private val PnlPeriodNavSlotWidth = 36.dp
+private val PnlPeriodNavGap = 6.dp
+
+/**
+ * Period navigation with fixed slots around a fixed-width label.
+ *
+ * Both arrows are always rendered in their reserved slots so the label centre and the arrow
+ * positions never move. Unavailable directions use the disabled style instead of disappearing.
+ */
 @Composable
-private fun PnlPeriodLabel(label: String) {
+private fun PnlPeriodNavigation(
+    periodLabel: String,
+    previousEnabled: Boolean,
+    nextEnabled: Boolean,
+    onNavigate: (Int) -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(28.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-        )
+        Box(
+            modifier =
+                Modifier
+                    .width(PnlPeriodNavSlotWidth)
+                    .padding(end = PnlPeriodNavGap),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            PeriodNavButton(
+                icon = painterResource(DsRes.drawable.ic_chevron_left),
+                contentDescription = stringResource(Res.string.pnl_previous_period),
+                enabled = previousEnabled,
+                onClick = { onNavigate(-1) },
+            )
+        }
+        Box(
+            modifier = Modifier.width(PnlPeriodLabelWidth),
+            contentAlignment = Alignment.Center,
+        ) {
+            PnlPeriodLabelText(periodLabel)
+        }
+        Box(
+            modifier =
+                Modifier
+                    .width(PnlPeriodNavSlotWidth)
+                    .padding(start = PnlPeriodNavGap),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            PeriodNavButton(
+                icon = painterResource(DsRes.drawable.ic_chevron_right),
+                contentDescription = stringResource(Res.string.pnl_next_period),
+                enabled = nextEnabled,
+                onClick = { onNavigate(1) },
+            )
+        }
     }
 }
 
 @Composable
-private fun PnlPeriodNavigation(
-    periodLabel: String,
-    showPrevious: Boolean,
-    showNext: Boolean,
-    onNavigate: (Int) -> Unit,
-) {
-    Row(
+private fun PnlPeriodLabelText(label: String) {
+    Text(
+        text = label,
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PeriodNavButton(
-            icon = painterResource(DsRes.drawable.ic_chevron_left),
-            contentDescription = stringResource(Res.string.pnl_previous_period),
-            enabled = showPrevious,
-            onClick = { onNavigate(-1) },
-        )
-        Text(
-            text = periodLabel,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
-            modifier = Modifier.padding(horizontal = 6.dp),
-        )
-        PeriodNavButton(
-            icon = painterResource(DsRes.drawable.ic_chevron_right),
-            contentDescription = stringResource(Res.string.pnl_next_period),
-            enabled = showNext,
-            onClick = { onNavigate(1) },
-        )
-    }
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = TextPrimary,
+        textAlign = TextAlign.Center,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
@@ -378,12 +519,22 @@ private fun PnlGrid(
     expanded: Boolean,
     firstYear: Int,
     firstMonth: Int,
-    onCellClick: (year: Int, month: Int, day: Int, weekStartDay: Int, weekEndDay: Int) -> Unit,
+    cellsEnabled: Boolean,
+    fixedHeight: Dp?,
+    onCellClick: (PnlCell, PnlPeriodType) -> Unit,
 ) {
     val rows = cells.chunked(columns)
     val detailsLabel = stringResource(Res.string.pnl_details)
 
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(
+        modifier = if (fixedHeight != null) Modifier.height(fixedHeight) else Modifier,
+        verticalArrangement =
+            if (fixedHeight != null) {
+                Arrangement.SpaceBetween
+            } else {
+                Arrangement.spacedBy(PnlGridRowGap)
+            },
+    ) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -401,10 +552,9 @@ private fun PnlGrid(
                             firstYear = firstYear,
                             firstMonth = firstMonth,
                             detailsLabel = detailsLabel,
+                            enabled = cellsEnabled,
                             modifier = Modifier.weight(columnWeight(index, columns)),
-                            onClick = {
-                                onCellClick(cell.year, cell.month, cell.day, cell.weekStartDay, cell.weekEndDay)
-                            },
+                            onClick = { onCellClick(cell, periodType) },
                         )
                     }
                 }
@@ -425,6 +575,7 @@ private fun PnlCellItem(
     firstYear: Int,
     firstMonth: Int,
     detailsLabel: String,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -436,13 +587,7 @@ private fun PnlCellItem(
     val value = cell.value
     val shape = RoundedCornerShape(8.dp)
 
-    val height =
-        when {
-            columns == 7 && !expanded -> 36.dp
-            columns == 7 -> 44.dp
-            columns > 3 -> 44.dp
-            else -> 38.dp
-        }
+    val height = pnlCellHeight(columns, expanded)
     val dayFont: TextUnit =
         when {
             columns == 7 && !expanded -> 8.5.sp
@@ -508,7 +653,7 @@ private fun PnlCellItem(
                         Modifier
                     },
                 ).clickable(
-                    enabled = !isDisabled,
+                    enabled = enabled && !isDisabled,
                     onClickLabel = detailsLabel,
                     onClick = onClick,
                 ).padding(horizontal = 2.dp, vertical = 3.dp),
@@ -584,22 +729,20 @@ private fun cellLabel(cell: PnlCell, periodType: PnlPeriodType, firstYear: Int, 
     }
 
 @Composable
-private fun periodNavLabel(period: PnlPeriod?, type: PnlPeriodType): String {
-    if (period == null) return ""
-    return when (type) {
-        PnlPeriodType.WEEK, PnlPeriodType.DAY -> {
-            stringResource(Res.string.pnl_year_month_label, period.year, period.month)
+private fun periodNavLabel(periodType: PnlPeriodType, year: Int, month: Int): String =
+    when (periodType) {
+        PnlPeriodType.DAY, PnlPeriodType.WEEK -> {
+            stringResource(Res.string.pnl_year_month_label, year, month)
         }
 
         PnlPeriodType.MONTH -> {
-            stringResource(Res.string.pnl_year_label, period.year)
+            stringResource(Res.string.pnl_year_label, year)
         }
 
         PnlPeriodType.YEAR -> {
             ""
         }
     }
-}
 
 private fun columnWeight(index: Int, columns: Int): Float =
     if (columns == 7 && (index == 0 || index == 6)) 0.55f else 1.1f

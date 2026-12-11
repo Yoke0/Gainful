@@ -151,8 +151,8 @@ private fun DashboardScreen(
                                 totalValue = uiState.totalMarketValue,
                                 dayPnl = uiState.dayPnl,
                                 dayPnlPercent = uiState.dayPnlPercent,
-                                holdingsPnl = uiState.holdingsPnl,
-                                holdingsPnlPercent = uiState.holdingsPnlPercent,
+                                historicalPnl = uiState.totalGain,
+                                historicalPnlPercent = uiState.totalGainPercent,
                             )
 
                             if (isExpanded && uiState.holdings.isNotEmpty()) {
@@ -196,12 +196,10 @@ private fun DashboardScreen(
                                     expanded = isExpanded,
                                     onIntent = onIntent,
                                     modifier =
-                                        if (uiState.holdings.isNotEmpty()) {
-                                            Modifier
-                                        } else if (isExpanded) {
-                                            Modifier.padding(bottom = 24.dp)
-                                        } else {
-                                            Modifier.bottomBarPadding()
+                                        when {
+                                            isExpanded -> Modifier.padding(bottom = 24.dp)
+                                            uiState.holdings.isEmpty() -> Modifier.bottomBarPadding().padding(bottom = 14.dp)
+                                            else -> Modifier
                                         },
                                 )
                                 if (uiState.holdings.isNotEmpty()) {
@@ -209,7 +207,7 @@ private fun DashboardScreen(
                                         holdings = uiState.holdings,
                                         dailyPnl = uiState.holdingDailyPnl,
                                         onViewAll = onViewAllHoldings,
-                                        modifier = Modifier.bottomBarPadding(),
+                                        modifier = Modifier.bottomBarPadding().padding(bottom = 14.dp),
                                     )
                                 }
                             }

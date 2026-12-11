@@ -84,7 +84,7 @@ class DashboardUiStateTest {
     }
 
     @Test
-    fun portfolioMetricsMatchTheHoldingsDefinition() {
+    fun portfolioMetricsMatchHistoricalDefinition() {
         val state =
             DashboardUiState(
                 holdings =
@@ -103,8 +103,20 @@ class DashboardUiStateTest {
         assertEquals(100.0, state.dayPnl)
         assertEquals(1_200.0, state.totalMarketValue)
         assertEquals(9.09, state.dayPnlPercent, 0.01)
-        assertEquals(200.0, state.holdingsPnl)
-        assertEquals(20.0, state.holdingsPnlPercent, 0.01)
+        assertEquals(200.0, state.totalGain)
+        assertEquals(20.0, state.totalGainPercent, 0.01)
+        assertTrue(state.hasPortfolioData)
+    }
+
+    @Test
+    fun historicalPnlIncludesClosedPositionsWithoutOpenHoldings() {
+        // Only a closed position remains: bought 1_000, sold 1_100. The dashboard still has
+        // portfolio data and reports the realised gain as historical P&L.
+        val state = DashboardUiState(totalBuys = 1_000.0, totalSells = 1_100.0)
+
+        assertEquals(0.0, state.totalMarketValue)
+        assertEquals(100.0, state.totalGain)
+        assertEquals(10.0, state.totalGainPercent, 0.01)
         assertTrue(state.hasPortfolioData)
     }
 

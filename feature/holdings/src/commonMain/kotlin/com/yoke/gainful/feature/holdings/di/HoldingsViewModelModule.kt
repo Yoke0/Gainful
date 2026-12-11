@@ -11,6 +11,7 @@ val holdingsViewModelModule =
             HoldingsViewModel(
                 getHoldingsDisplayUseCase = get(),
                 getClosedPositionsUseCase = get(),
+                getTransactionsUseCase = get(),
                 getTransactionsByAssetUseCase = get(),
                 ensureQuotesUseCase = get(),
             )
