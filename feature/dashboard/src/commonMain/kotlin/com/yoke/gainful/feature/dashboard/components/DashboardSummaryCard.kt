@@ -34,7 +34,7 @@ import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.dashboard.generated.resources.Res
-import gainful.feature.dashboard.generated.resources.holdings_pnl
+import gainful.feature.dashboard.generated.resources.historical_pnl
 import gainful.feature.dashboard.generated.resources.today_pnl
 import gainful.feature.dashboard.generated.resources.total_assets
 import org.jetbrains.compose.resources.stringResource
@@ -44,8 +44,8 @@ internal fun DashboardSummaryCard(
     totalValue: Double,
     dayPnl: Double,
     dayPnlPercent: Double,
-    holdingsPnl: Double,
-    holdingsPnlPercent: Double,
+    historicalPnl: Double,
+    historicalPnlPercent: Double,
     modifier: Modifier = Modifier,
 ) {
     DashboardCard(
@@ -98,16 +98,16 @@ internal fun DashboardSummaryCard(
                     totalValue = totalValue,
                     dayPnl = dayPnl,
                     dayPnlPercent = dayPnlPercent,
-                    holdingsPnl = holdingsPnl,
-                    holdingsPnlPercent = holdingsPnlPercent,
+                    historicalPnl = historicalPnl,
+                    historicalPnlPercent = historicalPnlPercent,
                 )
             } else {
                 CompactSummary(
                     totalValue = totalValue,
                     dayPnl = dayPnl,
                     dayPnlPercent = dayPnlPercent,
-                    holdingsPnl = holdingsPnl,
-                    holdingsPnlPercent = holdingsPnlPercent,
+                    historicalPnl = historicalPnl,
+                    historicalPnlPercent = historicalPnlPercent,
                 )
             }
         }
@@ -119,8 +119,8 @@ private fun CompactSummary(
     totalValue: Double,
     dayPnl: Double,
     dayPnlPercent: Double,
-    holdingsPnl: Double,
-    holdingsPnlPercent: Double,
+    historicalPnl: Double,
+    historicalPnlPercent: Double,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         TotalValue(totalValue)
@@ -140,9 +140,9 @@ private fun CompactSummary(
         )
         Spacer(modifier = Modifier.height(8.dp))
         SummaryMetricRow(
-            label = stringResource(Res.string.holdings_pnl),
-            value = holdingsPnl,
-            percent = holdingsPnlPercent,
+            label = stringResource(Res.string.historical_pnl),
+            value = historicalPnl,
+            percent = historicalPnlPercent,
         )
     }
 }
@@ -152,8 +152,8 @@ private fun ExpandedSummary(
     totalValue: Double,
     dayPnl: Double,
     dayPnlPercent: Double,
-    holdingsPnl: Double,
-    holdingsPnlPercent: Double,
+    historicalPnl: Double,
+    historicalPnlPercent: Double,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -171,9 +171,9 @@ private fun ExpandedSummary(
         )
         SummaryDivider()
         ExpandedMetric(
-            label = stringResource(Res.string.holdings_pnl),
-            value = holdingsPnl,
-            percent = holdingsPnlPercent,
+            label = stringResource(Res.string.historical_pnl),
+            value = historicalPnl,
+            percent = historicalPnlPercent,
             modifier = Modifier.weight(1f),
         )
     }

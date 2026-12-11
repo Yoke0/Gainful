@@ -92,6 +92,8 @@ realizedGain        = -totalBuys + totalSells + totalDividends
 realizedGainPercent = (realizedGain / totalBuys) × 100    // when totalBuys > 0
 ```
 
+Closed-position realised gains are included in the portfolio's historical/cumulative P&L; they are not part of daily P&L.
+
 ---
 
 ## 3. Daily PnL Calculation
@@ -179,6 +181,18 @@ totalCost        = totalBuys - totalSells - totalDividends
 totalGain        = totalMarketValue - totalCost
 totalGainPercent = (totalGain / totalBuys) × 100              // when totalBuys > 0
 ```
+
+`totalGain` is the dashboard's **historical P&L**: it covers open positions plus realised gains from positions that are already fully closed. The holdings overview's **cumulative P&L** uses the same definition:
+
+```
+totalBuys      = SUM(BUY transaction.amount)
+totalSells     = SUM(SELL transaction.amount)
+totalDividends = SUM(DIVIDEND transaction.amount)
+totalPnl       = SUM(open holding.totalMarketValue) - totalBuys + totalSells + totalDividends
+totalPnlPct    = totalPnl / totalBuys × 100                  // when totalBuys > 0
+```
+
+Cash flows are aggregated from all transactions, not from the open/closed display lists. This includes dividend-only assets and prevents closed-position list refreshes from double-counting historical gains.
 
 **Daily gain display**:
 

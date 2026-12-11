@@ -7,7 +7,7 @@
     <!-- Portfolio summary -->
     <string name="total_assets">Total Assets</string>
     <string name="today_pnl">Today</string>
-    <string name="holdings_pnl">Holdings P&amp;L</string>
+    <string name="historical_pnl">Historical P&amp;L</string>
 
     <!-- P&L overview -->
     <string name="pnl_overview">P&amp;L Overview</string>

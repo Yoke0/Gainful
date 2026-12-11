@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -169,19 +170,63 @@ class DashboardViewModel internal constructor(
             }
     }
 
-    private fun loadPnlData() {
+    private fun loadPnlData(showLoading: Boolean = true) {
         pnlJob?.cancel()
         val selection = _uiState.value
         val transactions = allTransactions
+        val currentDate = today()
+        val previousRequest = selection.previousPnlRequest(currentDate)
+        val nextRequest = selection.nextPnlRequest(currentDate)
+        // Keep the previous grid mounted until the new period arrives; the card animates the swap.
+        if (showLoading) {
+            _uiState.update { it.copy(isPnlLoading = true) }
+        }
         pnlJob =
             viewModelScope.launch {
                 try {
-                    val data = getPnlDataUseCase(transactions, selection.selectedPnlPeriod, selection.pnlYear, selection.pnlMonth)
-                    currentCoroutineContext().ensureActive()
-                    _uiState.update { it.copy(pnlData = data) }
+                    supervisorScope {
+                        // Optional pages must neither delay nor cancel the requested page.
+                        listOf(-1 to previousRequest, 1 to nextRequest).forEach { (direction, request) ->
+                            if (request != null) {
+                                launch {
+                                    try {
+                                        val data = getPnlDataUseCase(transactions, request.type, request.year, request.month)
+                                        currentCoroutineContext().ensureActive()
+                                        _uiState.update {
+                                            if (direction < 0) it.copy(previousPnlData = data) else it.copy(nextPnlData = data)
+                                        }
+                                    } catch (error: CancellationException) {
+                                        throw error
+                                    } catch (_: Exception) {
+                                        // Retain a valid rotated cache if an optional refresh fails.
+                                    }
+                                }
+                            }
+                        }
+                        val data = getPnlDataUseCase(transactions, selection.selectedPnlPeriod, selection.pnlYear, selection.pnlMonth)
+                        currentCoroutineContext().ensureActive()
+                        _uiState.update { it.copy(pnlData = data, isPnlLoading = false) }
+                    }
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    _uiState.update { state ->
+                        val shownPeriod = state.pnlData?.period
+                        state.copy(
+                            selectedPnlPeriod = shownPeriod?.type ?: state.selectedPnlPeriod,
+                            pnlYear = shownPeriod?.year ?: state.pnlYear,
+                            pnlMonth =
+                                if (shownPeriod?.type == PnlPeriodType.MONTH) {
+                                    state.pnlMonth
+                                } else {
+                                    shownPeriod?.month ?: state.pnlMonth
+                                },
+                            previousPnlData = null,
+                            nextPnlData = null,
+                            isPnlLoading = false,
+                        )
+                    }
                     _events.send(SnackbarEvent.Error(message = error.message))
                 }
             }
@@ -233,31 +278,53 @@ class DashboardViewModel internal constructor(
     private fun selectPnlPeriod(periodType: PnlPeriodType) {
         if (_uiState.value.selectedPnlPeriod == periodType) return
         dismissPnlDetail()
-        _uiState.update { it.copy(selectedPnlPeriod = periodType, pnlData = null) }
+        val state = _uiState.value
+        val currentDate = today()
+        val currentMonth = LocalDate(currentDate.year, currentDate.month.ordinal + 1, 1)
+        val firstMonth = LocalDate(state.firstTransactionYear, state.firstTransactionMonth, 1).coerceAtMost(currentMonth)
+        val anchor = LocalDate(state.pnlYear, state.pnlMonth, 1).coerceIn(firstMonth, currentMonth)
+        _uiState.update {
+            it.copy(
+                selectedPnlPeriod = periodType,
+                pnlYear = if (periodType == PnlPeriodType.DAY || periodType == PnlPeriodType.WEEK) anchor.year else it.pnlYear,
+                pnlMonth =
+                    if (periodType == PnlPeriodType.DAY || periodType == PnlPeriodType.WEEK) anchor.month.ordinal + 1 else it.pnlMonth,
+                previousPnlData = null,
+                nextPnlData = null,
+            )
+        }
         loadPnlData()
     }
 
     private fun navigatePnlPeriod(direction: Int) {
         if (direction != -1 && direction != 1) return
         val state = _uiState.value
-        val currentDate = today()
-        val newDate =
-            when (state.selectedPnlPeriod) {
-                PnlPeriodType.DAY, PnlPeriodType.WEEK -> LocalDate(state.pnlYear, state.pnlMonth, 1).plus(direction, DateTimeUnit.MONTH)
-                PnlPeriodType.MONTH -> LocalDate(state.pnlYear + direction, state.pnlMonth, 1)
-                PnlPeriodType.YEAR -> return
-            }
-        val month = newDate.month.ordinal + 1
-        if (state.selectedPnlPeriod == PnlPeriodType.MONTH) {
-            if (newDate.year !in state.firstTransactionYear..currentDate.year) return
-        } else {
-            val firstMonth = LocalDate(state.firstTransactionYear, state.firstTransactionMonth, 1)
-            val currentMonth = LocalDate(currentDate.year, currentDate.month.ordinal + 1, 1)
-            if (newDate !in firstMonth..currentMonth) return
-        }
+        val target =
+            if (direction < 0) {
+                state.previousPnlRequest(today())
+            } else {
+                state.nextPnlRequest(today())
+            } ?: return
+        val cached = (if (direction < 0) state.previousPnlData else state.nextPnlData)?.takeIf { target.matches(it.period) }
+        val currentRequest = PnlPeriodRequest(state.selectedPnlPeriod, state.pnlYear, state.pnlMonth)
+        val shownCurrent = state.pnlData?.takeIf { currentRequest.matches(it.period) }
+        val newPrevious = if (direction > 0) shownCurrent else null
+        val newNext = if (direction < 0) shownCurrent else null
         dismissPnlDetail()
-        _uiState.update { it.copy(pnlYear = newDate.year, pnlMonth = month, pnlData = null) }
-        loadPnlData()
+        // Use the preloaded neighbour immediately so the pager can finish its snap without a
+        // loading placeholder or a second content transition.
+        _uiState.update {
+            it.copy(
+                selectedPnlPeriod = target.type,
+                pnlYear = target.year,
+                pnlMonth = if (target.type == PnlPeriodType.MONTH) state.pnlMonth else target.month,
+                pnlData = cached ?: it.pnlData,
+                previousPnlData = newPrevious,
+                nextPnlData = newNext,
+                isPnlLoading = cached == null,
+            )
+        }
+        loadPnlData(showLoading = cached == null)
     }
 
     private fun selectPnlCell(intent: DashboardIntent.SelectPnlCell) {

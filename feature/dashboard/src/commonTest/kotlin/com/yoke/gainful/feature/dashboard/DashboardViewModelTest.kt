@@ -31,6 +31,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -60,12 +61,12 @@ class DashboardViewModelTest {
     fun latestPeriodRequestWinsAndRapidNavigationUsesLatestMonth() =
         runTest {
             val gate = CompletableDeferred<Unit>()
-            var calls = 0
+            var gateLoads = false
             withViewModel(readPnl = {
-                calls++
-                if (calls == 2) gate.await()
+                if (gateLoads) gate.await()
                 emptyMap()
             }) { vm ->
+                gateLoads = true
                 vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
                 runCurrent()
                 vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.MONTH))
@@ -81,6 +82,195 @@ class DashboardViewModelTest {
                 runCurrent()
                 assertEquals(10, vm.uiState.value.pnlMonth)
                 assertEquals(10, vm.uiState.value.pnlData?.period?.month)
+            }
+        }
+
+    @Test
+    fun pnlDataStaysVisibleWhileNextPeriodLoads() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var gateLoads = false
+            withViewModel(readPnl = {
+                if (gateLoads) gate.await()
+                emptyMap()
+            }) { vm ->
+                val initial = assertNotNull(vm.uiState.value.pnlData)
+                gateLoads = true
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
+                runCurrent()
+
+                assertTrue(vm.uiState.value.isPnlLoading)
+                assertEquals(initial, vm.uiState.value.pnlData)
+
+                gate.complete(Unit)
+                runCurrent()
+
+                assertFalse(vm.uiState.value.isPnlLoading)
+                assertEquals(PnlPeriodType.WEEK, vm.uiState.value.pnlData?.period?.type)
+            }
+        }
+
+    @Test
+    fun navigationUsesPreloadedNeighbourWithoutLoadingFlash() =
+        runTest {
+            withViewModel { vm ->
+                val initial = assertNotNull(vm.uiState.value.pnlData)
+                val previous = assertNotNull(vm.uiState.value.previousPnlData)
+                assertEquals(11, previous.period.month)
+
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(-1))
+                runCurrent()
+
+                assertEquals(11, vm.uiState.value.pnlData?.period?.month)
+                assertFalse(vm.uiState.value.isPnlLoading)
+                assertEquals(initial, vm.uiState.value.nextPnlData)
+            }
+        }
+
+    @Test
+    fun failedPeriodLoadRestoresDisplayedPeriod() =
+        runTest {
+            var failLoads = false
+            withViewModel(readPnl = {
+                if (failLoads) error("pnl failure")
+                emptyMap()
+            }) { vm ->
+                failLoads = true
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
+                runCurrent()
+
+                assertFalse(vm.uiState.value.isPnlLoading)
+                assertEquals(PnlPeriodType.DAY, vm.uiState.value.selectedPnlPeriod)
+                assertEquals(PnlPeriodType.DAY, vm.uiState.value.pnlData?.period?.type)
+            }
+        }
+
+    @Test
+    fun rapidNavigationDoesNotReuseCacheForWrongTarget() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var gateLoads = false
+            withViewModel(readPnl = {
+                if (gateLoads) gate.await()
+                emptyMap()
+            }) { vm ->
+                gateLoads = true
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(-1))
+                runCurrent()
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(-1))
+                runCurrent()
+                assertEquals(10, vm.uiState.value.pnlMonth)
+                assertEquals(11, vm.uiState.value.nextPnlData?.period?.month)
+
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(1))
+                assertEquals(11, vm.uiState.value.pnlMonth)
+                assertEquals(11, vm.uiState.value.pnlData?.period?.month)
+                assertNull(vm.uiState.value.previousPnlData)
+                gate.complete(Unit)
+                runCurrent()
+                assertEquals(11, vm.uiState.value.pnlData?.period?.month)
+            }
+        }
+
+    @Test
+    fun currentPagePublishesWithoutWaitingForOptionalNeighbour() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var reads = 0
+            var gateNeighbours = false
+            withViewModel(readPnl = {
+                reads++
+                if (gateNeighbours && reads > 1) gate.await()
+                emptyMap()
+            }) { vm ->
+                reads = 0
+                gateNeighbours = true
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
+                runCurrent()
+                assertEquals(PnlPeriodType.WEEK, vm.uiState.value.pnlData?.period?.type)
+                assertFalse(vm.uiState.value.isPnlLoading)
+                assertNull(vm.uiState.value.previousPnlData)
+                gate.complete(Unit)
+                runCurrent()
+                assertEquals(PnlPeriodType.WEEK, vm.uiState.value.previousPnlData?.period?.type)
+            }
+        }
+
+    @Test
+    fun optionalNeighbourFailureDoesNotDiscardCurrentPage() =
+        runTest {
+            var reads = 0
+            var failNeighbours = false
+            withViewModel(readPnl = {
+                reads++
+                if (failNeighbours && reads > 1) error("optional prefetch failure")
+                emptyMap()
+            }) { vm ->
+                reads = 0
+                failNeighbours = true
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
+                runCurrent()
+                assertEquals(PnlPeriodType.WEEK, vm.uiState.value.selectedPnlPeriod)
+                assertEquals(PnlPeriodType.WEEK, vm.uiState.value.pnlData?.period?.type)
+                assertFalse(vm.uiState.value.isPnlLoading)
+                assertNull(vm.uiState.value.previousPnlData)
+            }
+        }
+
+    @Test
+    fun neighboursPublishIndependentlyAndCancelWithSupersededRequest() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var reads = 0
+            var gatePrevious = false
+            withViewModel(readPnl = {
+                reads++
+                if (gatePrevious && reads == 2) gate.await()
+                emptyMap()
+            }) { vm ->
+                reads = 0
+                gatePrevious = true
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(-1))
+                runCurrent()
+                assertEquals(11, vm.uiState.value.pnlData?.period?.month)
+                assertNull(vm.uiState.value.previousPnlData)
+                assertEquals(12, vm.uiState.value.nextPnlData?.period?.month)
+                assertFalse(vm.uiState.value.isPnlLoading)
+
+                gatePrevious = false
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.MONTH))
+                runCurrent()
+                gate.complete(Unit)
+                runCurrent()
+                assertEquals(PnlPeriodType.MONTH, vm.uiState.value.pnlData?.period?.type)
+                assertNull(vm.uiState.value.previousPnlData)
+                assertNull(vm.uiState.value.nextPnlData)
+            }
+        }
+
+    @Test
+    fun switchingToDayOrWeekClampsRetainedMonthToTransactionAndTodayBounds() =
+        runTest {
+            withViewModel(today = LocalDate(2026, 2, 10), firstTradeDate = LocalDate(2025, 9, 1)) { vm ->
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.MONTH))
+                runCurrent()
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(-1))
+                runCurrent()
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.DAY))
+                runCurrent()
+                assertEquals(2025, vm.uiState.value.pnlYear)
+                assertEquals(9, vm.uiState.value.pnlMonth)
+                assertEquals(9, vm.uiState.value.pnlData?.period?.month)
+
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.MONTH))
+                runCurrent()
+                vm.onIntent(DashboardIntent.NavigatePnlPeriod(1))
+                runCurrent()
+                vm.onIntent(DashboardIntent.SelectPnlPeriod(PnlPeriodType.WEEK))
+                runCurrent()
+                assertEquals(2026, vm.uiState.value.pnlYear)
+                assertEquals(2, vm.uiState.value.pnlMonth)
+                assertEquals(2, vm.uiState.value.pnlData?.period?.month)
             }
         }
 
@@ -192,6 +382,8 @@ class DashboardViewModelTest {
         readKlines: suspend () -> List<KLine> = { emptyList() },
         refresh: suspend () -> Unit = {},
         minutes: MutableStateFlow<Int> = MutableStateFlow(3),
+        today: LocalDate = LocalDate(2026, 12, 10),
+        firstTradeDate: LocalDate = LocalDate(2026, 9, 1),
         block: suspend TestScope.(DashboardViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -216,13 +408,13 @@ class DashboardViewModelTest {
         val vm =
             DashboardViewModel(
                 getHoldings = getHoldings,
-                getTransactions = { flowOf(listOf(transaction())) },
-                getPnlDataUseCase = GetPnlDataUseCase(pnlRepository, klineRepository, today = { LocalDate(2026, 12, 10) }),
+                getTransactions = { flowOf(listOf(transaction(firstTradeDate))) },
+                getPnlDataUseCase = GetPnlDataUseCase(pnlRepository, klineRepository, today = { today }),
                 getAssets = { flowOf(emptyList()) },
                 refreshQuotes = refresh,
                 refreshMinutes = minutes,
                 syncWidget = {},
-                today = { LocalDate(2026, 12, 10) },
+                today = { today },
             )
         try {
             runCurrent()
@@ -249,8 +441,8 @@ class DashboardViewModelTest {
             changeAmount = 1.0,
         )
 
-    private fun transaction(): Transaction {
-        val millis = LocalDateTime(2026, 9, 1, 12, 0).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+    private fun transaction(date: LocalDate): Transaction {
+        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
         return Transaction(
             id = "buy",
             assetId = "A",

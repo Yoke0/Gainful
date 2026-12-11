@@ -7,7 +7,7 @@
     <!-- Portfolio summary -->
     <string name="total_assets">总资产</string>
     <string name="today_pnl">今日盈亏</string>
-    <string name="holdings_pnl">持仓盈亏</string>
+    <string name="historical_pnl">历史盈亏</string>
 
     <!-- P&L overview -->
     <string name="pnl_overview">盈亏概览</string>

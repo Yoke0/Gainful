@@ -20,6 +20,9 @@ data class DashboardUiState(
     val pnlYear: Int = 0,
     val pnlMonth: Int = 0,
     val pnlData: PnlData? = null,
+    val previousPnlData: PnlData? = null,
+    val nextPnlData: PnlData? = null,
+    val isPnlLoading: Boolean = false,
     val selectedPnlDate: LocalDate? = null,
     val selectedPnlEndDate: LocalDate? = null,
     val stockPnlDetails: List<StockPnlDetail> = emptyList(),
@@ -33,7 +36,10 @@ data class DashboardUiState(
     /** Net invested capital: buys minus sells and dividends across all transactions. */
     val totalCost: Double get() = totalBuys - totalSells - totalDividends
 
-    /** Whole-portfolio P&L, including realised gains from positions that are already closed. */
+    /**
+     * Historical whole-portfolio P&L, including realised gains from positions that are already
+     * closed. The percentage uses all buy cash flows as its denominator.
+     */
     val totalGain: Double get() = totalMarketValue - totalCost
     val totalGainPercent: Double get() = if (totalBuys > 0) (totalGain / totalBuys) * 100 else 0.0
 
@@ -42,14 +48,6 @@ data class DashboardUiState(
         get() {
             val previousValue = totalMarketValue - dayPnl
             return if (previousValue > 0) (dayPnl / previousValue) * 100 else 0.0
-        }
-
-    /** Cash-flow P&L of assets with open positions, matching the holdings overview. */
-    val holdingsPnl: Double get() = holdings.sumOf { it.totalGain }
-    val holdingsPnlPercent: Double
-        get() {
-            val cost = holdings.sumOf { it.totalBuys }
-            return if (cost > 0) (holdingsPnl / cost) * 100 else 0.0
         }
 
     val hasPortfolioData: Boolean
