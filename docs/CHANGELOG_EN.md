@@ -2,6 +2,52 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.3] - 2026-12-11
+
+### Added
+
+#### Dashboard
+- Redesigned the dashboard with total assets, today's P&L, and historical P&L summary cards alongside the holdings trend and holdings overview sections, using one responsive card layout for compact and expanded widths
+- Redesigned the P&L overview with day/week/month/year tabs, previous/next period navigation, and swipe paging; the date grid keeps a fixed height with drag damping at the boundaries
+- Added a P&L detail sheet with current period P&L, total P&L, fees, gains, and dividends, broken down by stock and date range, with explicit placeholders for non-trading days and missing quotes
+- Added an empty state that links straight to adding the first transaction, plus a refresh-quotes action in the top bar
+
+#### Holdings
+- Redesigned the holdings overview with total market value, holding count, today's P&L, and cumulative P&L, open and closed-position groups, and sorting by quantity, market value, today's P&L, or change
+- Added a holding detail sheet and a per-trade P&L chart that prices each trade against the current quote including fees, newest first with year separators
+- Redesigned the allocation treemap and added a fullscreen view with a shared-element transition between card and fullscreen, hiding background content from accessibility while open
+- Redesigned stock detail with a price hero card, a daily close chart (trade and dividend markers, pan, pinch or wheel zoom, visible-range stats), quote data card, position card, and trades card
+- Trades can be filtered by all/buy/sell/dividend and show price versus execution, fees, and amount
+
+#### Settings
+- Redesigned CSV import as an expandable sheet with a pick, validate, and done flow, header alias detection, template download, and format guidance
+- Preview filters rows by valid, duplicate, and invalid status, supports bulk removal with undo, and explains each failure reason
+- Added recent import history: settings shows the last import time and count, the done step can open transactions or import another file, and leaving mid-flow asks for confirmation
+
+#### Design System
+- Added `GainfulExpandableSheet`, `GainfulFilterChip`, and `GainfulSectionHeading`; transactions, add-transaction, and import now share these components
+- The navigation graph now hosts shared-element transitions, and fullscreen overlays hide background content and intercept focus and keys
+
+### Fixed
+
+- Fixed the last holdings section sitting against the bottom bar inside its fade
+- Hardened stock detail chart state so stale period, refresh, and retry results are discarded instead of overwriting the current period
+- Fixed the P&L overview committing swipes while switching periods or loading; day/week paging is bounded by the first transaction month and the current month, month paging by the first transaction year and the current year, and the year view no longer pages
+- Fixed vertical drags on the K-line chart being treated as horizontal scrolling, and tooltips now flip at viewport edges
+- Fixed the Android CSV picker using the URI's last path segment instead of the real file name
+
+### Refactored
+
+- Unified P&L semantics: dividends are display-only and excluded from daily and period P&L, realized gains from closed positions count toward historical P&L, and the stock calculation rules were updated
+- Extracted the shared filter chips and section headings and removed the duplicated implementations from the transactions and add-transaction screens
+- Removed over 168,000 lines of accidental self project references from the Xcode project
+
+### Build & Dependencies
+
+- Added the `compose-uiBackhandler` dependency for back handling in the fullscreen allocation overlay
+- Increased Android versionCode to 10 and app version to 1.3.3
+- Increased iOS MARKETING_VERSION to 1.3.3 and CURRENT_PROJECT_VERSION to 10
+
 ## [1.3.2] - 2026-12-08
 
 ### Added
