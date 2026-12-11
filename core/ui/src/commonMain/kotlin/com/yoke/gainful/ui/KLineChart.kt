@@ -2,24 +2,19 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -27,46 +22,38 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatCompact
 import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.Blue
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
+import com.yoke.gainful.designsystem.theme.GoldLight
 import com.yoke.gainful.designsystem.theme.Purple
 import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
 import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.KLine
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.kline_change_amount
-import gainful.core.ui.generated.resources.kline_close
 import gainful.core.ui.generated.resources.kline_high
 import gainful.core.ui.generated.resources.kline_low
 import gainful.core.ui.generated.resources.kline_open
@@ -75,9 +62,23 @@ import gainful.core.ui.generated.resources.kline_turnover_rate
 import gainful.core.ui.generated.resources.kline_volume
 import gainful.core.ui.generated.resources.kline_volume_format
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
+
+private val CandleSlotWidth = 9.5.dp
+private val CandleBodyWidth = 6.dp
+private val PlotPadLeft = 6.dp
+private val PlotPadRight = 42.dp
+private val PlotPadTop = 16.dp
+private val PlotPadBottom = 22.dp
+private val VolumeGap = 4.dp
+private val DateAreaHeight = 18.dp
+private val ProgressRailBottomInset = 4.dp
+private val MinProgressThumbWidth = 16.dp
+private const val VOLUME_RATIO = 0.18f
 
 private data class KLineMaConfig(
     val period: Int,
@@ -92,74 +93,121 @@ private val maConfigs =
         KLineMaConfig(20, Purple, 1.2f),
     )
 
-/** Uses the same canvas-to-candle transform for drawing and range statistics. */
+@Immutable
+data class KLineLegend(
+    val ma5: Double? = null,
+    val ma10: Double? = null,
+    val ma20: Double? = null,
+)
+
+private data class KLinePriceRange(
+    val min: Double,
+    val max: Double,
+)
+
+private data class KLinePlot(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val priceHeight: Float,
+    val volumeTop: Float,
+    val volumeHeight: Float,
+    val progressY: Float,
+) {
+    fun x(
+        index: Int,
+        scrollOffset: Float,
+        candleSlot: Float,
+    ): Float = left + index * candleSlot - scrollOffset + candleSlot / 2f
+
+    fun y(
+        value: Double,
+        yMin: Double,
+        yMax: Double,
+    ): Float {
+        val range = (yMax - yMin).takeIf { it > 0.0 } ?: 1.0
+        return top + (1.0 - (value - yMin) / range).toFloat() * priceHeight
+    }
+}
+
+internal fun kLineMaxScroll(
+    candleCount: Int,
+    candleSlot: Float,
+    plotWidth: Float,
+): Float = (candleCount * candleSlot - plotWidth).coerceAtLeast(0f)
+
+/** Uses the same center-to-candle transform for drawing, stats and selection. */
 internal fun kLineVisibleIndices(
     scrollOffset: Float,
-    viewportWidth: Float,
-    candleWidth: Float,
-    yAxisWidth: Float,
+    plotWidth: Float,
+    candleSlot: Float,
     candleCount: Int,
 ): IntRange {
-    if (candleCount <= 0 || viewportWidth <= 0f || candleWidth <= 0f) return IntRange.EMPTY
-    val first = floor((scrollOffset - yAxisWidth) / candleWidth).toInt().coerceIn(0, candleCount - 1)
-    val last = floor((scrollOffset + viewportWidth - yAxisWidth) / candleWidth).toInt().coerceIn(first, candleCount - 1)
+    if (candleCount <= 0 || plotWidth <= 0f || candleSlot <= 0f) return IntRange.EMPTY
+    val first = ceil((scrollOffset - candleSlot / 2f) / candleSlot).toInt().coerceIn(0, candleCount - 1)
+    val last = floor((scrollOffset + plotWidth - candleSlot / 2f) / candleSlot).toInt().coerceIn(first, candleCount - 1)
     return first..last
 }
 
 /** Retains neighboring segments at viewport edges without walking the full history. */
-internal fun kLineMaDrawIndices(visibleIndices: IntRange, candleCount: Int): IntRange {
+internal fun kLineMaDrawIndices(
+    visibleIndices: IntRange,
+    candleCount: Int,
+): IntRange {
     if (visibleIndices.isEmpty() || candleCount <= 0) return IntRange.EMPTY
     val first = (visibleIndices.first - 1).coerceIn(0, candleCount - 1)
     val last = (visibleIndices.last + 1).coerceIn(first, candleCount - 1)
     return first..last
 }
 
-internal fun kLineTooltipOffset(
-    x: Float,
-    y: Float,
-    tooltipSize: IntSize,
-    viewportWidth: Float,
-    viewportHeight: Float,
-    gap: Float,
-): IntOffset {
-    val margin = 4f
-    val width = tooltipSize.width.toFloat()
-    val height = tooltipSize.height.toFloat()
-    val preferredX = if (x + gap + width <= viewportWidth - margin) x + gap else x - gap - width
-    val preferredY = if (y + gap + height <= viewportHeight - margin) y + gap else y - gap - height
-    val maxX = (viewportWidth - width - margin).coerceAtLeast(margin)
-    val maxY = (viewportHeight - height - margin).coerceAtLeast(margin)
-    return IntOffset(preferredX.coerceIn(margin, maxX).roundToInt(), preferredY.coerceIn(margin, maxY).roundToInt())
-}
+internal fun kLineLegendAt(
+    maDataList: List<List<Double?>>,
+    index: Int,
+): KLineLegend =
+    KLineLegend(
+        ma5 = maDataList.getOrNull(0)?.getOrNull(index),
+        ma10 = maDataList.getOrNull(1)?.getOrNull(index),
+        ma20 = maDataList.getOrNull(2)?.getOrNull(index),
+    )
+
+internal fun kLineSingleLabelLeft(
+    center: Float,
+    labelWidth: Float,
+    plotLeft: Float,
+    plotWidth: Float,
+): Float = (center - labelWidth / 2f).coerceIn(plotLeft, (plotLeft + plotWidth - labelWidth).coerceAtLeast(plotLeft))
 
 @Composable
 fun KLineChart(
     kLines: List<KLine>,
     modifier: Modifier = Modifier,
     onVisibleRangeChanged: (ChartRangeStats) -> Unit = {},
+    onLegendChanged: (KLineLegend) -> Unit = {},
 ) {
     if (kLines.isEmpty()) return
 
     val density = LocalDensity.current
-    val candleWidth = with(density) { 6.dp.toPx() }
-    val yAxisWidth = with(density) { 44.dp.toPx() }
-    val chartPadding = with(density) { 6.dp.toPx() }
-    val maLegendHeight = with(density) { 16.dp.toPx() }
-    val dateAreaHeight = with(density) { 18.dp.toPx() }
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val candleSlot = with(density) { CandleSlotWidth.toPx() }
+    val candleBody = with(density) { CandleBodyWidth.toPx() }
+    val plotLeft = with(density) { PlotPadLeft.toPx() }
+    val plotRight = with(density) { PlotPadRight.toPx() }
+    val plotTop = with(density) { PlotPadTop.toPx() }
+    val plotBottom = with(density) { PlotPadBottom.toPx() }
+    val volumeGap = with(density) { VolumeGap.toPx() }
+    val dateAreaHeight = with(density) { DateAreaHeight.toPx() }
+    val progressBottomInset = with(density) { ProgressRailBottomInset.toPx() }
+    val minProgressThumb = with(density) { MinProgressThumbWidth.toPx() }
 
-    var selectedIndex by remember { mutableStateOf<Int?>(null) }
-    var touchX by remember { mutableFloatStateOf(0f) }
-    var touchY by remember { mutableFloatStateOf(0f) }
+    var selectedIndex by remember(kLines) { mutableStateOf<Int?>(null) }
     var scrollOffset by remember { mutableFloatStateOf(0f) }
     var viewportWidth by remember { mutableFloatStateOf(0f) }
     var viewportHeight by remember { mutableFloatStateOf(0f) }
+    var initializedScroll by remember(kLines) { mutableStateOf(false) }
 
     val textMeasurer = rememberTextMeasurer()
-    val labelTextStyle = TextStyle(fontSize = 10.sp, color = TextMuted)
-
+    val labelTextStyle = TextStyle(fontSize = 9.sp, color = TextMuted)
     val totalCandleCount = kLines.size
-    val bodyWidth = with(density) { 3.4.dp.toPx() }
-
     val currentGainColor = gainColor
     val currentLossColor = lossColor
 
@@ -170,32 +218,158 @@ fun KLineChart(
             }
         }
 
-    val totalContentWidth = candleWidth * totalCandleCount + yAxisWidth + chartPadding
+    val plotWidth = (viewportWidth - plotLeft - plotRight).coerceAtLeast(1f)
+    val maxScroll = kLineMaxScroll(totalCandleCount, candleSlot, plotWidth)
+    val visibleIndices =
+        remember(kLines, scrollOffset, plotWidth, candleSlot, viewportWidth) {
+            if (viewportWidth <= 0f) {
+                IntRange.EMPTY
+            } else {
+                kLineVisibleIndices(scrollOffset, plotWidth, candleSlot, totalCandleCount)
+            }
+        }
 
-    val currentOnRangeChanged by rememberUpdatedState(onVisibleRangeChanged)
+    val priceRange =
+        remember(kLines, visibleIndices, maDataList) {
+            if (visibleIndices.isEmpty()) {
+                KLinePriceRange(0.0, 1.0)
+            } else {
+                var min = Double.MAX_VALUE
+                var max = -Double.MAX_VALUE
+                for (index in visibleIndices) {
+                    val candle = kLines[index]
+                    min = minOf(min, candle.low)
+                    max = maxOf(max, candle.high)
+                }
+                maDataList.forEach { ma ->
+                    for (index in visibleIndices) {
+                        val value = ma[index] ?: continue
+                        min = minOf(min, value)
+                        max = maxOf(max, value)
+                    }
+                }
+                val span = (max - min).coerceAtLeast(0.0001)
+                val padding = span * 0.05
+                KLinePriceRange(min - padding, max + padding)
+            }
+        }
+
+    val plot =
+        if (viewportWidth > 0f && viewportHeight > 0f) {
+            val totalPlotHeight = (viewportHeight - plotTop - plotBottom).coerceAtLeast(1f)
+            val volumeHeight = totalPlotHeight * VOLUME_RATIO
+            val priceHeight = (totalPlotHeight - volumeHeight - volumeGap - dateAreaHeight).coerceAtLeast(1f)
+            KLinePlot(
+                left = plotLeft,
+                top = plotTop,
+                width = plotWidth,
+                priceHeight = priceHeight,
+                volumeTop = plotTop + priceHeight + volumeGap,
+                volumeHeight = volumeHeight,
+                progressY = viewportHeight - progressBottomInset,
+            )
+        } else {
+            null
+        }
+
     val visibleStats =
-        remember(kLines, scrollOffset, viewportWidth, candleWidth, yAxisWidth) {
-            val indices = kLineVisibleIndices(scrollOffset, viewportWidth, candleWidth, yAxisWidth, totalCandleCount)
-            if (indices.isEmpty()) {
+        remember(kLines, visibleIndices, initializedScroll) {
+            if (!initializedScroll || visibleIndices.isEmpty()) {
                 null
             } else {
-                val firstClose = kLines[indices.first].close
-                val lastClose = kLines[indices.last].close
+                val firstClose = kLines[visibleIndices.first].close
+                val lastClose = kLines[visibleIndices.last].close
                 ChartRangeStats(
                     changePercent = if (firstClose > 0.0) (lastClose - firstClose) / firstClose * 100 else 0.0,
-                    high = indices.maxOf { kLines[it].high },
-                    low = indices.minOf { kLines[it].low },
+                    high = visibleIndices.maxOf { kLines[it].high },
+                    low = visibleIndices.minOf { kLines[it].low },
                 )
             }
         }
+    val legendIndex =
+        if (initializedScroll) {
+            selectedIndex?.takeIf { it in 0 until totalCandleCount } ?: visibleIndices.lastOrNull()
+        } else {
+            null
+        }
+    val legend =
+        remember(maDataList, legendIndex) {
+            legendIndex?.let { kLineLegendAt(maDataList, it) } ?: KLineLegend()
+        }
+
+    val currentOnRangeChanged by rememberUpdatedState(onVisibleRangeChanged)
+    val currentOnLegendChanged by rememberUpdatedState(onLegendChanged)
     LaunchedEffect(visibleStats) { visibleStats?.let(currentOnRangeChanged) }
+    LaunchedEffect(legend) { currentOnLegendChanged(legend) }
 
     LaunchedEffect(kLines) {
         selectedIndex = null
-        if (viewportWidth > 0f) {
-            scrollOffset = (candleWidth * totalCandleCount + yAxisWidth - viewportWidth).coerceAtLeast(0f)
+        scrollOffset = 0f
+    }
+    LaunchedEffect(kLines, viewportWidth) {
+        if (viewportWidth <= 0f) return@LaunchedEffect
+        val width = (viewportWidth - plotLeft - plotRight).coerceAtLeast(1f)
+        val max = kLineMaxScroll(totalCandleCount, candleSlot, width)
+        if (!initializedScroll) {
+            scrollOffset = max
+            initializedScroll = true
+        } else {
+            scrollOffset = scrollOffset.coerceIn(0f, max)
         }
     }
+    LaunchedEffect(visibleIndices) {
+        val selected = selectedIndex
+        if (selected != null && selected !in visibleIndices) {
+            selectedIndex = null
+        }
+    }
+
+    fun indexAt(x: Float): Int? {
+        if (totalCandleCount <= 0 || candleSlot <= 0f) return null
+        val index = floor((x + scrollOffset - plotLeft) / candleSlot).toInt()
+        if (index !in 0 until totalCandleCount) return null
+        val visible = kLineVisibleIndices(scrollOffset, plotWidth, candleSlot, totalCandleCount)
+        return index.takeIf { it in visible }
+    }
+
+    val selected = selectedIndex
+    val selectedCandle = selected?.let(kLines::getOrNull)
+    val selectedAnchor =
+        if (selected != null && selectedCandle != null && selected in visibleIndices && plot != null) {
+            Offset(
+                plot.x(selected, scrollOffset, candleSlot),
+                plot.y(selectedCandle.close, priceRange.min, priceRange.max),
+            )
+        } else {
+            null
+        }
+    val protectedPoints =
+        remember(kLines, visibleIndices, plot, priceRange, maDataList, scrollOffset, candleSlot) {
+            if (plot == null) {
+                emptyList()
+            } else {
+                buildList {
+                    for (index in visibleIndices) {
+                        val candle = kLines[index]
+                        val x = plot.x(index, scrollOffset, candleSlot)
+                        add(Offset(x, plot.y(candle.high, priceRange.min, priceRange.max)))
+                        add(Offset(x, plot.y(candle.close, priceRange.min, priceRange.max)))
+                        add(Offset(x, plot.y(candle.low, priceRange.min, priceRange.max)))
+                    }
+                    maDataList.forEach { ma ->
+                        for (index in visibleIndices) {
+                            val value = ma[index] ?: continue
+                            add(
+                                Offset(
+                                    plot.x(index, scrollOffset, candleSlot),
+                                    plot.y(value, priceRange.min, priceRange.max),
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+        }
 
     Column(modifier = modifier) {
         Box(
@@ -205,51 +379,49 @@ fun KLineChart(
                     .onSizeChanged {
                         viewportWidth = it.width.toFloat()
                         viewportHeight = it.height.toFloat()
-                        val maxOffset = (candleWidth * totalCandleCount + yAxisWidth - viewportWidth).coerceAtLeast(0f)
-                        if (scrollOffset > maxOffset) {
-                            scrollOffset = maxOffset
-                        } else if (scrollOffset == 0f && totalContentWidth > viewportWidth) {
-                            scrollOffset = maxOffset
-                        }
                     }
-                    .pointerInput(kLines) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { offset ->
-                                val chartX = offset.x + scrollOffset - yAxisWidth
-                                val idx = (chartX / candleWidth).toInt()
-                                if (idx in 0 until totalCandleCount) {
-                                    selectedIndex = idx
-                                    touchX = offset.x
-                                    touchY = offset.y
-                                } else {
+                    .pointerInput(kLines, candleSlot, plotLeft, plotWidth, totalCandleCount) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var lastX = down.position.x
+                            var lastY = down.position.y
+                            var totalDx = 0f
+                            var totalDy = 0f
+                            var dragging = false
+                            var cancelled = false
+
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) break
+                                val dx = change.position.x - lastX
+                                val dy = change.position.y - lastY
+                                lastX = change.position.x
+                                lastY = change.position.y
+                                totalDx += dx
+                                totalDy += dy
+
+                                if (!dragging && abs(totalDx) > touchSlop && abs(totalDx) > abs(totalDy)) {
+                                    dragging = true
                                     selectedIndex = null
                                 }
-                            },
-                            onHorizontalDrag = { change, dragAmount ->
-                                scrollOffset =
-                                    (scrollOffset - dragAmount).coerceIn(
-                                        0f,
-                                        (candleWidth * totalCandleCount + yAxisWidth - viewportWidth).coerceAtLeast(0f),
-                                    )
-                                change.consume()
-
-                                val chartX = change.position.x + scrollOffset - yAxisWidth
-                                val idx = (chartX / candleWidth).toInt()
-                                if (idx in 0 until totalCandleCount) {
-                                    selectedIndex = idx
-                                    touchX = change.position.x
-                                    touchY = change.position.y
+                                if (!dragging && abs(totalDy) > touchSlop) {
+                                    cancelled = true
+                                    break
                                 }
-                            },
-                            onDragEnd = {
-                                selectedIndex = null
-                            },
-                            onDragCancel = {
-                                selectedIndex = null
-                            },
-                        )
+                                if (dragging) {
+                                    val max = kLineMaxScroll(totalCandleCount, candleSlot, plotWidth)
+                                    scrollOffset = (scrollOffset - dx).coerceIn(0f, max)
+                                    change.consume()
+                                }
+                            }
+
+                            if (!dragging && !cancelled) {
+                                selectedIndex = indexAt(down.position.x)
+                            }
+                        }
                     }
-                    .pointerInput(kLines) {
+                    .pointerInput(kLines, candleSlot, plotLeft, plotWidth, totalCandleCount) {
                         awaitPointerEventScope {
                             while (true) {
                                 val event = awaitPointerEvent()
@@ -257,13 +429,7 @@ fun KLineChart(
                                     PointerEventType.Move -> {
                                         val change = event.changes.firstOrNull() ?: continue
                                         if (change.pressed) continue
-                                        val chartX = change.position.x + scrollOffset - yAxisWidth
-                                        val idx = (chartX / candleWidth).toInt()
-                                        if (idx in 0 until totalCandleCount) {
-                                            selectedIndex = idx
-                                            touchX = change.position.x
-                                            touchY = change.position.y
-                                        }
+                                        selectedIndex = indexAt(change.position.x)
                                     }
 
                                     PointerEventType.Exit -> {
@@ -275,183 +441,148 @@ fun KLineChart(
                     },
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val chartH = h - maLegendHeight
-                val volRatio = 0.22f
-                val volH = chartH * volRatio
-                val klineH = chartH - volH - dateAreaHeight
-                val dateAreaTop = maLegendHeight + klineH
-                val dateAreaBot = dateAreaTop + dateAreaHeight
-
-                val xMid = { i: Int -> yAxisWidth + i * candleWidth + candleWidth / 2f - scrollOffset }
-
-                val visibleIndices =
-                    kLineVisibleIndices(scrollOffset, viewportWidth, candleWidth, yAxisWidth, totalCandleCount)
+                val currentPlot = plot ?: return@Canvas
                 if (visibleIndices.isEmpty()) return@Canvas
-                val visStart = visibleIndices.first
-                val visEnd = visibleIndices.last
 
-                var maxVolume = kLines[visStart].volume
-                for (i in visStart..visEnd) {
-                    maxVolume = maxOf(maxVolume, kLines[i].volume)
-                }
+                val xOf = { index: Int -> currentPlot.x(index, scrollOffset, candleSlot) }
+                val yOf = { value: Double -> currentPlot.y(value, priceRange.min, priceRange.max) }
+                val axisLabelRight = size.width - 2.dp.toPx()
 
-                var pMin = Float.MAX_VALUE
-                var pMax = Float.MIN_VALUE
-                for (i in visStart..visEnd) {
-                    val c = kLines[i]
-                    pMin = minOf(pMin, c.low.toFloat())
-                    pMax = maxOf(pMax, c.high.toFloat())
-                }
-                maDataList.forEach { ma ->
-                    for (i in visStart..visEnd) {
-                        val v = ma[i]
-                        if (v != null) {
-                            pMin = minOf(pMin, v.toFloat())
-                            pMax = maxOf(pMax, v.toFloat())
-                        }
-                    }
-                }
-                val pm = (pMax - pMin) * 0.05f
-                pMin -= pm
-                pMax += pm
-                if (pMin == pMax) pMax = pMin + 1f
-                val pr = pMax - pMin
-                val toY = { v: Double -> maLegendHeight + klineH * (1f - (v.toFloat() - pMin) / pr) }
-                val toP = { y: Float -> pMax - (y - maLegendHeight) / klineH * pr }
-
-                val visMin =
-                    kLines[visStart].low.toFloat().let { low ->
-                        (visStart..visEnd).fold(low) { min, i -> minOf(min, kLines[i].low.toFloat()) }
-                    }
-                val visMax =
-                    kLines[visStart].high.toFloat().let { high ->
-                        (visStart..visEnd).fold(high) { max, i -> maxOf(max, kLines[i].high.toFloat()) }
-                    }
-                val visMaxText = visMax.toDouble().formatLocalized(2)
-                val visMinText = visMin.toDouble().formatLocalized(2)
-                val visMaxMeasured = textMeasurer.measure(visMaxText, labelTextStyle)
-                val visMinMeasured = textMeasurer.measure(visMinText, labelTextStyle)
-                drawText(
-                    visMaxMeasured,
-                    topLeft = Offset(6f, toY(visMax.toDouble()) - visMaxMeasured.size.height / 2f),
-                )
-                drawText(
-                    visMinMeasured,
-                    topLeft = Offset(6f, toY(visMin.toDouble()) - visMinMeasured.size.height / 2f),
+                drawPriceGrid(
+                    plotLeft = currentPlot.left,
+                    plotTop = currentPlot.top,
+                    plotWidth = currentPlot.width,
+                    plotHeight = currentPlot.priceHeight,
+                    yMin = priceRange.min,
+                    yMax = priceRange.max,
+                    axisLabelRight = axisLabelRight,
+                    textMeasurer = textMeasurer,
+                    labelStyle = labelTextStyle,
                 )
 
-                val lastClose = kLines.last().close
-                if (lastClose.toFloat() in pMin..pMax) {
-                    val lcY = toY(lastClose)
-                    drawLine(
-                        color = Gold.copy(alpha = 0.4f),
-                        start = Offset(0f, lcY),
-                        end = Offset(w - chartPadding, lcY),
-                        strokeWidth = 0.8f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f)),
-                    )
-                }
-
-                kLines.forEachIndexed { i, d ->
-                    val cx = xMid(i)
-                    if (cx > -candleWidth && cx < w + candleWidth) {
-                        drawCandle(cx, d, bodyWidth, toY, currentGainColor, currentLossColor)
-                    }
-                }
-
-                maConfigs.forEachIndexed { idx, config ->
-                    drawMALine(maDataList[idx], config.color, config.strokeWidth, xMid, toY, visibleIndices)
-                }
-
-                val legendIdx = selectedIndex?.coerceIn(0, totalCandleCount - 1) ?: visEnd
-                var legendX = w - chartPadding - 4f
-                val legendY = 6f
-                for (idx in maConfigs.lastIndex downTo 0) {
-                    val config = maConfigs[idx]
-                    val value = maDataList[idx].getOrNull(legendIdx) ?: continue
-                    val text = "MA${config.period}:${value.formatLocalized(2)}"
-                    val style = TextStyle(fontSize = 10.sp, color = config.color)
-                    val measured = textMeasurer.measure(text, style)
-                    legendX -= measured.size.width
-                    drawText(measured, topLeft = Offset(legendX, legendY))
-                    legendX -= 10f
-                }
-
-                drawXLabels(kLines, xMid, dateAreaTop, w, textMeasurer, labelTextStyle)
-
-                drawLine(
-                    color = Color.White.copy(alpha = 0.06f),
-                    start = Offset(yAxisWidth, dateAreaBot),
-                    end = Offset(w - chartPadding, dateAreaBot),
-                    strokeWidth = 0.5f,
-                )
-
-                val vBarW = (candleWidth * 0.5f).coerceAtLeast(2f)
-                kLines.forEachIndexed { i, d ->
-                    val xc = xMid(i)
-                    if (xc > -candleWidth && xc < w + candleWidth) {
-                        val isGain = d.close >= d.open
-                        val barH = (d.volume.toFloat() / maxVolume.coerceAtLeast(1L)) * volH
-                        val fillColor = if (isGain) currentGainColor.copy(alpha = 0.4f) else currentLossColor.copy(alpha = 0.4f)
-                        drawRect(
-                            color = fillColor,
-                            topLeft = Offset(xc - vBarW / 2f, dateAreaBot + volH - barH),
-                            size = Size(vBarW, barH),
+                clipRect(
+                    left = currentPlot.left,
+                    top = currentPlot.top,
+                    right = currentPlot.left + currentPlot.width,
+                    bottom = currentPlot.top + currentPlot.priceHeight,
+                ) {
+                    maConfigs.forEachIndexed { index, config ->
+                        drawMALine(
+                            maData = maDataList[index],
+                            color = config.color,
+                            strokeWidth = config.strokeWidth,
+                            xOf = xOf,
+                            yOf = yOf,
+                            visibleIndices = visibleIndices,
                         )
                     }
                 }
 
-                val idx = selectedIndex
-                if (idx != null && idx in 0 until totalCandleCount) {
-                    val d = kLines[idx]
-                    val cx = xMid(idx)
+                for (index in visibleIndices) {
+                    val candle = kLines[index]
+                    val x = xOf(index)
+                    if (x > -candleSlot && x < size.width + candleSlot) {
+                        drawCandle(
+                            xc = x,
+                            candle = candle,
+                            bodyWidth = candleBody,
+                            toY = yOf,
+                            gainColor = currentGainColor,
+                            lossColor = currentLossColor,
+                        )
+                    }
+                }
 
-                    drawCandle(cx, d, bodyWidth, toY, currentGainColor, currentLossColor, strokeWidth = 1.6f)
+                var maxVolume = 1L
+                for (index in visibleIndices) {
+                    maxVolume = maxOf(maxVolume, kLines[index].volume)
+                }
+                for (index in visibleIndices) {
+                    val candle = kLines[index]
+                    val x = xOf(index)
+                    if (x <= -candleSlot || x >= size.width + candleSlot) continue
+                    val isGain = candle.close >= candle.open
+                    val barHeight = (candle.volume.toFloat() / maxVolume) * currentPlot.volumeHeight
+                    val color = if (isGain) currentGainColor.copy(alpha = 0.4f) else currentLossColor.copy(alpha = 0.4f)
+                    drawRect(
+                        color = color,
+                        topLeft = Offset(x - candleBody / 2f, currentPlot.volumeTop + currentPlot.volumeHeight - barHeight),
+                        size = Size(candleBody, barHeight),
+                    )
+                }
 
-                    val volBottom = dateAreaBot + volH
+                drawKLineXLabels(
+                    kLines = kLines,
+                    visibleIndices = visibleIndices,
+                    plot = currentPlot,
+                    scrollOffset = scrollOffset,
+                    candleSlot = candleSlot,
+                    height = size.height,
+                    bottomPadding = plotBottom,
+                    textMeasurer = textMeasurer,
+                    labelStyle = labelTextStyle,
+                )
+
+                val progress =
+                    chartProgress(
+                        visibleCount = visibleIndices.count(),
+                        totalCount = totalCandleCount,
+                        pan = scrollOffset,
+                        maxPan = maxScroll,
+                        trackWidth = currentPlot.width,
+                        minThumbWidth = minProgressThumb,
+                    )
+                drawChartProgressRail(
+                    left = currentPlot.left,
+                    right = currentPlot.left + currentPlot.width,
+                    y = currentPlot.progressY,
+                    progress = progress,
+                )
+
+                val selected = selectedIndex
+                if (selected != null && selected in visibleIndices) {
+                    val candle = kLines[selected]
+                    val x = xOf(selected)
+                    val y = yOf(candle.close)
+                    drawCandle(
+                        xc = x,
+                        candle = candle,
+                        bodyWidth = candleBody,
+                        toY = yOf,
+                        gainColor = currentGainColor,
+                        lossColor = currentLossColor,
+                        strokeWidth = 1.6.dp.toPx(),
+                    )
                     drawLine(
-                        color = Gold.copy(alpha = 0.35f),
-                        start = Offset(cx, maLegendHeight),
-                        end = Offset(cx, volBottom),
-                        strokeWidth = 0.8f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)),
+                        color = Gold.copy(alpha = 0.48f),
+                        start = Offset(x, currentPlot.top),
+                        end = Offset(x, currentPlot.volumeTop + currentPlot.volumeHeight),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)),
                     )
-
-                    val my = touchY.coerceIn(maLegendHeight, maLegendHeight + klineH)
-                    drawLine(
-                        color = Gold.copy(alpha = 0.35f),
-                        start = Offset(yAxisWidth, my),
-                        end = Offset(w - chartPadding, my),
-                        strokeWidth = 0.8f,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 3f)),
+                    drawCircle(
+                        color = GoldLight,
+                        radius = 3.4.dp.toPx(),
+                        center = Offset(x, y),
                     )
-
-                    val tagText = toP(my).toDouble().formatLocalized(2)
-                    val tagTextStyle = TextStyle(fontSize = 10.sp, color = Background)
-                    val tagMeasured = textMeasurer.measure(tagText, tagTextStyle)
-                    val tw = tagMeasured.size.width + 20f
-                    val th = 24f
-                    val tagX = yAxisWidth - 6f - tw
-                    val tagY = my - th / 2f
-                    drawRoundRect(
-                        color = Gold,
-                        topLeft = Offset(tagX, tagY),
-                        size = Size(tw, th),
-                        cornerRadius = CornerRadius(4f, 4f),
-                    )
-                    drawText(
-                        tagMeasured,
-                        topLeft = Offset(tagX + (tw - tagMeasured.size.width) / 2f, tagY + (th - tagMeasured.size.height) / 2f),
+                    drawCircle(
+                        color = Surface,
+                        radius = 3.4.dp.toPx(),
+                        center = Offset(x, y),
+                        style = Stroke(2.dp.toPx()),
                     )
                 }
             }
 
-            val idx = selectedIndex
-            if (idx != null && idx in 0 until totalCandleCount) {
-                val candle = kLines[idx]
-                KLineTooltip(candle = candle, x = touchX, y = touchY, viewportWidth = viewportWidth, viewportHeight = viewportHeight)
+            val anchor = selectedAnchor
+            if (selectedCandle != null && anchor != null) {
+                ChartTooltipPopup(
+                    anchor = anchor,
+                    onDismiss = { selectedIndex = null },
+                    protectedPoints = protectedPoints,
+                ) {
+                    KLineTooltip(candle = selectedCandle)
+                }
             }
         }
     }
@@ -476,13 +607,13 @@ private fun DrawScope.drawCandle(
         strokeWidth = strokeWidth,
     )
 
-    val bTop = toY(maxOf(candle.open, candle.close))
-    val bBot = toY(minOf(candle.open, candle.close))
-    val bodyH = (bBot - bTop).coerceAtLeast(1f)
+    val bodyTop = toY(maxOf(candle.open, candle.close))
+    val bodyBottom = toY(minOf(candle.open, candle.close))
+    val bodyHeight = (bodyBottom - bodyTop).coerceAtLeast(1f)
     drawRect(
         color = color,
-        topLeft = Offset(xc - bodyWidth / 2f, bTop),
-        size = Size(bodyWidth, bodyH),
+        topLeft = Offset(xc - bodyWidth / 2f, bodyTop),
+        size = Size(bodyWidth, bodyHeight),
     )
 }
 
@@ -490,99 +621,150 @@ private fun DrawScope.drawMALine(
     maData: List<Double?>,
     color: Color,
     strokeWidth: Float,
-    xMid: (Int) -> Float,
-    toY: (Double) -> Float,
+    xOf: (Int) -> Float,
+    yOf: (Double) -> Float,
     visibleIndices: IntRange,
 ) {
-    var prevX = 0f
-    var prevY = 0f
-    var hasPrev = false
-    for (i in kLineMaDrawIndices(visibleIndices, maData.size)) {
-        val v = maData[i]
-        if (v == null) {
-            hasPrev = false
+    var previousX = 0f
+    var previousY = 0f
+    var hasPrevious = false
+    for (index in kLineMaDrawIndices(visibleIndices, maData.size)) {
+        val value = maData[index]
+        if (value == null) {
+            hasPrevious = false
             continue
         }
-        val x = xMid(i)
-        val y = toY(v)
-        if (hasPrev) {
+        val x = xOf(index)
+        val y = yOf(value)
+        if (hasPrevious) {
             drawLine(
                 color = color,
-                start = Offset(prevX, prevY),
+                start = Offset(previousX, previousY),
                 end = Offset(x, y),
                 strokeWidth = strokeWidth,
                 cap = StrokeCap.Round,
             )
         }
-        prevX = x
-        prevY = y
-        hasPrev = true
+        previousX = x
+        previousY = y
+        hasPrevious = true
     }
 }
 
-private fun DrawScope.drawXLabels(
+private fun DrawScope.drawKLineXLabels(
     kLines: List<KLine>,
-    xMid: (Int) -> Float,
-    bandTop: Float,
-    viewportWidth: Float,
+    visibleIndices: IntRange,
+    plot: KLinePlot,
+    scrollOffset: Float,
+    candleSlot: Float,
+    height: Float,
+    bottomPadding: Float,
     textMeasurer: TextMeasurer,
-    textStyle: TextStyle,
+    labelStyle: TextStyle,
 ) {
-    val count = kLines.size
-    val isMinute = kLines.firstOrNull()?.date?.contains(' ') == true
+    if (visibleIndices.isEmpty()) return
+    val isMinute = kLines[visibleIndices.first].date.contains(' ')
+    val spanDays =
+        if (isMinute) {
+            1L
+        } else {
+            chartSpanDays(kLines[visibleIndices.first].date, kLines[visibleIndices.last].date)
+        }
+    val labelFor = { date: String ->
+        if (isMinute) {
+            date.takeLast(5)
+        } else {
+            formatDayAxisLabel(date, spanDays)
+        }
+    }
 
-    if (isMinute) {
-        val step = maxOf(1, count / 6)
-        val labels = mutableListOf<Int>()
-        var i = 0
-        while (i < count) {
-            labels.add(i)
-            i += step
-        }
-        if (labels.lastOrNull() != count - 1) {
-            labels.add(count - 1)
-        }
-        var lastRightEdge = -Float.MAX_VALUE
-        labels.forEach { idx ->
-            val dateStr = kLines[idx].date
-            val cx = xMid(idx)
-            val measured = textMeasurer.measure(dateStr, textStyle)
-            val left = cx - measured.size.width / 2f
-            val right = cx + measured.size.width / 2f
-            if (left > 0f && right < viewportWidth && left - lastRightEdge >= 4f) {
-                drawText(
-                    measured,
-                    topLeft = Offset(left, bandTop + 3f),
-                )
-                lastRightEdge = right
-            }
-        }
+    val count = visibleIndices.count()
+    val tickCount = minOf(6, count)
+    val candidates = mutableListOf<Pair<Float, Int>>()
+    if (tickCount == 1) {
+        val index = visibleIndices.first
+        val text = labelFor(kLines[index].date)
+        val width = textMeasurer.measure(text, labelStyle).size.width.toFloat()
+        val left = kLineSingleLabelLeft(plot.x(index, scrollOffset, candleSlot), width, plot.left, plot.width)
+        candidates.add(left to index)
     } else {
-        val monthFirstCandles = mutableListOf<Int>()
-        for (i in 0 until count) {
-            val cur = kLines[i].date.substring(0, 7)
-            val prev = if (i > 0) kLines[i - 1].date.substring(0, 7) else null
-            if (cur != prev) {
-                monthFirstCandles.add(i)
-            }
+        for (tick in 0 until tickCount) {
+            val index = visibleIndices.first + ((tick * (count - 1)) / (tickCount - 1))
+            val text = labelFor(kLines[index].date)
+            val width = textMeasurer.measure(text, labelStyle).size.width.toFloat()
+            val center = plot.x(index, scrollOffset, candleSlot)
+            val left =
+                when (tick) {
+                    0 -> center
+                    tickCount - 1 -> center - width
+                    else -> center - width / 2f
+                }
+            candidates.add(left to index)
         }
+    }
 
-        val lineStyle = TextStyle(fontSize = 10.sp, color = TextMuted)
-        var lastRightEdge = -Float.MAX_VALUE
+    val kept = mutableListOf<Pair<Float, Int>>()
+    for (index in candidates.indices.reversed()) {
+        val candidate = candidates[index]
+        val text = labelFor(kLines[candidate.second].date)
+        val width = textMeasurer.measure(text, labelStyle).size.width.toFloat()
+        if (candidate.first < plot.left || candidate.first + width > plot.left + plot.width + 2f) continue
+        if (kept.isNotEmpty() && kept.first().first - (candidate.first + width) < 4f) continue
+        kept.add(0, candidate)
+    }
 
-        monthFirstCandles.forEach { idx ->
-            val cx = xMid(idx)
-            val label = kLines[idx].date.substring(0, 7)
-            val measured = textMeasurer.measure(label, lineStyle)
-            val left = cx - measured.size.width / 2f
-            val right = cx + measured.size.width / 2f
-            if (left > 0f && right < viewportWidth && left - lastRightEdge >= 4f) {
-                drawText(
-                    measured,
-                    topLeft = Offset(left, bandTop + 3f),
-                )
-                lastRightEdge = right
-            }
+    val labelY = height - bottomPadding + 4.dp.toPx()
+    kept.forEach { (left, index) ->
+        val text = labelFor(kLines[index].date)
+        val measured = textMeasurer.measure(text, labelStyle)
+        drawText(measured, topLeft = Offset(left, labelY))
+    }
+}
+
+@Composable
+private fun KLineTooltip(candle: KLine) {
+    ChartTooltipShell(width = 220.dp) {
+        ChartTooltipHeader(date = candle.date, changePercent = candle.changePercent)
+        Spacer(modifier = Modifier.height(4.dp))
+        ChartTooltipClose(value = candle.close.formatLocalized())
+        Spacer(modifier = Modifier.height(6.dp))
+        ChartTooltipRow {
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_open),
+                value = candle.open.formatLocalized(2),
+                modifier = Modifier.weight(1f),
+            )
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_high),
+                value = candle.high.formatLocalized(2),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        ChartTooltipRow {
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_low),
+                value = candle.low.formatLocalized(2),
+                modifier = Modifier.weight(1f),
+            )
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_volume),
+                value = stringResource(Res.string.kline_volume_format, candle.volume.toDouble().formatCompact(2)),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        ChartTooltipRow {
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_turnover),
+                value = candle.turnover.formatCompact(2),
+                modifier = Modifier.weight(1f),
+            )
+            ChartTooltipCell(
+                label = stringResource(Res.string.kline_turnover_rate),
+                value = "${candle.turnoverRate.formatLocalized(2)}%",
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -590,137 +772,15 @@ private fun DrawScope.drawXLabels(
 private fun calculateMA(
     kLines: List<KLine>,
     period: Int,
-): List<Double?> {
-    return List(kLines.size) { i ->
-        if (i < period - 1) return@List null
+): List<Double?> =
+    List(kLines.size) { index ->
+        if (index < period - 1) return@List null
         var sum = 0.0
-        for (j in (i - period + 1)..i) {
-            sum += kLines[j].close
+        for (i in (index - period + 1)..index) {
+            sum += kLines[i].close
         }
         sum / period
     }
-}
-
-@Composable
-private fun KLineTooltip(
-    candle: KLine,
-    x: Float,
-    y: Float,
-    viewportWidth: Float,
-    viewportHeight: Float,
-) {
-    val isGain = candle.close >= candle.open
-    val chgColor = if (isGain) gainColor else lossColor
-    val gap = with(LocalDensity.current) { 12.dp.toPx() }
-    var tooltipSize by remember { mutableStateOf(IntSize.Zero) }
-
-    Box(
-        modifier =
-            Modifier
-                .onSizeChanged { tooltipSize = it }
-                .offset {
-                    kLineTooltipOffset(x, y, tooltipSize, viewportWidth, viewportHeight, gap)
-                }
-                .wrapContentWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Surface2)
-                .border(1.dp, Border, RoundedCornerShape(12.dp))
-                .padding(12.dp),
-    ) {
-        Column(modifier = Modifier.width(240.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = candle.date,
-                    style = TextStyle(fontSize = 12.sp, color = TextSecondary, fontWeight = FontWeight.SemiBold),
-                )
-                val badgeBg = if (isGain) gainColor.copy(alpha = 0.08f) else lossColor.copy(alpha = 0.08f)
-                Box(
-                    modifier =
-                        Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(badgeBg)
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Text(
-                        text = "${candle.changePercent.formatSigned(2)}%",
-                        style = TextStyle(fontSize = 11.sp, color = chgColor, fontWeight = FontWeight.Bold),
-                    )
-                }
-            }
-            TooltipSeparator()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TooltipCellItem(Modifier.weight(1f), stringResource(Res.string.kline_open), candle.open.formatLocalized(2), chgColor)
-                TooltipCellItem(Modifier.weight(1f), stringResource(Res.string.kline_close), candle.close.formatLocalized(2), chgColor)
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TooltipCellItem(Modifier.weight(1f), stringResource(Res.string.kline_high), candle.high.formatLocalized(2), gainColor)
-                TooltipCellItem(Modifier.weight(1f), stringResource(Res.string.kline_low), candle.low.formatLocalized(2), lossColor)
-            }
-            TooltipSeparator()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TooltipCellItem(
-                    Modifier.weight(1f),
-                    stringResource(Res.string.kline_change_amount),
-                    candle.changeAmount.formatSigned(2),
-                    chgColor,
-                )
-                TooltipCellItem(
-                    Modifier.weight(1f),
-                    stringResource(Res.string.kline_volume),
-                    stringResource(Res.string.kline_volume_format, candle.volume.toDouble().formatCompact(2)),
-                    TextMuted,
-                )
-            }
-            TooltipSeparator()
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TooltipCellItem(Modifier.weight(1f), stringResource(Res.string.kline_turnover), candle.turnover.formatCompact(2), TextMuted)
-                TooltipCellItem(
-                    Modifier.weight(1f),
-                    stringResource(Res.string.kline_turnover_rate),
-                    "${candle.turnoverRate.formatLocalized(2)}%",
-                    TextMuted,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TooltipSeparator() {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 3.dp)
-                .height(1.dp)
-                .background(Color.White.copy(alpha = 0.06f)),
-    )
-}
-
-@Composable
-private fun TooltipCellItem(modifier: Modifier, label: String, value: String, valueColor: Color) {
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = label,
-            style = TextStyle(fontSize = 12.sp, color = TextMuted),
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            text = value,
-            style = TextStyle(fontSize = 12.sp, color = valueColor, fontWeight = FontWeight.Bold),
-            maxLines = 1,
-        )
-    }
-}
 
 private fun generateKlineData(n: Int): List<KLine> {
     val data = mutableListOf<KLine>()
@@ -767,7 +827,7 @@ private fun generateKlineData(n: Int): List<KLine> {
 private fun KLineChartBasicPreview() {
     val data = remember { generateKlineData(30) }
     Column(
-        modifier = Modifier.padding(16.dp).background(Background).fillMaxWidth(),
+        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
     ) {
         KLineChart(
             kLines = data,
@@ -781,7 +841,7 @@ private fun KLineChartBasicPreview() {
 private fun KLineChartWithMAPreview() {
     val data = remember { generateKlineData(50) }
     Column(
-        modifier = Modifier.padding(16.dp).background(Background).fillMaxWidth(),
+        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
     ) {
         KLineChart(
             kLines = data,
@@ -795,7 +855,7 @@ private fun KLineChartWithMAPreview() {
 private fun KLineChartFullPreview() {
     val data = remember { generateKlineData(100) }
     Column(
-        modifier = Modifier.padding(16.dp).background(Background).fillMaxWidth(),
+        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
     ) {
         KLineChart(
             kLines = data,
@@ -822,8 +882,8 @@ private fun KLineTooltipPreview() {
             turnoverRate = 0.29,
         )
     Column(
-        modifier = Modifier.padding(16.dp).background(Background),
+        modifier = Modifier.padding(16.dp).background(Surface),
     ) {
-        KLineTooltip(candle = sampleCandle, x = 20f, y = 100f, viewportWidth = 400f, viewportHeight = 320f)
+        KLineTooltip(candle = sampleCandle)
     }
 }

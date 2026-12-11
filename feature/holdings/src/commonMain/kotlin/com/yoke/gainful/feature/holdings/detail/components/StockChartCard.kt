@@ -43,10 +43,12 @@ import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.LoadingSpinner
+import com.yoke.gainful.designsystem.theme.Blue
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
+import com.yoke.gainful.designsystem.theme.Purple
 import com.yoke.gainful.designsystem.theme.Surface
 import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextSecondary
@@ -56,6 +58,7 @@ import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.ChartRangeStats
 import com.yoke.gainful.ui.DailyPriceChart
 import com.yoke.gainful.ui.KLineChart
+import com.yoke.gainful.ui.KLineLegend
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.core.designsystem.generated.resources.ic_check
@@ -112,6 +115,7 @@ internal fun StockChartCard(
     ) {
         val chartHeight = if (maxWidth < 520.dp) 268.dp else 280.dp
         var stats by remember(state.selectedPeriod, state.kLines) { mutableStateOf<ChartRangeStats?>(null) }
+        var kLineLegend by remember(state.selectedPeriod, state.kLines) { mutableStateOf(KLineLegend()) }
         val hasBuySell = state.transactions.any { it.type == TransactionType.BUY || it.type == TransactionType.SELL }
 
         Column {
@@ -130,9 +134,16 @@ internal fun StockChartCard(
                 RangeStatsRow(currentStats)
             }
 
-            if (state.selectedPeriod == ChartPeriod.DAILY && hasBuySell && state.kLines.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                DailyLegend()
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (state.selectedPeriod == ChartPeriod.DAILY) {
+                    DailyLegend(showTrades = hasBuySell)
+                } else {
+                    KLineLegendRow(legend = kLineLegend)
+                }
             }
 
             Spacer(modifier = Modifier.height(5.dp))
@@ -171,6 +182,7 @@ internal fun StockChartCard(
                             kLines = state.kLines,
                             modifier = Modifier.fillMaxSize(),
                             onVisibleRangeChanged = { stats = it },
+                            onLegendChanged = { kLineLegend = it },
                         )
                     }
                 }
@@ -342,7 +354,7 @@ private fun RangeStatsRow(stats: ChartRangeStats) {
 }
 
 @Composable
-private fun DailyLegend() {
+private fun DailyLegend(showTrades: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(11.dp),
@@ -352,10 +364,59 @@ private fun DailyLegend() {
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(modifier = Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
-            Text(text = stringResource(Res.string.close_price), fontSize = 9.sp, color = TextSecondary)
+            Text(text = stringResource(Res.string.close_price), fontSize = 9.sp, lineHeight = 11.sp, color = TextSecondary)
         }
-        LegendDot(color = gainColor, label = stringResource(Res.string.buy))
-        LegendDot(color = lossColor, label = stringResource(Res.string.sell))
+        if (showTrades) {
+            LegendDot(color = gainColor, label = stringResource(Res.string.buy))
+            LegendDot(color = lossColor, label = stringResource(Res.string.sell))
+        }
+    }
+}
+
+@Composable
+private fun KLineLegendRow(legend: KLineLegend) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        KLineLegendItem(label = "MA5", value = legend.ma5, color = Gold)
+        KLineLegendItem(label = "MA10", value = legend.ma10, color = Blue)
+        KLineLegendItem(label = "MA20", value = legend.ma20, color = Purple)
+    }
+}
+
+@Composable
+private fun KLineLegendItem(
+    label: String,
+    value: Double?,
+    color: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .width(9.dp)
+                    .height(2.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(color),
+        )
+        Text(
+            text = label,
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            color = color,
+        )
+        Text(
+            text = value?.formatLocalized(2) ?: "--",
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
+            fontFamily = FontFamily.Monospace,
+            color = TextSecondary,
+        )
     }
 }
 
@@ -375,6 +436,6 @@ private fun LegendDot(
                     .clip(CircleShape)
                     .background(color),
         )
-        Text(text = label, fontSize = 9.sp, color = TextSecondary)
+        Text(text = label, fontSize = 9.sp, lineHeight = 11.sp, color = TextSecondary)
     }
 }

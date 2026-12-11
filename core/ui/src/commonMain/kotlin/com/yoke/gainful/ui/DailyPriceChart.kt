@@ -2,20 +2,16 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,7 +41,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
@@ -56,19 +51,14 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatCompact
 import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDark
 import com.yoke.gainful.designsystem.theme.GoldLight
 import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
 import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.designsystem.theme.TextSecondary
@@ -94,7 +84,6 @@ import gainful.core.ui.generated.resources.trade_price_label
 import gainful.core.ui.generated.resources.trade_shares_format
 import gainful.core.ui.generated.resources.trade_type_buy
 import gainful.core.ui.generated.resources.trade_type_sell
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
@@ -282,7 +271,6 @@ fun DailyPriceChart(
     var selectedIndex by remember(kLines) { mutableStateOf<Int?>(null) }
     var hoverIndex by remember(kLines) { mutableStateOf<Int?>(null) }
     var hoverMarker by remember(kLines, transactions) { mutableStateOf<TradeMarker?>(null) }
-    var tooltipSize by remember { mutableStateOf(IntSize.Zero) }
 
     val markers = remember(kLines, transactions, timeZone) { buildTradeMarkers(kLines, transactions, timeZone) }
     val tradesByDate =
@@ -297,8 +285,7 @@ fun DailyPriceChart(
     BoxWithConstraints(
         modifier =
             modifier
-                .semantics { contentDescription = dailyChartDescription }
-                .onSizeChanged { tooltipSize = IntSize.Zero },
+                .semantics { contentDescription = dailyChartDescription },
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         val heightPx =
@@ -319,8 +306,19 @@ fun DailyPriceChart(
             }
         val (yMin, yMax) = yRange(visible, visibleMarkers)
         val plot = DayPlot(pan, visibleCount, yMin, yMax, padLeft, padTop, plotW, plotH)
+        val protectedPoints =
+            remember(visible, visibleMarkers, plot) {
+                buildList {
+                    visible.forEachIndexed { index, candle ->
+                        add(Offset(plot.x(plot.pan + index), plot.y(candle.close)))
+                    }
+                    visibleMarkers.forEach { marker ->
+                        add(Offset(plot.x(marker.index), plot.y(marker.price)))
+                    }
+                }
+            }
         val stats = remember(pan, visibleCount, kLines) { dailyRangeStats(visible) }
-        val span = spanDays(visible.first().date, visible.last().date)
+        val span = chartSpanDays(visible.first().date, visible.last().date)
         val plotWState = rememberUpdatedState(plotW)
         val plotState = rememberUpdatedState(plot)
         val markersState = rememberUpdatedState(visibleMarkers)
@@ -540,45 +538,39 @@ fun DailyPriceChart(
                     activeIndex = activeIndex,
                     activeMarker = activeMarker,
                     markerRadius = markerRadius,
-                    atLatest = plot.pan + plot.visibleCount >= kLines.size,
+                    totalCount = kLines.size,
                 )
             }
 
             val marker = activeMarker
             if (marker != null) {
-                val anchorX = plot.x(marker.index)
-                val anchorY = plot.y(marker.price)
-                MarkerTooltip(
-                    marker = marker,
-                    offset =
-                        tooltipOffset(
-                            anchorX = anchorX,
-                            anchorY = anchorY,
-                            tooltipSize = tooltipSize,
-                            viewportWidth = widthPx,
-                            viewportHeight = heightPx,
-                            gap = with(density) { 12.dp.toPx() },
-                        ),
-                    onSizeChanged = { tooltipSize = it },
-                )
+                ChartTooltipPopup(
+                    anchor = Offset(plot.x(marker.index), plot.y(marker.price)),
+                    onDismiss = {
+                        selectedIndex = null
+                        hoverIndex = null
+                        hoverMarker = null
+                    },
+                    protectedPoints = protectedPoints,
+                ) {
+                    MarkerTooltip(marker = marker)
+                }
             } else if (activeIndex != null) {
                 val candle = kLines[activeIndex]
-                val anchorX = plot.x(activeIndex)
-                val anchorY = plot.y(candle.close)
-                CandleTooltip(
-                    candle = candle,
-                    trades = tradesByDate[candle.date].orEmpty(),
-                    offset =
-                        tooltipOffset(
-                            anchorX = anchorX,
-                            anchorY = anchorY,
-                            tooltipSize = tooltipSize,
-                            viewportWidth = widthPx,
-                            viewportHeight = heightPx,
-                            gap = with(density) { 12.dp.toPx() },
-                        ),
-                    onSizeChanged = { tooltipSize = it },
-                )
+                ChartTooltipPopup(
+                    anchor = Offset(plot.x(activeIndex), plot.y(candle.close)),
+                    onDismiss = {
+                        selectedIndex = null
+                        hoverIndex = null
+                        hoverMarker = null
+                    },
+                    protectedPoints = protectedPoints,
+                ) {
+                    CandleTooltip(
+                        candle = candle,
+                        trades = tradesByDate[candle.date].orEmpty(),
+                    )
+                }
             }
         }
     }
@@ -602,14 +594,6 @@ private fun yRange(
     val padding = if (markers.isEmpty()) 0.04 else 0.08
     return (rawMin - span * padding) to (rawMax + span * padding)
 }
-
-private fun spanDays(
-    first: String,
-    last: String,
-): Long =
-    runCatching {
-        LocalDate.parse(last.take(10)).toEpochDays() - LocalDate.parse(first.take(10)).toEpochDays()
-    }.getOrDefault(0L).coerceAtLeast(1L)
 
 private fun tradeDateString(
     tradeDate: Long,
@@ -635,32 +619,19 @@ private fun DrawScope.drawDayChart(
     activeIndex: Int?,
     activeMarker: TradeMarker?,
     markerRadius: Float,
-    atLatest: Boolean,
+    totalCount: Int,
 ) {
-    val range = (plot.yMax - plot.yMin).coerceAtLeast(0.0001)
-    val axisDecimals =
-        when {
-            range >= 100.0 -> 0
-            range >= 10.0 -> 1
-            else -> 2
-        }
-
-    for (i in 0..3) {
-        val t = i / 3f
-        val gy = plot.padTop + plot.plotH * t
-        drawLine(
-            color = Color.White.copy(alpha = 0.045f),
-            start = Offset(plot.padLeft, gy),
-            end = Offset(plot.padLeft + plot.plotW, gy),
-            strokeWidth = 1f,
-        )
-        val value = plot.yMax - range * t
-        val measured = textMeasurer.measure(value.formatLocalized(axisDecimals), axisStyle)
-        drawText(
-            measured,
-            topLeft = Offset(widthPx - 2f - measured.size.width, gy - measured.size.height / 2f),
-        )
-    }
+    drawPriceGrid(
+        plotLeft = plot.padLeft,
+        plotTop = plot.padTop,
+        plotWidth = plot.plotW,
+        plotHeight = plot.plotH,
+        yMin = plot.yMin,
+        yMax = plot.yMax,
+        axisLabelRight = widthPx - 2f,
+        textMeasurer = textMeasurer,
+        labelStyle = axisStyle,
+    )
 
     val tickCount = minOf(7, plot.visibleCount)
     if (tickCount > 1) {
@@ -717,12 +688,13 @@ private fun DrawScope.drawDayChart(
             ),
     )
 
-    if (atLatest) {
-        val lastX = plot.x(plot.pan + plot.visibleCount - 1)
-        val lastY = plot.y(visible.last().close)
-        drawCircle(Gold.copy(alpha = 0.26f), radius = 5.5.dp.toPx(), center = Offset(lastX, lastY), style = Stroke(1.dp.toPx()))
-        drawCircle(GoldLight, radius = 3.1.dp.toPx(), center = Offset(lastX, lastY))
-        drawCircle(Surface, radius = 3.1.dp.toPx(), center = Offset(lastX, lastY), style = Stroke(2.dp.toPx()))
+    if (visible.size == 1) {
+        // A move-only path has no stroke; render a normal data point, not a selection indicator.
+        drawCircle(
+            color = Gold,
+            radius = 0.9.dp.toPx(),
+            center = Offset(plot.x(plot.pan), plot.y(visible.single().close)),
+        )
     }
 
     markers.forEach { marker ->
@@ -767,85 +739,54 @@ private fun DrawScope.drawDayChart(
             drawCircle(Surface, radius = 3.4.dp.toPx(), center = Offset(x, y), style = Stroke(2.dp.toPx()))
         }
     }
-}
 
-private fun tooltipOffset(
-    anchorX: Float,
-    anchorY: Float,
-    tooltipSize: IntSize,
-    viewportWidth: Float,
-    viewportHeight: Float,
-    gap: Float,
-): IntOffset {
-    val width = tooltipSize.width.toFloat()
-    val height = tooltipSize.height.toFloat()
-    val x =
-        if (anchorX + gap + width < viewportWidth) {
-            anchorX + gap
-        } else {
-            (anchorX - gap - width).coerceAtLeast(4f)
-        }
-    val y =
-        if (anchorY - gap - height > 4f) {
-            anchorY - gap - height
-        } else {
-            (anchorY + gap).coerceAtMost((viewportHeight - height - 4f).coerceAtLeast(4f))
-        }
-    return IntOffset(x.roundToInt(), y.roundToInt())
+    val progress =
+        chartProgress(
+            visibleCount = plot.visibleCount,
+            totalCount = totalCount,
+            pan = plot.pan.toFloat(),
+            maxPan = (totalCount - plot.visibleCount).coerceAtLeast(0).toFloat(),
+            trackWidth = plot.plotW,
+            minThumbWidth = 16.dp.toPx(),
+        )
+    drawChartProgressRail(
+        left = plot.padLeft,
+        right = plot.padLeft + plot.plotW,
+        y = heightPx - 4.dp.toPx(),
+        progress = progress,
+    )
 }
 
 @Composable
 private fun CandleTooltip(
     candle: KLine,
     trades: List<Transaction>,
-    offset: IntOffset,
-    onSizeChanged: (IntSize) -> Unit,
 ) {
-    val changeColor = if (candle.changePercent >= 0) gainColor else lossColor
-    TooltipShell(offset = offset, width = 220.dp, onSizeChanged = onSizeChanged) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(
-                text = candle.date,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
-            )
-            Text(
-                text = "${candle.changePercent.formatSigned()}%",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = changeColor,
-            )
-        }
+    ChartTooltipShell(width = 220.dp) {
+        ChartTooltipHeader(date = candle.date, changePercent = candle.changePercent)
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = candle.close.formatLocalized(),
-            fontSize = 17.sp,
-            fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
-        )
+        ChartTooltipClose(value = candle.close.formatLocalized())
         Spacer(modifier = Modifier.height(6.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TooltipCell(
+        ChartTooltipRow {
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_volume),
                 value = candle.volume.toDouble().formatCompact(),
                 modifier = Modifier.weight(1f),
             )
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_turnover),
                 value = candle.turnover.formatCompact(),
                 modifier = Modifier.weight(1f),
             )
         }
         Spacer(modifier = Modifier.height(4.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TooltipCell(
+        ChartTooltipRow {
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_turnover_rate),
                 value = "${candle.turnoverRate.formatLocalized()}%",
                 modifier = Modifier.weight(1f),
             )
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_amplitude),
                 value = "${candle.amplitude.formatLocalized()}%",
                 modifier = Modifier.weight(1f),
@@ -900,6 +841,7 @@ private fun TradeTooltipRow(trade: Transaction) {
         Text(
             text = badge,
             fontSize = 8.sp,
+            lineHeight = 10.sp,
             fontWeight = FontWeight.Bold,
             color = badgeColor,
             modifier =
@@ -911,6 +853,7 @@ private fun TradeTooltipRow(trade: Transaction) {
         Text(
             text = text,
             fontSize = 9.sp,
+            lineHeight = 11.sp,
             fontFamily = FontFamily.Monospace,
             color = TextSecondary,
         )
@@ -920,8 +863,6 @@ private fun TradeTooltipRow(trade: Transaction) {
 @Composable
 private fun MarkerTooltip(
     marker: TradeMarker,
-    offset: IntOffset,
-    onSizeChanged: (IntSize) -> Unit,
 ) {
     val isBuy = marker.type == TransactionType.BUY
     val color = if (isBuy) gainColor else lossColor
@@ -930,11 +871,12 @@ private fun MarkerTooltip(
     val totalQuantity = marker.transactions.sumOf { it.quantity }
     val totalAmount = marker.transactions.sumOf { it.amount }
 
-    TooltipShell(offset = offset, width = 190.dp, onSizeChanged = onSizeChanged) {
+    ChartTooltipShell(width = 190.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(
                 text = badge,
                 fontSize = 9.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = color,
                 modifier =
@@ -951,6 +893,7 @@ private fun MarkerTooltip(
                         "$typeLabel ${stringResource(Res.string.trade_shares_format, totalQuantity.toInt())}"
                     },
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimary,
             )
@@ -958,70 +901,30 @@ private fun MarkerTooltip(
         Spacer(modifier = Modifier.height(6.dp))
         if (marker.transactions.size == 1) {
             val trade = marker.transactions.first()
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.trade_price_label),
                 value = trade.price.formatLocalized(),
             )
             Spacer(modifier = Modifier.height(3.dp))
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_amount),
                 value = trade.amount.formatLocalized(),
             )
             Spacer(modifier = Modifier.height(3.dp))
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.trade_fee_label),
                 value = trade.fee.formatLocalized(),
             )
         } else {
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_total_quantity),
                 value = stringResource(Res.string.trade_shares_format, totalQuantity.toInt()),
             )
             Spacer(modifier = Modifier.height(3.dp))
-            TooltipCell(
+            ChartTooltipCell(
                 label = stringResource(Res.string.kline_amount),
                 value = totalAmount.formatLocalized(),
             )
         }
-    }
-}
-
-@Composable
-private fun TooltipShell(
-    offset: IntOffset,
-    width: Dp,
-    onSizeChanged: (IntSize) -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(
-        modifier =
-            Modifier
-                .offset { offset }
-                .onSizeChanged(onSizeChanged)
-                .width(width)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Surface2)
-                .border(1.dp, Gold.copy(alpha = 0.24f), RoundedCornerShape(12.dp))
-                .padding(10.dp),
-        content = content,
-    )
-}
-
-@Composable
-private fun TooltipCell(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier) {
-        Text(text = label, fontSize = 8.sp, color = TextMuted, maxLines = 1)
-        Text(
-            text = value,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
-            maxLines = 1,
-        )
     }
 }
