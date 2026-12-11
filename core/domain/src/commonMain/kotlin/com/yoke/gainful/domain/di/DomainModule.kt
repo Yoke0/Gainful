@@ -28,7 +28,7 @@ val domainModule =
         factory { GetHoldingsUseCase(get()) }
         factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }
         factory { GetClosedPositionsUseCase(get(), get(), get(), get()) }
-        factory { GetStockDetailUseCase(get(), get(), get()) }
+        factory { GetStockDetailUseCase(get(), get(), get(), get()) }
         single { EnsureQuotesUseCase(get(), get()) }
         factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }
         factory { AddToWatchlistUseCase(get(), get()) }

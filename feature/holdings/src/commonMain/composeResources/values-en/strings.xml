@@ -72,7 +72,7 @@
     <string name="low_price">Low</string>
     <string name="volume">Volume</string>
     <string name="turnover">Turnover</string>
-    <string name="trend">Trend</string>
+    <string name="trend">Price trend</string>
     <string name="minutes_suffix">min</string>
     <string name="no_data">No data available</string>
     <string name="turnover_rate">Turnover Rate</string>
@@ -107,6 +107,37 @@
     <string name="error_desc">Connection timed out. Please check your network and try again</string>
     <string name="retry">Retry</string>
     <string name="back_to_holdings">Back to Holdings</string>
+
+    <!-- Stock Detail Redesign -->
+    <string name="unheld">Not held</string>
+    <string name="pre_close">Prev close</string>
+    <string name="day_range">Today\'s range</string>
+    <string name="floating_gain">Gain %1$s</string>
+    <string name="floating_loss">Loss %1$s</string>
+    <string name="realized_return">Realized %1$s</string>
+    <string name="range_change">Range %1$s</string>
+    <string name="range_high">High %1$s</string>
+    <string name="range_low">Low %1$s</string>
+    <string name="close_price">Close</string>
+    <string name="quote_data">Market data</string>
+    <string name="my_position">My position</string>
+    <string name="diluted_cost">Diluted cost</string>
+    <string name="current_price">Current price</string>
+    <string name="cumulative_buys">Total bought</string>
+    <string name="cumulative_sells">Total sold</string>
+    <string name="cumulative_dividends">Total dividends</string>
+    <string name="cumulative_gain">Total return</string>
+    <string name="buy_average">Avg buy price</string>
+    <string name="trade_records">Trades</string>
+    <string name="filter_all">All</string>
+    <string name="fee">Fee</string>
+    <string name="amount">Amount</string>
+    <string name="price_vs_trade">vs. trade</string>
+    <string name="filter_empty">No records in this filter</string>
+    <string name="total_market_cap">Market cap</string>
+    <string name="circulating_market_cap">Float market cap</string>
+    <string name="pb_ratio">P/B</string>
+    <string name="trade_meta">%1$s × %2$s</string>
 
     <!-- Error/Success Messages -->
     <string name="load_failed">Failed to load</string>

@@ -2,7 +2,7 @@
     <!-- Holdings Overview -->
     <string name="chart_trends">分时</string>
     <string name="chart_trends_5d">五日</string>
-    <string name="chart_daily">日K</string>
+    <string name="chart_daily">日线</string>
     <string name="chart_weekly">周K</string>
     <string name="chart_monthly">月K</string>
     <string name="chart_min_1">1分钟</string>
@@ -67,12 +67,12 @@
     <string name="quotes_refresh_failed">行情刷新失败</string>
 
     <!-- Stock Detail -->
-    <string name="open_price">开盘</string>
+    <string name="open_price">今开</string>
     <string name="high_price">最高</string>
     <string name="low_price">最低</string>
     <string name="volume">成交量</string>
     <string name="turnover">成交额</string>
-    <string name="trend">走势</string>
+    <string name="trend">价格走势</string>
     <string name="minutes_suffix">分钟</string>
     <string name="no_data">暂无数据</string>
     <string name="turnover_rate">换手率</string>
@@ -107,6 +107,37 @@
     <string name="error_desc">网络连接超时，请检查网络后重试</string>
     <string name="retry">重新加载</string>
     <string name="back_to_holdings">返回持仓</string>
+
+    <!-- Stock Detail Redesign -->
+    <string name="unheld">未持仓</string>
+    <string name="pre_close">昨收</string>
+    <string name="day_range">今日区间</string>
+    <string name="floating_gain">浮盈 %1$s</string>
+    <string name="floating_loss">浮亏 %1$s</string>
+    <string name="realized_return">已实现 %1$s</string>
+    <string name="range_change">区间 %1$s</string>
+    <string name="range_high">最高 %1$s</string>
+    <string name="range_low">最低 %1$s</string>
+    <string name="close_price">收盘价</string>
+    <string name="quote_data">行情数据</string>
+    <string name="my_position">我的持仓</string>
+    <string name="diluted_cost">摊薄成本</string>
+    <string name="current_price">现价</string>
+    <string name="cumulative_buys">累计买入</string>
+    <string name="cumulative_sells">累计卖出</string>
+    <string name="cumulative_dividends">累计分红</string>
+    <string name="cumulative_gain">累计收益</string>
+    <string name="buy_average">买入均价</string>
+    <string name="trade_records">交易记录</string>
+    <string name="filter_all">全部</string>
+    <string name="fee">手续费</string>
+    <string name="amount">金额</string>
+    <string name="price_vs_trade">现价较成交</string>
+    <string name="filter_empty">该分类下暂无记录</string>
+    <string name="total_market_cap">总市值</string>
+    <string name="circulating_market_cap">流通市值</string>
+    <string name="pb_ratio">市净率</string>
+    <string name="trade_meta">%1$s × %2$s</string>
 
     <!-- Error/Success Messages -->
     <string name="load_failed">加载失败</string>

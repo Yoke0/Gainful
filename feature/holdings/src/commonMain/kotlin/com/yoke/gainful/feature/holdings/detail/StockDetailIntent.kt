@@ -8,4 +8,12 @@ sealed interface StockDetailIntent {
     data object Retry : StockDetailIntent
 
     data class SelectPeriod(val period: ChartPeriod) : StockDetailIntent
+
+    data class SelectTradeFilter(val filter: TradeFilter) : StockDetailIntent
+
+    data class ToggleTradeExpanded(val transactionId: String) : StockDetailIntent
+
+    data class HighlightTrade(val transactionId: String) : StockDetailIntent
+
+    data object ConsumeTradeHighlight : StockDetailIntent
 }

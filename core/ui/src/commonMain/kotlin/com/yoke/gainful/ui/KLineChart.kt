@@ -3,7 +3,7 @@ package com.yoke.gainful.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,10 +25,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -73,6 +75,7 @@ import gainful.core.ui.generated.resources.kline_turnover_rate
 import gainful.core.ui.generated.resources.kline_volume
 import gainful.core.ui.generated.resources.kline_volume_format
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.random.Random
 
@@ -89,15 +92,56 @@ private val maConfigs =
         KLineMaConfig(20, Purple, 1.2f),
     )
 
+/** Uses the same canvas-to-candle transform for drawing and range statistics. */
+internal fun kLineVisibleIndices(
+    scrollOffset: Float,
+    viewportWidth: Float,
+    candleWidth: Float,
+    yAxisWidth: Float,
+    candleCount: Int,
+): IntRange {
+    if (candleCount <= 0 || viewportWidth <= 0f || candleWidth <= 0f) return IntRange.EMPTY
+    val first = floor((scrollOffset - yAxisWidth) / candleWidth).toInt().coerceIn(0, candleCount - 1)
+    val last = floor((scrollOffset + viewportWidth - yAxisWidth) / candleWidth).toInt().coerceIn(first, candleCount - 1)
+    return first..last
+}
+
+/** Retains neighboring segments at viewport edges without walking the full history. */
+internal fun kLineMaDrawIndices(visibleIndices: IntRange, candleCount: Int): IntRange {
+    if (visibleIndices.isEmpty() || candleCount <= 0) return IntRange.EMPTY
+    val first = (visibleIndices.first - 1).coerceIn(0, candleCount - 1)
+    val last = (visibleIndices.last + 1).coerceIn(first, candleCount - 1)
+    return first..last
+}
+
+internal fun kLineTooltipOffset(
+    x: Float,
+    y: Float,
+    tooltipSize: IntSize,
+    viewportWidth: Float,
+    viewportHeight: Float,
+    gap: Float,
+): IntOffset {
+    val margin = 4f
+    val width = tooltipSize.width.toFloat()
+    val height = tooltipSize.height.toFloat()
+    val preferredX = if (x + gap + width <= viewportWidth - margin) x + gap else x - gap - width
+    val preferredY = if (y + gap + height <= viewportHeight - margin) y + gap else y - gap - height
+    val maxX = (viewportWidth - width - margin).coerceAtLeast(margin)
+    val maxY = (viewportHeight - height - margin).coerceAtLeast(margin)
+    return IntOffset(preferredX.coerceIn(margin, maxX).roundToInt(), preferredY.coerceIn(margin, maxY).roundToInt())
+}
+
 @Composable
 fun KLineChart(
     kLines: List<KLine>,
     modifier: Modifier = Modifier,
+    onVisibleRangeChanged: (ChartRangeStats) -> Unit = {},
 ) {
     if (kLines.isEmpty()) return
 
     val density = LocalDensity.current
-    val candleWidth = with(density) { 8.dp.toPx() }
+    val candleWidth = with(density) { 6.dp.toPx() }
     val yAxisWidth = with(density) { 44.dp.toPx() }
     val chartPadding = with(density) { 6.dp.toPx() }
     val maLegendHeight = with(density) { 16.dp.toPx() }
@@ -108,22 +152,43 @@ fun KLineChart(
     var touchY by remember { mutableFloatStateOf(0f) }
     var scrollOffset by remember { mutableFloatStateOf(0f) }
     var viewportWidth by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
 
     val textMeasurer = rememberTextMeasurer()
     val labelTextStyle = TextStyle(fontSize = 10.sp, color = TextMuted)
 
     val totalCandleCount = kLines.size
-    val bodyWidth = (candleWidth * 0.58f).coerceAtLeast(3f)
+    val bodyWidth = with(density) { 3.4.dp.toPx() }
 
     val currentGainColor = gainColor
     val currentLossColor = lossColor
 
     val maDataList =
-        maConfigs.map { config ->
-            calculateMA(kLines, config.period)
+        remember(kLines) {
+            maConfigs.map { config ->
+                calculateMA(kLines, config.period)
+            }
         }
 
     val totalContentWidth = candleWidth * totalCandleCount + yAxisWidth + chartPadding
+
+    val currentOnRangeChanged by rememberUpdatedState(onVisibleRangeChanged)
+    val visibleStats =
+        remember(kLines, scrollOffset, viewportWidth, candleWidth, yAxisWidth) {
+            val indices = kLineVisibleIndices(scrollOffset, viewportWidth, candleWidth, yAxisWidth, totalCandleCount)
+            if (indices.isEmpty()) {
+                null
+            } else {
+                val firstClose = kLines[indices.first].close
+                val lastClose = kLines[indices.last].close
+                ChartRangeStats(
+                    changePercent = if (firstClose > 0.0) (lastClose - firstClose) / firstClose * 100 else 0.0,
+                    high = indices.maxOf { kLines[it].high },
+                    low = indices.minOf { kLines[it].low },
+                )
+            }
+        }
+    LaunchedEffect(visibleStats) { visibleStats?.let(currentOnRangeChanged) }
 
     LaunchedEffect(kLines) {
         selectedIndex = null
@@ -139,6 +204,7 @@ fun KLineChart(
                     .fillMaxSize()
                     .onSizeChanged {
                         viewportWidth = it.width.toFloat()
+                        viewportHeight = it.height.toFloat()
                         val maxOffset = (candleWidth * totalCandleCount + yAxisWidth - viewportWidth).coerceAtLeast(0f)
                         if (scrollOffset > maxOffset) {
                             scrollOffset = maxOffset
@@ -147,7 +213,7 @@ fun KLineChart(
                         }
                     }
                     .pointerInput(kLines) {
-                        detectDragGestures(
+                        detectHorizontalDragGestures(
                             onDragStart = { offset ->
                                 val chartX = offset.x + scrollOffset - yAxisWidth
                                 val idx = (chartX / candleWidth).toInt()
@@ -159,9 +225,9 @@ fun KLineChart(
                                     selectedIndex = null
                                 }
                             },
-                            onDrag = { change, dragAmount ->
+                            onHorizontalDrag = { change, dragAmount ->
                                 scrollOffset =
-                                    (scrollOffset - dragAmount.x).coerceIn(
+                                    (scrollOffset - dragAmount).coerceIn(
                                         0f,
                                         (candleWidth * totalCandleCount + yAxisWidth - viewportWidth).coerceAtLeast(0f),
                                     )
@@ -178,6 +244,9 @@ fun KLineChart(
                             onDragEnd = {
                                 selectedIndex = null
                             },
+                            onDragCancel = {
+                                selectedIndex = null
+                            },
                         )
                     }
                     .pointerInput(kLines) {
@@ -186,7 +255,8 @@ fun KLineChart(
                                 val event = awaitPointerEvent()
                                 when (event.type) {
                                     PointerEventType.Move -> {
-                                        val change = event.changes.first()
+                                        val change = event.changes.firstOrNull() ?: continue
+                                        if (change.pressed) continue
                                         val chartX = change.position.x + scrollOffset - yAxisWidth
                                         val idx = (chartX / candleWidth).toInt()
                                         if (idx in 0 until totalCandleCount) {
@@ -216,8 +286,11 @@ fun KLineChart(
 
                 val xMid = { i: Int -> yAxisWidth + i * candleWidth + candleWidth / 2f - scrollOffset }
 
-                val visStart = ((scrollOffset - yAxisWidth) / candleWidth).toInt().coerceIn(0, totalCandleCount - 1)
-                val visEnd = ((scrollOffset + viewportWidth - yAxisWidth) / candleWidth).toInt().coerceIn(0, totalCandleCount - 1)
+                val visibleIndices =
+                    kLineVisibleIndices(scrollOffset, viewportWidth, candleWidth, yAxisWidth, totalCandleCount)
+                if (visibleIndices.isEmpty()) return@Canvas
+                val visStart = visibleIndices.first
+                val visEnd = visibleIndices.last
 
                 var maxVolume = kLines[visStart].volume
                 for (i in visStart..visEnd) {
@@ -289,7 +362,7 @@ fun KLineChart(
                 }
 
                 maConfigs.forEachIndexed { idx, config ->
-                    drawMALine(maDataList[idx], config.color, config.strokeWidth, xMid, toY)
+                    drawMALine(maDataList[idx], config.color, config.strokeWidth, xMid, toY, visibleIndices)
                 }
 
                 val legendIdx = selectedIndex?.coerceIn(0, totalCandleCount - 1) ?: visEnd
@@ -320,7 +393,7 @@ fun KLineChart(
                     val xc = xMid(i)
                     if (xc > -candleWidth && xc < w + candleWidth) {
                         val isGain = d.close >= d.open
-                        val barH = (d.volume.toFloat() / maxVolume) * volH
+                        val barH = (d.volume.toFloat() / maxVolume.coerceAtLeast(1L)) * volH
                         val fillColor = if (isGain) currentGainColor.copy(alpha = 0.4f) else currentLossColor.copy(alpha = 0.4f)
                         drawRect(
                             color = fillColor,
@@ -366,7 +439,7 @@ fun KLineChart(
                         color = Gold,
                         topLeft = Offset(tagX, tagY),
                         size = Size(tw, th),
-                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4f, 4f),
+                        cornerRadius = CornerRadius(4f, 4f),
                     )
                     drawText(
                         tagMeasured,
@@ -378,7 +451,7 @@ fun KLineChart(
             val idx = selectedIndex
             if (idx != null && idx in 0 until totalCandleCount) {
                 val candle = kLines[idx]
-                KLineTooltip(candle = candle, x = touchX, y = touchY, viewportWidth = viewportWidth)
+                KLineTooltip(candle = candle, x = touchX, y = touchY, viewportWidth = viewportWidth, viewportHeight = viewportHeight)
             }
         }
     }
@@ -419,14 +492,16 @@ private fun DrawScope.drawMALine(
     strokeWidth: Float,
     xMid: (Int) -> Float,
     toY: (Double) -> Float,
+    visibleIndices: IntRange,
 ) {
     var prevX = 0f
     var prevY = 0f
     var hasPrev = false
-    maData.forEachIndexed { i, v ->
+    for (i in kLineMaDrawIndices(visibleIndices, maData.size)) {
+        val v = maData[i]
         if (v == null) {
             hasPrev = false
-            return@forEachIndexed
+            continue
         }
         val x = xMid(i)
         val y = toY(v)
@@ -532,6 +607,7 @@ private fun KLineTooltip(
     x: Float,
     y: Float,
     viewportWidth: Float,
+    viewportHeight: Float,
 ) {
     val isGain = candle.close >= candle.open
     val chgColor = if (isGain) gainColor else lossColor
@@ -543,21 +619,7 @@ private fun KLineTooltip(
             Modifier
                 .onSizeChanged { tooltipSize = it }
                 .offset {
-                    val w = tooltipSize.width.toFloat()
-                    val h = tooltipSize.height.toFloat()
-                    val tx =
-                        if (x + gap + w < viewportWidth) {
-                            x + gap
-                        } else {
-                            (x - gap - w).coerceAtLeast(4f)
-                        }
-                    val ty =
-                        if (y + gap + h < 320f) {
-                            y + gap
-                        } else {
-                            (y - gap - h).coerceAtLeast(4f)
-                        }
-                    IntOffset(tx.toInt(), ty.toInt())
+                    kLineTooltipOffset(x, y, tooltipSize, viewportWidth, viewportHeight, gap)
                 }
                 .wrapContentWidth()
                 .clip(RoundedCornerShape(12.dp))
@@ -762,6 +824,6 @@ private fun KLineTooltipPreview() {
     Column(
         modifier = Modifier.padding(16.dp).background(Background),
     ) {
-        KLineTooltip(candle = sampleCandle, x = 20f, y = 100f, viewportWidth = 400f)
+        KLineTooltip(candle = sampleCandle, x = 20f, y = 100f, viewportWidth = 400f, viewportHeight = 320f)
     }
 }
