@@ -8,6 +8,7 @@ import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetStockDetailUseCase
+import com.yoke.gainful.domain.usecase.quote.EnsureKLinesUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.transaction.AddTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.DeleteTransactionUseCase
@@ -28,8 +29,9 @@ val domainModule =
         factory { GetHoldingsUseCase(get()) }
         factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }
         factory { GetClosedPositionsUseCase(get(), get(), get(), get()) }
-        factory { GetStockDetailUseCase(get(), get(), get(), get()) }
+        factory { GetStockDetailUseCase(get(), get(), get(), get(), get()) }
         single { EnsureQuotesUseCase(get(), get()) }
+        factory { EnsureKLinesUseCase(get(), get()) }
         factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }
         factory { AddToWatchlistUseCase(get(), get()) }
         factory { RemoveFromWatchlistUseCase(get()) }

@@ -4,8 +4,10 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.domain.usecase.dashboard.GetPnlDataUseCase
+import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.KLine
+import com.yoke.gainful.model.KLinePeriod
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -397,11 +399,25 @@ class DashboardViewModelTest {
             }
         val klineRepository =
             object : KLineCacheRepository {
-                override suspend fun getByAssetId(assetId: String) = readKlines()
+                override suspend fun getByAssetId(
+                    assetId: String,
+                    period: KLinePeriod,
+                    fqType: FqType,
+                ) = readKlines()
 
-                override suspend fun getByAssetIdAndDate(assetId: String, date: String): KLine? = null
+                override suspend fun getByAssetIdAndDate(
+                    assetId: String,
+                    date: String,
+                    period: KLinePeriod,
+                    fqType: FqType,
+                ): KLine? = null
 
-                override suspend fun insertAll(assetId: String, klines: List<KLine>) = Unit
+                override suspend fun insertAll(
+                    assetId: String,
+                    klines: List<KLine>,
+                    period: KLinePeriod,
+                    fqType: FqType,
+                ) = Unit
 
                 override suspend fun deleteByAssetId(assetId: String) = Unit
             }

@@ -1,10 +1,10 @@
 package com.yoke.gainful.sync
 
 import com.yoke.gainful.data.repository.AssetRepository
-import com.yoke.gainful.data.repository.KLineCacheRepository
-import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
+import com.yoke.gainful.domain.usecase.quote.EnsureKLinesUseCase
+import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLinePeriod
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -22,9 +22,8 @@ import kotlin.time.Instant
 
 class KLineFetchService(
     private val assetRepository: AssetRepository,
-    private val marketRepository: MarketRepository,
     private val transactionRepository: TransactionRepository,
-    private val kLineCacheRepository: KLineCacheRepository,
+    private val ensureKLines: EnsureKLinesUseCase,
     private val computePnlUseCase: ComputePnlUseCase,
 ) {
     private fun today(): LocalDate =
@@ -99,27 +98,14 @@ class KLineFetchService(
                             } ?: return@async
 
                         val endDate = info.endDate ?: today()
-
-                        val cached = kLineCacheRepository.getByAssetId(assetId)
-                        val startDate =
-                            if (cached.isNotEmpty()) {
-                                LocalDate.parse(cached.first().date)
-                            } else {
-                                info.firstBuyDate
-                            }
-
-                        runCatching {
-                            val klines =
-                                marketRepository.getKLines(
-                                    secId = asset.quoteId,
-                                    period = KLinePeriod.DAILY,
-                                    startDate = formatGuidId(startDate),
-                                    endDate = formatGuidId(endDate),
-                                )
-                            if (klines.isNotEmpty()) {
-                                kLineCacheRepository.insertAll(assetId, klines)
-                            }
-                        }
+                        ensureKLines(
+                            assetId = assetId,
+                            quoteId = asset.quoteId,
+                            period = KLinePeriod.DAILY,
+                            fqType = FqType.QFQ,
+                            initialStartDate = formatGuidId(info.firstBuyDate),
+                            endDate = formatGuidId(endDate),
+                        )
                     }
                 }.forEach { it.await() }
             }

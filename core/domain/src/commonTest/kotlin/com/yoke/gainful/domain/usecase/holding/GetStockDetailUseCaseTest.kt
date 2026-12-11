@@ -1,9 +1,11 @@
 package com.yoke.gainful.domain.usecase.holding
 
 import com.yoke.gainful.data.repository.AssetRepository
+import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.domain.usecase.quote.EnsureKLinesUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.ChartPeriod
 import com.yoke.gainful.model.FqType
@@ -131,30 +133,116 @@ class GetStockDetailUseCaseTest {
         }
 
     @Test
+    fun cachedDetailReadsLocalQuoteAndDailyKLinesWithoutNetwork() =
+        runTest {
+            val cachedQuote = quote()
+            val market = Market(fail = true)
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] = mutableListOf(kline("2024-01-02"))
+            val useCase = useCase(market = market, cache = QuoteCache(snapshot(cachedQuote)), kLineCache = kLineCache)
+
+            val result = useCase.getCachedDetail("600519")
+
+            assertEquals(cachedQuote, result.quote)
+            assertEquals(listOf("2024-01-02"), result.kLines.map { it.date })
+            assertTrue(market.requestedQuoteIds.isEmpty())
+            assertTrue(market.requestedPeriods.isEmpty())
+        }
+
+    @Test
+    fun networkFailureReturnsCachedDailyKLines() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] = mutableListOf(kline("2024-01-02"))
+
+            val result = useCase(market = Market(fail = true), kLineCache = kLineCache)("600519")
+
+            assertEquals(listOf("2024-01-02"), result.kLines.map { it.date })
+        }
+
+    @Test
+    fun cachedDetailFallsBackToAdjustedBarsWhenRawCacheIsEmpty() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.QFQ)] = mutableListOf(kline("2024-01-02"))
+
+            val result = useCase(market = Market(fail = true), kLineCache = kLineCache).getCachedDetail("600519")
+
+            assertEquals(listOf("2024-01-02"), result.kLines.map { it.date })
+        }
+
+    @Test
+    fun networkFailureFallsBackToAdjustedDailyKLines() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.QFQ)] = mutableListOf(kline("2024-01-02"))
+
+            val result = useCase(market = Market(fail = true), kLineCache = kLineCache)("600519")
+
+            assertEquals(listOf("2024-01-02"), result.kLines.map { it.date })
+        }
+
+    @Test
+    fun rawBarsTakePrecedenceOverAdjustedBars() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] =
+                mutableListOf(kline("2024-01-02", close = 11.0))
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.QFQ)] =
+                mutableListOf(kline("2024-01-02", close = 9.0))
+
+            val result = useCase(market = Market(fail = true), kLineCache = kLineCache).getCachedDetail("600519")
+
+            assertEquals(11.0, result.kLines.single().close)
+        }
+
+    @Test
+    fun incrementalDailyFetchStartsFromLatestCachedDate() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] =
+                mutableListOf(kline("2024-01-02"), kline("2024-01-05"))
+            kLineCache.fullHistory += Triple("600519", KLinePeriod.DAILY, FqType.NONE)
+            val market =
+                Market(
+                    networkKLines = listOf(kline("2024-01-05", close = 12.0), kline("2024-01-08", close = 13.0)),
+                )
+
+            val result = useCase(market = market, kLineCache = kLineCache)("600519")
+
+            assertEquals("20240105", market.requestedStartDates.single())
+            assertEquals(listOf("2024-01-02", "2024-01-05", "2024-01-08"), result.kLines.map { it.date })
+            assertEquals(12.0, result.kLines[1].close)
+        }
+
+    @Test
+    fun firstDailyFetchRequestsFullHistory() =
+        runTest {
+            val market = Market()
+
+            useCase(market = market)("600519")
+
+            assertEquals(listOf("0"), market.requestedStartDates)
+        }
+
+    @Test
+    fun cachedKLinesCanBeReadPerPeriodWithoutNetwork() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.WEEKLY, FqType.NONE)] = mutableListOf(kline("2024-01-05"))
+            val market = Market(fail = true)
+
+            val kLines = useCase(market = market, kLineCache = kLineCache).getCachedKLines("1.600519", ChartPeriod.WEEKLY)
+
+            assertEquals(listOf("2024-01-05"), kLines.map { it.date })
+            assertTrue(market.requestedPeriods.isEmpty())
+        }
+
+    @Test
     fun fallsBackToCachedQuoteWhenNetworkFails() =
         runTest {
             val cachedQuote = quote()
-            val useCase =
-                GetStockDetailUseCase(
-                    assetRepository = Assets(listOf(asset())),
-                    marketRepository = Market(fail = true),
-                    transactionRepository = Transactions(emptyList()),
-                    quoteCacheRepository =
-                        QuoteCache(
-                            QuoteSnapshot(
-                                quoteId = "1.600519",
-                                code = "600519",
-                                name = "贵州茅台",
-                                quote = cachedQuote,
-                                trends = emptyList(),
-                                lastUpdated = 1L,
-                            ),
-                        ),
-                    now = { Instant.parse("2024-01-05T04:00:00Z") },
-                    timeZone = timeZone,
-                )
-
-            val result = useCase("600519")
+            val result = useCase(market = Market(fail = true), cache = QuoteCache(snapshot(cachedQuote)))("600519")
 
             assertEquals(cachedQuote, result.quote)
             assertTrue(result.kLines.isEmpty())
@@ -214,15 +302,68 @@ class GetStockDetailUseCaseTest {
         }
 
     @Test
-    fun validNetworkQuoteDoesNotReadCache() =
+    fun validNetworkQuoteWinsAndIsCachedWithPreservedTrends() =
         runTest {
-            val networkQuote = quote()
-            val cache = QuoteCache(failure = IllegalStateException("cache must not be read"))
+            val networkQuote = quote().copy(latestPrice = 1600.0)
+            val trend = StockTrend(time = "09:30", price = 1500.0)
+            val cache =
+                QuoteCache(
+                    QuoteSnapshot(
+                        quoteId = "1.600519",
+                        code = "600519",
+                        name = "贵州茅台",
+                        quote = quote(),
+                        trends = listOf(trend),
+                        lastUpdated = 1L,
+                    ),
+                )
 
             val result = useCase(market = Market(networkQuote = networkQuote), cache = cache)("600519")
 
             assertEquals(networkQuote, result.quote)
-            assertTrue(cache.requestedQuoteIds.isEmpty())
+            assertEquals(listOf("1.600519"), cache.requestedQuoteIds.distinct())
+            assertEquals(networkQuote, cache.written.single().quote)
+            assertEquals(listOf(trend), cache.written.single().trends)
+        }
+
+    @Test
+    fun concurrentNewerSnapshotWinsOverSlowDetailQuoteAndKeepsTrends() =
+        runTest {
+            val cache = QuoteCache(snapshot(quote()))
+            val newerQuote = quote().copy(latestPrice = 1700.0)
+            val newerTrends = listOf(StockTrend(time = "10:30", price = 1700.0))
+            val newerSnapshot =
+                snapshot(newerQuote).copy(
+                    trends = newerTrends,
+                    lastUpdated = Instant.parse("2024-01-05T04:00:01Z").toEpochMilliseconds(),
+                )
+            val market =
+                Market(networkQuote = quote().copy(latestPrice = 1600.0), onGetQuote = {
+                    cache.upsert(newerSnapshot)
+                })
+
+            val result = useCase(market = market, cache = cache)("600519")
+
+            assertEquals(newerQuote, result.quote)
+            assertEquals(listOf(newerSnapshot), cache.written)
+            assertEquals(newerTrends, cache.getByQuoteIds(listOf("1.600519")).single().trends)
+        }
+
+    @Test
+    fun concurrentTrendsAreMergedWhenDetailQuoteIsNewer() =
+        runTest {
+            val cache = QuoteCache(snapshot(quote()))
+            val networkQuote = quote().copy(latestPrice = 1600.0)
+            val newerTrends = listOf(StockTrend(time = "10:30", price = 1550.0))
+            val market =
+                Market(networkQuote = networkQuote, onGetQuote = {
+                    cache.upsert(snapshot(quote()).copy(trends = newerTrends))
+                })
+
+            val result = useCase(market = market, cache = cache)("600519")
+
+            assertEquals(networkQuote, result.quote)
+            assertEquals(newerTrends, cache.written.last().trends)
         }
 
     @Test
@@ -254,7 +395,7 @@ class GetStockDetailUseCaseTest {
             val thrown = assertFailsWith<CancellationException> { useCase(market = market, cache = cache)("600519") }
 
             assertEquals(cancellation, thrown)
-            assertTrue(cache.requestedQuoteIds.isEmpty())
+            assertEquals(listOf("1.600519"), cache.requestedQuoteIds)
             assertTrue(market.requestedPeriods.isEmpty())
         }
 
@@ -313,6 +454,7 @@ class GetStockDetailUseCaseTest {
         transactions: List<Transaction> = emptyList(),
         market: Market = Market(),
         cache: QuoteCache = QuoteCache(),
+        kLineCache: KLineCache = KLineCache(),
         assets: List<Asset> = listOf(asset()),
     ): GetStockDetailUseCase =
         GetStockDetailUseCase(
@@ -320,6 +462,7 @@ class GetStockDetailUseCaseTest {
             marketRepository = market,
             transactionRepository = Transactions(transactions),
             quoteCacheRepository = cache,
+            ensureKLines = EnsureKLinesUseCase(market, kLineCache),
             now = { Instant.parse("2024-01-05T04:00:00Z") },
             timeZone = timeZone,
         )
@@ -406,17 +549,22 @@ class GetStockDetailUseCaseTest {
     private class Market(
         private val fail: Boolean = false,
         private val networkQuote: StockQuote? = null,
+        private val networkKLines: List<KLine> = emptyList(),
         private val quoteFailure: Exception? = null,
         private val kLineFailure: Exception? = null,
+        private val onGetQuote: suspend () -> Unit = {},
     ) : MarketRepository {
         val requestedQuoteIds = mutableListOf<String>()
         val requestedPeriods = mutableListOf<KLinePeriod>()
         val requestedFqTypes = mutableListOf<FqType>()
+        val requestedStartDates = mutableListOf<String>()
+        val requestedEndDates = mutableListOf<String>()
 
         override suspend fun getQuote(secId: String): StockQuote? {
             requestedQuoteIds += secId
             quoteFailure?.let { throw it }
             if (fail) error("network unavailable")
+            onGetQuote()
             return networkQuote
         }
 
@@ -437,7 +585,9 @@ class GetStockDetailUseCaseTest {
             if (fail) error("network unavailable")
             requestedPeriods += period
             requestedFqTypes += fqType
-            return emptyList()
+            requestedStartDates += startDate
+            requestedEndDates += endDate
+            return networkKLines
         }
     }
 
@@ -446,20 +596,95 @@ class GetStockDetailUseCaseTest {
         private val failure: Exception? = null,
     ) : QuoteCacheRepository {
         val requestedQuoteIds = mutableListOf<String>()
+        val written = mutableListOf<QuoteSnapshot>()
 
         override suspend fun getByQuoteIds(quoteIds: List<String>): List<QuoteSnapshot> {
             requestedQuoteIds += quoteIds
             failure?.let { throw it }
-            return listOfNotNull(snapshot).filter { it.quoteId in quoteIds }
+            return (listOfNotNull(snapshot) + written).associateBy { it.quoteId }.values.filter { it.quoteId in quoteIds }
         }
 
         override fun getByQuoteIdsFlow(quoteIds: List<String>): Flow<List<QuoteSnapshot>> =
             flowOf(listOfNotNull(snapshot).filter { it.quoteId in quoteIds })
 
-        override suspend fun upsert(snapshot: QuoteSnapshot) = error("unused")
+        override suspend fun upsert(snapshot: QuoteSnapshot) {
+            written += snapshot
+        }
 
         override suspend fun upsertAll(snapshots: List<QuoteSnapshot>) = error("unused")
     }
+
+    private class KLineCache : KLineCacheRepository {
+        val bars = mutableMapOf<Triple<String, KLinePeriod, FqType>, MutableList<KLine>>()
+        val fullHistory = mutableSetOf<Triple<String, KLinePeriod, FqType>>()
+        val inserted = mutableListOf<Triple<String, KLinePeriod, FqType>>()
+        val marked = mutableListOf<Triple<String, KLinePeriod, FqType>>()
+
+        override suspend fun getByAssetId(
+            assetId: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ): List<KLine> = bars[Triple(assetId, period, fqType)].orEmpty()
+
+        override suspend fun getByAssetIdAndDate(
+            assetId: String,
+            date: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ): KLine? = bars[Triple(assetId, period, fqType)]?.firstOrNull { it.date == date }
+
+        override suspend fun insertAll(
+            assetId: String,
+            klines: List<KLine>,
+            period: KLinePeriod,
+            fqType: FqType,
+        ) {
+            val key = Triple(assetId, period, fqType)
+            inserted += key
+            bars[key] =
+                (bars[key].orEmpty() + klines)
+                    .associateBy { it.date }
+                    .values
+                    .sortedBy { it.date }
+                    .toMutableList()
+        }
+
+        override suspend fun deleteByAssetId(assetId: String) = Unit
+
+        override suspend fun isFullHistoryLoaded(
+            assetId: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ): Boolean = Triple(assetId, period, fqType) in fullHistory
+
+        override suspend fun markFullHistoryLoaded(
+            assetId: String,
+            period: KLinePeriod,
+            fqType: FqType,
+        ) {
+            val key = Triple(assetId, period, fqType)
+            marked += key
+            fullHistory += key
+        }
+    }
+
+    private fun kline(
+        date: String,
+        close: Double = 10.0,
+    ): KLine =
+        KLine(
+            date = date,
+            open = close,
+            close = close,
+            high = close + 1.0,
+            low = close - 1.0,
+            volume = 100L,
+            turnover = 1000.0,
+            amplitude = 1.0,
+            changePercent = 0.5,
+            changeAmount = 0.1,
+            turnoverRate = 0.2,
+        )
 
     private fun quote(): StockQuote =
         StockQuote(

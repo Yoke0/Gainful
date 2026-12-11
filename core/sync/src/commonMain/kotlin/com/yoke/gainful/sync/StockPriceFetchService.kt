@@ -55,6 +55,7 @@ class StockPriceFetchService(
     private suspend fun fetchSingleQuote(quoteId: String): QuoteSnapshot? =
         runCatching {
             coroutineScope {
+                val requestedAt = Clock.System.now().toEpochMilliseconds()
                 val quote = marketRepository.getQuote(quoteId) ?: return@coroutineScope null
                 val trends = marketRepository.getTrends(quoteId)
                 QuoteSnapshot(
@@ -63,7 +64,7 @@ class StockPriceFetchService(
                     name = quote.name,
                     quote = quote,
                     trends = trends,
-                    lastUpdated = Clock.System.now().toEpochMilliseconds(),
+                    lastUpdated = requestedAt,
                 )
             }
         }.getOrNull()

@@ -19,6 +19,7 @@ val databaseModule =
         single { get<GainfulDatabase>().transactionDao() }
         single { get<GainfulDatabase>().quoteSnapshotDao() }
         single { get<GainfulDatabase>().kLineCacheDao() }
+        single { get<GainfulDatabase>().kLineCacheMetaDao() }
         single { get<GainfulDatabase>().pnlCacheDao() }
         single { get<GainfulDatabase>().syncQueueDao() }
     }

@@ -39,7 +39,7 @@ val dataModule =
         single<AppSettingsRepository> { OfflineAppSettingsRepository(get<SettingsDataSource>()) }
         single<ImportRepository> { OfflineImportRepository(get<ImportDataSource>()) }
         single<QuoteCacheRepository> { OfflineQuoteCacheRepository(get()) }
-        single<KLineCacheRepository> { OfflineKLineCacheRepository(get()) }
+        single<KLineCacheRepository> { OfflineKLineCacheRepository(get(), get()) }
         single<PnlCacheRepository> { OfflinePnlCacheRepository(get()) }
         single<WatchlistRepository> { OfflineWatchlistRepository(get<WatchlistDataSource>()) }
         single<TransactionSyncRepository> { ServerTransactionRepository(get()) }

@@ -14,8 +14,9 @@ import kotlin.time.Clock
 /**
  * Makes sure every requested quote is available in the local quote cache.
  *
- * Cached ids are skipped unless [force] is true; missing (or forced) ids are fetched in parallel
- * (quote + intraday trends) and persisted as [QuoteSnapshot]s so the UI can observe them reactively.
+ * Cached ids with intraday trends are skipped unless [force] is true; missing, quote-only or forced
+ * ids are fetched in parallel (quote + intraday trends) and persisted as [QuoteSnapshot]s so the UI
+ * can observe them reactively.
  *
  * @return the number of quotes that were fetched and written successfully.
  */
@@ -39,7 +40,10 @@ class EnsureQuotesUseCase(
                 if (force) {
                     emptySet()
                 } else {
-                    quoteCacheRepository.getByQuoteIds(requestedIds).map { it.quoteId }.toSet()
+                    quoteCacheRepository.getByQuoteIds(requestedIds)
+                        .filter { it.trends.isNotEmpty() }
+                        .map { it.quoteId }
+                        .toSet()
                 }
             val missingIds = requestedIds.filterNot { it in cachedIds }
             if (missingIds.isEmpty()) return@withLock 0
@@ -54,6 +58,7 @@ class EnsureQuotesUseCase(
 
     private suspend fun fetchAndCache(quoteId: String): Boolean {
         return try {
+            val requestedAt = Clock.System.now().toEpochMilliseconds()
             val quote = marketRepository.getQuote(quoteId) ?: return false
             val trends =
                 try {
@@ -72,7 +77,7 @@ class EnsureQuotesUseCase(
                     name = quote.name,
                     quote = quote,
                     trends = trends,
-                    lastUpdated = Clock.System.now().toEpochMilliseconds(),
+                    lastUpdated = requestedAt,
                 ),
             )
             true
