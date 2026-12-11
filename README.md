@@ -239,6 +239,7 @@ server/
 | `Sparkline` | `Sparkline.kt` | 迷你走势折线图，复用于持仓卡片和关注列表 |
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
 | `KLineChart` | `KLineChart.kt` | K 线图组件（蜡烛图、MA 均线、成交量柱、十字光标、工具提示） |
+| `DailyPriceChart` | `DailyPriceChart.kt` | 日线收盘价折线图（买卖点、左右平移、双指/滚轮缩放、可视区间统计） |
 | `MarketCapTreemap` | `MarketCapTreemap.kt` | 持仓占比热力图（投资权重） |
 | `TransactionCard` | `TransactionCard.kt` | 交易卡片 |
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | 交易类型徽标与展示辅助 |

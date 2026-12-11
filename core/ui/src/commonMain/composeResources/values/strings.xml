@@ -57,6 +57,16 @@
     <string name="kline_volume_format">%1$s手</string>
     <string name="kline_turnover">成交额</string>
     <string name="kline_turnover_rate">换手率</string>
+    <string name="kline_amplitude">振幅</string>
+    <string name="kline_badge_buy">买</string>
+    <string name="kline_badge_sell">卖</string>
+    <string name="kline_badge_dividend">息</string>
+    <string name="kline_amount">金额</string>
+    <string name="kline_total_quantity">合计数量</string>
+    <string name="kline_trade_count">%1$d 笔</string>
+    <string name="kline_trade_line">%1$s %2$s @ %3$s</string>
+    <string name="kline_dividend_line">现金股息 %1$s</string>
+    <string name="kline_daily_chart_description">日线收盘价折线图，可左右滑动、双指或 Ctrl+滚轮缩放</string>
     <string name="month_day_format">%1$d月%2$d日</string>
     <string name="year_format">%1$d年</string>
     <string name="weekday_short_format">周%1$s</string>

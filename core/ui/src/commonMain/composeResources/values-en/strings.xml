@@ -57,6 +57,16 @@
     <string name="kline_volume_format">%1$s lots</string>
     <string name="kline_turnover">Turnover</string>
     <string name="kline_turnover_rate">Rate</string>
+    <string name="kline_amplitude">Amplitude</string>
+    <string name="kline_badge_buy">B</string>
+    <string name="kline_badge_sell">S</string>
+    <string name="kline_badge_dividend">D</string>
+    <string name="kline_amount">Amount</string>
+    <string name="kline_total_quantity">Total quantity</string>
+    <string name="kline_trade_count">%1$d trades</string>
+    <string name="kline_trade_line">%1$s %2$s @ %3$s</string>
+    <string name="kline_dividend_line">Cash dividend %1$s</string>
+    <string name="kline_daily_chart_description">Daily close line chart; drag to pan, pinch or Ctrl+scroll to zoom</string>
     <string name="month_day_format">%1$d/%2$d</string>
     <string name="year_format">%1$d</string>
     <string name="weekday_short_format">%1$s</string>

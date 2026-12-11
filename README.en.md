@@ -238,6 +238,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
 | `KLineChart` | `KLineChart.kt` | K-line candlestick chart (MA lines, volume bars, crosshair, tooltip) |
+| `DailyPriceChart` | `DailyPriceChart.kt` | Daily close line chart (trade markers, pan, pinch/wheel zoom, visible-range stats) |
 | `MarketCapTreemap` | `MarketCapTreemap.kt` | Holdings weight treemap (investment weight) |
 | `TransactionCard` | `TransactionCard.kt` | Transaction card |
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |
