@@ -10,7 +10,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  release:
+  android:
+    name: Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -60,3 +61,69 @@ jobs:
         with:
           name: gainful-release
           path: androidApp/build/outputs/apk/release/*.apk
+
+  desktop:
+    name: Desktop (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            os: macos-latest
+            gradlew: ./gradlew
+            task: packageDmg
+            artifact: gainful-desktop-macos
+            output: desktopApp/build/compose/binaries/main/dmg/*.dmg
+          - platform: Windows
+            os: windows-latest
+            gradlew: '.\gradlew.bat'
+            task: packageMsi
+            artifact: gainful-desktop-windows
+            output: desktopApp/build/compose/binaries/main/msi/*.msi
+          - platform: Linux
+            os: ubuntu-latest
+            gradlew: ./gradlew
+            task: packageDeb
+            artifact: gainful-desktop-linux
+            output: desktopApp/build/compose/binaries/main/deb/*.deb
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          # jpackage derives the deb Depends field from the native libraries it
+          # can resolve, so install the runtime libraries used by Compose Desktop.
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            fakeroot libasound2 libfontconfig1 libfreetype6 \
+            libx11-6 libxext6 libxi6 libxrender1 libxtst6
+
+      - name: Write local.properties
+        shell: bash
+        env:
+          SERVER_BASE_URL: ${{ secrets.SERVER_BASE_URL }}
+        run: |
+          # Desktop builds also embed the server URL
+          if [ -n "$SERVER_BASE_URL" ]; then
+            echo "SERVER_BASE_URL=$SERVER_BASE_URL" >> local.properties
+          fi
+
+      - name: Build desktop package
+        run: ${{ matrix.gradlew }} :desktopApp:${{ matrix.task }}
+
+      - name: Upload desktop package
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.output }}
+          if-no-files-found: error
