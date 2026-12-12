@@ -104,8 +104,14 @@ jobs:
           # jpackage derives the deb Depends field from the native libraries it
           # can resolve, so install the runtime libraries used by Compose Desktop.
           sudo apt-get update
+          # Ubuntu 24.04+ renamed libasound2 to libasound2t64.
+          if apt-cache show libasound2t64 >/dev/null 2>&1; then
+            ASOUND_PKG=libasound2t64
+          else
+            ASOUND_PKG=libasound2
+          fi
           sudo apt-get install -y --no-install-recommends \
-            fakeroot libasound2 libfontconfig1 libfreetype6 \
+            fakeroot "$ASOUND_PKG" libfontconfig1 libfreetype6 \
             libx11-6 libxext6 libxi6 libxrender1 libxtst6
 
       - name: Write local.properties
