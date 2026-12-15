@@ -2,10 +2,11 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.ui.StockRowHeight
 import kotlin.math.sqrt
 
 /** Match the integer pixel height measured by Modifier.height, without per-row rounding drift. */
-internal fun watchlistRowHeightPx(density: Density): Float = with(density) { WatchlistRowHeight.roundToPx().toFloat() }
+internal fun watchlistRowHeightPx(density: Density): Float = with(density) { StockRowHeight.roundToPx().toFloat() }
 
 /** Edge band that starts an auto-scroll while a row is being dragged. */
 internal val AutoScrollBand = 84.dp

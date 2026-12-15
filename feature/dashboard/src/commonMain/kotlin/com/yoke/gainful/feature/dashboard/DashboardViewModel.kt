@@ -132,9 +132,10 @@ class DashboardViewModel internal constructor(
                                     holdings.sortedByDescending { it.totalMarketValue }.take(
                                         HOLDING_SPARKLINE_COUNT,
                                     ).map { it.assetId }
+                                val sparklineStart = today().minus(HOLDING_SPARKLINE_MONTHS, DateTimeUnit.MONTH)
                                 val dailyPnl =
                                     try {
-                                        getPnlDataUseCase.getHoldingDailyPnl(transactions, topAssetIds, HOLDING_SPARKLINE_DAYS)
+                                        getPnlDataUseCase.getHoldingDailyPnl(transactions, topAssetIds, sparklineStart)
                                     } catch (error: CancellationException) {
                                         throw error
                                     } catch (_: Exception) {
@@ -397,7 +398,7 @@ class DashboardViewModel internal constructor(
     private companion object {
         const val DEFAULT_REFRESH_SECONDS = 180
         const val HOLDING_SPARKLINE_COUNT = 5
-        const val HOLDING_SPARKLINE_DAYS = 22
+        const val HOLDING_SPARKLINE_MONTHS = 3
         const val RETRY_DELAY_MILLIS = 1000L
     }
 }

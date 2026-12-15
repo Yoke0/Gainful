@@ -227,6 +227,7 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerDialog`
 - **PickerSheet.kt** — shared sheet shell for the three picker modes (internal)
 - **Sparkline.kt** — `Sparkline` (compact intraday trend line for holdings and watchlist rows)
+- **StockRow.kt** — `StockRow` (stock item shared by dashboard, holdings and watchlist; holdings-style layout with leading/badge/trailing slots)
 - **LineChart.kt** — `LineChart` (reusable line chart with trend lines, baseline, touch interaction)
 - **KLineChart.kt** — `KLineChart` (candlestick chart with MA lines, volume bars, crosshair, tooltip)
 - **MarketCapTreemap.kt** — `MarketCapTreemap` (holdings weight treemap / investment weight)

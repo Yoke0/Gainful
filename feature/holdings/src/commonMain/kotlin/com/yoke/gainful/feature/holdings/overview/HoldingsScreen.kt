@@ -58,12 +58,12 @@ import com.yoke.gainful.feature.holdings.overview.components.HoldingSheetData
 import com.yoke.gainful.feature.holdings.overview.components.HoldingsListCard
 import com.yoke.gainful.feature.holdings.overview.components.HoldingsListHeader
 import com.yoke.gainful.feature.holdings.overview.components.HoldingsSummaryCard
-import com.yoke.gainful.feature.holdings.overview.components.QuoteRowModel
 import com.yoke.gainful.feature.holdings.overview.components.buildAllocationItems
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
+import com.yoke.gainful.ui.StockRowData
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.core.designsystem.generated.resources.ic_refresh
@@ -281,8 +281,8 @@ private fun HoldingsContent(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     HoldingsListCard(
-                        rows = uiState.holdings.map { it.toQuoteRowModel() },
-                        onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.assetId)) },
+                        rows = uiState.holdings.map { it.toStockRowData() },
+                        onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.id)) },
                     )
                 }
 
@@ -291,8 +291,8 @@ private fun HoldingsContent(
                     ClosedListHeader(count = uiState.closedPositions.size)
                     Spacer(modifier = Modifier.height(8.dp))
                     HoldingsListCard(
-                        rows = uiState.closedPositions.map { it.toQuoteRowModel() },
-                        onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.assetId)) },
+                        rows = uiState.closedPositions.map { it.toStockRowData() },
+                        onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.id)) },
                     )
                 }
 
@@ -454,28 +454,28 @@ private fun ClosedPosition.toSheetData(): HoldingSheetData {
     )
 }
 
-private fun HoldingDisplay.toQuoteRowModel(): QuoteRowModel =
-    QuoteRowModel(
-        assetId = assetId,
+private fun HoldingDisplay.toStockRowData(): StockRowData =
+    StockRowData(
+        id = assetId,
         name = name,
         code = code,
         price = currentPrice,
         changeAmount = changeAmount,
         changePercent = changePercent,
-        trends = trends,
         preClose = preClose,
+        trends = trends,
         hasQuote = hasQuote,
     )
 
-private fun ClosedPosition.toQuoteRowModel(): QuoteRowModel =
-    QuoteRowModel(
-        assetId = assetId,
+private fun ClosedPosition.toStockRowData(): StockRowData =
+    StockRowData(
+        id = assetId,
         name = name,
         code = code,
         price = currentPrice,
         changeAmount = changeAmount,
         changePercent = changePercent,
-        trends = trends,
         preClose = preClose,
+        trends = trends,
         hasQuote = hasQuote,
     )

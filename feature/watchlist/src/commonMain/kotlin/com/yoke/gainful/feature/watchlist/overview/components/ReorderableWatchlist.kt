@@ -52,6 +52,10 @@ import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.model.WatchlistItem
+import com.yoke.gainful.ui.StockRow
+import com.yoke.gainful.ui.StockRowData
+import com.yoke.gainful.ui.StockRowHeight
+import com.yoke.gainful.ui.StockRowTrend
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -236,64 +240,85 @@ internal fun ReorderableWatchlist(
                                             },
                                 ) {
                                     var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-                                    WatchlistRow(
-                                        item = item,
-                                        editMode = editMode,
-                                        highlighted = highlightedQuoteId == item.quoteId,
-                                        dragging = false,
-                                        showDivider = index < items.lastIndex,
-                                        onClick = { onItemClick(item) },
-                                        onRemove = { onRemove(item.quoteId) },
-                                        dragModifier =
-                                            Modifier.onGloballyPositioned { handleCoordinates = it }
-                                                .pointerInput(item.quoteId, editMode) {
-                                                    if (!editMode) return@pointerInput
-                                                    awaitEachGesture {
-                                                        val down = awaitFirstDown(requireUnconsumed = false)
-                                                        // Different row handlers must not start overlapping multi-touch drags.
-                                                        if (dragState != null || settling) {
-                                                            down.consume()
-                                                            return@awaitEachGesture
-                                                        }
-                                                        val coordinates = handleCoordinates?.takeIf { it.isAttached }
-                                                        if (coordinates == null) return@awaitEachGesture
-                                                        val rowIndex = currentIndex
-                                                        val order = currentItemIds
-                                                        if (!currentEditMode || order.getOrNull(rowIndex) != item.quoteId) {
-                                                            return@awaitEachGesture
-                                                        }
+                                    val rowData = item.toStockRowData()
+                                    val dragHandleModifier =
+                                        Modifier.onGloballyPositioned { handleCoordinates = it }
+                                            .pointerInput(item.quoteId, editMode) {
+                                                if (!editMode) return@pointerInput
+                                                awaitEachGesture {
+                                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                                    // Different row handlers must not start overlapping multi-touch drags.
+                                                    if (dragState != null || settling) {
                                                         down.consume()
-                                                        val session = ++dragSession
-                                                        var lastWindowY = coordinates.localToWindow(down.position).y
-                                                        dragState = WatchlistDrag(order, rowIndex)
-                                                        try {
-                                                            val completed =
-                                                                drag(down.id) { change ->
-                                                                    change.consume()
-                                                                    val drag = dragState
-                                                                    if (session != dragSession || drag == null || !currentEditMode ||
-                                                                        !drag.isCompatible(currentItemIds) || !coordinates.isAttached
-                                                                    ) {
-                                                                        return@drag
-                                                                    }
-                                                                    val windowY = coordinates.localToWindow(change.position).y
-                                                                    val nextDrag = drag.moveBy(windowY - lastWindowY, rowHeightPx)
-                                                                    if (nextDrag.targetIndex != drag.targetIndex) listIndexHaptic()
-                                                                    dragState = nextDrag
-                                                                    lastWindowY = windowY
-                                                                }
-                                                            val drag = dragState
-                                                            if (completed && session == dragSession && currentEditMode && drag != null &&
-                                                                drag.isCompatible(currentItemIds) && drag.fromIndex != drag.targetIndex
-                                                            ) {
-                                                                settleDrag(drag, session)
-                                                            }
-                                                        } finally {
-                                                            // pointerInput can be cancelled without drag() returning false.
-                                                            if (session == dragSession && !settling) clearDrag()
-                                                        }
+                                                        return@awaitEachGesture
                                                     }
-                                                },
+                                                    val coordinates = handleCoordinates?.takeIf { it.isAttached }
+                                                    if (coordinates == null) return@awaitEachGesture
+                                                    val rowIndex = currentIndex
+                                                    val order = currentItemIds
+                                                    if (!currentEditMode || order.getOrNull(rowIndex) != item.quoteId) {
+                                                        return@awaitEachGesture
+                                                    }
+                                                    down.consume()
+                                                    val session = ++dragSession
+                                                    var lastWindowY = coordinates.localToWindow(down.position).y
+                                                    dragState = WatchlistDrag(order, rowIndex)
+                                                    try {
+                                                        val completed =
+                                                            drag(down.id) { change ->
+                                                                change.consume()
+                                                                val drag = dragState
+                                                                if (session != dragSession || drag == null || !currentEditMode ||
+                                                                    !drag.isCompatible(currentItemIds) || !coordinates.isAttached
+                                                                ) {
+                                                                    return@drag
+                                                                }
+                                                                val windowY = coordinates.localToWindow(change.position).y
+                                                                val nextDrag = drag.moveBy(windowY - lastWindowY, rowHeightPx)
+                                                                if (nextDrag.targetIndex != drag.targetIndex) listIndexHaptic()
+                                                                dragState = nextDrag
+                                                                lastWindowY = windowY
+                                                            }
+                                                        val drag = dragState
+                                                        if (completed && session == dragSession && currentEditMode && drag != null &&
+                                                            drag.isCompatible(currentItemIds) && drag.fromIndex != drag.targetIndex
+                                                        ) {
+                                                            settleDrag(drag, session)
+                                                        }
+                                                    } finally {
+                                                        // pointerInput can be cancelled without drag() returning false.
+                                                        if (session == dragSession && !settling) clearDrag()
+                                                    }
+                                                }
+                                            }
+                                    StockRow(
+                                        data = rowData,
+                                        showDivider = index < items.lastIndex,
+                                        onClick =
+                                            if (editMode) {
+                                                null
+                                            } else {
+                                                { onItemClick(item) }
+                                            },
+                                        containerColor = watchlistRowBackground(highlightedQuoteId == item.quoteId),
+                                        leading =
+                                            if (editMode) {
+                                                { WatchlistRemoveButton(item = item, onClick = { onRemove(item.quoteId) }) }
+                                            } else {
+                                                null
+                                            },
+                                        badge =
+                                            if (item.isHolding) {
+                                                { WatchlistHoldingBadge() }
+                                            } else {
+                                                null
+                                            },
+                                        trailing =
+                                            if (editMode) {
+                                                { WatchlistDragHandle(item = item, dragging = false, modifier = dragHandleModifier) }
+                                            } else {
+                                                { StockRowTrend(rowData) }
+                                            },
                                     )
                                 }
                             }
@@ -364,14 +389,17 @@ private fun WatchlistDragOverlay(
                 .clip(shape)
                 .border(width = 1.dp, color = Gold.copy(alpha = 0.5f), shape = shape),
     ) {
-        WatchlistRow(
-            item = item,
-            editMode = true,
-            highlighted = false,
-            dragging = true,
-            showDivider = false,
-            onClick = {},
-            onRemove = {},
+        StockRow(
+            data = item.toStockRowData(),
+            containerColor = DraggingRowBackground,
+            leading = { WatchlistRemoveButton(item = item, onClick = {}) },
+            badge =
+                if (item.isHolding) {
+                    { WatchlistHoldingBadge() }
+                } else {
+                    null
+                },
+            trailing = { WatchlistDragHandle(item = item, dragging = true) },
         )
     }
 }
@@ -389,7 +417,7 @@ private fun WatchlistDropSlot(
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp)
                 .offset { IntOffset(0, (targetIndex * rowHeightPx).roundToInt() + 2.dp.roundToPx()) }
-                .height(WatchlistRowHeight - 4.dp)
+                .height(StockRowHeight - 4.dp)
                 .clip(shape)
                 .background(Gold.copy(alpha = 0.05f))
                 .drawBehind {
@@ -408,3 +436,17 @@ private fun WatchlistDropSlot(
 
 private const val ORDER_ACK_TIMEOUT_MS = 1_000L
 private const val DRAG_SCALE = 1.04f
+
+private fun WatchlistItem.toStockRowData(): StockRowData =
+    StockRowData(
+        id = quoteId,
+        name = name,
+        code = code,
+        subtitle = pinYin.ifBlank { code },
+        price = price,
+        changeAmount = changeAmount,
+        changePercent = changePercent,
+        preClose = preClose,
+        trends = trends,
+        hasQuote = hasQuote,
+    )

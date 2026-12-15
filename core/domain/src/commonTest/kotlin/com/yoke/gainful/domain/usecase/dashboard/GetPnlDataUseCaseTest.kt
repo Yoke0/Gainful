@@ -66,9 +66,13 @@ class GetPnlDataUseCaseTest {
                     transaction(LocalDate(2026, 11, 4), TransactionType.DIVIDEND, amount = 50.0),
                 )
 
-            val result = useCase.getHoldingDailyPnl(transactions, listOf("A"), days = 2)
+            val result = useCase.getHoldingDailyPnl(transactions, listOf("A"), startDate = LocalDate(2026, 11, 3))
 
             assertEquals(listOf(20.0, 30.0), result["A"])
+            assertEquals(
+                listOf(30.0),
+                useCase.getHoldingDailyPnl(transactions, listOf("A"), startDate = LocalDate(2026, 11, 4))["A"],
+            )
         }
 
     @Test
@@ -132,7 +136,11 @@ class GetPnlDataUseCaseTest {
             assertEquals(1.0, detail.buyFee)
             assertEquals(3.0, detail.sellFee)
             assertEquals(97.0, detail.pnl, 0.0001)
-            assertEquals(detail.pnl, useCase.getHoldingDailyPnl(transactions, listOf("A"), days = 1).getValue("A").single(), 0.0001)
+            assertEquals(
+                detail.pnl,
+                useCase.getHoldingDailyPnl(transactions, listOf("A"), startDate = LocalDate(2026, 11, 3)).getValue("A").single(),
+                0.0001,
+            )
         }
 
     @Test

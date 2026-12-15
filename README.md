@@ -237,6 +237,7 @@ server/
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | 日期时间选择器 |
 | `PickerSheet` | `PickerSheet.kt` | 三种日期时间模式共享的面板外壳（内部） |
 | `Sparkline` | `Sparkline.kt` | 迷你走势折线图，复用于持仓卡片和关注列表 |
+| `StockRow` | `StockRow.kt` | 股票条目，仪表盘、持仓与关注共用（含走势图、徽标与拖拽插槽） |
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
 | `KLineChart` | `KLineChart.kt` | K 线图组件（蜡烛图、MA 均线、成交量柱、十字光标、工具提示） |
 | `DailyPriceChart` | `DailyPriceChart.kt` | 日线收盘价折线图（买卖点、左右平移、双指/滚轮缩放、可视区间统计） |
