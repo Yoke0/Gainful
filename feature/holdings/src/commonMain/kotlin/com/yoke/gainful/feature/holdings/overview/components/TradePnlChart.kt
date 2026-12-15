@@ -305,14 +305,16 @@ private fun TradeChartHeader(count: Int) {
             Text(
                 text = stringResource(Res.string.trade_pnl_title),
                 fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary,
             )
             Text(
                 text = stringResource(Res.string.trade_pnl_subtitle),
                 fontSize = 9.sp,
+                lineHeight = 12.sp,
                 color = TextMuted,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 3.dp),
             )
         }
         Row(
@@ -641,14 +643,16 @@ private fun TradeChartEmpty(
         Text(
             text = stringResource(Res.string.trade_pnl_title),
             fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary,
         )
         Text(
             text = stringResource(Res.string.trade_pnl_subtitle),
             fontSize = 9.sp,
+            lineHeight = 12.sp,
             color = TextMuted,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 3.dp),
         )
         Box(
             modifier =
