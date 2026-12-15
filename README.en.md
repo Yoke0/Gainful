@@ -236,6 +236,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | Date-time picker |
 | `PickerSheet` | `PickerSheet.kt` | Shared sheet shell for all three picker modes (internal) |
 | `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
+| `StockRow` | `StockRow.kt` | Stock item shared by dashboard, holdings and watchlist (sparkline, badge and drag slots) |
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
 | `KLineChart` | `KLineChart.kt` | K-line candlestick chart (MA lines, volume bars, crosshair, tooltip) |
 | `DailyPriceChart` | `DailyPriceChart.kt` | Daily close line chart (trade markers, pan, pinch/wheel zoom, visible-range stats) |

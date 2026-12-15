@@ -11,11 +11,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Card
+import com.yoke.gainful.ui.StockRow
+import com.yoke.gainful.ui.StockRowData
+import gainful.feature.holdings.generated.resources.Res
+import gainful.feature.holdings.generated.resources.view_detail_content_description
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun HoldingsListCard(
-    rows: List<QuoteRowModel>,
-    onRowClick: (QuoteRowModel) -> Unit,
+    rows: List<StockRowData>,
+    onRowClick: (StockRowData) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (rows.isEmpty()) return
@@ -30,10 +35,11 @@ internal fun HoldingsListCard(
                 .border(1.dp, Border, shape),
     ) {
         rows.forEachIndexed { index, row ->
-            HoldingRow(
-                model = row,
+            StockRow(
+                data = row,
                 showDivider = index != rows.lastIndex,
                 onClick = { onRowClick(row) },
+                onClickLabel = stringResource(Res.string.view_detail_content_description, row.name),
             )
         }
     }

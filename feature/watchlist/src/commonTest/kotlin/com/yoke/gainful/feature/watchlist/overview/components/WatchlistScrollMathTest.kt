@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.ui.unit.Density
+import com.yoke.gainful.ui.StockRowHeight
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -90,7 +91,7 @@ class WatchlistScrollMathTest {
         val density = Density(2.625f)
         val rowHeight = watchlistRowHeightPx(density)
         assertEquals(179f, rowHeight)
-        val measuredRowHeight = with(density) { WatchlistRowHeight.roundToPx() }
+        val measuredRowHeight = with(density) { StockRowHeight.roundToPx() }
         assertEquals((30 * measuredRowHeight).toFloat(), 30 * rowHeight)
         val ids = List(40) { it.toString() }
         val drag = WatchlistDrag(ids, 0).moveBy(30 * rowHeight, rowHeight)

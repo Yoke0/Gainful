@@ -106,7 +106,7 @@ class GetPnlDataUseCase(
     }
 
     /**
-     * Returns the net PnL for each of the last [days] trading days for the requested assets.
+     * Returns the net PnL for each trading day from [startDate] through today.
      *
      * Daily PnL is market movement + intraday trade PnL - fees. Dividends are intentionally
      * excluded: they are displayed separately in the P&L detail sheet and never affect PnL.
@@ -114,9 +114,9 @@ class GetPnlDataUseCase(
     suspend fun getHoldingDailyPnl(
         transactions: List<Transaction>,
         assetIds: List<String>,
-        days: Int = 22,
+        startDate: LocalDate,
     ): Map<String, List<Double>> {
-        if (assetIds.isEmpty() || days <= 0) return emptyMap()
+        if (assetIds.isEmpty() || startDate > today()) return emptyMap()
 
         val dailyPositions = computeDailyPositions(transactions)
         val today = today()
@@ -136,7 +136,8 @@ class GetPnlDataUseCase(
 
             if (klines.isEmpty()) return@associateWith emptyList()
 
-            klines.takeLast(days).map { (date, kline) ->
+            // Keep the full series for previous-close lookups; only the output range is clipped.
+            klines.filter { (date, _) -> date >= startDate }.map { (date, kline) ->
                 val dayTransactions = assetTransactions.filter { it.tradeDate.toLocalDate() == date }
                 val startQuantity = dailyPositions[date]?.get(assetId) ?: 0.0
                 val sellQuantity =
