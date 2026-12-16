@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,7 +38,9 @@ import com.yoke.gainful.feature.dashboard.components.DashboardHoldingsSection
 import com.yoke.gainful.feature.dashboard.components.DashboardSummaryCard
 import com.yoke.gainful.feature.dashboard.components.DashboardTopBar
 import com.yoke.gainful.feature.dashboard.components.DashboardTrendCard
+import com.yoke.gainful.feature.dashboard.components.DashboardTrendCardMinHeight
 import com.yoke.gainful.feature.dashboard.components.PnlOverviewCard
+import com.yoke.gainful.feature.dashboard.components.dashboardHoldingsSectionHeight
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
@@ -156,11 +157,15 @@ private fun DashboardScreen(
                             )
 
                             if (isExpanded && uiState.holdings.isNotEmpty()) {
+                                // Both cards share a deterministic height: the holdings card is
+                                // built from fixed-height rows, so intrinsic measurement (which
+                                // would measure the chart and every row twice) is unnecessary.
+                                val holdingsHeight = dashboardHoldingsSectionHeight(uiState.holdings.size)
                                 Row(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
-                                            .height(IntrinsicSize.Min),
+                                            .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     DashboardTrendCard(

@@ -74,7 +74,7 @@ private class AllocationLabelOverlayClip(
             return null
         }
 
-        val progress = state.progress.coerceIn(0f, 1f)
+        val progress = state.progress().coerceIn(0f, 1f)
         val left = viewport.left + (full.left - viewport.left) * progress
         val top = viewport.top + (full.top - viewport.top) * progress
         val right = viewport.right + (full.right - viewport.right) * progress

@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,14 +15,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -72,7 +75,7 @@ internal fun allocationBlockTypography(
 internal fun AllocationTreemap(
     items: List<AllocationItem>,
     allocationOpen: Boolean,
-    progress: Float,
+    progress: State<Float>,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier = Modifier,
@@ -113,14 +116,15 @@ internal fun AllocationTreemap(
             val yDp = with(density) { rect.y.toDp() }
             val widthDp = with(density) { rect.width.toDp() }
             val heightDp = with(density) { rect.height.toDp() }
-            val shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress))
-
             Box(
                 modifier =
                     Modifier
                         .offset { IntOffset(xDp.roundToPx(), yDp.roundToPx()) }
                         .size(widthDp, heightDp)
-                        .clip(shape)
+                        .graphicsLayer {
+                            shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress.value))
+                            clip = true
+                        }
                         .semantics {
                             contentDescription = "${item.name} ${item.percentage.formatPercentage()}%"
                         },
@@ -216,18 +220,17 @@ internal fun AllocationTreemap(
  */
 @Composable
 internal fun AllocationSegment(
-    progress: Float,
+    progress: State<Float>,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress))
-    val highlightAlpha = 0.11f * progress
-    val borderAlpha = 0.045f + (0.055f - 0.045f) * progress
-
     Box(
         modifier =
             modifier
-                .clip(shape)
+                .graphicsLayer {
+                    shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress.value))
+                    clip = true
+                }
                 .background(color),
     ) {
         Box(
@@ -235,6 +238,8 @@ internal fun AllocationSegment(
                 Modifier
                     .matchParentSize()
                     .drawWithCache {
+                        val fraction = progress.value
+                        val highlightAlpha = 0.11f * fraction
                         val brush =
                             Brush.linearGradient(
                                 colorStops =
@@ -245,14 +250,21 @@ internal fun AllocationSegment(
                                 start = Offset.Zero,
                                 end = Offset(size.width, size.height),
                             )
-                        onDrawBehind { drawRect(brush) }
+                        val borderAlpha = 0.045f + (0.055f - 0.045f) * fraction
+                        val borderColor = Color.White.copy(alpha = borderAlpha)
+                        val borderWidth = 1.dp.toPx()
+                        val radius = lerpDp(3f, AllocationBlockRadius.value, fraction).toPx()
+                        onDrawBehind {
+                            drawRect(brush)
+                            drawRoundRect(
+                                color = borderColor,
+                                topLeft = Offset(borderWidth / 2f, borderWidth / 2f),
+                                size = Size(size.width - borderWidth, size.height - borderWidth),
+                                cornerRadius = CornerRadius((radius - borderWidth / 2f).coerceAtLeast(0f)),
+                                style = Stroke(borderWidth),
+                            )
+                        }
                     },
-        )
-        Box(
-            modifier =
-                Modifier
-                    .matchParentSize()
-                    .border(1.dp, Color.White.copy(alpha = borderAlpha), shape),
         )
     }
 }

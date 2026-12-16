@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -31,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -39,9 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -70,7 +74,7 @@ import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
-internal fun rememberAllocationButtonProgress(open: Boolean): Float {
+internal fun rememberAllocationButtonProgress(open: Boolean): State<Float> {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(open) {
         progress.animateTo(
@@ -82,7 +86,7 @@ internal fun rememberAllocationButtonProgress(open: Boolean): Float {
                 ),
         )
     }
-    return progress.value
+    return progress.asState()
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -111,7 +115,7 @@ internal fun AllocationCard(
     }
 
     SideEffect {
-        labelOverlay.progress = progress
+        labelOverlay.progress = { progress.value }
     }
 
     Box(
@@ -200,7 +204,10 @@ internal fun AllocationCard(
                     Modifier
                         .fillMaxWidth()
                         .height(10.dp)
-                        .clip(RoundedCornerShape(lerpDp(5f, 6f, progress))),
+                        .graphicsLayer {
+                            shape = RoundedCornerShape(lerpDp(5f, 6f, progress.value))
+                            clip = true
+                        },
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 items.forEachIndexed { index, item ->
@@ -368,22 +375,35 @@ internal fun AllocationCard(
  */
 @Composable
 internal fun AllocationButton(
-    progress: Float,
-    faceProgress: Float,
+    progress: State<Float>,
+    faceProgress: State<Float>,
     isCloseButton: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(lerpDp(8f, 18f, progress))
     val fullscreenLabel = stringResource(Res.string.fullscreen)
     val closeLabel = stringResource(Res.string.close)
 
     Box(
         modifier =
             modifier
-                .clip(shape)
-                .background(Surface)
-                .border(1.dp, Border, shape)
+                .graphicsLayer {
+                    shape = RoundedCornerShape(lerpDp(8f, 18f, progress.value))
+                    clip = true
+                }
+                .drawBehind {
+                    drawRect(Surface)
+                    val borderWidth = 1.dp.toPx()
+                    val inset = borderWidth / 2f
+                    val radius = lerpDp(8f, 18f, progress.value).toPx()
+                    drawRoundRect(
+                        color = Border,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - borderWidth, size.height - borderWidth),
+                        cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
+                        style = Stroke(borderWidth),
+                    )
+                }
                 .semantics {
                     contentDescription = if (isCloseButton) closeLabel else fullscreenLabel
                 }
@@ -399,7 +419,7 @@ internal fun AllocationButton(
             contentDescription = null,
             modifier =
                 Modifier
-                    .graphicsLayer { alpha = 1f - faceProgress }
+                    .graphicsLayer { alpha = 1f - faceProgress.value }
                     .padding(horizontal = 8.dp)
                     .size(11.dp),
             tint = TextSecondary,
@@ -410,7 +430,7 @@ internal fun AllocationButton(
             modifier =
                 Modifier
                     .size(16.dp)
-                    .graphicsLayer { alpha = faceProgress },
+                    .graphicsLayer { alpha = faceProgress.value },
             tint = TextSecondary,
         )
     }

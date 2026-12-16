@@ -3,7 +3,6 @@ package com.yoke.gainful.designsystem.components
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -19,7 +18,9 @@ val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?
 class SharedLabelOverlayState {
     var viewport: Rect by mutableStateOf(Rect.Zero)
     var fullBounds: Rect by mutableStateOf(Rect.Zero)
-    var progress: Float by mutableFloatStateOf(0f)
+
+    /** Current morph progress; read from the draw phase instead of during composition. */
+    var progress: () -> Float = { 0f }
 }
 
 val LocalSharedLabelOverlay = staticCompositionLocalOf { SharedLabelOverlayState() }

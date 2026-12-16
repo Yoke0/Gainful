@@ -203,9 +203,12 @@ private fun HoldingsContent(
     onIntent: (HoldingsIntent) -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
-    var allocationCardHeightPx by remember { mutableIntStateOf(0) }
+    var frozenAllocationHeightPx by remember { mutableIntStateOf(0) }
+    // Plain holder: the measured card height is only needed when the overlay opens, so it must
+    // not feed back into composition on every layout pass.
+    val measuredAllocationHeightPx = remember { intArrayOf(0) }
     val density = LocalDensity.current
-    val allocationCardHeight = with(density) { allocationCardHeightPx.toDp() }
+    val frozenAllocationHeight = with(density) { frozenAllocationHeightPx.toDp() }
     val holdingRows = remember(uiState.holdings) { uiState.holdings.map { it.toStockRowData() } }
     val closedRows = remember(uiState.closedPositions) { uiState.closedPositions.map { it.toStockRowData() } }
 
@@ -257,8 +260,8 @@ private fun HoldingsContent(
                             Modifier
                                 .fillMaxWidth()
                                 .then(
-                                    if (allocationOpen && allocationCardHeightPx > 0) {
-                                        Modifier.height(allocationCardHeight)
+                                    if (allocationOpen && frozenAllocationHeightPx > 0) {
+                                        Modifier.height(frozenAllocationHeight)
                                     } else {
                                         Modifier
                                     },
@@ -267,8 +270,13 @@ private fun HoldingsContent(
                         AllocationCard(
                             items = allocationItems,
                             allocationOpen = allocationOpen,
-                            onOpenAllocation = { onIntent(HoldingsIntent.OpenAllocation) },
-                            modifier = Modifier.onSizeChanged { allocationCardHeightPx = it.height },
+                            onOpenAllocation = {
+                                // Freeze the height before the overlay mounts so the list keeps its
+                                // scroll position without a layout-to-composition write loop.
+                                frozenAllocationHeightPx = measuredAllocationHeightPx[0]
+                                onIntent(HoldingsIntent.OpenAllocation)
+                            },
+                            modifier = Modifier.onSizeChanged { measuredAllocationHeightPx[0] = it.height },
                             sharedTransitionScope = sharedTransitionScope,
                         )
                     }

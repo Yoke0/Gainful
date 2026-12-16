@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,14 +43,14 @@ internal val DraggingRowBackground = Color(0xFF18213A)
 
 /** Row background that flashes when a newly added quote scrolls into view. */
 @Composable
-internal fun watchlistRowBackground(highlighted: Boolean): Color {
-    val background by
+internal fun rememberWatchlistRowBackground(highlighted: Boolean): () -> Color {
+    val background =
         animateColorAsState(
             targetValue = if (highlighted) Gold.copy(alpha = 0.18f) else Card,
             animationSpec = tween(durationMillis = if (highlighted) 600 else 150),
             label = "watchlistRowBackground",
         )
-    return background
+    return { background.value }
 }
 
 @Composable

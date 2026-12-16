@@ -14,8 +14,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.yoke.gainful.di.initKoin
 
-fun main() =
+fun main() {
+    initKoin()
+
     application {
         var title by remember { mutableStateOf("") }
         val state = rememberWindowState(size = DpSize(1024.dp, 768.dp))
@@ -35,3 +38,4 @@ fun main() =
             App(onTitleReady = { title = it })
         }
     }
+}

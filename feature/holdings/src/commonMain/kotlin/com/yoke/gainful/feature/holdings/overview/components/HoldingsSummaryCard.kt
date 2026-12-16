@@ -1,6 +1,5 @@
 package com.yoke.gainful.feature.holdings.overview.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,49 +60,50 @@ internal fun HoldingsSummaryCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(Card)
-                .border(1.dp, Border, shape),
+                .border(1.dp, Border, shape)
+                .drawWithCache {
+                    val brush =
+                        Brush.linearGradient(
+                            colorStops =
+                                arrayOf(
+                                    0f to Gold.copy(alpha = 0.065f),
+                                    0.54f to Color.Transparent,
+                                    1f to Color.Transparent,
+                                ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height),
+                        )
+                    val radius = 84.dp.toPx()
+                    val center = Offset(size.width - 26.dp.toPx(), 14.dp.toPx())
+                    val outerStroke = Stroke(width = 44.dp.toPx())
+                    val middleStroke = Stroke(width = 20.dp.toPx())
+                    val ringStroke = Stroke(width = 1.dp.toPx())
+                    val outerColor = Gold.copy(alpha = 0.012f)
+                    val middleColor = Gold.copy(alpha = 0.022f)
+                    val ringColor = Gold.copy(alpha = 0.075f)
+                    onDrawBehind {
+                        drawRect(brush)
+                        drawCircle(
+                            color = outerColor,
+                            radius = radius + 22.dp.toPx(),
+                            center = center,
+                            style = outerStroke,
+                        )
+                        drawCircle(
+                            color = middleColor,
+                            radius = radius + 10.dp.toPx(),
+                            center = center,
+                            style = middleStroke,
+                        )
+                        drawCircle(
+                            color = ringColor,
+                            radius = radius,
+                            center = center,
+                            style = ringStroke,
+                        )
+                    }
+                },
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            drawRect(
-                brush =
-                    Brush.linearGradient(
-                        colorStops =
-                            arrayOf(
-                                0f to Gold.copy(alpha = 0.065f),
-                                0.54f to Color.Transparent,
-                                1f to Color.Transparent,
-                            ),
-                        start = Offset.Zero,
-                        end = Offset(size.width, size.height),
-                    ),
-            )
-
-            val radius = 84.dp.toPx()
-            val center = Offset(size.width - 26.dp.toPx(), 14.dp.toPx())
-
-            // CSS: box-shadow 0 0 0 44px rgba(200,163,78,.012)
-            drawCircle(
-                color = Gold.copy(alpha = 0.012f),
-                radius = radius + 22.dp.toPx(),
-                center = center,
-                style = Stroke(width = 44.dp.toPx()),
-            )
-            // CSS: box-shadow 0 0 0 20px rgba(200,163,78,.022)
-            drawCircle(
-                color = Gold.copy(alpha = 0.022f),
-                radius = radius + 10.dp.toPx(),
-                center = center,
-                style = Stroke(width = 20.dp.toPx()),
-            )
-            // CSS: 1px border at 84px radius
-            drawCircle(
-                color = Gold.copy(alpha = 0.075f),
-                radius = radius,
-                center = center,
-                style = Stroke(width = 1.dp.toPx()),
-            )
-        }
-
         Column(
             modifier =
                 Modifier

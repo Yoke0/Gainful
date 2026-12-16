@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +24,6 @@ import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.feature.account.navigation.AvatarNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey
@@ -63,10 +63,8 @@ import org.koin.compose.koinInject
 
 @Composable
 fun App(onTitleReady: (String) -> Unit = {}) {
-    initKoin()
-
     val title = stringResource(Res.string.app_name)
-    LaunchedEffect(title) { onTitleReady(title) }
+    SideEffect(title) { onTitleReady(title) }
 
     val fetchService = koinInject<StockPriceFetchService>()
     val kLineFetchService = koinInject<KLineFetchService>()
