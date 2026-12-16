@@ -317,7 +317,8 @@ internal fun ReorderableWatchlist(
                                             } else {
                                                 { onItemClick(item) }
                                             },
-                                        containerColor = watchlistRowBackground(highlightedQuoteId == item.quoteId),
+                                        containerColorProvider =
+                                            rememberWatchlistRowBackground(highlightedQuoteId == item.quoteId),
                                         leading =
                                             if (editMode) {
                                                 { WatchlistRemoveButton(item = item, onClick = { onRemove(item.quoteId) }) }

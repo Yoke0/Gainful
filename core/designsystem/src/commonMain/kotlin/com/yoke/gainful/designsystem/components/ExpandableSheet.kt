@@ -20,13 +20,10 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -47,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
@@ -100,18 +98,13 @@ fun GainfulExpandableSheet(
         val density = LocalDensity.current
         val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
         val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
-        BoxWithConstraints(
+        Box(
             modifier =
                 modifier
                     .fillMaxSize()
                     .padding(bottom = imeInset),
         ) {
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
-            val topInset = with(density) { topInsetPx.toDp() }
-            var chromeHeightPx by remember { mutableIntStateOf(0) }
-            val chromeHeight = with(density) { chromeHeightPx.toDp() }
-            val expandedContentHeight = (maxHeight - topInset - chromeHeight).coerceAtLeast(0.dp)
-            val collapsedMaxHeight = (maxHeight * 0.82f - chromeHeight).coerceAtLeast(0.dp)
 
             val dragModifier =
                 Modifier.pointerInput(panelHeightPx, expanded) {
@@ -164,7 +157,7 @@ fun GainfulExpandableSheet(
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } },
             ) {
-                Column(modifier = Modifier.onSizeChanged { chromeHeightPx = it.height }) {
+                Column {
                     SheetGrabHandle(modifier = dragModifier)
                     SheetHeader(
                         header = header,
@@ -192,13 +185,12 @@ fun GainfulExpandableSheet(
                         },
                         label = "expandableSheetContent",
                     ) { isExpanded ->
-                        val contentModifier =
-                            if (isExpanded) {
-                                Modifier.height(expandedContentHeight)
-                            } else {
-                                Modifier.heightIn(max = collapsedMaxHeight)
-                            }
-                        Box(modifier = contentModifier.fillMaxWidth()) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .sheetContentHeight(expanded = isExpanded, topInsetPx = topInsetPx),
+                        ) {
                             with(sharedScope) {
                                 content(isExpanded, this@AnimatedContent)
                             }
@@ -211,6 +203,29 @@ fun GainfulExpandableSheet(
         }
     }
 }
+
+/**
+ * Caps the sheet body to the space the panel actually offers.
+ *
+ * The parent Column already subtracts the chrome (grab handle, header, progress) from the
+ * incoming height, so the cap is computed during layout instead of feeding a measured chrome
+ * height back into composition. Expanded content stops below the status bar; the collapsed
+ * sheet keeps its 82% window cap.
+ */
+private fun Modifier.sheetContentHeight(
+    expanded: Boolean,
+    topInsetPx: Int,
+): Modifier =
+    layout { measurable, constraints ->
+        val maxHeight =
+            if (expanded) {
+                (constraints.maxHeight - topInsetPx).coerceAtLeast(0)
+            } else {
+                (constraints.maxHeight * 0.82f).roundToInt().coerceAtLeast(0)
+            }
+        val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = maxHeight))
+        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+    }
 
 /** A drag requests a state change; only an accepted dismissal may start the exit animation. */
 internal fun BottomSheetMotion.finishExpandableSheetDrag(

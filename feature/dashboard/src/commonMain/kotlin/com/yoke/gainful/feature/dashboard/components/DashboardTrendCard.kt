@@ -38,6 +38,9 @@ import gainful.feature.dashboard.generated.resources.trend_high
 import gainful.feature.dashboard.generated.resources.trend_low
 import org.jetbrains.compose.resources.stringResource
 
+/** Smallest height that keeps the expanded trend chart at its 180dp minimum. */
+internal val DashboardTrendCardMinHeight = 280.dp
+
 @Composable
 internal fun DashboardTrendCard(
     holdings: List<HoldingDisplay>,

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -37,14 +36,15 @@ internal val DashboardCardHeaderSpacing = 12.dp
  * Shared shell for dashboard cards.
  *
  * Every dashboard card uses the same radius, background, border, padding and header
- * rhythm. The summary card only adds a decoration behind this shell.
+ * rhythm. [decoration] draws behind the content, so callers can cache gradients and strokes
+ * in `drawWithCache` instead of adding a decoration canvas node.
  */
 @Composable
 internal fun DashboardCard(
     modifier: Modifier = Modifier,
     fillContentHeight: Boolean = false,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
-    decoration: @Composable BoxScope.() -> Unit = {},
+    decoration: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -53,10 +53,9 @@ internal fun DashboardCard(
                 .fillMaxWidth()
                 .clip(DashboardCardShape)
                 .background(Card)
-                .border(1.dp, Border, DashboardCardShape),
+                .border(1.dp, Border, DashboardCardShape)
+                .then(decoration),
     ) {
-        decoration()
-
         Column(
             modifier =
                 Modifier

@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,8 +62,15 @@ fun GainfulNavGraph(
 ) {
     val entries = navigationState.toEntries(entryProvider)
     val focusManager = LocalFocusManager.current
+    val labelOverlay = remember { SharedLabelOverlayState() }
+    // Keep the root coordinates in a plain holder: the shared-label clip only needs the bounds
+    // when a morph starts, so tracking them must not write snapshot state on every root layout.
+    val rootCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     LaunchedEffect(allocationOverlayMounted) {
-        if (allocationOverlayMounted) focusManager.clearFocus(force = true)
+        if (allocationOverlayMounted) {
+            focusManager.clearFocus(force = true)
+            rootCoordinates[0]?.let { labelOverlay.fullBounds = it.boundsInRoot() }
+        }
     }
 
     val keys = TOP_LEVEL_NAV_ITEMS.keys.toList()
@@ -73,7 +81,6 @@ fun GainfulNavGraph(
     val isLargeScreen = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
     SharedTransitionLayout {
-        val labelOverlay = remember { SharedLabelOverlayState() }
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
@@ -83,7 +90,7 @@ fun GainfulNavGraph(
                     Modifier
                         .fillMaxSize()
                         .background(Background)
-                        .onGloballyPositioned { labelOverlay.fullBounds = it.boundsInRoot() },
+                        .onGloballyPositioned { rootCoordinates[0] = it },
             ) {
                 Row(
                     modifier =

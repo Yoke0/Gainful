@@ -102,6 +102,9 @@ fun StockRowData.toStockRowValues(): StockRowValues {
  * @param values right-hand numbers; defaults to price and day change.
  * @param contentPadding horizontal inset inside the row, also used to inset the divider;
  *   pass zero when the parent already pads.
+ * @param containerColor static row background.
+ * @param containerColorProvider optional animated background read in the draw phase, for rows
+ *   whose highlight fades over time.
  * @param trailing content of the fixed 52x38dp trailing area, replacing [StockRowTrend].
  */
 @Composable
@@ -113,6 +116,7 @@ fun StockRow(
     onClick: (() -> Unit)? = null,
     onClickLabel: String? = null,
     containerColor: Color = Color.Transparent,
+    containerColorProvider: (() -> Color)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp),
     leading: (@Composable () -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
@@ -123,7 +127,15 @@ fun StockRow(
             modifier
                 .fillMaxWidth()
                 .height(StockRowHeight)
-                .background(containerColor)
+                .then(
+                    if (containerColorProvider != null) {
+                        // Read the animated colour while drawing so the highlight fade does not
+                        // recompose the row on every frame.
+                        Modifier.drawBehind { drawRect(containerColorProvider()) }
+                    } else {
+                        Modifier.background(containerColor)
+                    },
+                )
                 .then(
                     if (onClick != null) {
                         Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)

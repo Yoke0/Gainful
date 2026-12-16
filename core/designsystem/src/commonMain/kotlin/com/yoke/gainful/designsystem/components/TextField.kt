@@ -146,27 +146,37 @@ fun GainfulTextField(
 @Composable
 private fun Modifier.bringIntoViewAboveIme(requester: BringIntoViewRequester): Modifier {
     var isFocused by remember { mutableStateOf(false) }
-    var fieldSize by remember { mutableStateOf(IntSize.Zero) }
-    val marginPx = with(LocalDensity.current) { KeyboardFieldMargin.roundToPx() }
-    val imeBottom = WindowInsets.ime.getBottom(LocalDensity.current)
-    LaunchedEffect(isFocused, imeBottom, fieldSize) {
-        if (isFocused && fieldSize.height > 0) {
-            // Let the frame that applies the new inset lay out before measuring the field.
-            withFrameNanos { }
-            requester.bringIntoView(
-                Rect(
-                    left = 0f,
-                    top = 0f,
-                    right = fieldSize.width.toFloat(),
-                    // Leave a little breathing room instead of resting on the keyboard edge.
-                    bottom = fieldSize.height.toFloat() + marginPx,
-                ),
-            )
-        }
+    // Plain holder: the size is only read inside the effect, so it must not invalidate
+    // composition while the field is being laid out.
+    val fieldSize = remember { arrayOf(IntSize.Zero) }
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val marginPx = with(density) { KeyboardFieldMargin.roundToPx() }
+    LaunchedEffect(isFocused, imeInsets) {
+        if (!isFocused) return@LaunchedEffect
+        // Track the keyboard outside composition; reading the inset during composition would
+        // recompose the field on every frame of the IME animation.
+        snapshotFlow { imeInsets.getBottom(density) }
+            .collectLatest {
+                // Let the frame that applies the new inset lay out before measuring the field.
+                withFrameNanos { }
+                val size = fieldSize[0]
+                if (size.height > 0) {
+                    requester.bringIntoView(
+                        Rect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width.toFloat(),
+                            // Leave a little breathing room instead of resting on the keyboard edge.
+                            bottom = size.height.toFloat() + marginPx,
+                        ),
+                    )
+                }
+            }
     }
     return this
         .bringIntoViewRequester(requester)
-        .onSizeChanged { fieldSize = it }
+        .onSizeChanged { fieldSize[0] = it }
         .onFocusChanged { isFocused = it.isFocused }
 }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
@@ -32,6 +33,7 @@ import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.PnlSparkline
 import com.yoke.gainful.ui.StockRow
 import com.yoke.gainful.ui.StockRowData
+import com.yoke.gainful.ui.StockRowHeight
 import com.yoke.gainful.ui.StockRowValues
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
@@ -44,6 +46,29 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
+/** Number of holdings the dashboard card shows before linking to the full list. */
+internal val DashboardHoldingRowLimit = 5
+
+/** Fixed height of the "view all holdings" footer row, including its top divider. */
+internal val DashboardViewAllRowHeight = 41.dp
+
+/**
+ * Deterministic height of [DashboardHoldingsSection].
+ *
+ * Every part of the card is fixed (header rhythm, 68dp stock rows, footer row), so the expanded
+ * dashboard row can size both cards from this value instead of measuring intrinsic heights.
+ */
+internal fun dashboardHoldingsSectionHeight(count: Int): Dp {
+    if (count <= 0) return 0.dp
+    val rows = minOf(count, DashboardHoldingRowLimit)
+    val footer = if (count > rows) DashboardViewAllRowHeight else 0.dp
+    return DashboardCardPadding * 2f +
+        DashboardCardHeaderHeight +
+        DashboardCardHeaderSpacing +
+        StockRowHeight * rows.toFloat() +
+        footer
+}
+
 @Composable
 internal fun DashboardHoldingsSection(
     holdings: List<HoldingDisplay>,
@@ -54,7 +79,7 @@ internal fun DashboardHoldingsSection(
     if (holdings.isEmpty()) return
 
     val sorted = remember(holdings) { holdings.sortedByDescending { it.totalMarketValue } }
-    val visible = sorted.take(5)
+    val visible = sorted.take(DashboardHoldingRowLimit)
 
     DashboardCard(modifier = modifier) {
         DashboardCardHeader(

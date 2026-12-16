@@ -26,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -249,7 +250,8 @@ internal fun UserCard(
     userId: String?,
     avatarEmoji: String?,
     avatarUrl: String?,
-    syncText: String,
+    lastSyncAt: Long,
+    nowMillis: State<Long>,
     onClickLogin: () -> Unit,
     onClickAvatar: () -> Unit,
     onClickLogout: () -> Unit,
@@ -327,13 +329,7 @@ internal fun UserCard(
                                 .clip(CircleShape)
                                 .background(GainGreen),
                     )
-                    Text(
-                        text = syncText,
-                        fontSize = 10.5.sp,
-                        lineHeight = 14.sp,
-                        color = TextSecondary,
-                        maxLines = 1,
-                    )
+                    SyncStatusLabel(lastSyncAt = lastSyncAt, nowMillis = nowMillis)
                 }
             }
 
@@ -408,6 +404,21 @@ internal fun UserCard(
             GoldPill(text = stringResource(Res.string.user_card_login_action))
         }
     }
+}
+
+/** Reads the minute ticker in its own scope so only this label recomposes every minute. */
+@Composable
+private fun SyncStatusLabel(
+    lastSyncAt: Long,
+    nowMillis: State<Long>,
+) {
+    Text(
+        text = syncStatusText(lastSyncAt, nowMillis.value),
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
+        color = TextSecondary,
+        maxLines = 1,
+    )
 }
 
 @Composable

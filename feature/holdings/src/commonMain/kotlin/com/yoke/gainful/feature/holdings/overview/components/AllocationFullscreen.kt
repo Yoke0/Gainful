@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,7 +75,7 @@ internal fun AllocationFullscreen(
     val labelOverlay = LocalSharedLabelOverlay.current
 
     SideEffect {
-        labelOverlay.progress = progress
+        labelOverlay.progress = { progress.value }
     }
 
     val ambientAlpha =
@@ -171,7 +172,7 @@ internal fun AllocationFullscreen(
                     Modifier
                         .fillMaxSize()
                         .then(ambientElevation)
-                        .graphicsLayer { alpha = ambientAlpha }
+                        .graphicsLayer { alpha = ambientAlpha.value }
                         .drawBehind {
                             drawRect(
                                 brush =
@@ -253,8 +254,8 @@ internal fun AllocationFullscreen(
                                             .fillMaxHeight()
                                             .then(contentElevation)
                                             .graphicsLayer {
-                                                alpha = legendAlpha
-                                                translationY = (1f - legendAlpha) * legendOffset
+                                                alpha = legendAlpha.value
+                                                translationY = (1f - legendAlpha.value) * legendOffset
                                             },
                                 ) {
                                     AllocationLegend(
@@ -288,8 +289,8 @@ internal fun AllocationFullscreen(
                                         .fillMaxWidth()
                                         .then(contentElevation)
                                         .graphicsLayer {
-                                            alpha = legendAlpha
-                                            translationY = (1f - legendAlpha) * legendOffset
+                                            alpha = legendAlpha.value
+                                            translationY = (1f - legendAlpha.value) * legendOffset
                                         },
                             ) {
                                 AllocationLegend(
@@ -314,8 +315,8 @@ internal fun AllocationFullscreen(
 @Composable
 private fun AllocationHeader(
     allocationOpen: Boolean,
-    progress: Float,
-    buttonProgress: Float,
+    progress: State<Float>,
+    buttonProgress: State<Float>,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onDismiss: () -> Unit,
@@ -373,8 +374,8 @@ private fun AllocationHeader(
 private fun AllocationTreemapArea(
     items: List<AllocationItem>,
     allocationOpen: Boolean,
-    progress: Float,
-    chromeAlpha: Float,
+    progress: State<Float>,
+    chromeAlpha: State<Float>,
     elevation: Modifier,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -386,7 +387,7 @@ private fun AllocationTreemapArea(
                 Modifier
                     .matchParentSize()
                     .then(elevation)
-                    .graphicsLayer { alpha = chromeAlpha }
+                    .graphicsLayer { alpha = chromeAlpha.value }
                     .clip(RoundedCornerShape(AllocationBlockRadius))
                     .background(Card.copy(alpha = 0.38f)),
         ) {
@@ -486,7 +487,7 @@ private fun rememberContentAlpha(
     open: Boolean,
     openSpec: AnimationSpec<Float>,
     closeSpec: AnimationSpec<Float>,
-): Float {
+): State<Float> {
     val alpha = remember { Animatable(0f) }
     LaunchedEffect(open) {
         alpha.animateTo(
@@ -494,5 +495,5 @@ private fun rememberContentAlpha(
             animationSpec = if (open) openSpec else closeSpec,
         )
     }
-    return alpha.value
+    return alpha.asState()
 }

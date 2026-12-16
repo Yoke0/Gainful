@@ -11,11 +11,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -219,13 +218,7 @@ private fun SettingsScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToAvatar: () -> Unit,
 ) {
-    var nowMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000L)
-            nowMillis = Clock.System.now().toEpochMilliseconds()
-        }
-    }
+    val nowMillis = rememberMinuteNow()
 
     GainfulScaffold(
         appTopBar = {
@@ -248,7 +241,8 @@ private fun SettingsScreen(
                 userId = uiState.userId,
                 avatarEmoji = uiState.avatarEmoji,
                 avatarUrl = uiState.avatarUrl,
-                syncText = syncStatusText(uiState.lastSyncAt, nowMillis),
+                lastSyncAt = uiState.lastSyncAt,
+                nowMillis = nowMillis,
                 onClickLogin = onNavigateToLogin,
                 onClickAvatar = onNavigateToAvatar,
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
@@ -331,18 +325,10 @@ private fun SettingsScreen(
             }
 
             SettingsSection(title = stringResource(Res.string.settings_data_group)) {
-                SettingsRow(
-                    leading = {
-                        Icon(
-                            painter = painterResource(DsRes.drawable.ic_download),
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
-                        )
-                    },
-                    title = stringResource(Res.string.export_transactions),
-                    subtitle = exportRowSubtitle(uiState.transactionCount, uiState.lastExportAt, nowMillis),
-                    meta = "CSV",
+                ExportTransactionsRow(
+                    transactionCount = uiState.transactionCount,
+                    lastExportAt = uiState.lastExportAt,
+                    nowMillis = nowMillis,
                     onClick = { onIntent(SettingsIntent.ShowExportSheet) },
                 )
                 SettingsRow(
@@ -398,8 +384,44 @@ private fun SettingsScreen(
     }
 }
 
+/**
+ * Wall clock that only advances once a minute. Callers pass the state down and read it in a
+ * leaf scope, so the ticker never recomposes the whole settings page.
+ */
 @Composable
-private fun syncStatusText(lastSyncAt: Long, nowMillis: Long): String {
+private fun rememberMinuteNow(): State<Long> =
+    produceState(Clock.System.now().toEpochMilliseconds()) {
+        while (true) {
+            delay(60_000L)
+            value = Clock.System.now().toEpochMilliseconds()
+        }
+    }
+
+@Composable
+private fun ExportTransactionsRow(
+    transactionCount: Int,
+    lastExportAt: Long,
+    nowMillis: State<Long>,
+    onClick: () -> Unit,
+) {
+    SettingsRow(
+        leading = {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_download),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = TextSecondary,
+            )
+        },
+        title = stringResource(Res.string.export_transactions),
+        subtitle = exportRowSubtitle(transactionCount, lastExportAt, nowMillis.value),
+        meta = "CSV",
+        onClick = onClick,
+    )
+}
+
+@Composable
+internal fun syncStatusText(lastSyncAt: Long, nowMillis: Long): String {
     if (lastSyncAt <= 0L) return stringResource(Res.string.user_sync_idle)
 
     val elapsed = (nowMillis - lastSyncAt).coerceAtLeast(0L)
