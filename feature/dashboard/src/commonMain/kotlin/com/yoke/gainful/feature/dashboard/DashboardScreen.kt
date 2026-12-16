@@ -166,7 +166,7 @@ private fun DashboardScreen(
                                         Modifier
                                             .fillMaxWidth()
                                             .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     DashboardTrendCard(
                                         holdings = uiState.holdings,
@@ -255,7 +255,7 @@ private fun DashboardContentContainer(
                     .padding(horizontal = 16.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
     }

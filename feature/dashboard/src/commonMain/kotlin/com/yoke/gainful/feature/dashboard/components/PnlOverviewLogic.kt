@@ -37,7 +37,7 @@ internal fun pnlCellsInteractive(
 internal val PnlSwipeThreshold = 56.dp
 
 /** Basic vertical gap between P&L grid rows. */
-internal val PnlGridRowGap = 5.dp
+internal val PnlGridRowGap = 6.dp
 
 /** A Gregorian month never needs more than six Sunday-first calendar rows. */
 internal const val PNL_MAX_DAY_ROWS = 6

@@ -95,10 +95,10 @@ class PnlOverviewLogicTest {
     fun dayGridReservesSixRowsForStableMonthHeight() {
         assertEquals(36.dp, pnlCellHeight(columns = 7, expanded = false))
         assertEquals(44.dp, pnlCellHeight(columns = 7, expanded = true))
-        assertEquals(241.dp, pnlDayGridHeight(expanded = false))
-        assertEquals(289.dp, pnlDayGridHeight(expanded = true))
-        assertEquals(81.dp, pnlWeekGridHeight(expanded = false))
-        assertEquals(93.dp, pnlWeekGridHeight(expanded = true))
+        assertEquals(246.dp, pnlDayGridHeight(expanded = false))
+        assertEquals(294.dp, pnlDayGridHeight(expanded = true))
+        assertEquals(82.dp, pnlWeekGridHeight(expanded = false))
+        assertEquals(94.dp, pnlWeekGridHeight(expanded = true))
     }
 
     @Test

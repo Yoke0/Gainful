@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.dashboard.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -19,9 +21,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
@@ -38,6 +45,28 @@ import gainful.feature.dashboard.generated.resources.historical_pnl
 import gainful.feature.dashboard.generated.resources.today_pnl
 import gainful.feature.dashboard.generated.resources.total_assets
 import org.jetbrains.compose.resources.stringResource
+
+private val SummaryLabelStyle =
+    TextStyle(
+        fontSize = 10.sp,
+        lineHeight = 14.sp,
+    )
+
+private val SummaryValueStyle =
+    TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Monospace,
+    )
+
+private val SummaryPercentStyle =
+    TextStyle(
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = FontFamily.Monospace,
+    )
 
 @Composable
 internal fun DashboardSummaryCard(
@@ -128,26 +157,44 @@ private fun CompactSummary(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         TotalValue(totalValue)
-        Spacer(modifier = Modifier.height(10.dp))
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(Border.copy(alpha = 0.55f)),
-        )
-        Spacer(modifier = Modifier.height(9.dp))
-        SummaryMetricRow(
-            label = stringResource(Res.string.today_pnl),
-            value = dayPnl,
-            percent = dayPnlPercent,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SummaryMetricRow(
-            label = stringResource(Res.string.historical_pnl),
-            value = historicalPnl,
-            percent = historicalPnlPercent,
-        )
+        Spacer(modifier = Modifier.height(12.dp))
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val density = LocalDensity.current
+            val dividerWidthPx = with(density) { 1.dp.roundToPx() }
+            val columnSpacingPx = with(density) { 14.dp.roundToPx() }
+            val columnWidthPx =
+                ((constraints.maxWidth - dividerWidthPx - columnSpacingPx * 2) / 2).coerceAtLeast(0)
+            val stacked =
+                rememberSummaryStacked(
+                    firstValue = dayPnl,
+                    firstPercent = dayPnlPercent,
+                    secondValue = historicalPnl,
+                    secondPercent = historicalPnlPercent,
+                    columnWidthPx = columnWidthPx,
+                )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SummaryPnlColumn(
+                    label = stringResource(Res.string.today_pnl),
+                    value = dayPnl,
+                    percent = dayPnlPercent,
+                    stacked = stacked,
+                    modifier = Modifier.weight(1f),
+                )
+                SummaryDivider(modifier = Modifier.height(if (stacked) 56.dp else 40.dp))
+                SummaryPnlColumn(
+                    label = stringResource(Res.string.historical_pnl),
+                    value = historicalPnl,
+                    percent = historicalPnlPercent,
+                    stacked = stacked,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
@@ -159,27 +206,47 @@ private fun ExpandedSummary(
     historicalPnl: Double,
     historicalPnlPercent: Double,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1.2f)) {
-            TotalValue(totalValue)
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val dividerWidthPx = with(density) { 1.dp.roundToPx() }
+        val columnPaddingPx = with(density) { 32.dp.roundToPx() }
+        val weightedWidthPx = constraints.maxWidth - dividerWidthPx * 2
+        val metricColumnWidthPx =
+            ((weightedWidthPx * (1f / 3.2f)).toInt() - columnPaddingPx).coerceAtLeast(0)
+        val stacked =
+            rememberSummaryStacked(
+                firstValue = dayPnl,
+                firstPercent = dayPnlPercent,
+                secondValue = historicalPnl,
+                secondPercent = historicalPnlPercent,
+                columnWidthPx = metricColumnWidthPx,
+            )
+        val dividerHeight = if (stacked) 56.dp else 48.dp
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1.2f).padding(end = 16.dp)) {
+                TotalValue(totalValue)
+            }
+            SummaryDivider(modifier = Modifier.height(dividerHeight))
+            SummaryPnlColumn(
+                label = stringResource(Res.string.today_pnl),
+                value = dayPnl,
+                percent = dayPnlPercent,
+                stacked = stacked,
+                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+            )
+            SummaryDivider(modifier = Modifier.height(dividerHeight))
+            SummaryPnlColumn(
+                label = stringResource(Res.string.historical_pnl),
+                value = historicalPnl,
+                percent = historicalPnlPercent,
+                stacked = stacked,
+                modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
+            )
         }
-        SummaryDivider()
-        ExpandedMetric(
-            label = stringResource(Res.string.today_pnl),
-            value = dayPnl,
-            percent = dayPnlPercent,
-            modifier = Modifier.weight(1f),
-        )
-        SummaryDivider()
-        ExpandedMetric(
-            label = stringResource(Res.string.historical_pnl),
-            value = historicalPnl,
-            percent = historicalPnlPercent,
-            modifier = Modifier.weight(1f),
-        )
     }
 }
 
@@ -187,7 +254,6 @@ private fun ExpandedSummary(
 private fun TotalValue(totalValue: Double) {
     AutoSizeText(
         text = totalValue.formatLocalized(),
-        modifier = Modifier.fillMaxWidth(),
         maxFontSize = 30.sp,
         minFontSize = 22.sp,
         color = TextPrimary,
@@ -198,91 +264,147 @@ private fun TotalValue(totalValue: Double) {
 }
 
 @Composable
-private fun SummaryMetricRow(
+private fun SummaryPnlColumn(
     label: String,
     value: Double,
     percent: Double,
-) {
-    val color = if (value >= 0) gainColor else lossColor
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            modifier = Modifier.weight(1.2f),
-            fontSize = 9.5.sp,
-            color = TextMuted,
-            maxLines = 1,
-        )
-        Text(
-            text = value.formatSigned(),
-            modifier = Modifier.weight(1f),
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            color = color,
-            textAlign = TextAlign.End,
-            maxLines = 1,
-        )
-        Text(
-            text = "${percent.formatSigned()}%",
-            modifier = Modifier.width(58.dp),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            color = color.copy(alpha = 0.85f),
-            textAlign = TextAlign.End,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun ExpandedMetric(
-    label: String,
-    value: Double,
-    percent: Double,
+    stacked: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val color = if (value >= 0) gainColor else lossColor
 
-    Column(modifier = modifier.padding(horizontal = 14.dp)) {
+    Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.5.sp,
+            style = SummaryLabelStyle,
             color = TextMuted,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value.formatSigned(),
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
+        SummaryPnlValue(
+            value = value,
+            percent = percent,
             color = color,
-            maxLines = 1,
-        )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = "${percent.formatSigned()}%",
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = FontFamily.Monospace,
-            color = color.copy(alpha = 0.85f),
-            maxLines = 1,
+            stacked = stacked,
         )
     }
 }
 
+/**
+ * P&L value with its percentage beside it. When both no longer fit on one line (narrow card or
+ * large font scale), the percentage moves under the value instead of truncating either number.
+ */
 @Composable
-private fun SummaryDivider() {
+private fun SummaryPnlValue(
+    value: Double,
+    percent: Double,
+    color: Color,
+    stacked: Boolean,
+) {
+    val valueText = value.formatSigned()
+    val percentText = "${percent.formatSigned()}%"
+
+    if (stacked) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            AutoSizeText(
+                text = valueText,
+                maxFontSize = 13.sp,
+                minFontSize = 9.sp,
+                color = color,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = FontFamily.Monospace,
+                textAlign = TextAlign.Start,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = percentText,
+                style = SummaryPercentStyle,
+                color = color.copy(alpha = 0.85f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    } else {
+        Row(
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Text(
+                text = valueText,
+                style = SummaryValueStyle,
+                color = color,
+                maxLines = 1,
+            )
+            Text(
+                text = percentText,
+                style = SummaryPercentStyle,
+                color = color.copy(alpha = 0.85f),
+                maxLines = 1,
+                modifier = Modifier.padding(bottom = 1.dp),
+            )
+        }
+    }
+}
+
+/**
+ * Whether the value and percentage of either metric no longer share one line. The decision is
+ * made once for both columns so the pair stays visually balanced when it switches to stacked.
+ */
+@Composable
+private fun rememberSummaryStacked(
+    firstValue: Double,
+    firstPercent: Double,
+    secondValue: Double,
+    secondPercent: Double,
+    columnWidthPx: Int,
+): Boolean {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val gapPx = with(density) { 5.dp.roundToPx() }
+    return remember(
+        firstValue,
+        firstPercent,
+        secondValue,
+        secondPercent,
+        columnWidthPx,
+        gapPx,
+        measurer,
+    ) {
+        measurer.metricOverflows(firstValue, firstPercent, columnWidthPx, gapPx) ||
+            measurer.metricOverflows(secondValue, secondPercent, columnWidthPx, gapPx)
+    }
+}
+
+private fun TextMeasurer.metricOverflows(
+    value: Double,
+    percent: Double,
+    availableWidthPx: Int,
+    gapPx: Int,
+): Boolean {
+    val valueWidth =
+        measure(
+            text = value.formatSigned(),
+            style = SummaryValueStyle,
+            maxLines = 1,
+            softWrap = false,
+        ).size.width
+    val percentWidth =
+        measure(
+            text = "${percent.formatSigned()}%",
+            style = SummaryPercentStyle,
+            maxLines = 1,
+            softWrap = false,
+        ).size.width
+    return valueWidth + gapPx + percentWidth > availableWidthPx
+}
+
+@Composable
+private fun SummaryDivider(modifier: Modifier = Modifier) {
     Box(
         modifier =
-            Modifier
+            modifier
                 .width(1.dp)
-                .height(48.dp)
                 .background(Border.copy(alpha = 0.6f)),
     )
 }
