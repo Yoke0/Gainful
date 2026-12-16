@@ -25,10 +25,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +85,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 private val SettingsCardShape = RoundedCornerShape(14.dp)
 private val SettingsIconShape = RoundedCornerShape(8.dp)
 private val OptionShape = RoundedCornerShape(10.dp)
+private val LocalSettingsRowWidth = staticCompositionLocalOf { Dp.Unspecified }
 
 @Composable
 internal fun SettingsSection(
@@ -91,30 +94,37 @@ internal fun SettingsSection(
     first: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextMuted,
-            letterSpacing = 0.3.sp,
-            modifier =
-                Modifier.padding(
-                    start = 2.dp,
-                    top = if (first) 16.dp else 18.dp,
-                    bottom = 8.dp,
-                ),
-        )
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(SettingsCardShape)
-                    .background(Card)
-                    .border(1.dp, Border, SettingsCardShape),
-            content = content,
-        )
+    // Measure the section width once and share it with its rows, instead of giving every
+    // SettingsRow its own SubcomposeLayout just to compute a breakpoint.
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val rowWidth = maxWidth
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = title,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextMuted,
+                letterSpacing = 0.3.sp,
+                modifier =
+                    Modifier.padding(
+                        start = 2.dp,
+                        top = if (first) 16.dp else 18.dp,
+                        bottom = 8.dp,
+                    ),
+            )
+            CompositionLocalProvider(LocalSettingsRowWidth provides rowWidth) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(SettingsCardShape)
+                            .background(Card)
+                            .border(1.dp, Border, SettingsCardShape),
+                    content = content,
+                )
+            }
+        }
     }
 }
 
@@ -141,95 +151,94 @@ internal fun SettingsRow(
     showDivider: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val fontScale = LocalDensity.current.fontScale
-        // Keep the compact default row, but never let a long value consume the label's space.
-        val stacked = maxWidth / fontScale < 300.dp || (value?.length ?: 0) > 14
-        val hasTrailing = value != null || meta != null || (showChevron && onClick != null)
-        val trailing: @Composable () -> Unit = {
-            Row(
-                modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (value != null) {
-                    Text(
-                        text = value,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        color = TextSecondary,
-                        fontFamily = if (monoValue) FontFamily.Monospace else FontFamily.Default,
-                        modifier = if (stacked) Modifier.weight(1f, fill = false) else Modifier,
-                    )
-                }
-                if (meta != null) {
-                    Text(
-                        text = meta,
-                        fontSize = 10.sp,
-                        lineHeight = 12.sp,
-                        color = TextSecondary,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-                if (showChevron && onClick != null) {
-                    Icon(
-                        painter = painterResource(DsRes.drawable.ic_chevron_right),
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = TextMuted,
-                    )
-                }
+    val rowWidth = LocalSettingsRowWidth.current
+    val fontScale = LocalDensity.current.fontScale
+    // Keep the compact default row, but never let a long value consume the label's space.
+    val stacked = (rowWidth != Dp.Unspecified && rowWidth / fontScale < 300.dp) || (value?.length ?: 0) > 14
+    val hasTrailing = value != null || meta != null || (showChevron && onClick != null)
+    val trailing: @Composable () -> Unit = {
+        Row(
+            modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (value != null) {
+                Text(
+                    text = value,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = TextSecondary,
+                    fontFamily = if (monoValue) FontFamily.Monospace else FontFamily.Default,
+                    modifier = if (stacked) Modifier.weight(1f, fill = false) else Modifier,
+                )
+            }
+            if (meta != null) {
+                Text(
+                    text = meta,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    color = TextSecondary,
+                    fontFamily = FontFamily.Monospace,
+                )
+            }
+            if (showChevron && onClick != null) {
+                Icon(
+                    painter = painterResource(DsRes.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = TextMuted,
+                )
             }
         }
-        Column {
-            Row(
+    }
+    Column {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                    .heightIn(min = 58.dp)
+                    .padding(horizontal = 13.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp),
+        ) {
+            Box(
                 modifier =
                     Modifier
-                        .fillMaxWidth()
-                        .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
-                        .heightIn(min = 58.dp)
-                        .padding(horizontal = 13.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                        .size(28.dp)
+                        .clip(SettingsIconShape)
+                        .background(Surface2),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(28.dp)
-                            .clip(SettingsIconShape)
-                            .background(Surface2),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    leading()
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        fontSize = 14.sp,
-                        lineHeight = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        maxLines = if (stacked) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        color = TextSecondary,
-                        maxLines = if (stacked) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (stacked && hasTrailing) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        trailing()
-                    }
-                }
-                if (!stacked && hasTrailing) trailing()
+                leading()
             }
-            if (showDivider) SettingsDivider()
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary,
+                    maxLines = if (stacked) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = TextSecondary,
+                    maxLines = if (stacked) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (stacked && hasTrailing) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    trailing()
+                }
+            }
+            if (!stacked && hasTrailing) trailing()
         }
+        if (showDivider) SettingsDivider()
     }
 }
 

@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -628,6 +629,9 @@ private fun CalendarDay(
 ) {
     val isToday = date == today
     val weekend = date.dayOfWeek.ordinal >= 5
+    // Keep the gesture handler stable across recompositions: keying it on the freshly allocated
+    // lambda restarted every day's pointer coroutine on each calendar update.
+    val currentOnDayClick by rememberUpdatedState(onDayClick)
     val textColor =
         when {
             !enabled -> TextMuted.copy(alpha = 0.35f)
@@ -654,12 +658,12 @@ private fun CalendarDay(
                 }
                 .then(
                     if (enabled) {
-                        Modifier.pointerInput(onDayClick) {
+                        Modifier.pointerInput(date) {
                             awaitEachGesture {
                                 awaitFirstDown(requireUnconsumed = false)
                                 val up = waitForUpOrCancellation()
                                 if (up != null) {
-                                    onDayClick()
+                                    currentOnDayClick()
                                     up.consume()
                                 }
                             }

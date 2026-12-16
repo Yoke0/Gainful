@@ -81,6 +81,10 @@ fun GainfulExpandableSheet(
     var panelHeightPx by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
+    val sheetBrush =
+        remember(SheetGradientTop, SheetGradientMid, Surface) {
+            Brush.verticalGradient(colors = listOf(SheetGradientTop, SheetGradientMid, Surface))
+        }
     val currentOnClose by rememberUpdatedState(onCloseRequest)
     val currentOnDismissed by rememberUpdatedState(onDismissed)
     val requestClose: () -> Unit = { currentOnClose() }
@@ -136,15 +140,15 @@ fun GainfulExpandableSheet(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = scrimAlpha))
+                        // Keep the animated alpha in the draw phase.
+                        .graphicsLayer { alpha = scrimAlpha }
+                        .background(Color.Black)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClick = requestClose,
                         ),
             )
-
-            val translationY = motion.offsetFraction * panelHeightPx
 
             Column(
                 modifier =
@@ -154,13 +158,9 @@ fun GainfulExpandableSheet(
                         .fillMaxWidth()
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
                         .onSizeChanged { panelHeightPx = it.height }
-                        .offset { IntOffset(0, translationY.roundToInt()) }
+                        .offset { IntOffset(0, (motion.offsetFraction * panelHeightPx).roundToInt()) }
                         .clip(SheetShape)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(SheetGradientTop, SheetGradientMid, Surface),
-                            ),
-                        )
+                        .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } },
             ) {

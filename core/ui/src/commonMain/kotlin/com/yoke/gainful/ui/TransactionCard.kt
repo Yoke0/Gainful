@@ -26,8 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
@@ -119,7 +119,11 @@ fun TransactionCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .scale(scale)
+                // Press feedback is read in the draw phase.
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .clip(CardShape)
                 .background(
                     Brush.verticalGradient(
@@ -157,20 +161,25 @@ private fun TransactionCardHeader(item: TransactionDisplayItem, showYear: Boolea
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
-        val amountWidth =
-            measurer.measure(
-                AnnotatedString(amount),
-                style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
-                softWrap = false,
-            ).size.width
-        val dateWidth =
-            measurer.measure(
-                AnnotatedString(date),
-                style = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace),
-                softWrap = false,
-            ).size.width
-        val identityWidth = with(density) { (100.dp * fontScale).toPx() }
-        val useStackedLayout = maxOf(amountWidth, dateWidth) + identityWidth + with(density) { 10.dp.toPx() } > constraints.maxWidth
+        // Text shaping is expensive; cache it per (amount, date, width, density) instead of
+        // re-measuring on every row recomposition.
+        val useStackedLayout =
+            remember(amount, date, constraints.maxWidth, density) {
+                val amountWidth =
+                    measurer.measure(
+                        AnnotatedString(amount),
+                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                        softWrap = false,
+                    ).size.width
+                val dateWidth =
+                    measurer.measure(
+                        AnnotatedString(date),
+                        style = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace),
+                        softWrap = false,
+                    ).size.width
+                val identityWidth = with(density) { (100.dp * density.fontScale).toPx() }
+                maxOf(amountWidth, dateWidth) + identityWidth + with(density) { 10.dp.toPx() } > constraints.maxWidth
+            }
         if (useStackedLayout) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 TransactionIdentity(item = item, modifier = Modifier.fillMaxWidth())

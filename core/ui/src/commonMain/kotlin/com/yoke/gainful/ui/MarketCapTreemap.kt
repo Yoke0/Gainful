@@ -97,7 +97,7 @@ fun MarketCapTreemap(
         val densityValue = density.density
 
         val rects =
-            remember(sortedItems, widthPx, heightPx, densityValue) {
+            remember(sortedItems, widthPx, heightPx, densityValue, textMeasurer, otherLabel) {
                 val processed = mergeSmallItems(sortedItems, widthPx, heightPx, densityValue, textMeasurer, otherLabel)
                 computeTreemapRects(processed, 0f, 0f, widthPx, heightPx)
             }

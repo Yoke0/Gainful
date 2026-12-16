@@ -1,7 +1,6 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -55,19 +54,16 @@ fun TransactionTypeBadge(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(5.dp)
-    Box(
+    Text(
+        text = type.displayLabel(),
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        color = type.displayColor(),
+        maxLines = 1,
         modifier =
             modifier
                 .clip(shape)
                 .background(type.displayDimColor())
                 .padding(horizontal = 6.dp, vertical = 2.dp),
-    ) {
-        Text(
-            text = type.displayLabel(),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = type.displayColor(),
-            maxLines = 1,
-        )
-    }
+    )
 }

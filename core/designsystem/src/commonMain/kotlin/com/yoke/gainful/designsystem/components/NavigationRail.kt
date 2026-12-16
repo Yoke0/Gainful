@@ -1,7 +1,7 @@
 package com.yoke.gainful.designsystem.components
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +33,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
@@ -50,12 +52,28 @@ fun NavigationRail(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val animatedWidth by animateDpAsState(
-        targetValue = if (visible) NavigationRailWidth else 0.dp,
-        animationSpec = tween(durationMillis = 300),
-    )
+    val density = LocalDensity.current
+    val targetWidthPx = with(density) { if (visible) NavigationRailWidth.roundToPx() else 0 }
+    val animatedWidth =
+        animateIntAsState(
+            targetValue = targetWidthPx,
+            animationSpec = tween(durationMillis = 300),
+            label = "railWidth",
+        )
 
-    Box(modifier = modifier.width(animatedWidth).fillMaxHeight().clipToBounds()) {
+    Box(
+        modifier =
+            modifier
+                // Animate the constraint in the layout phase so the rail's content is not
+                // recomposed on every frame of the show/hide transition.
+                .layout { measurable, constraints ->
+                    val width = animatedWidth.value.coerceIn(0, constraints.maxWidth)
+                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                    layout(width, placeable.height) { placeable.place(0, 0) }
+                }
+                .fillMaxHeight()
+                .clipToBounds(),
+    ) {
         Column(
             modifier =
                 Modifier
@@ -132,13 +150,16 @@ fun NavigationRailItem(
             modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(GoldDim.copy(alpha = 0.15f * bgAlpha))
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
                     onClick = onClick,
                 )
                 .drawBehind {
+                    // Selection fade is read in the draw phase.
+                    if (bgAlpha > 0f) {
+                        drawRect(GoldDim.copy(alpha = 0.15f * bgAlpha))
+                    }
                     if (indicator > 0f) {
                         val barHeight = 28.dp.toPx() * indicator
                         drawRoundRect(

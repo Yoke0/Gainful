@@ -391,22 +391,26 @@ private fun TradeBarColumn(
             bar.pnl < 0.0 -> lossColor
             else -> TextMuted
         }
+    val gain = gainColor
+    val loss = lossColor
     val barBrush =
-        when {
-            isDividend -> {
-                Brush.verticalGradient(listOf(Gold.copy(alpha = 0.98f), Gold.copy(alpha = 0.48f)))
-            }
+        remember(isDividend, bar.pnl, gain, loss) {
+            when {
+                isDividend -> {
+                    Brush.verticalGradient(listOf(Gold.copy(alpha = 0.98f), Gold.copy(alpha = 0.48f)))
+                }
 
-            bar.pnl > 0.0 -> {
-                Brush.verticalGradient(listOf(gainColor.copy(alpha = 0.98f), gainColor.copy(alpha = 0.5f)))
-            }
+                bar.pnl > 0.0 -> {
+                    Brush.verticalGradient(listOf(gain.copy(alpha = 0.98f), gain.copy(alpha = 0.5f)))
+                }
 
-            bar.pnl < 0.0 -> {
-                Brush.verticalGradient(listOf(lossColor.copy(alpha = 0.5f), lossColor.copy(alpha = 0.98f)))
-            }
+                bar.pnl < 0.0 -> {
+                    Brush.verticalGradient(listOf(loss.copy(alpha = 0.5f), loss.copy(alpha = 0.98f)))
+                }
 
-            else -> {
-                SolidColor(TextMuted.copy(alpha = 0.55f))
+                else -> {
+                    SolidColor(TextMuted.copy(alpha = 0.55f))
+                }
             }
         }
     val typeLabel =

@@ -206,6 +206,8 @@ private fun HoldingsContent(
     var allocationCardHeightPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
     val allocationCardHeight = with(density) { allocationCardHeightPx.toDp() }
+    val holdingRows = remember(uiState.holdings) { uiState.holdings.map { it.toStockRowData() } }
+    val closedRows = remember(uiState.closedPositions) { uiState.closedPositions.map { it.toStockRowData() } }
 
     GainfulScaffold(
         modifier =
@@ -281,7 +283,7 @@ private fun HoldingsContent(
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     HoldingsListCard(
-                        rows = uiState.holdings.map { it.toStockRowData() },
+                        rows = holdingRows,
                         onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.id)) },
                     )
                 }
@@ -291,7 +293,7 @@ private fun HoldingsContent(
                     ClosedListHeader(count = uiState.closedPositions.size)
                     Spacer(modifier = Modifier.height(8.dp))
                     HoldingsListCard(
-                        rows = uiState.closedPositions.map { it.toStockRowData() },
+                        rows = closedRows,
                         onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.id)) },
                     )
                 }

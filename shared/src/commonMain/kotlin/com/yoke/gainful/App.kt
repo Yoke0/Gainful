@@ -192,8 +192,10 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                     allocationOverlayMounted = allocationOverlayMounted,
                                 )
 
-                                // Navigate to login on token expiry
-                                navigateToLoginWithUsername?.let { username ->
+                                // Navigate to login on token expiry. Keep the read/write out of
+                                // the composition pass so a discarded pass cannot trigger it.
+                                LaunchedEffect(navigateToLoginWithUsername) {
+                                    val username = navigateToLoginWithUsername ?: return@LaunchedEffect
                                     navigateToLoginWithUsername = null
                                     navigator.navigate(
                                         LoginWithUsernameNavKey(

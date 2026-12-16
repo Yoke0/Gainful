@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -37,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -450,13 +448,15 @@ internal fun WheelColumn(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            items(totalItems) { index ->
+            items(
+                count = totalItems,
+                key = { index -> index },
+                contentType = { "wheel-item" },
+            ) { index ->
                 val value = (index % itemCount) + valueRange.first
-                val distance = abs(index - centerFraction)
-                val progress = (1f - distance / 2f).coerceIn(0f, 1f)
-                val scale = 0.62f + 0.38f * progress
-                val alpha = 0.2f + 0.8f * progress
-                val isActive = distance < 0.5f
+                // `currentValue` only changes when the wheel crosses an item boundary, so this
+                // read does not subscribe the row to every scroll pixel.
+                val isActive = value == currentValue
 
                 Box(
                     modifier =
@@ -477,12 +477,16 @@ internal fun WheelColumn(
                         lineHeight = 26.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        color = lerp(TextSecondary, TextPrimary, progress),
+                        color = TextPrimary,
                         modifier =
                             Modifier.graphicsLayer {
+                                // Read the scroll-derived fraction in the draw phase.
+                                val distance = abs(index - centerFraction)
+                                val progress = (1f - distance / 2f).coerceIn(0f, 1f)
+                                val scale = 0.62f + 0.38f * progress
                                 scaleX = scale
                                 scaleY = scale
-                                this.alpha = alpha
+                                alpha = 0.2f + 0.8f * progress
                             },
                     )
                 }
