@@ -160,14 +160,15 @@ private fun ViewAllRow(onClick: () -> Unit) {
         ) {
             Text(
                 text = stringResource(Res.string.view_all_holdings),
-                fontSize = 11.sp,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Gold,
             )
             Icon(
                 painter = painterResource(DsRes.drawable.ic_chevron_right),
                 contentDescription = null,
-                modifier = Modifier.size(14.dp),
+                modifier = Modifier.size(15.dp),
                 tint = Gold.copy(alpha = 0.8f),
             )
         }
@@ -180,6 +181,7 @@ private fun CountPill(count: Int) {
         Text(
             text = count.toString(),
             fontSize = 11.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = Gold,
@@ -187,6 +189,7 @@ private fun CountPill(count: Int) {
         Text(
             text = stringResource(Res.string.holdings_count_unit),
             fontSize = 10.sp,
+            lineHeight = 14.sp,
             color = TextSecondary,
         )
     }

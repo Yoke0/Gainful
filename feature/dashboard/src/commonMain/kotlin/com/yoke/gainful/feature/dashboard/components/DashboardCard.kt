@@ -27,8 +27,8 @@ import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Surface
 import com.yoke.gainful.designsystem.theme.TextPrimary
 
-internal val DashboardCardShape = RoundedCornerShape(14.dp)
-internal val DashboardCardPadding = 14.dp
+internal val DashboardCardShape = RoundedCornerShape(16.dp)
+internal val DashboardCardPadding = 16.dp
 internal val DashboardCardHeaderHeight = 28.dp
 internal val DashboardCardHeaderSpacing = 12.dp
 
@@ -91,7 +91,7 @@ internal fun DashboardCardHeader(
             text = title,
             modifier = Modifier.weight(1f),
             fontSize = 12.sp,
-            lineHeight = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Bold,
             color = TextPrimary,
         )

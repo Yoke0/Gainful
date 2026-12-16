@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,7 @@ import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.StockPnlDetail
+import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.dashboard.generated.resources.Res
@@ -51,6 +53,8 @@ import gainful.feature.dashboard.generated.resources.pnl_detail_sheet_title
 import gainful.feature.dashboard.generated.resources.pnl_detail_stock_count
 import gainful.feature.dashboard.generated.resources.pnl_detail_total_pnl
 import org.jetbrains.compose.resources.stringResource
+
+private val PnlDetailCardShape = RoundedCornerShape(14.dp)
 
 @Composable
 internal fun StockPnlDetailDialog(
@@ -67,6 +71,7 @@ internal fun StockPnlDetailDialog(
                     Text(
                         text = stringResource(Res.string.pnl_detail_sheet_title),
                         fontSize = 9.sp,
+                        lineHeight = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = Gold,
                         letterSpacing = 1.6.sp,
@@ -75,24 +80,26 @@ internal fun StockPnlDetailDialog(
                         Text(
                             text = dateLabel,
                             fontSize = 20.sp,
+                            lineHeight = 24.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = TextPrimary,
-                            modifier = Modifier.padding(top = 7.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     Text(
                         text = stringResource(Res.string.pnl_detail_stock_count, details.size),
                         fontSize = 10.sp,
+                        lineHeight = 13.sp,
                         fontFamily = FontFamily.Monospace,
                         color = TextMuted,
-                        modifier = Modifier.padding(top = 4.dp),
+                        modifier = Modifier.padding(top = 3.dp),
                     )
                 }
             },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (details.isEmpty()) {
                     Box(
@@ -110,6 +117,7 @@ internal fun StockPnlDetailDialog(
                                     stringResource(Res.string.pnl_detail_no_records)
                                 },
                             fontSize = 11.sp,
+                            lineHeight = 16.sp,
                             color = TextMuted,
                         )
                     }
@@ -135,28 +143,31 @@ private fun PnlDetailSummary(details: List<StockPnlDetail>) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .border(1.dp, Gold.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                .clip(PnlDetailCardShape)
+                .border(1.dp, Gold.copy(alpha = 0.5f), PnlDetailCardShape)
                 .background(GoldDim)
-                .padding(13.dp),
+                .padding(14.dp),
     ) {
         Text(
             text = stringResource(Res.string.pnl_detail_current_pnl),
-            fontSize = 9.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             color = TextMuted,
         )
-        Spacer(modifier = Modifier.height(5.dp))
-        Text(
+        Spacer(modifier = Modifier.height(6.dp))
+        AutoSizeText(
             text = totalPnl.formatSigned(),
-            fontSize = 26.sp,
+            maxFontSize = 26.sp,
+            minFontSize = 18.sp,
+            color = if (totalPnl >= 0) gainColor else lossColor,
             fontWeight = FontWeight.ExtraBold,
             fontFamily = FontFamily.Monospace,
-            color = if (totalPnl >= 0) gainColor else lossColor,
+            textAlign = TextAlign.Start,
         )
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             SummaryStat(
                 label = stringResource(Res.string.pnl_detail_fee),
@@ -177,10 +188,11 @@ private fun PnlDetailSummary(details: List<StockPnlDetail>) {
                 modifier = Modifier.weight(1f),
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = stringResource(Res.string.pnl_detail_dividend_note),
-            fontSize = 9.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 13.sp,
             color = TextSecondary,
         )
     }
@@ -196,16 +208,22 @@ private fun SummaryStat(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             color = TextMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -218,10 +236,10 @@ private fun StockPnlDetailItem(detail: StockPnlDetail) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(PnlDetailCardShape)
                 .background(Card)
-                .border(1.dp, Border, RoundedCornerShape(14.dp))
-                .padding(13.dp),
+                .border(1.dp, Border, PnlDetailCardShape)
+                .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -232,6 +250,7 @@ private fun StockPnlDetailItem(detail: StockPnlDetail) {
                 Text(
                     text = detail.stockName,
                     fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     color = TextPrimary,
                     maxLines = 1,
@@ -239,35 +258,40 @@ private fun StockPnlDetailItem(detail: StockPnlDetail) {
                 )
                 Text(
                     text = detail.assetId,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
+                    lineHeight = 13.sp,
                     fontFamily = FontFamily.Monospace,
                     color = TextMuted,
                     letterSpacing = 0.2.sp,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
                     text = stringResource(Res.string.pnl_detail_total_pnl),
-                    fontSize = 8.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
                     color = TextMuted,
                 )
                 Text(
                     text = detail.pnl.formatSigned(),
                     fontSize = 15.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     color = pnlColor,
                     modifier = Modifier.padding(top = 3.dp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MetricCell(
                 label = stringResource(Res.string.pnl_detail_fee),
@@ -303,22 +327,26 @@ private fun MetricCell(
             modifier
                 .clip(RoundedCornerShape(8.dp))
                 .background(Surface)
-                .padding(horizontal = 9.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            fontSize = 9.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             color = TextMuted,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = color,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

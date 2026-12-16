@@ -26,7 +26,7 @@ import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDim
 import com.yoke.gainful.designsystem.theme.Surface2
 import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.TextPrimary
 import gainful.core.designsystem.generated.resources.ic_trending_up
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.dashboard_empty_action
@@ -45,11 +45,11 @@ internal fun DashboardEmptyState(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier =
                 Modifier
-                    .size(48.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
                     .background(Surface2)
                     .border(1.dp, Border, CircleShape),
@@ -58,16 +58,17 @@ internal fun DashboardEmptyState(
             Icon(
                 painter = painterResource(DsRes.drawable.ic_trending_up),
                 contentDescription = null,
-                modifier = Modifier.size(19.dp),
+                modifier = Modifier.size(20.dp),
                 tint = Gold,
             )
         }
-        Spacer(modifier = Modifier.height(13.dp))
+        Spacer(modifier = Modifier.height(14.dp))
         Text(
             text = stringResource(Res.string.dashboard_empty_title),
-            fontSize = 14.sp,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = TextSecondary,
+            color = TextPrimary,
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -77,26 +78,27 @@ internal fun DashboardEmptyState(
             textAlign = TextAlign.Center,
             lineHeight = 17.sp,
         )
-        Spacer(modifier = Modifier.height(15.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         val buttonShape = RoundedCornerShape(50)
         Box(
             modifier =
                 Modifier
-                    .heightIn(min = 32.dp)
+                    .heightIn(min = 36.dp)
                     .clip(buttonShape)
                     .background(GoldDim)
                     .border(1.dp, Gold.copy(alpha = 0.45f), buttonShape)
                     .clickable(onClick = onAddTransaction)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = stringResource(Res.string.dashboard_empty_action),
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 14.sp,
                 fontWeight = FontWeight.Bold,
                 color = Gold,
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(4.dp))
     }
 }

@@ -172,7 +172,7 @@ internal fun PnlOverviewCard(
             onPeriodSelected = selectPeriod,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         PnlPeriodNavigation(
             periodLabel =
@@ -190,7 +190,7 @@ internal fun PnlOverviewCard(
             onNavigate = navigatePeriod,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         if (!uiState.hasPortfolioData) {
             Box(
@@ -309,7 +309,7 @@ internal fun PnlPeriodContent(
     Column {
         if (periodType == PnlPeriodType.DAY) {
             WeekdayHeader()
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(6.dp))
         }
 
         PnlGrid(
@@ -341,7 +341,7 @@ private fun PnlPeriodTabs(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         periods.forEach { (period, label) ->
             val isSelected = period == selectedPeriod
@@ -350,7 +350,7 @@ private fun PnlPeriodTabs(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .height(30.dp)
+                        .height(32.dp)
                         .clip(shape)
                         .background(if (isSelected) GoldDim else Surface)
                         .border(
@@ -363,7 +363,8 @@ private fun PnlPeriodTabs(
             ) {
                 Text(
                     text = label,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isSelected) Gold else TextSecondary,
                     textAlign = TextAlign.Center,
@@ -375,7 +376,7 @@ private fun PnlPeriodTabs(
 }
 
 private val PnlPeriodLabelWidth = 112.dp
-private val PnlPeriodNavSlotWidth = 36.dp
+private val PnlPeriodNavSlotWidth = 38.dp
 private val PnlPeriodNavGap = 6.dp
 
 /**
@@ -395,7 +396,7 @@ private fun PnlPeriodNavigation(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(28.dp),
+                .height(32.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -441,7 +442,8 @@ private fun PnlPeriodLabelText(label: String) {
     Text(
         text = label,
         modifier = Modifier.fillMaxWidth(),
-        fontSize = 11.5.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
         color = TextPrimary,
         textAlign = TextAlign.Center,
@@ -461,7 +463,7 @@ private fun PeriodNavButton(
     Box(
         modifier =
             Modifier
-                .size(28.dp)
+                .size(32.dp)
                 .clip(shape)
                 .background(if (enabled) Surface else Color.Transparent)
                 .border(
@@ -475,7 +477,7 @@ private fun PeriodNavButton(
         Icon(
             painter = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(13.dp),
+            modifier = Modifier.size(14.dp),
             tint = if (enabled) TextSecondary else TextMuted.copy(alpha = 0.35f),
         )
     }
@@ -495,13 +497,14 @@ private fun WeekdayHeader() {
         )
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         weekdays.forEachIndexed { index, day ->
             val isWeekend = index == 0 || index == 6
             Text(
                 text = day,
-                fontSize = 8.5.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isWeekend) TextMuted.copy(alpha = 0.55f) else TextMuted,
                 textAlign = TextAlign.Center,
@@ -538,7 +541,7 @@ private fun PnlGrid(
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 row.forEachIndexed { index, cell ->
                     if (cell.isPadding) {
@@ -590,17 +593,17 @@ private fun PnlCellItem(
     val height = pnlCellHeight(columns, expanded)
     val dayFont: TextUnit =
         when {
-            columns == 7 && !expanded -> 8.5.sp
-            columns == 7 -> 9.5.sp
-            columns > 3 -> 10.sp
-            else -> 9.5.sp
+            columns == 7 && !expanded -> 9.5.sp
+            columns == 7 -> 10.5.sp
+            columns > 3 -> 10.5.sp
+            else -> 10.sp
         }
     val valueFont: TextUnit =
         when {
-            columns == 7 && !expanded -> 8.sp
-            columns == 7 -> 10.5.sp
-            columns > 3 -> 11.sp
-            else -> 10.5.sp
+            columns == 7 && !expanded -> 8.5.sp
+            columns == 7 -> 11.sp
+            columns > 3 -> 11.5.sp
+            else -> 11.sp
         }
 
     val numericValue = value ?: 0.0
@@ -674,7 +677,8 @@ private fun PnlCellItem(
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = stringResource(Res.string.pnl_weekend_marker),
-                    fontSize = 9.sp,
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
                     color = TextMuted.copy(alpha = if (isFutureWeekend) 0.45f else 0.65f),
                 )
             }
@@ -693,7 +697,7 @@ private fun PnlCellItem(
                     text = valueText,
                     modifier = Modifier.fillMaxWidth(),
                     maxFontSize = valueFont,
-                    minFontSize = 6.sp,
+                    minFontSize = 5.sp,
                     color = valueColor,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
