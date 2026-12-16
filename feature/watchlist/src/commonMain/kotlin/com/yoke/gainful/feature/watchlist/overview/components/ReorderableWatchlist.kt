@@ -43,8 +43,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -189,10 +189,12 @@ internal fun ReorderableWatchlist(
                     .clip(cardShape)
                     .background(Card)
                     .border(1.dp, Color.White.copy(alpha = 0.04f), cardShape)
-                    .onGloballyPositioned {
-                        val bounds = it.boundsInWindow()
-                        viewportTop = bounds.top
-                        viewportBottom = bounds.bottom
+                    // Window-relative bounds change when the page scrolls, but a throttled
+                    // layout-rect callback avoids the per-frame onGloballyPositioned traffic.
+                    .onLayoutRectChanged(throttleMillis = 100L) {
+                        val bounds = it.boundsInWindow
+                        viewportTop = bounds.top.toFloat()
+                        viewportBottom = bounds.bottom.toFloat()
                     },
         ) {
             Column(
@@ -215,14 +217,20 @@ internal fun ReorderableWatchlist(
                                         else -> 0f
                                     }
                                 // Only the displacement animation is restarted when the layout slot changes.
-                                val animatedShift by key(index) {
-                                    animateFloatAsState(
-                                        targetValue = shift,
-                                        animationSpec = if (draggingIndex >= 0) tween(180) else snap(),
-                                        label = "watchlistRowShift",
-                                    )
+                                val animatedShift =
+                                    key(index) {
+                                        animateFloatAsState(
+                                            targetValue = shift,
+                                            animationSpec = if (draggingIndex >= 0) tween(180) else snap(),
+                                            label = "watchlistRowShift",
+                                        )
+                                    }
+                                // Capture the animation value when settling starts without reading
+                                // it during composition; the draw lambda owns the per-frame read.
+                                var settleStartShift by remember { mutableFloatStateOf(0f) }
+                                LaunchedEffect(settling) {
+                                    if (settling) settleStartShift = animatedShift.value
                                 }
-                                val settleStartShift = remember(settling) { animatedShift }
 
                                 Box(
                                     modifier =
@@ -235,14 +243,23 @@ internal fun ReorderableWatchlist(
                                                     when {
                                                         draggingIndex < 0 || isDragging -> 0f
                                                         settling -> settleStartShift + (shift - settleStartShift) * progress
-                                                        else -> animatedShift
+                                                        else -> animatedShift.value
                                                     }
                                             },
                                 ) {
                                     var handleCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                                     val rowData = item.toStockRowData()
                                     val dragHandleModifier =
-                                        Modifier.onGloballyPositioned { handleCoordinates = it }
+                                        Modifier
+                                            // Coordinates are only needed while edit mode can start a
+                                            // drag; keep the callback out of the normal scroll path.
+                                            .then(
+                                                if (editMode) {
+                                                    Modifier.onGloballyPositioned { handleCoordinates = it }
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
                                             .pointerInput(item.quoteId, editMode) {
                                                 if (!editMode) return@pointerInput
                                                 awaitEachGesture {

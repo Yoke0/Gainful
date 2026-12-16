@@ -101,29 +101,34 @@ fun GainfulNavGraph(
                             .focusGroup()
                             .onPreviewKeyEvent { allocationOverlayMounted },
                 ) {
-                    NavigationRail(visible = isLargeScreen && visible) {
-                        navItems.forEachIndexed { index, item ->
-                            val selected = index == selectedIndex
-                            val labelColor by animateColorAsState(
-                                targetValue = if (selected) Gold else TextMuted,
-                                animationSpec = NavMotion.LabelColor,
-                                label = "railLabelColor",
-                            )
-                            NavigationRailItem(
-                                onClick = {
-                                    if (!allocationOverlayMounted) navigator.navigate(keys[index])
-                                },
-                                isSelected = selected,
-                                icon = { item.icon(selected) },
-                                label = {
-                                    Text(
-                                        text = item.label(),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = labelColor,
-                                    )
-                                },
-                            )
+                    // On compact widths the rail animates to zero width; skip composing its five
+                    // items (and their icon morphs) entirely instead of keeping a hidden copy of
+                    // the bottom bar's destinations.
+                    if (isLargeScreen) {
+                        NavigationRail(visible = visible) {
+                            navItems.forEachIndexed { index, item ->
+                                val selected = index == selectedIndex
+                                val labelColor by animateColorAsState(
+                                    targetValue = if (selected) Gold else TextMuted,
+                                    animationSpec = NavMotion.LabelColor,
+                                    label = "railLabelColor",
+                                )
+                                NavigationRailItem(
+                                    onClick = {
+                                        if (!allocationOverlayMounted) navigator.navigate(keys[index])
+                                    },
+                                    isSelected = selected,
+                                    icon = { item.icon(selected) },
+                                    label = {
+                                        Text(
+                                            text = item.label(),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = labelColor,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
 

@@ -1,14 +1,15 @@
 package com.yoke.gainful.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,94 +49,111 @@ fun LineChart(
 
     val axis = calculateLineChartAxis(data.map { it.second }, showBaseline, baselineY)
 
-    Canvas(
-        modifier = modifier.fillMaxWidth().clipToBounds(),
-    ) {
-        val w = size.width
-        val h = size.height
-        val padTop = 10f
-        val padBottom = 10f
-        val chartH = h - padTop - padBottom
-        val trendStroke = TrendLineWidth.toPx().coerceAtLeast(1f)
-        val hairlineStroke = HairlineWidth.toPx().coerceAtLeast(1f)
+    Spacer(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clipToBounds()
+                // Build the size-dependent paths, brush and dash effect once per size/data change
+                // instead of allocating them on every draw frame.
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val padTop = 10f
+                    val padBottom = 10f
+                    val chartH = h - padTop - padBottom
+                    val trendStroke = TrendLineWidth.toPx().coerceAtLeast(1f)
+                    val hairlineStroke = HairlineWidth.toPx().coerceAtLeast(1f)
 
-        if (showGridLines) {
-            for (i in 0..2) {
-                val y = padTop + chartH * i / 2f
-                drawLine(
-                    color = GridLine,
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = hairlineStroke,
-                )
-            }
-        }
+                    val linePath = Path()
+                    val fillPath = Path()
+                    val stepX = w / (data.size - 1).toFloat()
 
-        if (axis.includesBaseline) {
-            val normalizedBaseline = axis.normalize(baselineY)
-            // The baseline is part of the actual axis range, not clamped to an edge.
-            val baselineScreenY = padTop + chartH * (1f - normalizedBaseline)
-            val resolvedBaselineColor = if (baselineColor != Color.Unspecified) baselineColor else lineColor
-            val dashLen = (w / 40f).coerceIn(4f, 12f)
-            drawLine(
-                color = resolvedBaselineColor,
-                start = Offset(0f, baselineScreenY),
-                end = Offset(w, baselineScreenY),
-                strokeWidth = hairlineStroke,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f)),
-            )
-        }
+                    data.forEachIndexed { index, (_, yValue) ->
+                        val x = index * stepX
+                        val normalized = axis.normalize(yValue)
+                        val y = padTop + chartH * (1f - normalized)
 
-        val linePath = Path()
-        val fillPath = Path()
-        val stepX = w / (data.size - 1).toFloat()
+                        if (index == 0) {
+                            linePath.moveTo(x, y)
+                            fillPath.moveTo(x, h)
+                            fillPath.lineTo(x, y)
+                        } else {
+                            linePath.lineTo(x, y)
+                            fillPath.lineTo(x, y)
+                        }
+                    }
 
-        data.forEachIndexed { index, (_, yValue) ->
-            val x = index * stepX
-            val normalized = axis.normalize(yValue)
-            val y = padTop + chartH * (1f - normalized)
+                    val fillBrush =
+                        if (gradientFill) {
+                            fillPath.lineTo(w, h)
+                            fillPath.close()
+                            Brush.verticalGradient(
+                                colors =
+                                    listOf(
+                                        lineColor.copy(alpha = 0.45f),
+                                        lineColor.copy(alpha = 0.12f),
+                                        lineColor.copy(alpha = 0.02f),
+                                    ),
+                                startY = 0f,
+                                endY = h,
+                            )
+                        } else {
+                            null
+                        }
 
-            if (index == 0) {
-                linePath.moveTo(x, y)
-                fillPath.moveTo(x, h)
-                fillPath.lineTo(x, y)
-            } else {
-                linePath.lineTo(x, y)
-                fillPath.lineTo(x, y)
-            }
-        }
+                    val normalizedBaseline = if (axis.includesBaseline) axis.normalize(baselineY) else 0f
+                    val baselineScreenY = padTop + chartH * (1f - normalizedBaseline)
+                    val resolvedBaselineColor = if (baselineColor != Color.Unspecified) baselineColor else lineColor
+                    val dashLen = (w / 40f).coerceIn(4f, 12f)
+                    val baselineEffect =
+                        if (axis.includesBaseline) {
+                            PathEffect.dashPathEffect(floatArrayOf(dashLen, dashLen * 0.8f))
+                        } else {
+                            null
+                        }
 
-        if (gradientFill) {
-            fillPath.lineTo(w, h)
-            fillPath.close()
+                    onDrawBehind {
+                        if (showGridLines) {
+                            for (i in 0..2) {
+                                val y = padTop + chartH * i / 2f
+                                drawLine(
+                                    color = GridLine,
+                                    start = Offset(0f, y),
+                                    end = Offset(w, y),
+                                    strokeWidth = hairlineStroke,
+                                )
+                            }
+                        }
 
-            drawPath(
-                path = fillPath,
-                brush =
-                    Brush.verticalGradient(
-                        colors =
-                            listOf(
-                                lineColor.copy(alpha = 0.45f),
-                                lineColor.copy(alpha = 0.12f),
-                                lineColor.copy(alpha = 0.02f),
-                            ),
-                        startY = 0f,
-                        endY = h,
-                    ),
-            )
-        }
+                        if (axis.includesBaseline && baselineEffect != null) {
+                            // The baseline is part of the actual axis range, not clamped to an edge.
+                            drawLine(
+                                color = resolvedBaselineColor,
+                                start = Offset(0f, baselineScreenY),
+                                end = Offset(w, baselineScreenY),
+                                strokeWidth = hairlineStroke,
+                                pathEffect = baselineEffect,
+                            )
+                        }
 
-        drawPath(
-            path = linePath,
-            color = lineColor,
-            style =
-                Stroke(
-                    width = trendStroke,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-        )
-    }
+                        if (fillBrush != null) {
+                            drawPath(path = fillPath, brush = fillBrush)
+                        }
+
+                        drawPath(
+                            path = linePath,
+                            color = lineColor,
+                            style =
+                                Stroke(
+                                    width = trendStroke,
+                                    cap = StrokeCap.Round,
+                                    join = StrokeJoin.Round,
+                                ),
+                        )
+                    }
+                },
+    )
 }
 
 @Preview(name = "Basic")

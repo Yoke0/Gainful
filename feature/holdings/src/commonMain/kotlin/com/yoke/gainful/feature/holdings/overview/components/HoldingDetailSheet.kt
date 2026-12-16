@@ -198,15 +198,19 @@ private fun PriceHero(data: HoldingSheetData) {
     val lineGap = with(density) { 12.dp.roundToPx() }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val priceWidth = measurer.measure(priceText, PriceTextStyle, maxLines = 1, softWrap = false).size.width
-        val changeWidth =
-            if (data.hasQuote) {
-                measurer.measure(changeText, ChangeTextStyle, maxLines = 1, softWrap = false).size.width +
-                    badgePadding
-            } else {
-                measurer.measure("--", ChangeTextStyle, maxLines = 1, softWrap = false).size.width
+        // Text shaping is expensive and the inputs rarely change; cache it per width/quote.
+        val stacked =
+            remember(priceText, changeText, data.hasQuote, constraints.maxWidth, density) {
+                val priceWidth = measurer.measure(priceText, PriceTextStyle, maxLines = 1, softWrap = false).size.width
+                val changeWidth =
+                    if (data.hasQuote) {
+                        measurer.measure(changeText, ChangeTextStyle, maxLines = 1, softWrap = false).size.width +
+                            badgePadding
+                    } else {
+                        measurer.measure("--", ChangeTextStyle, maxLines = 1, softWrap = false).size.width
+                    }
+                priceWidth + lineGap + changeWidth > constraints.maxWidth
             }
-        val stacked = priceWidth + lineGap + changeWidth > constraints.maxWidth
 
         if (stacked) {
             Column(modifier = Modifier.fillMaxWidth()) {

@@ -357,7 +357,11 @@ private fun TransactionsScreen(
                                 isNetInflow = group.summary.isNetInflow,
                             )
                         }
-                        items(items = group.items, key = { it.id }) { trade ->
+                        items(
+                            items = group.items,
+                            key = { it.id },
+                            contentType = { "transaction" },
+                        ) { trade ->
                             TransactionCard(
                                 item = trade.toDisplayItem(),
                                 onClick = { onIntent(TransactionsIntent.SelectTransaction(trade.id)) },

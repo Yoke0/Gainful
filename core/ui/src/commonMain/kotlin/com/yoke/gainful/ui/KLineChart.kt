@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -299,8 +300,8 @@ fun KLineChart(
 
     val currentOnRangeChanged by rememberUpdatedState(onVisibleRangeChanged)
     val currentOnLegendChanged by rememberUpdatedState(onLegendChanged)
-    LaunchedEffect(visibleStats) { visibleStats?.let(currentOnRangeChanged) }
-    LaunchedEffect(legend) { currentOnLegendChanged(legend) }
+    SideEffect(visibleStats) { visibleStats?.let(currentOnRangeChanged) }
+    SideEffect(legend) { currentOnLegendChanged(legend) }
 
     LaunchedEffect(kLines) {
         selectedIndex = null

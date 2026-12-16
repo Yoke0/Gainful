@@ -27,7 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -150,7 +155,7 @@ internal fun TradesCard(
                         hasQuote = state.hasQuote,
                         expanded = trade.id == state.expandedTradeId,
                         isHighlighted = isHighlighted,
-                        flashProgress = flash.value,
+                        flashProgress = { flash.value },
                         modifier = rowModifier,
                         onClick = { onIntent(StockDetailIntent.ToggleTradeExpanded(trade.id)) },
                     )
@@ -228,7 +233,7 @@ private fun TradeRow(
     hasQuote: Boolean,
     expanded: Boolean,
     isHighlighted: Boolean,
-    flashProgress: Float,
+    flashProgress: () -> Float,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -275,29 +280,37 @@ private fun TradeRow(
             pnl >= 0.0 -> gainColor
             else -> lossColor
         }
-    val borderColor =
-        if (isHighlighted) {
-            lerp(Border.copy(alpha = 0.82f), Gold.copy(alpha = 0.72f), flashProgress)
-        } else if (expanded) {
-            Gold.copy(alpha = 0.30f)
-        } else {
-            Border.copy(alpha = 0.82f)
-        }
-    val backgroundColor =
-        if (isHighlighted) {
-            lerp(Surface.copy(alpha = 0.55f), Surface2, flashProgress)
-        } else if (expanded) {
-            Surface2
-        } else {
-            Surface.copy(alpha = 0.55f)
-        }
-
     Column(
         modifier =
             modifier
                 .clip(TradeRowShape)
-                .background(backgroundColor)
-                .border(1.dp, borderColor, TradeRowShape)
+                .drawBehind {
+                    // The highlight animation is read in the draw phase so the 1.4s flash does
+                    // not recompose the card or its rows on every frame.
+                    val flash = if (isHighlighted) flashProgress() else 0f
+                    val borderColor =
+                        when {
+                            isHighlighted -> lerp(Border.copy(alpha = 0.82f), Gold.copy(alpha = 0.72f), flash)
+                            expanded -> Gold.copy(alpha = 0.30f)
+                            else -> Border.copy(alpha = 0.82f)
+                        }
+                    val backgroundColor =
+                        when {
+                            isHighlighted -> lerp(Surface.copy(alpha = 0.55f), Surface2, flash)
+                            expanded -> Surface2
+                            else -> Surface.copy(alpha = 0.55f)
+                        }
+                    val corner = CornerRadius(12.dp.toPx())
+                    drawRoundRect(color = backgroundColor, cornerRadius = corner)
+                    val stroke = 1.dp.toPx()
+                    drawRoundRect(
+                        color = borderColor,
+                        topLeft = Offset(stroke / 2f, stroke / 2f),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = corner,
+                        style = Stroke(width = stroke),
+                    )
+                }
                 .then(if (isDividend) Modifier else Modifier.clickable(onClick = onClick))
                 .padding(horizontal = 11.dp, vertical = 10.dp),
     ) {

@@ -31,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -99,6 +101,14 @@ internal fun AllocationCard(
     val labelOverlay = LocalSharedLabelOverlay.current
     val labelClip = rememberAllocationLabelClip()
     val legendScrollState = rememberScrollState()
+    // Scroll-state getters are O(1) reads over `value`; derive the booleans so the legend only
+    // recomposes when a fade actually appears or disappears.
+    val legendStartFade by remember(legendScrollState) {
+        derivedStateOf { legendScrollState.canScrollBackward }
+    }
+    val legendEndFade by remember(legendScrollState) {
+        derivedStateOf { legendScrollState.canScrollForward }
+    }
 
     SideEffect {
         labelOverlay.progress = progress
@@ -312,7 +322,7 @@ internal fun AllocationCard(
                         }
                     }
 
-                    if (legendScrollState.canScrollBackward) {
+                    if (legendStartFade) {
                         Box(
                             modifier =
                                 Modifier
@@ -329,7 +339,7 @@ internal fun AllocationCard(
                                     },
                         )
                     }
-                    if (legendScrollState.canScrollForward) {
+                    if (legendEndFade) {
                         Box(
                             modifier =
                                 Modifier

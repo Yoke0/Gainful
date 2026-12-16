@@ -77,8 +77,8 @@ internal fun ImportPreviewContent(
     onRemoveAll: (ImportFilter) -> Unit,
     onUndo: () -> Unit,
 ) {
-    val counts = preview.counts()
-    val rows = preview.visibleRows(filter)
+    val counts = remember(preview, filter) { preview.counts() }
+    val rows = remember(preview, filter) { preview.visibleRows(filter) }
     var dockHeightPx by remember { mutableIntStateOf(0) }
     val dockHeight = with(LocalDensity.current) { dockHeightPx.toDp() }
 
@@ -182,7 +182,11 @@ internal fun ImportPreviewContent(
                     )
                 }
             } else {
-                items(items = rows, key = { it.index }) { indexed ->
+                items(
+                    items = rows,
+                    key = { it.index },
+                    contentType = { "import-row" },
+                ) { indexed ->
                     val item = displayItems.getOrNull(indexed.index) ?: return@items
                     ImportRowCard(
                         row = indexed.value,

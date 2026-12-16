@@ -98,6 +98,10 @@ fun GainfulBottomSheet(
         }
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
+    val sheetBrush =
+        remember(SheetGradientTop, SheetGradientMid, Surface) {
+            Brush.verticalGradient(colors = listOf(SheetGradientTop, SheetGradientMid, Surface))
+        }
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val requestDismiss: () -> Unit = { motion.dismiss { currentOnDismiss() } }
 
@@ -150,8 +154,6 @@ fun GainfulBottomSheet(
                         ),
             )
 
-            val translationY = motion.offsetFraction * panelHeightPx
-
             Column(
                 modifier =
                     Modifier
@@ -161,13 +163,11 @@ fun GainfulBottomSheet(
                         .heightIn(max = maxHeight)
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
                         .onSizeChanged { panelHeightPx = it.height }
-                        .offset { IntOffset(0, translationY.roundToInt()) }
+                        // Read the motion state inside the layout lambda so drag/enter/exit only
+                        // invalidates Layout instead of recomposing the whole sheet content.
+                        .offset { IntOffset(0, (motion.offsetFraction * panelHeightPx).roundToInt()) }
                         .clip(SheetShape)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(SheetGradientTop, SheetGradientMid, Surface),
-                            ),
-                        )
+                        .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } },
             ) {

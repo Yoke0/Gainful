@@ -20,11 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -162,8 +161,12 @@ fun LoadingSpinner(modifier: Modifier = Modifier) {
             modifier =
                 Modifier
                     .size(48.dp)
-                    .scale(coreScale)
-                    .alpha(coreAlpha)
+                    // Infinite-transition values are read in the draw phase.
+                    .graphicsLayer {
+                        scaleX = coreScale
+                        scaleY = coreScale
+                        alpha = coreAlpha
+                    }
                     .clip(CircleShape)
                     .background(Gold),
         )
