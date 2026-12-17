@@ -2,19 +2,18 @@ package com.yoke.gainful.feature.transactions.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +24,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,34 +36,31 @@ import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.model.TransactionType
-import com.yoke.gainful.ui.TransactionTypeBadge
 import com.yoke.gainful.ui.cashSign
 import com.yoke.gainful.ui.displayColor
+import com.yoke.gainful.ui.displayDimColor
 import com.yoke.gainful.ui.displayLabel
 import com.yoke.gainful.ui.formatShares
-import gainful.core.designsystem.generated.resources.ic_trash
 import gainful.core.ui.generated.resources.cancel
 import gainful.core.ui.generated.resources.delete
 import gainful.core.ui.generated.resources.trade_fee_label
 import gainful.core.ui.generated.resources.trade_price_label
 import gainful.core.ui.generated.resources.trade_shares_value_format
 import gainful.feature.transactions.generated.resources.Res
+import gainful.feature.transactions.generated.resources.close
 import gainful.feature.transactions.generated.resources.delete_dialog_message
 import gainful.feature.transactions.generated.resources.delete_dialog_title
 import gainful.feature.transactions.generated.resources.detail_dividend_amount
-import gainful.feature.transactions.generated.resources.detail_dividend_cash
 import gainful.feature.transactions.generated.resources.detail_dividend_date
-import gainful.feature.transactions.generated.resources.detail_dividend_type
-import gainful.feature.transactions.generated.resources.detail_status
-import gainful.feature.transactions.generated.resources.detail_status_received
 import gainful.feature.transactions.generated.resources.detail_trade_amount
 import gainful.feature.transactions.generated.resources.detail_trade_date
 import gainful.feature.transactions.generated.resources.detail_trade_quantity
 import gainful.feature.transactions.generated.resources.detail_trade_time
-import org.jetbrains.compose.resources.painterResource
+import gainful.feature.transactions.generated.resources.detail_transaction_kicker
 import org.jetbrains.compose.resources.stringResource
-import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
 @Composable
@@ -72,64 +71,43 @@ internal fun TransactionDetailSheet(
 ) {
     var showDeleteConfirm by remember(item.id) { mutableStateOf(false) }
     var pendingDelete by remember(item.id) { mutableStateOf(false) }
+    var closeRequested by remember(item.id) { mutableStateOf(false) }
 
     GainfulBottomSheet(
-        dismissRequested = pendingDelete,
+        dismissRequested = closeRequested || pendingDelete,
         onDismissRequest = { if (pendingDelete) onDelete(item.id) else onDismiss() },
-        header = {
-            Column {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    TransactionTypeBadge(type = item.type)
-                }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (item.pinYin.isBlank()) item.code else "${item.code} · ${item.pinYin}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        header = { TransactionSheetTitle(item = item) },
+        footer = {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SecondaryButton(
+                    label = stringResource(Res.string.close),
+                    modifier = Modifier.width(82.dp),
+                    height = 48.dp,
+                    onClick = { closeRequested = true },
+                )
+                PrimaryButton(
+                    label = stringResource(UiRes.string.delete),
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    height = 48.dp,
+                    onClick = { showDeleteConfirm = true },
                 )
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(
-                        text = item.type.cashSign(),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = FontFamily.Monospace,
-                        color = item.type.displayColor(),
-                    )
-                    Text(
-                        text = item.amount.formatLocalized(),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = item.type.displayColor(),
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "${item.tradeDate.formatLocalizedDate()} ${item.tradeDate.formatLocalizedTime()}",
-                    style = MaterialTheme.typography.labelSmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            TransactionHero(item = item)
             DetailGrid(item = item)
-
-            DeleteButton(onClick = { showDeleteConfirm = true })
         }
     }
 
@@ -146,14 +124,137 @@ internal fun TransactionDetailSheet(
 }
 
 @Composable
+private fun TransactionSheetTitle(item: TransactionItem) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(Res.string.detail_transaction_kicker),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            text = if (item.pinYin.isBlank()) item.code else "${item.code} · ${item.pinYin}",
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/**
+ * Amount hero: the signed cash flow carries the visual weight on the start edge, the transaction
+ * type sits in a tinted pill on the end edge. When both cannot share one line (narrow sheet or
+ * large font scale) the pill moves below the amount instead of truncating the amount.
+ */
+@Composable
+private fun TransactionHero(item: TransactionItem) {
+    val amountText = "${item.type.cashSign()}${item.amount.formatLocalized()}"
+    val typeText = item.type.displayLabel()
+    val amountColor = item.type.displayColor()
+    val amountStyle = MaterialTheme.typography.displaySmall
+    val badgeStyle = MaterialTheme.typography.labelMedium
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val badgePadding = with(density) { 16.dp.roundToPx() }
+    val lineGap = with(density) { 12.dp.roundToPx() }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Text shaping is expensive and the inputs rarely change; cache it per width/amount.
+        val stacked =
+            remember(
+                amountText,
+                typeText,
+                constraints.maxWidth,
+                density,
+                amountStyle,
+                badgeStyle,
+            ) {
+                val amountWidth =
+                    measurer.measure(amountText, amountStyle, maxLines = 1, softWrap = false).size.width
+                val badgeWidth =
+                    measurer.measure(typeText, badgeStyle, maxLines = 1, softWrap = false).size.width +
+                        badgePadding
+                amountWidth + lineGap + badgeWidth > constraints.maxWidth
+            }
+
+        if (stacked) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HeroAmount(
+                    text = amountText,
+                    color = amountColor,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    TransactionTypePill(type = item.type)
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                HeroAmount(
+                    text = amountText,
+                    color = amountColor,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                TransactionTypePill(type = item.type)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroAmount(
+    text: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.displaySmall,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun TransactionTypePill(type: TransactionType) {
+    val shape = MaterialTheme.shapes.extraSmall
+    Text(
+        text = type.displayLabel(),
+        style = MaterialTheme.typography.labelMedium,
+        color = type.displayColor(),
+        maxLines = 1,
+        modifier =
+            Modifier
+                .clip(shape)
+                .background(type.displayDimColor())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
 private fun DetailGrid(item: TransactionItem) {
     val cells =
         if (item.type == TransactionType.DIVIDEND) {
             listOf(
-                stringResource(Res.string.detail_dividend_type) to stringResource(Res.string.detail_dividend_cash),
                 stringResource(Res.string.detail_dividend_amount) to item.amount.formatLocalized(),
                 stringResource(Res.string.detail_dividend_date) to item.tradeDate.formatLocalizedDate(),
-                stringResource(Res.string.detail_status) to stringResource(Res.string.detail_status_received),
             )
         } else {
             listOf(
@@ -167,18 +268,38 @@ private fun DetailGrid(item: TransactionItem) {
             )
         }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        cells.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value) ->
-                    DetailCell(
-                        label = label,
-                        value = value,
-                        modifier = Modifier.weight(1f),
+    MetricGrid(cells = cells)
+}
+
+@Composable
+private fun MetricGrid(cells: List<Pair<String, String>>) {
+    val fontScale = LocalDensity.current.fontScale
+    val shape = MaterialTheme.shapes.medium
+
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        // Three columns while every value fits and the cells fill whole rows; narrow sheets and
+        // large font scales drop to two columns instead of ellipsizing amounts and dates.
+        val columns = if (fontScale > 1.2f || maxWidth < 300.dp || cells.size % 3 != 0) 2 else 3
+        val rows = cells.chunked(columns)
+
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.54f)),
+        ) {
+            rows.forEachIndexed { index, row ->
+                MetricRow(cells = row, columns = columns)
+                if (index != rows.lastIndex) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.outlineVariant),
                     )
-                }
-                if (row.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -186,62 +307,68 @@ private fun DetailGrid(item: TransactionItem) {
 }
 
 @Composable
-private fun DetailCell(
+private fun MetricRow(
+    cells: List<Pair<String, String>>,
+    columns: Int,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+    ) {
+        repeat(columns) { index ->
+            if (index > 0) {
+                Box(
+                    modifier =
+                        Modifier
+                            .width(1.dp)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            }
+            val cell = cells.getOrNull(index)
+            if (cell == null) {
+                Spacer(modifier = Modifier.weight(1f))
+            } else {
+                MetricCell(
+                    label = cell.first,
+                    value = cell.second,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MetricCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val shape = MaterialTheme.shapes.medium
     Column(
         modifier =
-            modifier
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier.padding(
+                horizontal = 8.dp,
+                vertical = 12.dp,
+            ),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun DeleteButton(onClick: () -> Unit) {
-    val shape = CircleShape
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.34f), shape)
-                .clickable(onClick = onClick)
-                .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_trash),
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.error,
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = stringResource(UiRes.string.delete),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.error,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
