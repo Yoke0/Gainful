@@ -5,6 +5,7 @@ import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.domain.FixedTimeProvider
 import com.yoke.gainful.domain.usecase.quote.EnsureKLinesUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.ChartPeriod
@@ -463,8 +464,7 @@ class GetStockDetailUseCaseTest {
             transactionRepository = Transactions(transactions),
             quoteCacheRepository = cache,
             ensureKLines = EnsureKLinesUseCase(market, kLineCache),
-            now = { Instant.parse("2024-01-05T04:00:00Z") },
-            timeZone = timeZone,
+            timeProvider = FixedTimeProvider(Instant.parse("2024-01-05T04:00:00Z"), timeZone),
         )
 
     private fun at(

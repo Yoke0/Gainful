@@ -61,6 +61,7 @@ import com.yoke.gainful.feature.settings.util.CsvRow
 import com.yoke.gainful.feature.settings.util.RowStatus
 import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.TransactionDisplayItem
 import com.yoke.gainful.ui.TransactionTypeBadge
 import com.yoke.gainful.ui.cashSign
@@ -804,6 +805,7 @@ internal fun ImportRowCard(
 ) {
     val status = row.status
     val name = item.name.ifBlank { item.code }
+    val timeZone = LocalCurrentTimeZone.current
     val amountText =
         if (status == RowStatus.INVALID) {
             "—"
@@ -856,7 +858,7 @@ internal fun ImportRowCard(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${item.code} · ${formatTradeDate(row.tradeDateMs)}",
+                    text = "${item.code} · ${formatTradeDate(row.tradeDateMs, timeZone)}",
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

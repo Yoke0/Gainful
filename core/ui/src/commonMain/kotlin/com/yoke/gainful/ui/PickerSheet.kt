@@ -84,13 +84,10 @@ import gainful.core.ui.generated.resources.weekday_wednesday
 import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 internal enum class PickerMode {
@@ -129,8 +126,8 @@ internal fun PickerSheet(
     onConfirmTime: (Int, Int) -> Unit = { _, _ -> },
     onConfirmDateTime: (LocalDate, Int, Int) -> Unit = { _, _, _ -> },
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val safeInitialDate = if (selectableToTodayOnly && initialDate > today) today else initialDate
 
     var selectedDate by remember { mutableStateOf(safeInitialDate) }

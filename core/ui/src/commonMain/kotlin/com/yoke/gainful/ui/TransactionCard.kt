@@ -149,7 +149,13 @@ fun TransactionCard(
 @Composable
 private fun TransactionCardHeader(item: TransactionDisplayItem, showYear: Boolean) {
     val amount = "${item.type.cashSign()}${item.amount.formatLocalized()}"
-    val date = if (showYear) item.tradeDate.formatLocalizedDate() else item.tradeDate.formatLocalizedMonthDayTime()
+    val timeZone = LocalCurrentTimeZone.current
+    val date =
+        if (showYear) {
+            item.tradeDate.formatLocalizedDate(timeZone)
+        } else {
+            item.tradeDate.formatLocalizedMonthDayTime(timeZone)
+        }
     val amountStyle =
         MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
     val dateStyle =
@@ -320,7 +326,7 @@ private fun TransactionDeleteDialog(
 private fun TransactionCardPreview() {
     val tradeDate =
         LocalDateTime(2026, 1, 1, 10, 0, 0)
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(TimeZone.UTC)
             .toEpochMilliseconds()
 
     GainfulTheme {

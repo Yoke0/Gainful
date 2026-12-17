@@ -39,6 +39,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+
     @Test
     fun quoteUpdatesPreserveOpenDetailAndSelectedPeriod() =
         runTest {
@@ -425,12 +427,27 @@ class DashboardViewModelTest {
             DashboardViewModel(
                 getHoldings = getHoldings,
                 getTransactions = { flowOf(listOf(transaction(firstTradeDate))) },
-                getPnlDataUseCase = GetPnlDataUseCase(pnlRepository, klineRepository, today = { today }),
+                getPnlDataUseCase =
+                    GetPnlDataUseCase(
+                        pnlRepository,
+                        klineRepository,
+                        timeProvider =
+                            FixedTimeProvider(
+                                LocalDateTime(today.year, today.month.ordinal + 1, today.day, 12, 0)
+                                    .toInstant(timeZone),
+                                timeZone,
+                            ),
+                    ),
                 getAssets = { flowOf(emptyList()) },
                 refreshQuotes = refresh,
                 refreshMinutes = minutes,
                 syncWidget = {},
-                today = { today },
+                timeProvider =
+                    FixedTimeProvider(
+                        LocalDateTime(today.year, today.month.ordinal + 1, today.day, 12, 0)
+                            .toInstant(timeZone),
+                        timeZone,
+                    ),
             )
         try {
             runCurrent()
@@ -458,7 +475,7 @@ class DashboardViewModelTest {
         )
 
     private fun transaction(date: LocalDate): Transaction {
-        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(timeZone).toEpochMilliseconds()
         return Transaction(
             id = "buy",
             assetId = "A",

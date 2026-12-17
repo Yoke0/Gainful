@@ -1,7 +1,9 @@
 package com.yoke.gainful.domain.usecase.dashboard
 
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
+import com.yoke.gainful.domain.FixedTimeProvider
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
@@ -16,15 +18,19 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.time.Instant
 
 class GetPnlDataUseCaseTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeProvider = FixedTimeProvider(Instant.parse("2026-12-10T04:00:00Z"), timeZone)
+
     @Test
     fun weekendCellsAreEmptyAndExcludedFromEveryPeriod() =
         runTest {
             val values = (1..30).associate { day -> "2026-11-${day.toString().padStart(2, '0')}" to 10.0 }
             val useCase =
                 GetPnlDataUseCase(
-                    today = { LocalDate(2026, 12, 10) },
+                    timeProvider = timeProvider,
                     pnlCacheRepository = FakePnlCacheRepository(values),
                     kLineCacheRepository = FakeKLineCacheRepository(emptyMap()),
                 )
@@ -42,11 +48,35 @@ class GetPnlDataUseCaseTest {
         }
 
     @Test
+    fun holdingDailyPnlCapturesTimeOnce() =
+        runTest {
+            val provider =
+                CountingTimeProvider(
+                    instant = Instant.parse("2026-12-10T04:00:00Z"),
+                    zone = timeZone,
+                )
+            val useCase =
+                GetPnlDataUseCase(
+                    pnlCacheRepository = FakePnlCacheRepository(emptyMap()),
+                    kLineCacheRepository = FakeKLineCacheRepository(emptyMap()),
+                    timeProvider = provider,
+                )
+            val transactions =
+                listOf(
+                    transaction(LocalDate(2026, 12, 1), TransactionType.BUY, quantity = 1.0, price = 10.0, amount = 10.0),
+                )
+
+            useCase.getHoldingDailyPnl(transactions, listOf("A"), LocalDate(2026, 12, 1))
+
+            assertEquals(1, provider.nowCalls)
+        }
+
+    @Test
     fun holdingDailyPnlUsesTradingDaysAndExcludesDividends() =
         runTest {
             val useCase =
                 GetPnlDataUseCase(
-                    today = { LocalDate(2026, 12, 10) },
+                    timeProvider = timeProvider,
                     pnlCacheRepository = FakePnlCacheRepository(emptyMap()),
                     kLineCacheRepository =
                         FakeKLineCacheRepository(
@@ -80,7 +110,7 @@ class GetPnlDataUseCaseTest {
         runTest {
             val useCase =
                 GetPnlDataUseCase(
-                    today = { LocalDate(2026, 12, 10) },
+                    timeProvider = timeProvider,
                     pnlCacheRepository = FakePnlCacheRepository(emptyMap()),
                     kLineCacheRepository =
                         FakeKLineCacheRepository(
@@ -226,7 +256,7 @@ class GetPnlDataUseCaseTest {
                     GetPnlDataUseCase(
                         pnlCacheRepository = FakePnlCacheRepository(mapOf("2026-11-03" to cachedDividendDay, "2026-11-04" to 20.0)),
                         kLineCacheRepository = FakeKLineCacheRepository(mapOf("A" to klines)),
-                        today = { LocalDate(2026, 12, 10) },
+                        timeProvider = timeProvider,
                     )
 
                 val result = useCase(transactions, PnlPeriodType.DAY, 2026, 11)
@@ -244,7 +274,7 @@ class GetPnlDataUseCaseTest {
                 GetPnlDataUseCase(
                     pnlCacheRepository = FakePnlCacheRepository(mapOf("2026-11-03" to 50.0)),
                     kLineCacheRepository = FakeKLineCacheRepository(emptyMap()),
-                    today = { LocalDate(2026, 12, 10) },
+                    timeProvider = timeProvider,
                 )
             val transactions = listOf(transaction(LocalDate(2026, 11, 3), TransactionType.DIVIDEND, amount = 50.0))
 
@@ -257,7 +287,7 @@ class GetPnlDataUseCaseTest {
         GetPnlDataUseCase(
             pnlCacheRepository = FakePnlCacheRepository(emptyMap()),
             kLineCacheRepository = FakeKLineCacheRepository(mapOf("A" to klines)),
-            today = { LocalDate(2026, 12, 10) },
+            timeProvider = timeProvider,
         )
 
     private fun transaction(
@@ -275,7 +305,7 @@ class GetPnlDataUseCaseTest {
                 date.day,
                 12,
                 0,
-            ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            ).toInstant(timeZone).toEpochMilliseconds()
         return Transaction(
             id = "$assetId-$type-$millis",
             assetId = assetId,
@@ -286,6 +316,20 @@ class GetPnlDataUseCaseTest {
             tradeDate = millis,
             timestamp = millis,
         )
+    }
+
+    private class CountingTimeProvider(
+        private val instant: Instant,
+        private val zone: TimeZone,
+    ) : TimeProvider {
+        var nowCalls = 0
+
+        override fun now(): Instant {
+            nowCalls++
+            return instant
+        }
+
+        override fun timeZone(): TimeZone = zone
     }
 
     private fun kline(date: String, close: Double, change: Double): KLine =

@@ -4,6 +4,7 @@ import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.domain.FixedTimeProvider
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
@@ -32,6 +33,9 @@ import kotlin.test.assertFalse
 import kotlin.time.Instant
 
 class GetHoldingsDisplayUseCaseTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeProvider = FixedTimeProvider(Instant.parse("2026-12-09T02:00:00Z"), timeZone)
+
     @Test
     fun resolvedAssetQuoteId_isCarriedIntoHoldingDisplay() =
         runTest {
@@ -43,6 +47,7 @@ class GetHoldingsDisplayUseCaseTest {
                     assetRepository = Assets(assets),
                     quoteCacheRepository = cache,
                     ensureQuotes = EnsureQuotesUseCase(EmptyMarketRepository(), cache),
+                    timeProvider = timeProvider,
                 )
             val holding = useCase().first().single()
             assertEquals("000001", holding.assetId)
@@ -61,6 +66,7 @@ class GetHoldingsDisplayUseCaseTest {
                     Assets(listOf(asset("0.000001"))),
                     cache,
                     EnsureQuotesUseCase(EmptyMarketRepository { pending.await() }, cache),
+                    timeProvider = timeProvider,
                 )
 
             val holding = withTimeout(100) { useCase().first().single() }
@@ -85,6 +91,7 @@ class GetHoldingsDisplayUseCaseTest {
                     Assets(listOf(asset("0.000001"))),
                     cache,
                     EnsureQuotesUseCase(market, cache),
+                    timeProvider = timeProvider,
                 )
             val first = async { useCase(awaitQuotes = true).first().single() }
             started.await()
@@ -107,6 +114,7 @@ class GetHoldingsDisplayUseCaseTest {
                     Assets(listOf(asset(""), asset("0.000001"))),
                     cache,
                     EnsureQuotesUseCase(EmptyMarketRepository(), cache),
+                    timeProvider = timeProvider,
                 )
 
             val holding = useCase().first().single()
@@ -117,7 +125,6 @@ class GetHoldingsDisplayUseCaseTest {
     @Test
     fun todayCashFlowsUseLocalTradeDateAndIgnorePastAndFutureDividends() =
         runTest {
-            val today = localInstant("2026-12-09T10:00:00")
             val cache = EmptyQuoteCacheRepository(listOf(snapshot()))
             val useCase =
                 GetHoldingsDisplayUseCase(
@@ -135,7 +142,7 @@ class GetHoldingsDisplayUseCaseTest {
                     assetRepository = Assets(listOf(asset("0.000001"))),
                     quoteCacheRepository = cache,
                     ensureQuotes = EnsureQuotesUseCase(EmptyMarketRepository(), cache),
-                    now = { today },
+                    timeProvider = timeProvider,
                 )
 
             val holding = useCase().first().single()
@@ -149,7 +156,7 @@ class GetHoldingsDisplayUseCaseTest {
         }
 
     private fun localInstant(date: String): Instant =
-        LocalDateTime.parse(date).toInstant(TimeZone.currentSystemDefault())
+        LocalDateTime.parse(date).toInstant(timeZone)
 
     private fun tx(
         type: TransactionType,

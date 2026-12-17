@@ -15,10 +15,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.BuildConfig
+import com.yoke.gainful.common.extensions.toLocalDate
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
@@ -32,7 +32,10 @@ import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.TimePickerDialog
+import com.yoke.gainful.ui.rememberMinuteNow
+import com.yoke.gainful.ui.rememberToday
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
@@ -75,17 +78,12 @@ import gainful.feature.settings.generated.resources.user_sync_hours_ago
 import gainful.feature.settings.generated.resources.user_sync_idle
 import gainful.feature.settings.generated.resources.user_sync_just_now
 import gainful.feature.settings.generated.resources.user_sync_minutes_ago
-import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
-import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -101,6 +99,8 @@ fun SettingsScreen(
     val importUiState by importViewModel.uiState.collectAsState()
     val fileUtil = rememberCsvFileUtil()
     val csvConfig = rememberCsvConfig()
+    val today by rememberToday()
+    val timeZone = LocalCurrentTimeZone.current
 
     LaunchedEffect(uiState.exportRequestId, uiState.exportCsvContent) {
         uiState.exportCsvContent?.let { csv ->
@@ -140,9 +140,9 @@ fun SettingsScreen(
             }
         val initMillis =
             LocalDateTime(
-                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+                today,
                 LocalTime(initHour, initMinute),
-            ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            ).toInstant(timeZone).toEpochMilliseconds()
 
         TimePickerDialog(
             initialSelectedTimeMillis = initMillis,
@@ -381,19 +381,6 @@ private fun SettingsScreen(
     }
 }
 
-/**
- * Wall clock that only advances once a minute. Callers pass the state down and read it in a
- * leaf scope, so the ticker never recomposes the whole settings page.
- */
-@Composable
-private fun rememberMinuteNow(): State<Long> =
-    produceState(Clock.System.now().toEpochMilliseconds()) {
-        while (true) {
-            delay(60_000L)
-            value = Clock.System.now().toEpochMilliseconds()
-        }
-    }
-
 @Composable
 private fun ExportTransactionsRow(
     transactionCount: Int,
@@ -471,10 +458,6 @@ private fun exportRowSubtitle(
 
 @Composable
 private fun formatMonthDay(epochMillis: Long): String {
-    val date =
-        Instant
-            .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date
+    val date = epochMillis.toLocalDate(LocalCurrentTimeZone.current)
     return stringResource(UiRes.string.month_day_format, date.month.number, date.day)
 }

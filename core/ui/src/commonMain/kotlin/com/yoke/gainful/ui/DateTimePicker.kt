@@ -46,14 +46,12 @@ import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -63,8 +61,8 @@ fun DateTimePickerField(
     dateTimeMillis: Long?,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val dateTime =
         dateTimeMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
@@ -164,8 +162,8 @@ fun DateTimePickerDialog(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val now = Clock.System.now().toLocalDateTime(zone)
+    val zone = LocalCurrentTimeZone.current
+    val now = LocalTimeProvider.current.now().toLocalDateTime(zone)
     val initialDateTime =
         initialSelectedDateTimeMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
@@ -193,7 +191,8 @@ fun DateTimePickerDialog(
 @Composable
 fun DateTimePickerPreview() {
     var showDialog by remember { mutableStateOf(false) }
-    var dateTimeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val timeProvider = LocalTimeProvider.current
+    var dateTimeMillis by remember { mutableLongStateOf(timeProvider.now().toEpochMilliseconds()) }
 
     GainfulTheme {
         Column(
@@ -212,7 +211,7 @@ fun DateTimePickerPreview() {
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime()}",
+                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime(LocalCurrentTimeZone.current)}",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -91,7 +91,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -99,7 +98,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -112,8 +110,8 @@ fun DatePickerField(
     dateMillis: Long?,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val date = dateMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
     val dateStr = date?.let { stringResource(Res.string.date_format, it.year, it.month.number, it.day) }
     val relativeLabel =
@@ -203,8 +201,8 @@ fun CalendarDialog(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val selectedDate =
         initialSelectedDateMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date
@@ -928,7 +926,8 @@ private fun MonthCell(
 @Composable
 fun DatePickerPreview() {
     var showDialog by remember { mutableStateOf(false) }
-    var dateMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val timeProvider = LocalTimeProvider.current
+    var dateMillis by remember { mutableLongStateOf(timeProvider.now().toEpochMilliseconds()) }
 
     GainfulTheme {
         Column(
@@ -948,7 +947,7 @@ fun DatePickerPreview() {
 
             val dateStr =
                 if (dateMillis > 0) {
-                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(LocalCurrentTimeZone.current).date
                     "${d.year}-${d.month.number.pad2()}-${d.day.pad2()}"
                 } else {
                     stringResource(Res.string.not_selected)

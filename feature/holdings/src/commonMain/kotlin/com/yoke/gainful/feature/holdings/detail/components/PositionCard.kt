@@ -26,6 +26,7 @@ import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.StockPositionStatus
 import com.yoke.gainful.model.StockPositionSummary
 import com.yoke.gainful.ui.AutoSizeText
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.holdings.generated.resources.Res
@@ -190,6 +191,7 @@ private fun PositionMain(state: StockDetailUiState.Success) {
 private fun PositionGrid(state: StockDetailUiState.Success) {
     val position = state.position
     val isHolding = position.status == StockPositionStatus.HOLDING
+    val timeZone = LocalCurrentTimeZone.current
     val todayPnl = state.todayPnl
     val todayColor =
         when {
@@ -234,7 +236,7 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
             )
             PositionGridCell(
                 label = stringResource(Res.string.closed_date),
-                value = position.lastSellDate.formatLocalizedDate(),
+                value = position.lastSellDate.formatLocalizedDate(timeZone),
                 modifier = Modifier.weight(1f),
             )
         }

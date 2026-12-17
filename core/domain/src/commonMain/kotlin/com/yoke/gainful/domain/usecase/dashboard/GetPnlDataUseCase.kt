@@ -1,5 +1,7 @@
 package com.yoke.gainful.domain.usecase.dashboard
 
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.model.KLine
@@ -17,15 +19,11 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 class GetPnlDataUseCase(
     private val pnlCacheRepository: PnlCacheRepository,
     private val kLineCacheRepository: KLineCacheRepository,
-    private val today: () -> LocalDate = {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-    },
+    private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(
         transactions: List<Transaction>,
@@ -33,14 +31,15 @@ class GetPnlDataUseCase(
         year: Int,
         month: Int,
     ): PnlData {
-        val dailyPnl = getDailyPnlFromCache(transactions)
-        val firstTxDate = getFirstTransactionDate(transactions)
+        val time = timeContext()
+        val dailyPnl = getDailyPnlFromCache(transactions, time)
+        val firstTxDate = getFirstTransactionDate(transactions, time.timeZone)
 
         return when (periodType) {
-            PnlPeriodType.DAY -> getDayPnl(dailyPnl, year, month, firstTxDate)
-            PnlPeriodType.WEEK -> getWeekPnl(dailyPnl, year, month)
-            PnlPeriodType.MONTH -> getMonthPnl(dailyPnl, year)
-            PnlPeriodType.YEAR -> getYearPnl(dailyPnl)
+            PnlPeriodType.DAY -> getDayPnl(dailyPnl, year, month, firstTxDate, time)
+            PnlPeriodType.WEEK -> getWeekPnl(dailyPnl, year, month, time)
+            PnlPeriodType.MONTH -> getMonthPnl(dailyPnl, year, time)
+            PnlPeriodType.YEAR -> getYearPnl(dailyPnl, time)
         }
     }
 
@@ -49,10 +48,19 @@ class GetPnlDataUseCase(
         date: LocalDate,
         endDate: LocalDate = date,
         stockNames: Map<String, String> = emptyMap(),
+    ): List<StockPnlDetail> =
+        getStockPnlDetailsInternal(transactions, date, endDate, stockNames, timeContext())
+
+    private suspend fun getStockPnlDetailsInternal(
+        transactions: List<Transaction>,
+        date: LocalDate,
+        endDate: LocalDate,
+        stockNames: Map<String, String>,
+        time: TimeContext,
     ): List<StockPnlDetail> {
-        val dailyPositions = computeDailyPositions(transactions)
+        val dailyPositions = computeDailyPositions(transactions, time)
         val klineData = fetchKlineData(transactions)
-        val transactionsByDate = transactions.groupBy { it.tradeDate.toLocalDate() }
+        val transactionsByDate = transactions.groupBy { it.tradeDate.toLocalDate(time.timeZone) }
 
         // Aggregate details across date range
         val aggregated = mutableMapOf<String, StockPnlDetail>()
@@ -116,16 +124,17 @@ class GetPnlDataUseCase(
         assetIds: List<String>,
         startDate: LocalDate,
     ): Map<String, List<Double>> {
-        if (assetIds.isEmpty() || startDate > today()) return emptyMap()
+        val time = timeContext()
+        if (assetIds.isEmpty() || startDate > time.today) return emptyMap()
 
-        val dailyPositions = computeDailyPositions(transactions)
-        val today = today()
+        val dailyPositions = computeDailyPositions(transactions, time)
+        val today = time.today
         val transactionsByAsset = transactions.groupBy { it.assetId }
 
         return assetIds.distinct().associateWith { assetId ->
             val assetTransactions = transactionsByAsset[assetId].orEmpty()
             val firstTradeDate =
-                assetTransactions.minOfOrNull { it.tradeDate.toLocalDate() } ?: return@associateWith emptyList()
+                assetTransactions.minOfOrNull { it.tradeDate.toLocalDate(time.timeZone) } ?: return@associateWith emptyList()
             val klines =
                 kLineCacheRepository
                     .getByAssetId(assetId)
@@ -138,7 +147,7 @@ class GetPnlDataUseCase(
 
             // Keep the full series for previous-close lookups; only the output range is clipped.
             klines.filter { (date, _) -> date >= startDate }.map { (date, kline) ->
-                val dayTransactions = assetTransactions.filter { it.tradeDate.toLocalDate() == date }
+                val dayTransactions = assetTransactions.filter { it.tradeDate.toLocalDate(time.timeZone) == date }
                 val startQuantity = dailyPositions[date]?.get(assetId) ?: 0.0
                 val sellQuantity =
                     dayTransactions
@@ -168,9 +177,12 @@ class GetPnlDataUseCase(
 
     // region Cache reading
 
-    private suspend fun getDailyPnlFromCache(transactions: List<Transaction>): Map<LocalDate, Double> {
-        val firstTxDate = getFirstTransactionDate(transactions) ?: return emptyMap()
-        val currentDate = today()
+    private suspend fun getDailyPnlFromCache(
+        transactions: List<Transaction>,
+        time: TimeContext,
+    ): Map<LocalDate, Double> {
+        val firstTxDate = getFirstTransactionDate(transactions, time.timeZone) ?: return emptyMap()
+        val currentDate = time.today
         val cached = pnlCacheRepository.getDailyPnl(firstTxDate.toString(), currentDate.toString())
         val dailyPnl = cached.mapKeys { LocalDate.parse(it.key) }.toMutableMap()
         // Older caches included dividends. Recalculate affected dates instead of subtracting an
@@ -178,26 +190,35 @@ class GetPnlDataUseCase(
         val dividendDates =
             transactions
                 .filter { it.type == TransactionType.DIVIDEND }
-                .map { it.tradeDate.toLocalDate() }
+                .map { it.tradeDate.toLocalDate(time.timeZone) }
                 .filter { it <= currentDate }
                 .distinct()
         for (date in dividendDates) {
-            dailyPnl[date] = getStockPnlDetails(transactions, date).sumOf { it.pnl }
+            dailyPnl[date] = getStockPnlDetailsInternal(transactions, date, date, emptyMap(), time).sumOf { it.pnl }
         }
         return dailyPnl
     }
 
-    private fun getFirstTransactionDate(transactions: List<Transaction>): LocalDate? {
+    private fun getFirstTransactionDate(
+        transactions: List<Transaction>,
+        timeZone: TimeZone,
+    ): LocalDate? {
         if (transactions.isEmpty()) return null
-        return transactions.minOfOrNull { it.tradeDate.toLocalDate() }
+        return transactions.minOfOrNull { it.tradeDate.toLocalDate(timeZone) }
     }
 
     // endregion
 
     // region Period rendering
 
-    private fun getDayPnl(dailyPnl: Map<LocalDate, Double>, year: Int, month: Int, firstTxDate: LocalDate? = null): PnlData {
-        val today = today()
+    private fun getDayPnl(
+        dailyPnl: Map<LocalDate, Double>,
+        year: Int,
+        month: Int,
+        firstTxDate: LocalDate? = null,
+        time: TimeContext,
+    ): PnlData {
+        val today = time.today
         val daysInMonth = daysInMonth(year, month)
         val cells = mutableListOf<PnlCell>()
 
@@ -236,8 +257,13 @@ class GetPnlDataUseCase(
         )
     }
 
-    private fun getWeekPnl(dailyPnl: Map<LocalDate, Double>, year: Int, month: Int): PnlData {
-        val today = today()
+    private fun getWeekPnl(
+        dailyPnl: Map<LocalDate, Double>,
+        year: Int,
+        month: Int,
+        time: TimeContext,
+    ): PnlData {
+        val today = time.today
         val firstDayOfMonth = LocalDate(year, month, 1)
         val lastDayOfMonth = firstDayOfMonth.plus(1, DateTimeUnit.MONTH).minus(1, DateTimeUnit.DAY)
 
@@ -298,8 +324,12 @@ class GetPnlDataUseCase(
         )
     }
 
-    private fun getMonthPnl(dailyPnl: Map<LocalDate, Double>, year: Int): PnlData {
-        val today = today()
+    private fun getMonthPnl(
+        dailyPnl: Map<LocalDate, Double>,
+        year: Int,
+        time: TimeContext,
+    ): PnlData {
+        val today = time.today
         val cells = mutableListOf<PnlCell>()
 
         for (month in 1..12) {
@@ -332,8 +362,11 @@ class GetPnlDataUseCase(
         )
     }
 
-    private fun getYearPnl(dailyPnl: Map<LocalDate, Double>): PnlData {
-        val today = today()
+    private fun getYearPnl(
+        dailyPnl: Map<LocalDate, Double>,
+        time: TimeContext,
+    ): PnlData {
+        val today = time.today
         val cells = mutableListOf<PnlCell>()
         val firstYear = dailyPnl.keys.minOfOrNull { it.year } ?: today.year
 
@@ -383,7 +416,10 @@ class GetPnlDataUseCase(
         return klineData.values.any { klines -> klines.any { it.date == dateStr } }
     }
 
-    private fun computeDailyPositions(transactions: List<Transaction>): Map<LocalDate, Map<String, Double>> {
+    private fun computeDailyPositions(
+        transactions: List<Transaction>,
+        time: TimeContext,
+    ): Map<LocalDate, Map<String, Double>> {
         if (transactions.isEmpty()) return emptyMap()
 
         val sortedTransactions = transactions.sortedBy { it.tradeDate }
@@ -393,7 +429,7 @@ class GetPnlDataUseCase(
         var currentDate: LocalDate? = null
 
         for (tx in sortedTransactions) {
-            val txDate = tx.tradeDate.toLocalDate()
+            val txDate = tx.tradeDate.toLocalDate(time.timeZone)
 
             if (currentDate != txDate) {
                 if (currentDate != null) {
@@ -420,7 +456,7 @@ class GetPnlDataUseCase(
         }
 
         val firstDate = startOfDayPositions.keys.minOrNull() ?: return startOfDayPositions
-        val today = today()
+        val today = time.today
         var lastPosition = emptyMap<String, Double>()
 
         var currentDateIter = firstDate
@@ -428,7 +464,7 @@ class GetPnlDataUseCase(
             if (startOfDayPositions.containsKey(currentDateIter)) {
                 lastPosition = startOfDayPositions.getValue(currentDateIter).toMutableMap()
                 sortedTransactions
-                    .filter { it.tradeDate.toLocalDate() == currentDateIter }
+                    .filter { it.tradeDate.toLocalDate(time.timeZone) == currentDateIter }
                     .forEach { tx ->
                         when (tx.type) {
                             TransactionType.BUY -> {
@@ -458,8 +494,13 @@ class GetPnlDataUseCase(
     private fun LocalDate.isWeekend(): Boolean =
         dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY
 
-    private fun Long.toLocalDate(): LocalDate =
-        Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    private fun timeContext(): TimeContext {
+        val timeZone = timeProvider.timeZone()
+        return TimeContext(
+            today = timeProvider.now().toLocalDateTime(timeZone).date,
+            timeZone = timeZone,
+        )
+    }
 
     private fun getWeekNumber(date: LocalDate): Int {
         val firstDayOfYear = LocalDate(date.year, 1, 1)
@@ -473,6 +514,11 @@ class GetPnlDataUseCase(
             2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
             else -> 30
         }
+
+    private data class TimeContext(
+        val today: LocalDate,
+        val timeZone: TimeZone,
+    )
 
     // endregion
 }

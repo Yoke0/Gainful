@@ -1,5 +1,7 @@
 package com.yoke.gainful.domain.usecase.dashboard
 
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
@@ -12,22 +14,23 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 class ComputePnlUseCase(
     private val transactionRepository: TransactionRepository,
     private val kLineCacheRepository: KLineCacheRepository,
     private val pnlCacheRepository: PnlCacheRepository,
+    private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(): Boolean =
         runCatching {
             val transactions = transactionRepository.getTransactions().first()
             if (transactions.isEmpty()) return@runCatching false
 
+            val timeZone = timeProvider.timeZone()
+            val time = TimeContext(today = timeProvider.now().toLocalDateTime(timeZone).date, timeZone = timeZone)
             val klineData = fetchKlineData(transactions)
-            val dailyPositions = computeDailyPositions(transactions)
-            val dailyPnl = computeDailyPnl(transactions, klineData, dailyPositions)
+            val dailyPositions = computeDailyPositions(transactions, time)
+            val dailyPnl = computeDailyPnl(transactions, klineData, dailyPositions, time)
 
             pnlCacheRepository.saveDailyPnl(dailyPnl.mapKeys { it.key.toString() })
             true
@@ -46,13 +49,14 @@ class ComputePnlUseCase(
         transactions: List<Transaction>,
         klineData: Map<String, List<KLine>>,
         dailyPositions: Map<LocalDate, Map<String, Double>>,
+        time: TimeContext,
     ): Map<LocalDate, Double> {
         val result = mutableMapOf<LocalDate, Double>()
         val dates = dailyPositions.keys.sorted()
         if (dates.isEmpty()) return result
 
         for (date in dates) {
-            val pnl = calculateDayPnl(transactions, klineData, dailyPositions, date)
+            val pnl = calculateDayPnl(transactions, klineData, dailyPositions, date, time)
             // Persist zero values too, replacing legacy dividend-only cache entries on recompute.
             if (pnl != null) {
                 result[date] = pnl
@@ -61,7 +65,10 @@ class ComputePnlUseCase(
         return result
     }
 
-    private fun computeDailyPositions(transactions: List<Transaction>): Map<LocalDate, Map<String, Double>> {
+    private fun computeDailyPositions(
+        transactions: List<Transaction>,
+        time: TimeContext,
+    ): Map<LocalDate, Map<String, Double>> {
         if (transactions.isEmpty()) return emptyMap()
 
         val sortedTransactions = transactions.sortedBy { it.tradeDate }
@@ -71,7 +78,7 @@ class ComputePnlUseCase(
         var currentDate: LocalDate? = null
 
         for (tx in sortedTransactions) {
-            val txDate = tx.tradeDate.toLocalDate()
+            val txDate = tx.tradeDate.toLocalDate(time.timeZone)
 
             if (currentDate != txDate) {
                 if (currentDate != null) {
@@ -98,7 +105,7 @@ class ComputePnlUseCase(
         }
 
         val firstDate = startOfDayPositions.keys.minOrNull() ?: return startOfDayPositions
-        val today = today()
+        val today = time.today
         var lastPosition = emptyMap<String, Double>()
 
         var currentDateIter = firstDate
@@ -106,7 +113,7 @@ class ComputePnlUseCase(
             if (startOfDayPositions.containsKey(currentDateIter)) {
                 lastPosition = startOfDayPositions.getValue(currentDateIter).toMutableMap()
                 sortedTransactions
-                    .filter { it.tradeDate.toLocalDate() == currentDateIter }
+                    .filter { it.tradeDate.toLocalDate(time.timeZone) == currentDateIter }
                     .forEach { tx ->
                         when (tx.type) {
                             TransactionType.BUY -> {
@@ -134,9 +141,10 @@ class ComputePnlUseCase(
         klineData: Map<String, List<KLine>>,
         dailyPositions: Map<LocalDate, Map<String, Double>>,
         date: LocalDate,
+        time: TimeContext,
     ): Double? {
         val positions = dailyPositions[date]
-        val dayTransactions = transactions.filter { it.tradeDate.toLocalDate() == date }
+        val dayTransactions = transactions.filter { it.tradeDate.toLocalDate(time.timeZone) == date }
 
         if (positions.isNullOrEmpty() && dayTransactions.isEmpty()) return null
 
@@ -191,9 +199,8 @@ class ComputePnlUseCase(
         return totalPnl
     }
 
-    private fun today(): LocalDate =
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-
-    private fun Long.toLocalDate(): LocalDate =
-        Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    private data class TimeContext(
+        val today: LocalDate,
+        val timeZone: TimeZone,
+    )
 }

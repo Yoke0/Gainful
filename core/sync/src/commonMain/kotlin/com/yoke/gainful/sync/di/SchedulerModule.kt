@@ -17,8 +17,9 @@ val syncModule =
                 marketRepository = get<MarketRepository>(),
                 quoteCacheRepository = get<QuoteCacheRepository>(),
                 transactionRepository = get<TransactionRepository>(),
+                timeProvider = get(),
             )
         }
-        single { KLineFetchService(get(), get(), get(), get()) }
+        single { KLineFetchService(get(), get(), get(), get(), get()) }
         single { TransactionSyncService(get(), get(), get(), get(), get(), get(), get(), get()) }
     }

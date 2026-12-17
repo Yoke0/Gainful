@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -19,6 +20,7 @@ class StockPriceFetchService(
     private val marketRepository: MarketRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val transactionRepository: TransactionRepository,
+    private val timeProvider: TimeProvider,
 ) {
     suspend fun fetchAllHoldings() {
         val assets = runCatching { assetRepository.getAssets().first() }.getOrNull() ?: return
@@ -45,6 +47,7 @@ class StockPriceFetchService(
                     assetRepository = assetRepository,
                     quoteCacheRepository = quoteCacheRepository,
                     ensureQuotes = EnsureQuotesUseCase(marketRepository, quoteCacheRepository),
+                    timeProvider = timeProvider,
                 )
             val useCase = GetTodayPnlUseCase(holdingsUseCase)
             val pnl = useCase.compute(title = "", noDataText = "")

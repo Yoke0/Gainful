@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -65,6 +66,7 @@ import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
 import com.yoke.gainful.ui.lossColor
 import com.yoke.gainful.ui.lossDimColor
+import com.yoke.gainful.ui.rememberToday
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.feature.dashboard.generated.resources.Res
@@ -94,11 +96,8 @@ import gainful.feature.dashboard.generated.resources.weekday_sun
 import gainful.feature.dashboard.generated.resources.weekday_thu
 import gainful.feature.dashboard.generated.resources.weekday_tue
 import gainful.feature.dashboard.generated.resources.weekday_wed
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private const val PNL_LOADING_ALPHA = 0.55f
@@ -112,7 +111,7 @@ internal fun PnlOverviewCard(
     modifier: Modifier = Modifier,
 ) {
     val selectedPeriod = uiState.selectedPnlPeriod
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val today by rememberToday()
     val periodBounds = uiState.pnlNavigationState(today)
     val selection = PnlPeriodRequest(selectedPeriod, uiState.pnlYear, uiState.pnlMonth)
     val previousData = uiState.previousPnlData?.takeIf { uiState.previousPnlRequest(today)?.matches(it.period) == true }

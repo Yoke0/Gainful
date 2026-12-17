@@ -134,7 +134,7 @@ private data class DayPlot(
 internal fun buildTradeMarkers(
     kLines: List<KLine>,
     transactions: List<Transaction>,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone,
 ): List<TradeMarker> {
     if (kLines.isEmpty()) return emptyList()
 
@@ -249,7 +249,7 @@ fun DailyPriceChart(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val textMeasurer = rememberTextMeasurer()
-    val timeZone = remember { TimeZone.currentSystemDefault() }
+    val timeZone = LocalCurrentTimeZone.current
     val dailyChartDescription = stringResource(Res.string.kline_daily_chart_description)
     val buyLabel = stringResource(Res.string.kline_badge_buy)
     val sellLabel = stringResource(Res.string.kline_badge_sell)

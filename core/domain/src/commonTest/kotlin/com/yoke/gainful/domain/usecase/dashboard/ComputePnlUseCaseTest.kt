@@ -3,6 +3,7 @@ package com.yoke.gainful.domain.usecase.dashboard
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.domain.FixedTimeProvider
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
@@ -18,8 +19,12 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class ComputePnlUseCaseTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeProvider = FixedTimeProvider(Instant.parse("2026-12-10T04:00:00Z"), timeZone)
+
     @Test
     fun mixedTradesAndDividendsCacheOnlyMarketAndTradePnlAfterFees() =
         runTest {
@@ -113,6 +118,7 @@ class ComputePnlUseCaseTest {
         transactionRepository = FakeTransactionRepository(transactions),
         kLineCacheRepository = FakeKLineCacheRepository(mapOf("A" to klines)),
         pnlCacheRepository = cache,
+        timeProvider = timeProvider,
     )
 
     private fun transaction(
@@ -126,7 +132,7 @@ class ComputePnlUseCaseTest {
         val localDate = LocalDate.parse(date)
         val millis =
             LocalDateTime(localDate.year, localDate.month.ordinal + 1, localDate.day, 12, 0)
-                .toInstant(TimeZone.currentSystemDefault())
+                .toInstant(timeZone)
                 .toEpochMilliseconds()
         return Transaction(
             id = "$assetId-$type-$millis",

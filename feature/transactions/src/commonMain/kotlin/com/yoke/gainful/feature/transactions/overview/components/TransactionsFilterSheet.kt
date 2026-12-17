@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.common.extensions.toEpochMillisAtStartOfDay
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.PrimaryButton
@@ -43,6 +44,8 @@ import com.yoke.gainful.feature.transactions.overview.filterLabel
 import com.yoke.gainful.feature.transactions.overview.filterTransactions
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.CalendarDialog
+import com.yoke.gainful.ui.LocalCurrentTimeZone
+import com.yoke.gainful.ui.rememberToday
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.ui.generated.resources.select_date
@@ -62,14 +65,9 @@ import gainful.feature.transactions.generated.resources.filter_title
 import gainful.feature.transactions.generated.resources.filter_type
 import gainful.feature.transactions.generated.resources.filter_unlimited
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
@@ -95,8 +93,8 @@ internal fun TransactionsFilterSheet(
 ) {
     var draft by remember(initialFilter) { mutableStateOf(initialFilter) }
     var datePickerTarget by remember { mutableStateOf<DateField?>(null) }
-    val timeZone = remember { TimeZone.currentSystemDefault() }
-    val today = Clock.System.now().toLocalDateTime(timeZone).date
+    val timeZone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val resultCount =
         remember(transactions, draft, today) {
             filterTransactions(transactions, draft, today, timeZone).size
@@ -254,7 +252,7 @@ internal fun TransactionsFilterSheet(
                 when (target) {
                     DateField.START -> draft.customStartDate
                     DateField.END -> draft.customEndDate
-                }?.toEpochMillis(timeZone),
+                }?.toEpochMillisAtStartOfDay(timeZone),
             onDateSelected = { millis ->
                 val date = Instant.fromEpochMilliseconds(millis).toLocalDateTime(timeZone).date
                 draft =
@@ -499,6 +497,3 @@ private fun StockFilterCard(
         }
     }
 }
-
-private fun LocalDate.toEpochMillis(timeZone: TimeZone): Long =
-    LocalDateTime(this, LocalTime(0, 0)).toInstant(timeZone).toEpochMilliseconds()

@@ -53,6 +53,7 @@ import com.yoke.gainful.feature.holdings.overview.components.HoldingsSummaryCard
 import com.yoke.gainful.feature.holdings.overview.components.buildAllocationItems
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
 import com.yoke.gainful.ui.StockRowData
@@ -408,6 +409,7 @@ private fun HoldingDisplay.toSheetData(): HoldingSheetData {
 @Composable
 private fun ClosedPosition.toSheetData(): HoldingSheetData {
     val pnlColor = if (realizedGain >= 0) gainColor else lossColor
+    val timeZone = LocalCurrentTimeZone.current
 
     return HoldingSheetData(
         kicker = stringResource(Res.string.detail_closed_kicker),
@@ -429,7 +431,7 @@ private fun ClosedPosition.toSheetData(): HoldingSheetData {
                 ),
                 DetailCell(
                     label = stringResource(Res.string.closed_date),
-                    value = lastSellDate.formatLocalizedDate(),
+                    value = lastSellDate.formatLocalizedDate(timeZone),
                 ),
                 DetailCell(
                     label = stringResource(Res.string.closed_amount),

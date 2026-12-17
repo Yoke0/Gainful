@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.feature.settings.model.DuplicateSource
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import gainful.core.ui.generated.resources.month_day_format
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.import_dup_existing
@@ -36,12 +37,15 @@ fun formatFileSize(bytes: Long): String {
     }
 }
 
-fun formatTradeDate(epochMillis: Long): String =
+fun formatTradeDate(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String =
     if (epochMillis <= 0L) {
         "—"
     } else {
         // The prototype keeps minute precision: "2026-12-05 09:30".
-        epochMillis.formatLocalizedDateTime().take(16)
+        epochMillis.formatLocalizedDateTime(timeZone).take(16)
     }
 
 @Composable
@@ -49,7 +53,7 @@ fun lastImportTime(epochMillis: Long): String {
     val dateTime =
         Instant
             .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(LocalCurrentTimeZone.current)
     val monthDay = stringResource(UiRes.string.month_day_format, dateTime.month.number, dateTime.day)
     return "$monthDay ${dateTime.hour.pad2()}:${dateTime.minute.pad2()}"
 }

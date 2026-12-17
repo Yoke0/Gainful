@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.domain.usecase.dashboard.GetPnlDataUseCase
@@ -39,13 +41,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Instant
 
 class DashboardViewModel internal constructor(
     private val getHoldings: () -> Flow<List<HoldingDisplay>>,
@@ -55,7 +54,7 @@ class DashboardViewModel internal constructor(
     private val refreshQuotes: suspend () -> Unit,
     private val refreshMinutes: Flow<Int>,
     private val syncWidget: suspend () -> Unit,
-    private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date },
+    private val timeProvider: TimeProvider,
 ) : ViewModel() {
     constructor(
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
@@ -65,6 +64,7 @@ class DashboardViewModel internal constructor(
         assetRepository: AssetRepository,
         stockPriceFetchService: StockPriceFetchService,
         appSettingsRepository: AppSettingsRepository,
+        timeProvider: TimeProvider,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getTransactions = { getTransactionsUseCase() },
@@ -76,10 +76,15 @@ class DashboardViewModel internal constructor(
             val pnl = getTodayPnlUseCase.compute(title = "", noDataText = "")
             syncWidgetData(pnl)
         },
+        timeProvider = timeProvider,
     )
 
     private val _uiState =
-        MutableStateFlow(DashboardUiState(pnlYear = today().year, pnlMonth = today().month.ordinal + 1, isLoading = true))
+        MutableStateFlow(
+            timeProvider.today().let { today ->
+                DashboardUiState(pnlYear = today.year, pnlMonth = today.month.ordinal + 1, isLoading = true)
+            },
+        )
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
     private val _events = EventChannel<SnackbarEvent>()
@@ -127,12 +132,15 @@ class DashboardViewModel internal constructor(
                         combine(getHoldings(), getTransactions()) { holdings, transactions -> holdings to transactions }
                             .collectLatest { (holdings, transactions) ->
                                 allTransactions = transactions
-                                val firstDate = transactions.minByOrNull { it.tradeDate }?.tradeDate?.toLocalDate()
+                                val timeZone = timeProvider.timeZone()
+                                val today = timeProvider.now().toLocalDateTime(timeZone).date
+                                val firstDate =
+                                    transactions.minByOrNull { it.tradeDate }?.tradeDate?.toLocalDate(timeZone)
                                 val topAssetIds =
                                     holdings.sortedByDescending { it.totalMarketValue }.take(
                                         HOLDING_SPARKLINE_COUNT,
                                     ).map { it.assetId }
-                                val sparklineStart = today().minus(HOLDING_SPARKLINE_MONTHS, DateTimeUnit.MONTH)
+                                val sparklineStart = today.minus(HOLDING_SPARKLINE_MONTHS, DateTimeUnit.MONTH)
                                 val dailyPnl =
                                     try {
                                         getPnlDataUseCase.getHoldingDailyPnl(transactions, topAssetIds, sparklineStart)
@@ -151,8 +159,8 @@ class DashboardViewModel internal constructor(
                                         totalBuys = transactions.filter { it.type == TransactionType.BUY }.sumOf { it.amount },
                                         totalSells = transactions.filter { it.type == TransactionType.SELL }.sumOf { it.amount },
                                         totalDividends = transactions.filter { it.type == TransactionType.DIVIDEND }.sumOf { it.amount },
-                                        firstTransactionYear = firstDate?.year ?: today().year,
-                                        firstTransactionMonth = firstDate?.month?.ordinal?.plus(1) ?: today().month.ordinal + 1,
+                                        firstTransactionYear = firstDate?.year ?: today.year,
+                                        firstTransactionMonth = firstDate?.month?.ordinal?.plus(1) ?: today.month.ordinal + 1,
                                         firstTransactionDate = firstDate,
                                     )
                                 }
@@ -175,7 +183,7 @@ class DashboardViewModel internal constructor(
         pnlJob?.cancel()
         val selection = _uiState.value
         val transactions = allTransactions
-        val currentDate = today()
+        val currentDate = timeProvider.today()
         val previousRequest = selection.previousPnlRequest(currentDate)
         val nextRequest = selection.nextPnlRequest(currentDate)
         // Keep the previous grid mounted until the new period arrives; the card animates the swap.
@@ -280,7 +288,7 @@ class DashboardViewModel internal constructor(
         if (_uiState.value.selectedPnlPeriod == periodType) return
         dismissPnlDetail()
         val state = _uiState.value
-        val currentDate = today()
+        val currentDate = timeProvider.today()
         val currentMonth = LocalDate(currentDate.year, currentDate.month.ordinal + 1, 1)
         val firstMonth = LocalDate(state.firstTransactionYear, state.firstTransactionMonth, 1).coerceAtMost(currentMonth)
         val anchor = LocalDate(state.pnlYear, state.pnlMonth, 1).coerceIn(firstMonth, currentMonth)
@@ -300,11 +308,12 @@ class DashboardViewModel internal constructor(
     private fun navigatePnlPeriod(direction: Int) {
         if (direction != -1 && direction != 1) return
         val state = _uiState.value
+        val today = timeProvider.today()
         val target =
             if (direction < 0) {
-                state.previousPnlRequest(today())
+                state.previousPnlRequest(today)
             } else {
-                state.nextPnlRequest(today())
+                state.nextPnlRequest(today)
             } ?: return
         val cached = (if (direction < 0) state.previousPnlData else state.nextPnlData)?.takeIf { target.matches(it.period) }
         val currentRequest = PnlPeriodRequest(state.selectedPnlPeriod, state.pnlYear, state.pnlMonth)
@@ -392,8 +401,6 @@ class DashboardViewModel internal constructor(
                 }
             }
     }
-
-    private fun Long.toLocalDate(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     private companion object {
         const val DEFAULT_REFRESH_SECONDS = 180

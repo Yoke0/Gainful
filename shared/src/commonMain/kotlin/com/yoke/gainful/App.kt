@@ -20,6 +20,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.datastore.UserDataSource
@@ -49,7 +50,10 @@ import com.yoke.gainful.network.exception.RefreshProfileResult
 import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.sync.TransactionSyncService
+import com.yoke.gainful.time.rememberSystemTimeZone
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.LocalTimeProvider
 import com.yoke.gainful.ui.ProvideGainLossColors
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.app_name
@@ -71,10 +75,16 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val transactionSyncService = koinInject<TransactionSyncService>()
     val authRepository = koinInject<AuthRepository>()
     val userDataSource = koinInject<UserDataSource>()
+    val timeProvider = koinInject<TimeProvider>()
+    val systemTimeZone by rememberSystemTimeZone()
 
     GainfulTheme {
         val snackbarHostState = remember { SnackbarHostState() }
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalTimeProvider provides timeProvider,
+            LocalCurrentTimeZone provides systemTimeZone,
+        ) {
             Box(
                 modifier =
                     Modifier

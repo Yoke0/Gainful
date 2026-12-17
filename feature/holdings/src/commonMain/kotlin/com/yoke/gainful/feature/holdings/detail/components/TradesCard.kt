@@ -48,6 +48,7 @@ import com.yoke.gainful.model.StockPositionStatus
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.currentPricePnl
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
 import com.yoke.gainful.ui.lossColor
@@ -224,6 +225,7 @@ private fun TradeRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val timeZone = LocalCurrentTimeZone.current
     val isDividend = trade.type == TransactionType.DIVIDEND
     val colors = MaterialTheme.colorScheme
     val rowShape = MaterialTheme.shapes.medium
@@ -334,7 +336,7 @@ private fun TradeRow(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = trade.tradeDate.formatLocalizedDate(),
+                        text = trade.tradeDate.formatLocalizedDate(timeZone),
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = colors.onSurfaceVariant,

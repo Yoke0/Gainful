@@ -65,12 +65,14 @@ import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsFilterSheet
+import com.yoke.gainful.ui.LocalCurrentTimeZone
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.TransactionCard
 import com.yoke.gainful.ui.TransactionDisplayItem
 import com.yoke.gainful.ui.displayLabel
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
+import com.yoke.gainful.ui.rememberToday
 import gainful.core.designsystem.generated.resources.ic_clipboard
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_filter
@@ -110,12 +112,9 @@ import gainful.feature.transactions.generated.resources.summary_fee_format
 import gainful.feature.transactions.generated.resources.summary_sell_amount
 import gainful.feature.transactions.generated.resources.trade_count_unit
 import gainful.feature.transactions.generated.resources.transactions_title
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -154,8 +153,8 @@ private fun TransactionsScreen(
     onIntent: (TransactionsIntent) -> Unit,
     onAddTransaction: () -> Unit,
 ) {
-    val timeZone = remember { TimeZone.currentSystemDefault() }
-    val today = Clock.System.now().toLocalDateTime(timeZone).date
+    val timeZone = LocalCurrentTimeZone.current
+    val today by rememberToday()
     val listState = rememberLazyListState()
     var showFilterSheet by remember { mutableStateOf(false) }
 

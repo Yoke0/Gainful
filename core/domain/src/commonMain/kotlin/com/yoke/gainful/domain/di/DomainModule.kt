@@ -24,12 +24,12 @@ import org.koin.dsl.module
 
 val domainModule =
     module {
-        factory { ComputePnlUseCase(get(), get(), get()) }
-        factory { GetPnlDataUseCase(get(), get()) }
+        factory { ComputePnlUseCase(get(), get(), get(), get()) }
+        factory { GetPnlDataUseCase(get(), get(), get()) }
         factory { GetHoldingsUseCase(get()) }
-        factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }
+        factory { GetHoldingsDisplayUseCase(get(), get(), get(), get(), get()) }
         factory { GetClosedPositionsUseCase(get(), get(), get(), get()) }
-        factory { GetStockDetailUseCase(get(), get(), get(), get(), get()) }
+        factory { GetStockDetailUseCase(get(), get(), get(), get(), get(), get()) }
         single { EnsureQuotesUseCase(get(), get()) }
         factory { EnsureKLinesUseCase(get(), get()) }
         factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }

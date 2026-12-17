@@ -10,6 +10,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TradePnlChartTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+
     @Test
     fun barsAreSortedNewestFirstAndUseCurrentPricePnl() {
         val trades =
@@ -18,7 +20,7 @@ class TradePnlChartTest {
                 transaction(id = "old", type = TransactionType.SELL, quantity = 10.0, price = 20.0, amount = 200.0, date = 1),
             )
 
-        val bars = buildTradePnlBars(trades, currentPrice = 15.0)
+        val bars = buildTradePnlBars(trades, currentPrice = 15.0, timeZone = timeZone)
 
         assertEquals(listOf("new", "old"), bars.map { it.id })
         assertEquals(50.0, bars[0].pnl, 1e-9)
@@ -35,7 +37,7 @@ class TradePnlChartTest {
                 transaction(id = "2025-early", type = TransactionType.BUY, date = epoch(2025, 6, 30)),
             )
 
-        val bars = buildTradePnlBars(trades, currentPrice = 10.0)
+        val bars = buildTradePnlBars(trades, currentPrice = 10.0, timeZone = timeZone)
 
         assertEquals(
             listOf("2026-late", "2026-early", "2025-late", "2025-early"),
@@ -53,7 +55,7 @@ class TradePnlChartTest {
                 transaction(id = "afternoon", type = TransactionType.BUY, date = 1, timestamp = 2),
             )
 
-        val bars = buildTradePnlBars(trades, currentPrice = 15.0)
+        val bars = buildTradePnlBars(trades, currentPrice = 15.0, timeZone = timeZone)
 
         assertEquals(listOf("afternoon", "morning"), bars.map { it.id })
     }
@@ -114,8 +116,7 @@ class TradePnlChartTest {
     }
 
     private fun epoch(year: Int, month: Int, day: Int): Long {
-        val tz = TimeZone.currentSystemDefault()
-        return LocalDateTime(year, month, day, 12, 0).toInstant(tz).toEpochMilliseconds()
+        return LocalDateTime(year, month, day, 12, 0).toInstant(timeZone).toEpochMilliseconds()
     }
 
     private fun transaction(

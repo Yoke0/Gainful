@@ -58,13 +58,11 @@ import gainful.core.ui.generated.resources.scroll_time
 import gainful.core.ui.generated.resources.select_time
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -122,9 +120,10 @@ fun TimePickerField(
     dateTimeMillis: Long?,
     onClick: () -> Unit,
 ) {
+    val zone = LocalCurrentTimeZone.current
     val time =
         dateTimeMillis?.let {
-            Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault())
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
         }
     val hasValue = time != null
     val displayText = if (hasValue) "${time.hour.pad2()}:${time.minute.pad2()}" else stringResource(Res.string.select_time)
@@ -186,8 +185,8 @@ fun TimePickerDialog(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val now = Clock.System.now().toLocalDateTime(zone)
+    val zone = LocalCurrentTimeZone.current
+    val now = LocalTimeProvider.current.now().toLocalDateTime(zone)
     val initialTime =
         initialSelectedTimeMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
@@ -214,7 +213,10 @@ internal fun TimePickerPanel(
     onHourChanged: (Int) -> Unit,
     onMinuteChanged: (Int) -> Unit,
 ) {
-    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val nowMillis by rememberMinuteNow()
+    val zone = LocalCurrentTimeZone.current
+    val timeProvider = LocalTimeProvider.current
+    val now = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone)
     val selectionHaptic = rememberListIndexHaptic()
     var resetToken by remember { mutableIntStateOf(0) }
 
@@ -240,7 +242,7 @@ internal fun TimePickerPanel(
                 label = stringResource(Res.string.now),
                 selected = hour == now.hour && minute == now.minute,
                 onClick = {
-                    val current = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                    val current = timeProvider.now().toLocalDateTime(zone)
                     applyTime(current.hour, current.minute)
                 },
             )
@@ -480,7 +482,9 @@ internal fun WheelColumn(
 @Composable
 fun TimePickerPreview() {
     var showDialog by remember { mutableStateOf(false) }
-    var timeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val timeProvider = LocalTimeProvider.current
+    val zone = LocalCurrentTimeZone.current
+    var timeMillis by remember { mutableLongStateOf(timeProvider.now().toEpochMilliseconds()) }
 
     GainfulTheme {
         Column(
@@ -498,7 +502,7 @@ fun TimePickerPreview() {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val time = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault())
+            val time = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(zone)
             Text(
                 text = "Selected: ${time.hour.pad2()}:${time.minute.pad2()}",
                 style = MaterialTheme.typography.bodyLarge,
@@ -510,12 +514,12 @@ fun TimePickerPreview() {
             TimePickerDialog(
                 initialSelectedTimeMillis = timeMillis,
                 onTimeSelected = { h, m ->
-                    val currentDate = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    val currentDate = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(zone).date
                     timeMillis =
                         LocalDateTime(
                             currentDate,
                             LocalTime(h, m),
-                        ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+                        ).toInstant(zone).toEpochMilliseconds()
                     showDialog = false
                 },
                 onDismiss = { showDialog = false },
