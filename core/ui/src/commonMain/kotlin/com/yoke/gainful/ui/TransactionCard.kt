@@ -48,8 +48,6 @@ import gainful.core.ui.generated.resources.confirm_delete
 import gainful.core.ui.generated.resources.delete
 import gainful.core.ui.generated.resources.delete_confirm_suffix
 import gainful.core.ui.generated.resources.delete_confirm_text
-import gainful.core.ui.generated.resources.dividend_cash_label
-import gainful.core.ui.generated.resources.dividend_received_label
 import gainful.core.ui.generated.resources.trade_fee_label
 import gainful.core.ui.generated.resources.trade_shares_value_format
 import kotlinx.datetime.LocalDateTime
@@ -132,17 +130,19 @@ fun TransactionCard(
     ) {
         TransactionCardHeader(item = item, showYear = showYear)
 
-        Spacer(modifier = Modifier.height(9.dp))
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
+        if (item.type != TransactionType.DIVIDEND) {
+            Spacer(modifier = Modifier.height(9.dp))
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
 
-        TransactionCardBottomRow(item = item)
+            TransactionCardBottomRow(item = item)
+        }
     }
 }
 
@@ -239,40 +239,21 @@ private fun TransactionCash(item: TransactionDisplayItem, amount: String, date: 
 private fun TransactionCardBottomRow(item: TransactionDisplayItem) {
     FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement =
-            if (item.type == TransactionType.DIVIDEND) Arrangement.spacedBy(4.dp) else Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        if (item.type == TransactionType.DIVIDEND) {
-            Text(
-                text = stringResource(Res.string.dividend_cash_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = " · ",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = stringResource(Res.string.dividend_received_label),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Text(
-                text =
-                    "${stringResource(Res.string.trade_shares_value_format, item.quantity.formatShares())} × " +
-                        item.price.formatLocalized(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "${stringResource(Res.string.trade_fee_label)} ${item.fee().formatLocalized()}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text =
+                "${stringResource(Res.string.trade_shares_value_format, item.quantity.formatShares())} × " +
+                    item.price.formatLocalized(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = "${stringResource(Res.string.trade_fee_label)} ${item.fee().formatLocalized()}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

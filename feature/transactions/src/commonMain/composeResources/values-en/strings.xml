@@ -33,16 +33,14 @@
     <string name="summary_fee_format">Fee %1$s</string>
 
     <!-- Transaction Detail -->
+    <string name="detail_transaction_kicker">Transaction details</string>
+    <string name="close">Close</string>
     <string name="detail_trade_quantity">Quantity</string>
     <string name="detail_trade_amount">Trade amount</string>
     <string name="detail_trade_date">Trade date</string>
     <string name="detail_trade_time">Trade time</string>
-    <string name="detail_dividend_type">Type</string>
-    <string name="detail_dividend_cash">Cash dividend</string>
     <string name="detail_dividend_amount">Received amount</string>
     <string name="detail_dividend_date">Payment date</string>
-    <string name="detail_status">Status</string>
-    <string name="detail_status_received">Received</string>
     <string name="delete_dialog_title">Delete this record?</string>
     <string name="delete_dialog_message">Holdings and P&amp;L will be recalculated after deletion. This cannot be undone.</string>
     <string name="delete_success">1 record deleted</string>

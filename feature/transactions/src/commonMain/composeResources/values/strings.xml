@@ -33,16 +33,14 @@
     <string name="summary_fee_format">手续费 %1$s</string>
 
     <!-- Transaction Detail -->
+    <string name="detail_transaction_kicker">交易详情</string>
+    <string name="close">关闭</string>
     <string name="detail_trade_quantity">成交量</string>
     <string name="detail_trade_amount">成交金额</string>
     <string name="detail_trade_date">交易日期</string>
     <string name="detail_trade_time">交易时间</string>
-    <string name="detail_dividend_type">类型</string>
-    <string name="detail_dividend_cash">现金分红</string>
     <string name="detail_dividend_amount">到账金额</string>
     <string name="detail_dividend_date">到账日期</string>
-    <string name="detail_status">状态</string>
-    <string name="detail_status_received">已到账</string>
     <string name="delete_dialog_title">删除这笔记录？</string>
     <string name="delete_dialog_message">删除后持仓和盈亏会重新计算，且无法恢复。</string>
     <string name="delete_success">已删除 1 笔记录</string>
