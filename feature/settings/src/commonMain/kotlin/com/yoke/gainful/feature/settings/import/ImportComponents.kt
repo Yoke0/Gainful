@@ -992,7 +992,7 @@ internal fun ImportDock(
         modifier =
             modifier
                 .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
+                .background(MaterialTheme.colorScheme.surface)
                 .navigationBarsPadding(),
     ) {
         Box(
@@ -1112,7 +1112,9 @@ internal fun ImportResultContent(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(top = 24.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(

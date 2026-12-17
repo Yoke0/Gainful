@@ -9,17 +9,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -62,7 +57,9 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
@@ -195,6 +192,7 @@ private fun AddTransactionScreen(
     onIntent: (AddTransactionIntent) -> Unit,
 ) {
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.add_transaction_title),
@@ -207,7 +205,7 @@ private fun AddTransactionScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
+                    .platformImePadding(),
         ) {
             val compactFooter = maxHeight < 360.dp
             val scrollFooter = maxHeight < 120.dp
@@ -893,7 +891,7 @@ private fun AddTransactionFooter(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(
                     top = if (compact) 4.dp else 12.dp,
-                    bottom = if (compact) 4.dp else 24.dp,
+                    bottom = if (compact) 4.dp else 16.dp,
                 ),
         verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
     ) {

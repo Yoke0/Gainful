@@ -37,12 +37,15 @@ import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.designsystem.components.BottomBar
 import com.yoke.gainful.designsystem.components.BottomBarItem
+import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
+import com.yoke.gainful.designsystem.components.LocalWideLayout
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
 import com.yoke.gainful.designsystem.components.SharedLabelOverlayState
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.ui.GainfulSnackbar
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -71,17 +74,20 @@ fun GainfulNavGraph(
 
     val keys = TOP_LEVEL_NAV_ITEMS.keys.toList()
     val navItems = TOP_LEVEL_NAV_ITEMS.values.toList()
-    val visible = navigationState.currentKey == navigationState.currentTopLevelKey
+    val isTopLevel = navigationState.currentKey == navigationState.currentTopLevelKey
     val selectedIndex = keys.indexOf(navigationState.currentTopLevelKey).coerceAtLeast(0)
     val selectedLabelColor = MaterialTheme.colorScheme.primary
     val unselectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isLargeScreen = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
+    val bottomBarVisible = isLargeScreen.not() && isTopLevel
 
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
+            LocalBottomBarVisible provides bottomBarVisible,
+            LocalWideLayout provides isLargeScreen,
         ) {
             Box(
                 modifier =
@@ -106,11 +112,10 @@ fun GainfulNavGraph(
                             .focusGroup()
                             .onPreviewKeyEvent { allocationOverlayMounted },
                 ) {
-                    // On compact widths the rail animates to zero width; skip composing its five
-                    // items (and their icon morphs) entirely instead of keeping a hidden copy of
-                    // the bottom bar's destinations.
+                    // Wide layouts keep the rail visible on secondary destinations too; compact
+                    // widths use the bottom bar instead.
                     if (isLargeScreen) {
-                        NavigationRail(visible = visible) {
+                        NavigationRail {
                             navItems.forEachIndexed { index, item ->
                                 val selected = index == selectedIndex
                                 val labelColor by animateColorAsState(
@@ -136,7 +141,12 @@ fun GainfulNavGraph(
                         }
                     }
 
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                    ) {
                         NavDisplay(
                             modifier = Modifier.fillMaxSize(),
                             onBack = {
@@ -148,7 +158,7 @@ fun GainfulNavGraph(
                         BottomBar(
                             itemCount = navItems.size,
                             selectedIndex = selectedIndex,
-                            visible = isLargeScreen.not() && visible,
+                            visible = bottomBarVisible,
                             modifier =
                                 Modifier
                                     .padding(horizontal = 16.dp)
@@ -186,7 +196,7 @@ fun GainfulNavGraph(
                                 Modifier
                                     .align(Alignment.BottomCenter)
                                     .padding(horizontal = 16.dp)
-                                    .padding(bottom = 80.dp),
+                                    .pageBottomPadding(bottomBarVisible = bottomBarVisible),
                             snackbar = { GainfulSnackbar(it) },
                         )
                     }

@@ -20,15 +20,19 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,12 +105,15 @@ fun GainfulExpandableSheet(
         val density = LocalDensity.current
         val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
         val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
-        Box(
+        BoxWithConstraints(
             modifier =
                 modifier
                     .fillMaxSize()
                     .padding(bottom = imeInset),
         ) {
+            // Only a full-width panel reaches the window edges; a centered panel must not inherit
+            // window horizontal insets or its left and right content margins become asymmetric.
+            val panelFillsWidth = maxWidth <= SheetMaxWidth
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
 
             val dragModifier =
@@ -150,7 +157,7 @@ fun GainfulExpandableSheet(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = SheetMaxWidth)
                         .fillMaxWidth()
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
                         .onSizeChanged { panelHeightPx = it.height }
@@ -158,7 +165,16 @@ fun GainfulExpandableSheet(
                         .clip(GainfulSheetShape)
                         .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
-                        .pointerInput(Unit) { detectTapGestures { } },
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .then(
+                            if (panelFillsWidth) {
+                                Modifier.windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Column {
                     SheetGrabHandle(modifier = dragModifier)

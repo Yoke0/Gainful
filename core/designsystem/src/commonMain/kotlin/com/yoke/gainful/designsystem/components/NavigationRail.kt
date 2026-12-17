@@ -1,10 +1,8 @@
 package com.yoke.gainful.designsystem.components
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,15 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.app_icon
@@ -45,47 +42,15 @@ val NavigationRailWidth = 80.dp
 
 @Composable
 fun NavigationRail(
-    visible: Boolean,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val density = LocalDensity.current
-    val outlineColor = MaterialTheme.colorScheme.outlineVariant
-    val targetWidthPx = with(density) { if (visible) NavigationRailWidth.roundToPx() else 0 }
-    val animatedWidth =
-        animateIntAsState(
-            targetValue = targetWidthPx,
-            animationSpec = tween(durationMillis = 300),
-            label = "railWidth",
-        )
-
-    Box(
-        modifier =
-            modifier
-                // Animate the constraint in the layout phase so the rail's content is not
-                // recomposed on every frame of the show/hide transition.
-                .layout { measurable, constraints ->
-                    val width = animatedWidth.value.coerceIn(0, constraints.maxWidth)
-                    val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
-                    layout(width, placeable.height) { placeable.place(0, 0) }
-                }
-                .fillMaxHeight()
-                .clipToBounds(),
-    ) {
+    Box(modifier = modifier.fillMaxHeight()) {
         Column(
             modifier =
                 Modifier
                     .width(NavigationRailWidth)
                     .fillMaxHeight()
-                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
-                    .drawBehind {
-                        drawLine(
-                            color = outlineColor,
-                            start = Offset(size.width, 0f),
-                            end = Offset(size.width, size.height),
-                            strokeWidth = 1.dp.toPx(),
-                        )
-                    }
                     .padding(top = 24.dp, bottom = 20.dp)
                     .padding(horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -109,7 +74,8 @@ fun NavigationRail(
                 modifier =
                     Modifier
                         .weight(1f)
-                        .fillMaxWidth(),
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 content = content,
             )

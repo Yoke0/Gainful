@@ -421,7 +421,6 @@ private fun PickerFooter(
                 onClick = onConfirm,
             )
         }
-        Spacer(modifier = Modifier.height(18.dp))
     }
 }
 

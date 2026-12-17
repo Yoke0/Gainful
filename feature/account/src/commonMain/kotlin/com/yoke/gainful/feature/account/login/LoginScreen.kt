@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -32,7 +31,9 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.platformImePadding
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.login_error_empty
@@ -87,6 +88,7 @@ private fun LoginScreen(
     onNavigateToRegister: () -> Unit,
 ) {
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.login_title),
@@ -100,7 +102,7 @@ private fun LoginScreen(
                     .fillMaxSize()
                     // Keep the scroll viewport above the keyboard so the focused field can be
                     // brought fully into view instead of being clipped by the IME.
-                    .imePadding()
+                    .platformImePadding()
                     .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -212,6 +214,8 @@ private fun LoginScreen(
                             .padding(start = 4.dp),
                 )
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

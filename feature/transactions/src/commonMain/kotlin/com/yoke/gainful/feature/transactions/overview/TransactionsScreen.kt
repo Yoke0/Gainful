@@ -61,8 +61,9 @@ import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsSearchBar
 import com.yoke.gainful.model.TransactionType
@@ -219,6 +220,7 @@ private fun TransactionsScreen(
 
     GainfulScaffold(
         modifier = Modifier,
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             Column(modifier = Modifier.padding(horizontal = 16.dp)) {
                 GainfulTopAppBar(
@@ -374,7 +376,8 @@ private fun TransactionsScreen(
             }
 
             item(key = "bottom-space") {
-                Spacer(modifier = Modifier.bottomBarPadding())
+                // The 8dp item spacing above this spacer completes the unified 16dp page tail.
+                Spacer(modifier = Modifier.pageBottomPadding(tail = 8.dp))
             }
         }
     }

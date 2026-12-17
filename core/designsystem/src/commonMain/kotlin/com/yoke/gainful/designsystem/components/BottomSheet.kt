@@ -61,6 +61,9 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
+internal val SheetMaxWidth = 640.dp
+private val SheetBottomPadding = 12.dp
+
 /**
  * App-wide bottom sheet.
  *
@@ -84,11 +87,12 @@ fun GainfulBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var panelHeightPx by remember { mutableIntStateOf(0) }
-    val contentInsetsSides =
+    // With a footer, the footer owns the bottom inset; otherwise the scrolling content does.
+    val contentWindowInsets =
         if (footer == null) {
-            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+            WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Bottom)
         } else {
-            WindowInsetsSides.Horizontal
+            null
         }
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
@@ -132,6 +136,10 @@ fun GainfulBottomSheet(
         val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
         val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
         BoxWithConstraints(modifier = modifier.fillMaxSize().padding(bottom = imeInset)) {
+            // The panel only reaches the window edges when it fills the available width. On wider
+            // windows it is centered, so window horizontal insets (for example a landscape cutout)
+            // must not be added to its content or the left and right margins become asymmetric.
+            val panelFillsWidth = maxWidth <= SheetMaxWidth
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
             // Base this on the window height before IME avoidance. Switching the header's parent
             // when the keyboard opens detaches its text field and drops focus on Android.
@@ -157,7 +165,7 @@ fun GainfulBottomSheet(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = 640.dp)
+                        .widthIn(max = SheetMaxWidth)
                         .fillMaxWidth()
                         .heightIn(max = maxHeight)
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
@@ -168,7 +176,16 @@ fun GainfulBottomSheet(
                         .clip(GainfulSheetShape)
                         .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
-                        .pointerInput(Unit) { detectTapGestures { } },
+                        .pointerInput(Unit) { detectTapGestures { } }
+                        .then(
+                            if (panelFillsWidth) {
+                                Modifier.windowInsetsPadding(
+                                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                                )
+                            } else {
+                                Modifier
+                            },
+                        ),
             ) {
                 Spacer(modifier = Modifier.height(topInset))
                 SheetGrabHandle(modifier = dragModifier)
@@ -190,13 +207,12 @@ fun GainfulBottomSheet(
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp)
-                            .windowInsetsPadding(
-                                // Reserve IME space outside the scroll area, preserving other safe
-                                // insets without adding a keyboard-sized empty scroll tail.
-                                WindowInsets.safeDrawing.exclude(WindowInsets.ime)
-                                    .only(contentInsetsSides),
+                            // Reserve IME space outside the scroll area, preserving other safe
+                            // insets without adding a keyboard-sized empty scroll tail.
+                            .then(
+                                contentWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
                             )
-                            .padding(bottom = if (footer == null) 24.dp else 0.dp),
+                            .padding(bottom = if (footer == null) SheetBottomPadding else 0.dp),
                 ) {
                     if (compact) {
                         // In short windows the header must scroll too, so search and results remain
@@ -218,8 +234,10 @@ fun GainfulBottomSheet(
                                 .fillMaxWidth()
                                 .windowInsetsPadding(
                                     WindowInsets.safeDrawing
-                                        .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                                ).padding(horizontal = 24.dp),
+                                        .exclude(WindowInsets.ime)
+                                        .only(WindowInsetsSides.Bottom),
+                                ).padding(horizontal = 24.dp)
+                                .padding(bottom = SheetBottomPadding),
                     ) {
                         footer()
                     }
@@ -240,7 +258,6 @@ internal fun SheetHeader(
         modifier =
             modifier
                 .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 .padding(top = 2.dp),
         verticalAlignment = Alignment.Top,
     ) {

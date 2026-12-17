@@ -21,7 +21,8 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.settings.import.ImportIntent
 import com.yoke.gainful.feature.settings.import.ImportSheet
 import com.yoke.gainful.feature.settings.import.ImportViewModel
@@ -219,6 +220,7 @@ private fun SettingsScreen(
     val nowMillis = rememberMinuteNow()
 
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.settings_title),
@@ -374,8 +376,7 @@ private fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            Spacer(modifier = Modifier.bottomBarPadding())
+            Spacer(modifier = Modifier.pageBottomPadding())
         }
     }
 }

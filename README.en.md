@@ -198,7 +198,9 @@ server/
 - **Compose resources**: Each module maintains its own `src/commonMain/composeResources/values/strings.xml` (Chinese) and `values-en/strings.xml` (English)
 - **Generated resource IDs**: `gainful.<module>.generated.resources.*` (e.g., `gainful.feature.dashboard.generated.resources.*`)
 - **Format strings**: Use positional args: `%1$d`, `%2$s` (CMP requirement)
-- **Responsive navigation**: Compact windows use `BottomBar`; widths ≥ 840dp switch to `NavigationRail`. Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
+- **Responsive navigation**: Compact windows use `BottomBar` (top-level only); widths ≥ 840dp always show `NavigationRail`. Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
+- **Bottom spacing**: Pages use a 16dp bottom tail; `Modifier.pageBottomPadding()` handles the 80dp bottom bar (compact top-level only) and the platform bottom inset; IME pages use `Modifier.platformImePadding()`
+- **Wide content width**: All pages cap at 960dp, centered via `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)`
 - **Network**: `publicHttpClient` includes platform-specific User-Agent (Android/iOS/Desktop), other clients don't
 
 ### Shared UI Components
@@ -217,9 +219,9 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `SquareIconButton` | `components/Button.kt` | Square icon button |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
-| `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | Bottom navigation bar / item / bottom padding modifier |
+| `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar / item / page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
-| `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell |
+| `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell (safe area + 12dp bottom inset) |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
 | `GainfulFilterChip` | `components/FilterChip.kt` | Counted filters shared by transactions and import |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
