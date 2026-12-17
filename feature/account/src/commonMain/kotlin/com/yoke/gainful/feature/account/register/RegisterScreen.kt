@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,9 +25,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
@@ -112,6 +115,9 @@ private fun RegisterScreen(
     onNavigateToLogin: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val emailFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    val confirmPasswordFocus = remember { FocusRequester() }
 
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
@@ -174,6 +180,8 @@ private fun RegisterScreen(
                 label = stringResource(Res.string.register_nickname_label),
                 placeholder = stringResource(Res.string.register_nickname_hint),
                 modifier = Modifier.fillMaxWidth(),
+                imeAction = ImeAction.Next,
+                onKeyboardAction = KeyboardActionHandler { emailFocus.requestFocus() },
             )
             Text(
                 text = stringResource(Res.string.register_nickname_length),
@@ -194,6 +202,8 @@ private fun RegisterScreen(
                 placeholder = stringResource(Res.string.register_email_hint),
                 modifier = Modifier.fillMaxWidth(),
                 imeAction = ImeAction.Next,
+                focusRequester = emailFocus,
+                onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -207,6 +217,8 @@ private fun RegisterScreen(
                 onToggleVisibility = { onIntent(RegisterIntent.TogglePasswordVisibility) },
                 modifier = Modifier.fillMaxWidth(),
                 imeAction = ImeAction.Next,
+                focusRequester = passwordFocus,
+                onKeyboardAction = KeyboardActionHandler { confirmPasswordFocus.requestFocus() },
             )
 
             if (uiState.password.isNotEmpty()) {
@@ -235,6 +247,15 @@ private fun RegisterScreen(
                         MaterialTheme.colorScheme.error
                     } else {
                         MaterialTheme.colorScheme.outlineVariant
+                    },
+                imeAction = ImeAction.Done,
+                focusRequester = confirmPasswordFocus,
+                onKeyboardAction =
+                    KeyboardActionHandler { performDefaultAction ->
+                        performDefaultAction()
+                        if (!uiState.isLoading) {
+                            onIntent(RegisterIntent.Submit)
+                        }
                     },
             )
             if (uiState.passwordMismatch) {

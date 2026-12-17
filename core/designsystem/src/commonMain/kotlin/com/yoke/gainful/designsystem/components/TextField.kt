@@ -20,6 +20,7 @@ import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -41,6 +42,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -81,7 +84,13 @@ fun rememberTextFieldStateWithCallback(
     return state
 }
 
-/** State-based input with shared decoration; callers own its shape, size and focus modifiers. */
+/**
+ * State-based input with shared decoration; callers own its shape, size and focus modifiers.
+ *
+ * [onKeyboardAction] replaces the default IME behavior for the configured action. Call
+ * `performDefaultAction()` inside the handler when the default focus or keyboard dismissal is
+ * still wanted.
+ */
 @Composable
 fun GainfulTextField(
     state: TextFieldState,
@@ -94,6 +103,7 @@ fun GainfulTextField(
     readOnly: Boolean = false,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
     lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
     inputTransformation: InputTransformation? = null,
     outputTransformation: OutputTransformation? = null,
@@ -109,6 +119,7 @@ fun GainfulTextField(
         readOnly = readOnly,
         enabled = enabled,
         keyboardOptions = keyboardOptions,
+        onKeyboardAction = onKeyboardAction,
         lineLimits = lineLimits,
         inputTransformation = inputTransformation,
         outputTransformation = outputTransformation,
@@ -206,6 +217,8 @@ fun LabeledTextField(
     focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     imeAction: ImeAction = ImeAction.Next,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
@@ -232,12 +245,14 @@ fun LabeledTextField(
                         MaterialTheme.shapes.small,
                     )
                     .onFocusChanged { isFocused = it.isFocused }
+                    .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                     .padding(horizontal = 16.dp),
             textStyle =
                 MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
         )
     }
@@ -255,6 +270,8 @@ fun LabeledPasswordField(
     focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     imeAction: ImeAction = ImeAction.Done,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
@@ -281,13 +298,15 @@ fun LabeledPasswordField(
                         if (isFocused) focusedBorderColor else unfocusedBorderColor,
                         MaterialTheme.shapes.small,
                     )
-                    .onFocusChanged { isFocused = it.isFocused },
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
             textStyle =
                 MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+            onKeyboardAction = onKeyboardAction,
             textObfuscationMode =
                 if (isPasswordVisible) {
                     TextObfuscationMode.Visible

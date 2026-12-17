@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,9 +23,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
@@ -87,6 +91,8 @@ private fun LoginScreen(
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
 ) {
+    val passwordFocus = remember { FocusRequester() }
+
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
@@ -148,6 +154,8 @@ private fun LoginScreen(
                 label = stringResource(Res.string.login_username_label),
                 placeholder = stringResource(Res.string.login_username_hint),
                 modifier = Modifier.fillMaxWidth(),
+                imeAction = ImeAction.Next,
+                onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
             )
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -160,6 +168,15 @@ private fun LoginScreen(
                 isPasswordVisible = uiState.isPasswordVisible,
                 onToggleVisibility = { onIntent(LoginIntent.TogglePasswordVisibility) },
                 modifier = Modifier.fillMaxWidth(),
+                imeAction = ImeAction.Done,
+                focusRequester = passwordFocus,
+                onKeyboardAction =
+                    KeyboardActionHandler { performDefaultAction ->
+                        performDefaultAction()
+                        if (!uiState.isLoading) {
+                            onIntent(LoginIntent.Submit)
+                        }
+                    },
             )
 
             if (uiState.error != null) {
