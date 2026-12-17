@@ -12,16 +12,36 @@
     <string name="add_first_trade">添加交易</string>
     <string name="trade_count_unit">%1$d 笔</string>
 
-    <!-- Search / Empty States -->
-    <string name="search_open">搜索交易记录</string>
-    <string name="search_transactions_hint">搜索股票名称 / 代码 / 拼音</string>
-    <string name="search_result_line">搜索 “%1$s” · %2$d 笔</string>
-    <string name="clear">清除</string>
+    <!-- Filter / Empty States -->
+    <string name="filter_open">筛选交易</string>
+    <string name="filter_title">筛选交易</string>
+    <string name="filter_subtitle">按类型、时间与股票缩小范围</string>
+    <string name="filter_type">交易类型</string>
+    <string name="filter_time">时间范围</string>
+    <string name="filter_stock">股票</string>
+    <string name="filter_unlimited">不限</string>
+    <string name="filter_last_month">近1个月</string>
+    <string name="filter_last_three_months">近3个月</string>
+    <string name="filter_last_year">近1年</string>
+    <string name="filter_custom">自定义</string>
+    <string name="filter_custom_range">自定义日期</string>
+    <string name="filter_range_from">%1$s 起</string>
+    <string name="filter_range_until">截至 %1$s</string>
+    <string name="filter_range_between">%1$s 至 %2$s</string>
+    <string name="filter_start_date">开始日期</string>
+    <string name="filter_end_date">结束日期</string>
+    <string name="filter_date_invalid">开始日期不能晚于结束日期</string>
+    <string name="filter_date_invalid_short">日期范围无效</string>
+    <string name="filter_all_stocks">全部股票</string>
+    <string name="filter_reset">重置</string>
+    <string name="filter_apply">查看 %1$d 笔</string>
+    <string name="filter_clear">清除</string>
+    <string name="filter_clear_all">清除筛选</string>
+    <string name="filter_summary">筛选结果</string>
+    <string name="filter_remove">移除%1$s筛选</string>
+    <string name="filter_no_match_title">没有符合条件的记录</string>
+    <string name="filter_no_match_hint">试试调整类型、时间或股票筛选。</string>
     <string name="clear_search">清除搜索</string>
-    <string name="clear_filters">清除筛选</string>
-    <string name="view_all">查看全部</string>
-    <string name="no_match_records_title">没有匹配的记录</string>
-    <string name="no_match_records_hint">试试其他股票名称、代码或筛选条件。</string>
 
     <!-- Summary -->
     <string name="summary_all_trades">全部交易</string>

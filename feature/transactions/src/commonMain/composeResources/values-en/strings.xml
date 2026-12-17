@@ -12,16 +12,36 @@
     <string name="add_first_trade">Add trade</string>
     <string name="trade_count_unit">%1$d trades</string>
 
-    <!-- Search / Empty States -->
-    <string name="search_open">Search transactions</string>
-    <string name="search_transactions_hint">Search name / code / pinyin</string>
-    <string name="search_result_line">“%1$s” · %2$d trades</string>
-    <string name="clear">Clear</string>
+    <!-- Filter / Empty States -->
+    <string name="filter_open">Filter transactions</string>
+    <string name="filter_title">Filter transactions</string>
+    <string name="filter_subtitle">Narrow by type, time, and stock</string>
+    <string name="filter_type">Transaction type</string>
+    <string name="filter_time">Time range</string>
+    <string name="filter_stock">Stock</string>
+    <string name="filter_unlimited">Any</string>
+    <string name="filter_last_month">Last month</string>
+    <string name="filter_last_three_months">Last 3 months</string>
+    <string name="filter_last_year">Last year</string>
+    <string name="filter_custom">Custom</string>
+    <string name="filter_custom_range">Custom dates</string>
+    <string name="filter_range_from">From %1$s</string>
+    <string name="filter_range_until">Until %1$s</string>
+    <string name="filter_range_between">%1$s – %2$s</string>
+    <string name="filter_start_date">Start date</string>
+    <string name="filter_end_date">End date</string>
+    <string name="filter_date_invalid">Start date can't be after end date</string>
+    <string name="filter_date_invalid_short">Invalid date range</string>
+    <string name="filter_all_stocks">All stocks</string>
+    <string name="filter_reset">Reset</string>
+    <string name="filter_apply">View %1$d trades</string>
+    <string name="filter_clear">Clear</string>
+    <string name="filter_clear_all">Clear filters</string>
+    <string name="filter_summary">Filtered results</string>
+    <string name="filter_remove">Remove %1$s filter</string>
+    <string name="filter_no_match_title">No matching records</string>
+    <string name="filter_no_match_hint">Try adjusting the type, time, or stock filter.</string>
     <string name="clear_search">Clear search</string>
-    <string name="clear_filters">Clear filters</string>
-    <string name="view_all">View all</string>
-    <string name="no_match_records_title">No matching records</string>
-    <string name="no_match_records_hint">Try another stock name, code, or filter.</string>
 
     <!-- Summary -->
     <string name="summary_all_trades">All trades</string>
