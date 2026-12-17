@@ -6,24 +6,20 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.components.PositionCard
 import com.yoke.gainful.feature.holdings.detail.components.PriceHeroCard
 import com.yoke.gainful.feature.holdings.detail.components.QuoteDataCard
@@ -93,7 +89,7 @@ private fun StockDetailScreen(
                         Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     PriceHeroCard(uiState)
                     StockChartCard(
@@ -130,20 +126,18 @@ private fun LoadingCenterArea(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = pinYin,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleLarge,
                     fontFamily = FontFamily.Monospace,
-                    color = TextPrimary,
-                    letterSpacing = 0.4.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = name,
-                    fontSize = 13.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -151,13 +145,12 @@ private fun LoadingCenterArea(
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.loading_quote),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 LoadingDots()
             }

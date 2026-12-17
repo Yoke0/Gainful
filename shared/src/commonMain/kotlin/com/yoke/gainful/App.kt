@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,7 +23,6 @@ import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.datastore.UserDataSource
-import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.feature.account.navigation.AvatarNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
@@ -79,7 +79,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Background),
+                        .background(MaterialTheme.colorScheme.background),
             ) {
                 val repository = koinInject<AppSettingsRepository>()
                 val appSettings by repository.appSettings.collectAsState(

@@ -8,27 +8,20 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextPrimary
 
-internal val DetailCardShape = RoundedCornerShape(14.dp)
-
+@Composable
 internal fun Modifier.detailCard(): Modifier =
     fillMaxWidth()
-        .clip(DetailCardShape)
-        .background(Card)
-        .border(1.dp, Border, DetailCardShape)
+        .clip(MaterialTheme.shapes.large)
+        .background(MaterialTheme.colorScheme.surfaceContainer)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
 
 @Composable
 internal fun SectionTitle(
@@ -45,14 +38,13 @@ internal fun SectionTitle(
                 Modifier
                     .width(3.dp)
                     .height(14.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Gold),
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.primary),
         )
         Text(
             text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }

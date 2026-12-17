@@ -7,17 +7,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatCompact
 import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.amplitude
@@ -43,7 +40,7 @@ internal fun QuoteDataCard(state: StockDetailUiState.Success) {
                 .padding(16.dp),
     ) {
         SectionTitle(stringResource(Res.string.quote_data))
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         val items =
             listOf(
@@ -66,7 +63,7 @@ internal fun QuoteDataCard(state: StockDetailUiState.Success) {
                     (state.quote?.pb?.takeIf { it > 0.0 }?.formatLocalized() ?: "--"),
             )
 
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items.chunked(3).forEach { rowItems ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -97,16 +94,15 @@ private fun QuoteCell(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Text(
             text = value,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

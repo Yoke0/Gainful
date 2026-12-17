@@ -4,7 +4,7 @@
 
 Kotlin Multiplatform + Compose Multiplatform app targeting Android, iOS, and Desktop (JVM), with a Ktor backend server.
 Architecture: **MVI** (Model-View-Intent), Clean Architecture layering.
-UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
+UI is in Chinese. Dark-only Material 3 theme (`GainfulTheme` provides colorScheme, typography, and shapes).
 
 ## Modules
 
@@ -17,7 +17,7 @@ UI is in Chinese. Dark-only theme (`GainfulTheme` uses `darkColorScheme` only).
   - `common/` — Utilities, extensions, constants
   - `model/` — Data models (DTOs, Entities)
   - `ui/` — Charts, date/time pickers, transaction card, snackbar (see [UI Components](#ui-components) below)
-  - `designsystem/` — Design system: theme, scaffold, buttons, dialogs, bottom sheets, navigation
+  - `designsystem/` — Design system: Material 3 theme (color, type, shape), scaffold, buttons, dialogs, bottom sheets, navigation
   - `data/` — Repository interfaces + offline implementations
   - `database/` — Room with BundledSQLiteDriver (cross-platform)
   - `datastore/` — Preferences and Proto DataStore (settings and watchlist order)
@@ -116,6 +116,7 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 
 - `docs/stock-calculation-rules.md` — Stock calculation rules and formulas (PnL, holdings, fees, aggregation)
 - `docs/CHANGELOG.md` / `docs/CHANGELOG_EN.md` — Release changelogs
+- `docs/design-system.html` — Bilingual design system reference (English default; Chinese toggle)
 - `README.md` / `README.en.md` — Project overview, architecture, and UI component index
 
 Design prototypes and screenshots live in `.tmp/<task>/` and are not project documentation.
@@ -218,7 +219,7 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **TextField.kt** — `GainfulTextField`, `LabeledTextField`, `LabeledPasswordField`
 - **Loading.kt** — `LoadingDots`, `LoadingSpinner`
 - **NavIcons.kt** — `DashboardIcon`, `HoldingsIcon`, `WatchlistIcon`, `RecordsIcon`, `SettingsIcon` (single progress value drives fill and morph)
-- **theme/** — `GainfulTheme`, color tokens
+- **theme/** — `GainfulTheme`, `Color.kt` palette, `Type.kt` typography, `Shape.kt` shapes
 
 **Charts, pickers, and business UI** (`core/ui/`):
 
@@ -239,6 +240,18 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **GainLossColors.kt** — `ProvideGainLossColors`, `GainLossColorScheme`
 
 Button naming follows Material3 conventions: `PrimaryButton` (filled), `SecondaryButton` (outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), `SquareIconButton` (square icon).
+
+## Theme & Styling
+
+- `GainfulTheme` (`core/designsystem/theme/Theme.kt`) wraps `MaterialTheme` with a dark-only color scheme, `GainfulTypography`, and `GainfulShapes`.
+- Use `MaterialTheme.colorScheme`, `MaterialTheme.typography`, and `MaterialTheme.shapes` in UI. Do not hardcode colors, font sizes, font weights, line heights, or page-level corner radii.
+- `Color.kt` names describe the color, not the UI role: `Midnight950`–`Midnight700` (dark surfaces), `CloudWhite`, `SlateGray`, `Green`/`Red` (market), `Gold*`, chart palette (`Blue`, `Teal`, `Orange`, `Purple`, `SkyBlue`, `Emerald`, `Coral`, `Amber`, `Pink`), `WhiteAlpha3`.
+- Map palette colors to Material 3 roles in `Theme.kt`; UI code should use the role (e.g. `surfaceContainer`, `onSurfaceVariant`, `outlineVariant`), not the palette constant.
+- Keep market gain/loss colors in `LocalGainLossColors` (`GainLossColors.kt`); do not map them to `error`.
+- Deliberate exceptions that may keep raw palette/chart values: chart series colors and chart-internal typography/shapes, fixed success color `Green`, dense import preview typography, brand icon 22dp radius, Glance widget colors, and non-composable `ChartPrimitives` defaults.
+- Spacing uses a 4/8dp grid: page horizontal padding 16dp, section spacing 16dp, card padding 16dp, nested gaps 12dp, inline gaps 8dp, sheet/dialog padding 24dp. Do not add spacing token objects.
+- `AutoSizeText` takes a `style` (default `bodyMedium`); for large numeric values use `MaterialTheme.typography.displaySmall`/`displayMedium` and `fontFamily = FontFamily.Monospace` where the slot is not numeric.
+- `PrimaryButton` / `SecondaryButton` use `labelLarge`; they expose `height` (40dp standard, 48dp large) but not `fontSize`/`fontWeight`. Use `color`/`contentColor` for variants such as danger.
 
 ## Screen Composition
 
@@ -261,7 +274,7 @@ private fun XxxScreen(uiState: XxxUiState, onIntent: (XxxIntent) -> Unit, onBack
     GainfulScaffold(appTopBar = { ... }) {
         Column(
             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // content blocks
         }
@@ -281,11 +294,12 @@ GainfulScaffold(
 
 - `appTopBar` is optional — omit when no top bar needed (e.g., Loading/Error states)
 - `modifier` defaults to horizontal padding; callers override for additional modifiers
+- `GainfulScaffold` already applies 16dp horizontal padding by default; do not add another horizontal 16dp inside the screen
 - Located in `core/designsystem/components/Scaffold.kt`
 
 ### Inner Column
 
-- Use `verticalArrangement = Arrangement.spacedBy(14.dp)` for spacing between sections
+- Use `verticalArrangement = Arrangement.spacedBy(16.dp)` for spacing between sections
 - Do NOT use `Spacer` for inter-section spacing — use `spacedBy` only
 - Use `Modifier.verticalScroll(rememberScrollState())` for scrollable content
 

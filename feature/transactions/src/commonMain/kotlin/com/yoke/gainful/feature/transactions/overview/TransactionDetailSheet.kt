@@ -13,8 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,23 +26,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.RedDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.TransactionTypeBadge
 import com.yoke.gainful.ui.cashSign
@@ -87,55 +79,51 @@ internal fun TransactionDetailSheet(
         header = {
             Column {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = item.name,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     TransactionTypeBadge(type = item.type)
                 }
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (item.pinYin.isBlank()) item.code else "${item.code} · ${item.pinYin}",
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         text = item.type.cashSign(),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge,
                         fontFamily = FontFamily.Monospace,
                         color = item.type.displayColor(),
                     )
                     Text(
                         text = item.amount.formatLocalized(),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.displaySmall,
                         color = item.type.displayColor(),
                         modifier = Modifier.weight(1f, fill = false),
                     )
                 }
-                Spacer(modifier = Modifier.height(7.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "${item.tradeDate.formatLocalizedDate()} ${item.tradeDate.formatLocalizedTime()}",
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -203,59 +191,57 @@ private fun DetailCell(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(11.dp)
+    val shape = MaterialTheme.shapes.medium
     Column(
         modifier =
             modifier
                 .clip(shape)
-                .background(Surface.copy(alpha = 0.58f))
-                .border(1.dp, Border, shape)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
             fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
 
 @Composable
 private fun DeleteButton(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = CircleShape
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .heightIn(min = 46.dp)
+                .heightIn(min = 48.dp)
                 .clip(shape)
-                .background(RedDim)
-                .border(1.dp, GainRed.copy(alpha = 0.34f), shape)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .border(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.34f), shape)
                 .clickable(onClick = onClick)
-                .padding(vertical = 10.dp),
+                .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             painter = painterResource(DsRes.drawable.ic_trash),
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = GainRed,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.error,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = stringResource(UiRes.string.delete),
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = GainRed,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }
@@ -276,19 +262,18 @@ private fun DeleteConfirmDialog(
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = stringResource(Res.string.delete_dialog_message),
-                    fontSize = 13.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     text = "${item.name} · ${item.type.displayLabel()} ${item.amount.formatLocalized()}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
             }

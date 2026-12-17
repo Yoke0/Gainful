@@ -3,14 +3,13 @@ package com.yoke.gainful.feature.holdings.detail.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -18,21 +17,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.StockPositionStatus
 import com.yoke.gainful.model.StockPositionSummary
+import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.holdings.generated.resources.Res
@@ -55,42 +48,38 @@ import gainful.feature.holdings.generated.resources.my_position
 import gainful.feature.holdings.generated.resources.today_pnl
 import org.jetbrains.compose.resources.stringResource
 
-private val FlowShape = RoundedCornerShape(10.dp)
-
 @Composable
 internal fun PositionCard(state: StockDetailUiState.Success) {
     val position = state.position
     if (position.status == StockPositionStatus.NONE) return
 
-    BoxWithConstraints(
+    Column(
         modifier =
             Modifier
                 .detailCard()
                 .padding(16.dp),
     ) {
-        val compact = maxWidth < 300.dp
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SectionTitle(stringResource(Res.string.my_position))
-                PositionPill(position)
-            }
-            Spacer(modifier = Modifier.height(15.dp))
-            PositionMain(state = state, compact = compact)
-            Spacer(modifier = Modifier.height(15.dp))
-            PositionGrid(state = state)
-            Spacer(modifier = Modifier.height(11.dp))
-            PositionFlows(position)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionTitle(stringResource(Res.string.my_position))
+            PositionPill(position)
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        PositionMain(state = state)
+        Spacer(modifier = Modifier.height(16.dp))
+        PositionGrid(state = state)
+        Spacer(modifier = Modifier.height(12.dp))
+        PositionFlows(position)
     }
 }
 
 @Composable
 private fun PositionPill(position: StockPositionSummary) {
     val isHolding = position.status == StockPositionStatus.HOLDING
+    val shape = MaterialTheme.shapes.extraSmall
     Text(
         text =
             if (isHolding) {
@@ -98,39 +87,47 @@ private fun PositionPill(position: StockPositionSummary) {
             } else {
                 stringResource(Res.string.closed_positions)
             },
-        fontSize = 9.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelSmall,
         fontFamily = FontFamily.Monospace,
-        color = if (isHolding) GoldLight else TextSecondary,
+        color =
+            if (isHolding) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
         maxLines = 1,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(shape)
                 .background(
                     if (isHolding) {
-                        GoldLight.copy(alpha = 0.12f)
+                        MaterialTheme.colorScheme.primaryContainer
                     } else {
-                        Background.copy(alpha = 0.60f)
+                        MaterialTheme.colorScheme.surfaceContainerHigh
                     },
                 ).border(
                     width = 1.dp,
-                    color = if (isHolding) GoldLight.copy(alpha = 0.24f) else Border,
-                    shape = RoundedCornerShape(50),
-                ).padding(horizontal = 8.dp, vertical = 3.dp),
+                    color =
+                        if (isHolding) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    shape = shape,
+                ).padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
 @Composable
-private fun PositionMain(
-    state: StockDetailUiState.Success,
-    compact: Boolean,
-) {
+private fun PositionMain(state: StockDetailUiState.Success) {
     val position = state.position
     val isHolding = position.status == StockPositionStatus.HOLDING
     val pnl = if (isHolding) state.totalGain else position.realizedGain
     val pnlPercent = if (isHolding) state.totalGainPercent else position.realizedGainPercent
     val pnlColor = if (pnl >= 0) gainColor else lossColor
     val canShowPnl = !isHolding || state.hasQuote
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val valueStyle = MaterialTheme.typography.headlineSmall
 
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -143,22 +140,22 @@ private fun PositionMain(
                     stringResource(
                         if (isHolding) Res.string.holding_market_value else Res.string.closed_amount,
                     ),
-                fontSize = 9.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
             )
-            Spacer(modifier = Modifier.height(5.dp))
-            Text(
+            Spacer(modifier = Modifier.height(4.dp))
+            AutoSizeText(
                 text =
                     if (isHolding) {
                         if (state.hasQuote) state.marketValue.formatLocalized() else "--"
                     } else {
                         position.totalSells.formatLocalized()
                     },
-                fontSize = if (compact) 21.sp else 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
-                maxLines = 1,
+                maxFontSize = valueStyle.fontSize,
+                minFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                style = valueStyle.copy(fontFamily = FontFamily.Monospace),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Start,
             )
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -167,24 +164,22 @@ private fun PositionMain(
                     stringResource(
                         if (isHolding) Res.string.holding_pnl else Res.string.cumulative_gain,
                     ),
-                fontSize = 9.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
             )
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = if (canShowPnl) pnl.formatSigned() else "--",
-                fontSize = if (compact) 14.sp else 17.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium,
                 fontFamily = FontFamily.Monospace,
-                color = if (canShowPnl) pnlColor else TextMuted,
+                color = if (canShowPnl) pnlColor else muted,
                 maxLines = 1,
             )
             Text(
                 text = if (canShowPnl) "${pnlPercent.formatSigned()}%" else "--",
-                fontSize = if (compact) 9.5.sp else 10.5.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = if (canShowPnl) pnlColor else TextMuted,
+                color = if (canShowPnl) pnlColor else muted,
                 maxLines = 1,
             )
         }
@@ -198,7 +193,7 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
     val todayPnl = state.todayPnl
     val todayColor =
         when {
-            todayPnl == null -> TextSecondary
+            todayPnl == null -> MaterialTheme.colorScheme.onSurfaceVariant
             todayPnl >= 0 -> gainColor
             else -> lossColor
         }
@@ -211,7 +206,7 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
             PositionGridCell(
                 label = stringResource(Res.string.diluted_cost),
                 value = position.averageCost.formatLocalized(),
-                valueColor = GoldLight,
+                valueColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
             PositionGridCell(
@@ -229,7 +224,7 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
             PositionGridCell(
                 label = stringResource(Res.string.buy_average),
                 value = position.buyAveragePrice.formatLocalized(),
-                valueColor = GoldLight,
+                valueColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
             PositionGridCell(
@@ -251,19 +246,18 @@ private fun PositionGridCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = TextSecondary,
+    valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Text(
             text = value,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
             color = valueColor,
             maxLines = 1,
@@ -274,14 +268,15 @@ private fun PositionGridCell(
 @Composable
 private fun PositionFlows(position: StockPositionSummary) {
     val isHolding = position.status == StockPositionStatus.HOLDING
+    val shape = MaterialTheme.shapes.medium
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(FlowShape)
-                .background(Background.copy(alpha = 0.46f))
-                .border(1.dp, Border.copy(alpha = 0.72f), FlowShape)
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.46f))
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FlowCell(
@@ -319,16 +314,15 @@ private fun FlowCell(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 8.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Text(
             text = value,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

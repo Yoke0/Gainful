@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -44,16 +45,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
-import com.yoke.gainful.designsystem.theme.Blue
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.investment_weight
 import org.jetbrains.compose.resources.stringResource
@@ -71,6 +65,7 @@ internal fun AllocationFullscreen(
     val progress = rememberAllocationProgress(allocationOpen)
     val buttonProgress = rememberAllocationButtonProgress(allocationOpen)
     val density = LocalDensity.current
+    val colors = MaterialTheme.colorScheme
     val legendOffset = with(density) { 8.dp.toPx() }
     val labelOverlay = LocalSharedLabelOverlay.current
 
@@ -177,7 +172,7 @@ internal fun AllocationFullscreen(
                             drawRect(
                                 brush =
                                     Brush.radialGradient(
-                                        colors = listOf(Gold.copy(alpha = 0.10f), Color.Transparent),
+                                        colors = listOf(colors.primary.copy(alpha = 0.10f), Color.Transparent),
                                         center = Offset(size.width * 0.88f, 0f),
                                         radius = size.width * 0.9f,
                                     ),
@@ -185,7 +180,7 @@ internal fun AllocationFullscreen(
                             drawRect(
                                 brush =
                                     Brush.radialGradient(
-                                        colors = listOf(Blue.copy(alpha = 0.055f), Color.Transparent),
+                                        colors = listOf(colors.tertiary.copy(alpha = 0.055f), Color.Transparent),
                                         center = Offset(0f, size.height * 0.06f),
                                         radius = size.width * 0.75f,
                                     ),
@@ -282,7 +277,7 @@ internal fun AllocationFullscreen(
                                         .fillMaxWidth()
                                         .weight(1f),
                             )
-                            Spacer(modifier = Modifier.size(10.dp))
+                            Spacer(modifier = Modifier.size(12.dp))
                             Box(
                                 modifier =
                                     Modifier
@@ -332,9 +327,8 @@ private fun AllocationHeader(
         Box(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(Res.string.investment_weight),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
@@ -389,7 +383,7 @@ private fun AllocationTreemapArea(
                     .then(elevation)
                     .graphicsLayer { alpha = chromeAlpha.value }
                     .clip(RoundedCornerShape(AllocationBlockRadius))
-                    .background(Card.copy(alpha = 0.38f)),
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.38f)),
         ) {
             Box(
                 modifier =
@@ -433,43 +427,42 @@ private fun AllocationLegend(
 ) {
     Column(
         modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         items.chunked(columns).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 rowItems.forEach { item ->
                     Row(
                         modifier =
                             Modifier
                                 .weight(1f)
-                                .heightIn(min = 18.dp),
+                                .heightIn(min = 24.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Box(
                             modifier =
                                 Modifier
                                     .size(5.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                                    .clip(MaterialTheme.shapes.extraSmall)
                                     .background(item.color),
                         )
                         Text(
                             text = item.name,
-                            fontSize = 9.sp,
-                            color = TextSecondary,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             text = "${item.percentage.formatPercentage()}%",
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.labelSmall,
                             fontFamily = FontFamily.Monospace,
-                            color = TextPrimary,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                         )
                     }

@@ -4,14 +4,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,23 +23,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.CardTop
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.StockPositionStatus
+import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
 import com.yoke.gainful.ui.lossColor
@@ -60,21 +49,26 @@ import gainful.feature.holdings.generated.resources.realized_return
 import gainful.feature.holdings.generated.resources.unheld
 import org.jetbrains.compose.resources.stringResource
 
-private val HeroShape = RoundedCornerShape(14.dp)
-
 @Composable
 internal fun PriceHeroCard(state: StockDetailUiState.Success) {
-    BoxWithConstraints(
+    val shape = MaterialTheme.shapes.large
+    val colors = MaterialTheme.colorScheme
+    Column(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(HeroShape)
-                .background(Card)
+                .clip(shape)
+                .background(colors.surfaceContainer)
                 .drawBehind {
                     drawRect(
                         brush =
                             Brush.linearGradient(
-                                colors = listOf(CardTop, Card, Surface),
+                                colors =
+                                    listOf(
+                                        colors.surfaceContainerHigh,
+                                        colors.surfaceContainer,
+                                        colors.surface,
+                                    ),
                                 start = Offset(0f, 0f),
                                 end = Offset(size.width, size.height),
                             ),
@@ -82,32 +76,30 @@ internal fun PriceHeroCard(state: StockDetailUiState.Success) {
                     drawRect(
                         brush =
                             Brush.radialGradient(
-                                colors = listOf(Gold.copy(alpha = 0.16f), Color.Transparent),
+                                colors = listOf(colors.primary.copy(alpha = 0.16f), Color.Transparent),
                                 center = Offset(size.width, 0f),
                                 radius = size.width * 0.72f,
                             ),
                     )
-                }.border(1.dp, Border, HeroShape),
+                }.border(1.dp, colors.outlineVariant, shape)
+                .padding(16.dp),
     ) {
-        val compact = maxWidth < 300.dp
-        Column(modifier = Modifier.padding(16.dp)) {
-            HeroBadges(state)
-            Spacer(modifier = Modifier.height(13.dp))
-            PriceRow(state = state, compact = compact)
-            if (state.hasQuote && state.high > state.low) {
-                Spacer(modifier = Modifier.height(15.dp))
-                DayRange(state)
-            }
+        HeroBadges(state)
+        Spacer(modifier = Modifier.height(12.dp))
+        PriceRow(state = state)
+        if (state.hasQuote && state.high > state.low) {
             Spacer(modifier = Modifier.height(16.dp))
-            HeroGrid(state)
+            DayRange(state)
         }
+        Spacer(modifier = Modifier.height(16.dp))
+        HeroGrid(state)
     }
 }
 
 @Composable
 private fun HeroBadges(state: StockDetailUiState.Success) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         when (state.position.status) {
@@ -117,9 +109,9 @@ private fun HeroBadges(state: StockDetailUiState.Success) {
                         "${stringResource(Res.string.holding_badge)} ${
                             stringResource(Res.string.holding_quantity, state.position.quantity.toInt())
                         }",
-                    color = GoldLight,
-                    background = GoldDim,
-                    borderColor = Gold.copy(alpha = 0.34f),
+                    color = MaterialTheme.colorScheme.primary,
+                    background = MaterialTheme.colorScheme.primaryContainer,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
                 )
                 if (state.hasQuote) {
                     val isGain = state.totalGain >= 0
@@ -139,9 +131,9 @@ private fun HeroBadges(state: StockDetailUiState.Success) {
             StockPositionStatus.CLOSED -> {
                 HeroBadge(
                     text = stringResource(Res.string.closed_positions),
-                    color = GoldLight,
-                    background = GoldDim,
-                    borderColor = Gold.copy(alpha = 0.34f),
+                    color = MaterialTheme.colorScheme.primary,
+                    background = MaterialTheme.colorScheme.primaryContainer,
+                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
                 )
                 val isGain = state.position.realizedGain >= 0
                 HeroBadge(
@@ -159,9 +151,9 @@ private fun HeroBadges(state: StockDetailUiState.Success) {
             StockPositionStatus.NONE -> {
                 HeroBadge(
                     text = stringResource(Res.string.unheld),
-                    color = TextSecondary,
-                    background = Surface.copy(alpha = 0.62f),
-                    borderColor = Border,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
                 )
             }
         }
@@ -175,71 +167,72 @@ private fun HeroBadge(
     background: Color,
     borderColor: Color,
 ) {
+    val shape = MaterialTheme.shapes.extraSmall
     Text(
         text = text,
-        fontSize = 9.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelSmall,
         color = color,
         maxLines = 1,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
+                .clip(shape)
                 .background(background)
-                .border(1.dp, borderColor, RoundedCornerShape(50))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .border(1.dp, borderColor, shape)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
 @Composable
-private fun PriceRow(
-    state: StockDetailUiState.Success,
-    compact: Boolean,
-) {
+private fun PriceRow(state: StockDetailUiState.Success) {
     val isGain = state.changeAmount >= 0
     val changeColor = if (isGain) gainColor else lossColor
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val priceStyle = MaterialTheme.typography.displayMedium
     Row(
         verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
+        AutoSizeText(
             text = if (state.hasQuote) state.price.formatLocalized() else "--",
-            fontSize = if (compact) 31.sp else 34.sp,
-            fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
-            maxLines = 1,
+            modifier = Modifier.weight(1f, fill = false),
+            maxFontSize = priceStyle.fontSize,
+            minFontSize = MaterialTheme.typography.displaySmall.fontSize,
+            style = priceStyle,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Start,
+            fillWidth = false,
         )
         Text(
             text = if (state.hasQuote) state.changeAmount.formatSigned() else "--",
-            fontSize = if (compact) 14.sp else 17.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
             fontFamily = FontFamily.Monospace,
-            color = if (state.hasQuote) changeColor else TextMuted,
+            color = if (state.hasQuote) changeColor else muted,
             maxLines = 1,
         )
         Text(
             text = if (state.hasQuote) "${state.changePercent.formatSigned()}%" else "--",
-            fontSize = if (compact) 10.sp else 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = if (state.hasQuote) changeColor else TextMuted,
+            color = if (state.hasQuote) changeColor else muted,
             maxLines = 1,
             modifier =
                 Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(
                         if (state.hasQuote) {
                             if (isGain) gainDimColor else lossDimColor
                         } else {
-                            Surface.copy(alpha = 0.62f)
+                            MaterialTheme.colorScheme.surfaceContainerHigh
                         },
-                    ).padding(horizontal = 7.dp, vertical = 3.dp),
+                    ).padding(horizontal = 8.dp, vertical = 4.dp),
         )
     }
 }
 
 @Composable
 private fun DayRange(state: StockDetailUiState.Success) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -247,23 +240,23 @@ private fun DayRange(state: StockDetailUiState.Success) {
         ) {
             Text(
                 text = state.low.formatLocalized(),
-                fontSize = 9.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextMuted,
+                color = muted,
             )
             Text(
                 text = stringResource(Res.string.day_range),
-                fontSize = 9.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
             )
             Text(
                 text = state.high.formatLocalized(),
-                fontSize = 9.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextMuted,
+                color = muted,
             )
         }
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         val range = (state.high - state.low).coerceAtLeast(0.0001)
         val fraction = ((state.price - state.low) / range).coerceIn(0.0, 1.0).toFloat()
         Canvas(
@@ -276,7 +269,7 @@ private fun DayRange(state: StockDetailUiState.Success) {
             val centerY = size.height / 2f
             val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.055f),
+                color = colors.outlineVariant,
                 topLeft = Offset(0f, centerY - trackHeight / 2f),
                 size = Size(size.width, trackHeight),
                 cornerRadius = corner,
@@ -285,7 +278,7 @@ private fun DayRange(state: StockDetailUiState.Success) {
                 drawRoundRect(
                     brush =
                         Brush.horizontalGradient(
-                            listOf(Gold.copy(alpha = 0.18f), Gold.copy(alpha = 0.72f)),
+                            listOf(colors.primary.copy(alpha = 0.18f), colors.primary.copy(alpha = 0.72f)),
                         ),
                     topLeft = Offset(0f, centerY - trackHeight / 2f),
                     size = Size(size.width * fraction, trackHeight),
@@ -294,12 +287,12 @@ private fun DayRange(state: StockDetailUiState.Success) {
             }
             val dotX = size.width * fraction
             drawCircle(
-                color = Card,
+                color = colors.surfaceContainer,
                 radius = 4.5.dp.toPx(),
                 center = Offset(dotX, centerY),
             )
             drawCircle(
-                color = GoldLight,
+                color = colors.primary,
                 radius = 3.5.dp.toPx(),
                 center = Offset(dotX, centerY),
             )
@@ -333,16 +326,15 @@ private fun HeroGridItem(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Text(
             text = value,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

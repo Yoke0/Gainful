@@ -30,9 +30,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,11 +52,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.SheetGradientMid
-import com.yoke.gainful.designsystem.theme.SheetGradientTop
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.GainfulSheetShape
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.sheet_close
@@ -64,8 +60,6 @@ import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-
-internal val SheetShape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
 
 /**
  * App-wide bottom sheet.
@@ -99,9 +93,14 @@ fun GainfulBottomSheet(
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
     val sheetBrush =
-        remember(SheetGradientTop, SheetGradientMid, Surface) {
-            Brush.verticalGradient(colors = listOf(SheetGradientTop, SheetGradientMid, Surface))
-        }
+        Brush.verticalGradient(
+            colors =
+                listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    MaterialTheme.colorScheme.surfaceContainer,
+                    MaterialTheme.colorScheme.surface,
+                ),
+        )
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val requestDismiss: () -> Unit = { motion.dismiss { currentOnDismiss() } }
 
@@ -166,7 +165,7 @@ fun GainfulBottomSheet(
                         // Read the motion state inside the layout lambda so drag/enter/exit only
                         // invalidates Layout instead of recomposing the whole sheet content.
                         .offset { IntOffset(0, (motion.offsetFraction * panelHeightPx).roundToInt()) }
-                        .clip(SheetShape)
+                        .clip(GainfulSheetShape)
                         .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } },
@@ -179,7 +178,7 @@ fun GainfulBottomSheet(
                         header = header,
                         showCloseButton = showCloseButton,
                         onDismiss = requestDismiss,
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
@@ -190,7 +189,7 @@ fun GainfulBottomSheet(
                             .fillMaxWidth()
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 18.dp)
+                            .padding(horizontal = 24.dp)
                             .windowInsetsPadding(
                                 // Reserve IME space outside the scroll area, preserving other safe
                                 // insets without adding a keyboard-sized empty scroll tail.
@@ -220,7 +219,7 @@ fun GainfulBottomSheet(
                                 .windowInsetsPadding(
                                     WindowInsets.safeDrawing
                                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
-                                ).padding(horizontal = 18.dp),
+                                ).padding(horizontal = 24.dp),
                     ) {
                         footer()
                     }
@@ -269,8 +268,8 @@ internal fun SheetGrabHandle(modifier: Modifier = Modifier) {
                 Modifier
                     .width(38.dp)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(TextSecondary.copy(alpha = 0.32f)),
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)),
         )
     }
 }
@@ -282,8 +281,8 @@ private fun SheetCloseButton(onClick: () -> Unit) {
             Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(Surface)
-                .border(1.dp, Border, CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -291,7 +290,7 @@ private fun SheetCloseButton(onClick: () -> Unit) {
             painter = painterResource(Res.drawable.ic_close),
             contentDescription = stringResource(Res.string.sheet_close),
             modifier = Modifier.size(13.dp),
-            tint = TextSecondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,17 +31,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.pad2
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
@@ -85,13 +77,15 @@ fun DateTimePickerField(
             today.plus(-2, DateTimeUnit.DAY) -> stringResource(Res.string.day_before_yesterday)
             else -> null
         }
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
+    val primary = MaterialTheme.colorScheme.primary
 
     Column {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelMedium,
+            color = onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Row(
@@ -99,9 +93,9 @@ fun DateTimePickerField(
                 Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -110,14 +104,14 @@ fun DateTimePickerField(
                 painter = painterResource(DsRes.drawable.ic_calendar),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = TextMuted,
+                tint = onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(8.dp))
             if (dateTime != null) {
                 Text(
                     text =
                         buildAnnotatedString {
-                            withStyle(SpanStyle(color = TextPrimary, fontFamily = FontFamily.Monospace)) {
+                            withStyle(SpanStyle(color = onSurface, fontFamily = FontFamily.Monospace)) {
                                 append(
                                     stringResource(
                                         Res.string.date_format,
@@ -127,14 +121,14 @@ fun DateTimePickerField(
                                     ),
                                 )
                             }
-                            withStyle(SpanStyle(color = TextMuted)) {
+                            withStyle(SpanStyle(color = onSurfaceVariant)) {
                                 append(" · ")
                             }
-                            withStyle(SpanStyle(color = Gold, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)) {
+                            withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)) {
                                 append("${dateTime.hour.pad2()}:${dateTime.minute.pad2()}")
                             }
                         },
-                    fontSize = 15.sp,
+                    style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
@@ -145,8 +139,8 @@ fun DateTimePickerField(
             } else {
                 Text(
                     text = stringResource(Res.string.select_datetime),
-                    fontSize = 15.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -154,7 +148,7 @@ fun DateTimePickerField(
                 painter = painterResource(DsRes.drawable.ic_chevron_down),
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = TextMuted,
+                tint = onSurfaceVariant,
             )
         }
     }
@@ -206,7 +200,7 @@ fun DateTimePickerPreview() {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Background)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(20.dp),
         ) {
             DateTimePickerField(
@@ -219,8 +213,8 @@ fun DateTimePickerPreview() {
 
             Text(
                 text = "Selected: ${dateTimeMillis.formatLocalizedDateTime()}",
-                fontSize = 15.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

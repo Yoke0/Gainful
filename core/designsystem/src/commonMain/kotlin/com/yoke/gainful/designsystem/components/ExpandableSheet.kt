@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,7 +42,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -49,9 +49,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.SheetGradientMid
-import com.yoke.gainful.designsystem.theme.SheetGradientTop
-import com.yoke.gainful.designsystem.theme.Surface
+import com.yoke.gainful.designsystem.theme.GainfulSheetShape
 import kotlin.math.roundToInt
 
 /**
@@ -80,9 +78,14 @@ fun GainfulExpandableSheet(
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
     val sheetBrush =
-        remember(SheetGradientTop, SheetGradientMid, Surface) {
-            Brush.verticalGradient(colors = listOf(SheetGradientTop, SheetGradientMid, Surface))
-        }
+        Brush.verticalGradient(
+            colors =
+                listOf(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    MaterialTheme.colorScheme.surfaceContainer,
+                    MaterialTheme.colorScheme.surface,
+                ),
+        )
     val currentOnClose by rememberUpdatedState(onCloseRequest)
     val currentOnDismissed by rememberUpdatedState(onDismissed)
     val requestClose: () -> Unit = { currentOnClose() }
@@ -135,7 +138,7 @@ fun GainfulExpandableSheet(
                         .fillMaxSize()
                         // Keep the animated alpha in the draw phase.
                         .graphicsLayer { alpha = scrimAlpha }
-                        .background(Color.Black)
+                        .background(MaterialTheme.colorScheme.scrim)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -152,7 +155,7 @@ fun GainfulExpandableSheet(
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
                         .onSizeChanged { panelHeightPx = it.height }
                         .offset { IntOffset(0, (motion.offsetFraction * panelHeightPx).roundToInt()) }
-                        .clip(SheetShape)
+                        .clip(GainfulSheetShape)
                         .background(sheetBrush)
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } },
@@ -163,10 +166,10 @@ fun GainfulExpandableSheet(
                         header = header,
                         showCloseButton = true,
                         onDismiss = requestClose,
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        modifier = Modifier.padding(horizontal = 24.dp),
                     )
                     if (progress != null) {
-                        Box(modifier = Modifier.padding(horizontal = 18.dp)) {
+                        Box(modifier = Modifier.padding(horizontal = 24.dp)) {
                             progress()
                         }
                     }

@@ -4,10 +4,10 @@ import androidx.compose.ui.graphics.Color
 import com.yoke.gainful.designsystem.theme.Amber
 import com.yoke.gainful.designsystem.theme.Blue
 import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.LightBlue
 import com.yoke.gainful.designsystem.theme.Orange
 import com.yoke.gainful.designsystem.theme.Pink
 import com.yoke.gainful.designsystem.theme.Purple
+import com.yoke.gainful.designsystem.theme.SkyBlue
 import com.yoke.gainful.designsystem.theme.Teal
 import com.yoke.gainful.model.HoldingDisplay
 import kotlin.math.roundToInt
@@ -19,7 +19,7 @@ internal val AllocationColors =
         Purple,
         Teal,
         Orange,
-        LightBlue,
+        SkyBlue,
         Pink,
         Amber,
     )

@@ -32,7 +32,7 @@ Gainful/
 │   ├── common/                # Utilities, extensions, constants
 │   ├── model/                 # Data models (DTOs, Entities)
 │   ├── ui/                    # Charts, date/time pickers, and business UI components
-│   ├── designsystem/          # Design system components, theme, and style tokens
+│   ├── designsystem/          # Design system components, Material 3 theme, and color palette
 │   ├── data/                  # Repository interfaces and offline implementations
 │   ├── database/              # Local data source (Room + BundledSQLiteDriver)
 │   ├── datastore/             # Preferences and Proto DataStore
@@ -210,7 +210,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | Component | File | Description |
 |-----------|------|-------------|
 | `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container (optional top bar) |
-| `GainfulTheme` | `theme/Theme.kt` | Dark theme and color tokens |
+| `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (colorScheme / typography / shapes) |
 | `NavIconButton` | `components/Button.kt` | Circular icon button |
 | `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
 | `SelectChip` | `components/Button.kt` | Selectable chip with icon + label |
@@ -226,6 +226,14 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
 | `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | Navigation icons driven by a single progress value |
+
+#### Theme and Styling
+
+- `GainfulTheme` provides a complete Material 3 `colorScheme`, `typography`, and `shapes`; screens consume them through `MaterialTheme.*` instead of hardcoding colors, font sizes, weights, line heights, or page-level corner radii.
+- `Color.kt` uses color-based names: `Midnight950`–`Midnight700` (dark surfaces), `CloudWhite`/`SlateGray`, `Green`/`Red` (market), `Gold*`, and the chart palette. Semantic role mapping lives in `Theme.kt`.
+- Spacing follows a 4/8dp grid: 16dp page margins, 16dp section gaps, 16dp card padding, 12dp nested gaps, 8dp inline gaps, and 24dp sheet/dialog padding.
+- Exceptions: chart palette and dense chart typography, fixed success color `Green`, market gain/loss colors in `LocalGainLossColors`, dense import preview typography, brand icon radius, and the Glance widget.
+See [docs/design-system.html](docs/design-system.html) for the visual reference (English by default, Chinese toggle).
 
 #### Charts and Pickers (`core/ui`)
 
@@ -245,7 +253,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |
 | `GainfulSnackbar` / `ObserveSnackbarEvents` | `Snackbar.kt` | Unified snackbar and event bridge |
 | `GainfulErrorPage` | `ErrorPage.kt` | Error page |
-| `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text |
+| `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text with a MaterialTheme style |
 | `ProvideGainLossColors` | `GainLossColors.kt` | Gain/loss color context |
 
 ### Testing

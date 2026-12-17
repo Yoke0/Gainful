@@ -2,17 +2,13 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
 import com.yoke.gainful.model.TransactionType
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.trade_type_buy
@@ -34,7 +30,7 @@ fun TransactionType.displayColor(): Color =
     when (this) {
         TransactionType.BUY -> gainColor
         TransactionType.SELL -> lossColor
-        TransactionType.DIVIDEND -> Gold
+        TransactionType.DIVIDEND -> MaterialTheme.colorScheme.primary
     }
 
 @Composable
@@ -42,7 +38,7 @@ fun TransactionType.displayDimColor(): Color =
     when (this) {
         TransactionType.BUY -> gainDimColor
         TransactionType.SELL -> lossDimColor
-        TransactionType.DIVIDEND -> GoldDim
+        TransactionType.DIVIDEND -> MaterialTheme.colorScheme.primaryContainer
     }
 
 /** Cash-flow sign: money leaving the account on buys, money coming in otherwise. */
@@ -53,11 +49,10 @@ fun TransactionTypeBadge(
     type: TransactionType,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = MaterialTheme.shapes.extraSmall
     Text(
         text = type.displayLabel(),
-        fontSize = 9.sp,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.labelSmall,
         color = type.displayColor(),
         maxLines = 1,
         modifier =

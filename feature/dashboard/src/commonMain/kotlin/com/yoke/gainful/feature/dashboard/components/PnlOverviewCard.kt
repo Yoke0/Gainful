@@ -25,8 +25,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,7 +41,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -51,13 +51,6 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.dashboard.DashboardIntent
 import com.yoke.gainful.feature.dashboard.DashboardUiState
 import com.yoke.gainful.feature.dashboard.PnlPeriodRequest
@@ -202,8 +195,8 @@ internal fun PnlOverviewCard(
             ) {
                 Text(
                     text = stringResource(Res.string.no_transactions),
-                    fontSize = 10.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
@@ -345,17 +338,28 @@ private fun PnlPeriodTabs(
     ) {
         periods.forEach { (period, label) ->
             val isSelected = period == selectedPeriod
-            val shape = RoundedCornerShape(50)
+            val shape = CircleShape
             Box(
                 modifier =
                     Modifier
                         .weight(1f)
                         .height(32.dp)
                         .clip(shape)
-                        .background(if (isSelected) GoldDim else Surface)
+                        .background(
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            },
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (isSelected) Gold.copy(alpha = 0.46f) else Border,
+                            color =
+                                if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
                             shape = shape,
                         )
                         .clickable { onPeriodSelected(period) },
@@ -363,10 +367,13 @@ private fun PnlPeriodTabs(
             ) {
                 Text(
                     text = label,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isSelected) Gold else TextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                 )
@@ -442,10 +449,8 @@ private fun PnlPeriodLabelText(label: String) {
     Text(
         text = label,
         modifier = Modifier.fillMaxWidth(),
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = TextPrimary,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -459,16 +464,27 @@ private fun PeriodNavButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = CircleShape
     Box(
         modifier =
             Modifier
                 .size(32.dp)
                 .clip(shape)
-                .background(if (enabled) Surface else Color.Transparent)
+                .background(
+                    if (enabled) {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    } else {
+                        Color.Transparent
+                    },
+                )
                 .border(
                     width = 1.dp,
-                    color = if (enabled) Border else Border.copy(alpha = 0.22f),
+                    color =
+                        if (enabled) {
+                            MaterialTheme.colorScheme.outlineVariant
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                        },
                     shape = shape,
                 )
                 .clickable(enabled = enabled, onClick = onClick),
@@ -478,7 +494,12 @@ private fun PeriodNavButton(
             painter = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(14.dp),
-            tint = if (enabled) TextSecondary else TextMuted.copy(alpha = 0.35f),
+            tint =
+                if (enabled) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                },
         )
     }
 }
@@ -503,10 +524,13 @@ private fun WeekdayHeader() {
             val isWeekend = index == 0 || index == 6
             Text(
                 text = day,
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isWeekend) TextMuted.copy(alpha = 0.55f) else TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color =
+                    if (isWeekend) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(columnWeight(index, 7)),
             )
@@ -588,7 +612,8 @@ private fun PnlCellItem(
     val isPastWeekend = isWeekend && !cell.isFuture
     val isDisabled = cell.isFuture || cell.isBeforeTransaction || isWeekend
     val value = cell.value
-    val shape = RoundedCornerShape(8.dp)
+    val shape = MaterialTheme.shapes.small
+    val outlineVariant = MaterialTheme.colorScheme.outlineVariant
 
     val height = pnlCellHeight(columns, expanded)
     val dayFont: TextUnit =
@@ -611,13 +636,13 @@ private fun PnlCellItem(
         when {
             isFutureWeekend -> Color.Transparent
             isPastWeekend -> Color.Transparent
-            numericValue == 0.0 -> Surface
+            numericValue == 0.0 -> MaterialTheme.colorScheme.surfaceContainer
             numericValue > 0 -> gainDimColor
             else -> lossDimColor
         }
     val valueColor =
         if (numericValue == 0.0) {
-            TextMuted
+            MaterialTheme.colorScheme.onSurfaceVariant
         } else if (numericValue > 0) {
             gainColor
         } else {
@@ -638,7 +663,7 @@ private fun PnlCellItem(
                             var x = -size.height
                             while (x < size.width) {
                                 drawLine(
-                                    color = Border.copy(alpha = 0.55f),
+                                    color = outlineVariant.copy(alpha = 0.55f),
                                     start = Offset(x, size.height),
                                     end = Offset(x + size.height, 0f),
                                     strokeWidth = stroke,
@@ -651,7 +676,7 @@ private fun PnlCellItem(
                     },
                 ).then(
                     if (cell.isCurrent) {
-                        Modifier.border(1.5.dp, Gold, shape)
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, shape)
                     } else {
                         Modifier
                     },
@@ -668,8 +693,13 @@ private fun PnlCellItem(
             modifier = Modifier.fillMaxWidth(),
             maxFontSize = dayFont,
             minFontSize = 6.sp,
-            color = if (isDisabled) TextMuted.copy(alpha = 0.55f) else TextMuted,
-            fontWeight = FontWeight.Medium,
+            color =
+                if (isDisabled) {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
         )
         when {
@@ -677,9 +707,11 @@ private fun PnlCellItem(
                 Spacer(modifier = Modifier.height(1.dp))
                 Text(
                     text = stringResource(Res.string.pnl_weekend_marker),
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    color = TextMuted.copy(alpha = if (isFutureWeekend) 0.45f else 0.65f),
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (isFutureWeekend) 0.45f else 0.65f,
+                        ),
                 )
             }
 
@@ -699,8 +731,10 @@ private fun PnlCellItem(
                     maxFontSize = valueFont,
                     minFontSize = 5.sp,
                     color = valueColor,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
                     textAlign = TextAlign.Center,
                 )
             }

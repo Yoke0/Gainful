@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,21 +47,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
@@ -116,7 +106,6 @@ internal enum class PickerPanel {
 }
 
 private val PickerResizeEasing = CubicBezierEasing(0.22f, 0.85f, 0.24f, 1f)
-private val PickerSummaryShape = RoundedCornerShape(14.dp)
 
 /**
  * Shared bottom-sheet shell for the date + time, date-only and time-only pickers.
@@ -254,19 +243,15 @@ internal fun PickerSheet(
             Column {
                 Text(
                     text = title,
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    letterSpacing = (-0.3).sp,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.sp,
-                        color = TextMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -416,7 +401,7 @@ private fun PickerFooter(
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.64f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
         Spacer(modifier = Modifier.height(13.dp))
         Row(
@@ -426,16 +411,13 @@ private fun PickerFooter(
             SecondaryButton(
                 label = stringResource(Res.string.cancel),
                 modifier = Modifier.weight(0.56f),
-                height = 46.dp,
-                fontSize = 15.sp,
+                height = 48.dp,
                 onClick = onCancel,
             )
             PrimaryButton(
                 label = confirmLabel,
                 modifier = Modifier.weight(1f),
-                height = 46.dp,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
+                height = 48.dp,
                 onClick = onConfirm,
             )
         }
@@ -458,9 +440,9 @@ private fun DateTimeSummary(
             Modifier
                 .fillMaxWidth()
                 .height(78.dp)
-                .clip(PickerSummaryShape)
-                .background(Surface)
-                .border(1.dp, Border, PickerSummaryShape),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
     ) {
         SummaryCell(
             label = stringResource(Res.string.date_label),
@@ -475,7 +457,7 @@ private fun DateTimeSummary(
                 Modifier
                     .width(1.dp)
                     .fillMaxHeight()
-                    .background(Border),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
         SummaryCell(
             label = stringResource(Res.string.time_label),
@@ -510,7 +492,10 @@ private fun SummaryCell(
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Gold.copy(alpha = 0.105f), Gold.copy(alpha = 0.035f)),
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.105f),
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.035f),
+                                ),
                             ),
                         ),
             )
@@ -520,42 +505,51 @@ private fun SummaryCell(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 13.dp, vertical = 9.dp),
+                    .padding(horizontal = 13.dp, vertical = 6.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = label,
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    color = if (active) Gold else TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_chevron_down),
                     contentDescription = null,
                     modifier = Modifier.size(9.dp),
-                    tint = if (active) Gold else TextMuted,
+                    tint =
+                        if (active) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
-                fontSize = 19.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
-                color = if (active) GoldLight else TextPrimary,
+                color =
+                    if (active) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 maxLines = 1,
             )
             if (meta != null) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = meta,
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }
@@ -570,8 +564,8 @@ private fun SummaryCell(
                         .padding(horizontal = 13.dp)
                         .height(2.dp)
                         .background(
-                            color = Gold,
-                            shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            shape = CircleShape,
                         ),
             )
         }
@@ -589,12 +583,15 @@ private fun DateOnlySummary(
             Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .clip(PickerSummaryShape)
+                .clip(MaterialTheme.shapes.medium)
                 .background(
                     Brush.linearGradient(
-                        listOf(Gold.copy(alpha = 0.09f), Surface.copy(alpha = 0.94f)),
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.09f),
+                            MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+                        ),
                     ),
-                ).border(1.dp, Border, PickerSummaryShape)
+                ).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -602,35 +599,32 @@ private fun DateOnlySummary(
             modifier =
                 Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(GoldDim)
-                    .border(1.dp, Gold.copy(alpha = 0.24f), RoundedCornerShape(11.dp)),
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.24f), MaterialTheme.shapes.medium),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_calendar),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = GoldLight,
+                tint = MaterialTheme.colorScheme.primary,
             )
         }
         Spacer(modifier = Modifier.width(12.dp))
         Column {
             Text(
                 text = stringResource(Res.string.month_day_format, selectedDate.month.number, selectedDate.day),
-                fontSize = 21.sp,
-                lineHeight = 23.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = dateMeta(selectedDate, today, weekdays),
-                fontSize = 9.5.sp,
-                lineHeight = 12.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -652,12 +646,9 @@ private fun TimeOnlySummary(
     ) {
         Text(
             text = "${hour.pad2()}:${minute.pad2()}",
-            fontSize = 32.sp,
-            lineHeight = 32.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.displaySmall,
             fontFamily = FontFamily.Monospace,
-            color = GoldLight,
-            letterSpacing = (-0.8).sp,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }
@@ -698,12 +689,23 @@ internal fun PickerQuickChip(
         modifier =
             Modifier
                 .height(26.dp)
-                .clip(RoundedCornerShape(7.dp))
-                .background(if (selected) GoldDim else Surface)
+                .clip(MaterialTheme.shapes.small)
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                )
                 .border(
                     width = 1.dp,
-                    color = if (selected) Gold.copy(alpha = 0.24f) else Border,
-                    shape = RoundedCornerShape(7.dp),
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    shape = MaterialTheme.shapes.small,
                 ).clickable(enabled = enabled, onClick = onClick)
                 .semantics { this.selected = selected }
                 .padding(horizontal = 9.dp),
@@ -711,15 +713,13 @@ internal fun PickerQuickChip(
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
             color =
                 when {
-                    !enabled -> TextSecondary.copy(alpha = 0.35f)
-                    selected -> GoldLight
-                    else -> TextSecondary
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             maxLines = 1,
         )
@@ -738,8 +738,8 @@ internal fun PickerNavButton(
             Modifier
                 .size(30.dp)
                 .clip(CircleShape)
-                .background(Surface)
-                .border(1.dp, Border, CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -747,7 +747,10 @@ internal fun PickerNavButton(
             painter = icon,
             contentDescription = contentDescription,
             modifier = Modifier.size(13.dp),
-            tint = TextSecondary.copy(alpha = if (enabled) 1f else 0.26f),
+            tint =
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (enabled) 1f else 0.26f,
+                ),
         )
     }
 }
@@ -756,11 +759,8 @@ internal fun PickerNavButton(
 internal fun PickerSectionLabel(text: String) {
     Text(
         text = text,
-        fontSize = 9.sp,
-        lineHeight = 11.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
-        color = TextMuted,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -771,7 +771,7 @@ internal fun PickerHintDot() {
             Modifier
                 .size(4.dp)
                 .clip(CircleShape)
-                .background(Gold.copy(alpha = 0.75f)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)),
     )
 }
 

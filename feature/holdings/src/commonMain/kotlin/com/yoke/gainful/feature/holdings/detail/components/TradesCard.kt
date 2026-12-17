@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,23 +35,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.StockDetailIntent
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.feature.holdings.detail.TradeFilter
@@ -87,8 +76,6 @@ import gainful.feature.holdings.generated.resources.trade_meta
 import gainful.feature.holdings.generated.resources.trade_records
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-
-private val TradeRowShape = RoundedCornerShape(12.dp)
 
 @Composable
 internal fun TradesCard(
@@ -131,12 +118,12 @@ internal fun TradesCard(
         if (filtered.isEmpty()) {
             Text(
                 text = stringResource(Res.string.filter_empty),
-                fontSize = 11.sp,
-                color = TextMuted,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 filtered.forEach { trade ->
                     val isHighlighted = trade.id == state.highlightedTradeId
                     val rowModifier =
@@ -167,19 +154,19 @@ internal fun TradesCard(
 
 @Composable
 private fun CountPill(count: Int) {
+    val shape = MaterialTheme.shapes.extraSmall
     Text(
         text = stringResource(Res.string.trade_count, count),
-        fontSize = 9.sp,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelSmall,
         fontFamily = FontFamily.Monospace,
-        color = GoldLight,
+        color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(50))
-                .background(GoldDim)
-                .border(1.dp, Gold.copy(alpha = 0.20f), RoundedCornerShape(50))
-                .padding(horizontal = 8.dp, vertical = 3.dp),
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.20f), shape)
+                .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -194,7 +181,7 @@ private fun TradeFilters(
             Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         filters.forEach { filter ->
             GainfulFilterChip(
@@ -238,17 +225,19 @@ private fun TradeRow(
     onClick: () -> Unit,
 ) {
     val isDividend = trade.type == TransactionType.DIVIDEND
+    val colors = MaterialTheme.colorScheme
+    val rowShape = MaterialTheme.shapes.medium
     val accentColor =
         when (trade.type) {
             TransactionType.BUY -> gainColor
             TransactionType.SELL -> lossColor
-            TransactionType.DIVIDEND -> GoldLight
+            TransactionType.DIVIDEND -> colors.primary
         }
     val accentBackground =
         when (trade.type) {
             TransactionType.BUY -> gainDimColor
             TransactionType.SELL -> lossDimColor
-            TransactionType.DIVIDEND -> GoldDim
+            TransactionType.DIVIDEND -> colors.primaryContainer
         }
     val badge =
         when (trade.type) {
@@ -275,32 +264,32 @@ private fun TradeRow(
     val pnl = trade.currentPricePnl(currentPrice)
     val pnlColor =
         when {
-            isDividend -> GoldLight
-            !hasQuote -> TextMuted
+            isDividend -> colors.primary
+            !hasQuote -> colors.onSurfaceVariant
             pnl >= 0.0 -> gainColor
             else -> lossColor
         }
     Column(
         modifier =
             modifier
-                .clip(TradeRowShape)
+                .clip(rowShape)
                 .drawBehind {
                     // The highlight animation is read in the draw phase so the 1.4s flash does
                     // not recompose the card or its rows on every frame.
                     val flash = if (isHighlighted) flashProgress() else 0f
                     val borderColor =
                         when {
-                            isHighlighted -> lerp(Border.copy(alpha = 0.82f), Gold.copy(alpha = 0.72f), flash)
-                            expanded -> Gold.copy(alpha = 0.30f)
-                            else -> Border.copy(alpha = 0.82f)
+                            isHighlighted -> lerp(colors.outlineVariant.copy(alpha = 0.82f), colors.primary.copy(alpha = 0.72f), flash)
+                            expanded -> colors.primary.copy(alpha = 0.30f)
+                            else -> colors.outlineVariant.copy(alpha = 0.82f)
                         }
                     val backgroundColor =
                         when {
-                            isHighlighted -> lerp(Surface.copy(alpha = 0.55f), Surface2, flash)
-                            expanded -> Surface2
-                            else -> Surface.copy(alpha = 0.55f)
+                            isHighlighted -> lerp(colors.surfaceContainerHigh.copy(alpha = 0.55f), colors.surfaceContainerHigh, flash)
+                            expanded -> colors.surfaceContainerHigh
+                            else -> colors.surfaceContainerHigh.copy(alpha = 0.55f)
                         }
-                    val corner = CornerRadius(12.dp.toPx())
+                    val corner = CornerRadius(rowShape.topStart.toPx(size, this))
                     drawRoundRect(color = backgroundColor, cornerRadius = corner)
                     val stroke = 1.dp.toPx()
                     drawRoundRect(
@@ -312,7 +301,7 @@ private fun TradeRow(
                     )
                 }
                 .then(if (isDividend) Modifier else Modifier.clickable(onClick = onClick))
-                .padding(horizontal = 11.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -322,44 +311,42 @@ private fun TradeRow(
                 modifier =
                     Modifier
                         .size(28.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(accentBackground),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = badge,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.labelSmall,
                     color = accentColor,
                 )
             }
-            Spacer(modifier = Modifier.width(9.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = title,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = trade.tradeDate.formatLocalizedDate(),
-                        fontSize = 9.sp,
+                        style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
-                        color = TextMuted,
+                        color = colors.onSurfaceVariant,
                         maxLines = 1,
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = meta,
-                    fontSize = 9.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -371,15 +358,14 @@ private fun TradeRow(
                         stringResource(
                             if (isDividend) Res.string.dividend_income else Res.string.current_price_pnl,
                         ),
-                    fontSize = 8.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
                     maxLines = 1,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (isDividend || hasQuote) pnl.formatSigned() else "--",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace,
                     color = pnlColor,
                     maxLines = 1,
@@ -388,9 +374,9 @@ private fun TradeRow(
         }
 
         if (expanded && !isDividend) {
-            Spacer(modifier = Modifier.height(9.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.05f)))
-            Spacer(modifier = Modifier.height(9.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
+            Spacer(modifier = Modifier.height(8.dp))
             val priceDifference =
                 if (trade.type == TransactionType.BUY) currentPrice - trade.price else trade.price - currentPrice
             val priceChangePercent =
@@ -427,7 +413,7 @@ private fun TradeRow(
                     value = if (hasQuote) priceDifference.formatSigned() else "--",
                     valueColor =
                         if (!hasQuote) {
-                            TextMuted
+                            colors.onSurfaceVariant
                         } else if (priceDifference >= 0) {
                             gainColor
                         } else {
@@ -450,20 +436,19 @@ private fun TradeDetailCell(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = TextSecondary,
+    valueColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 8.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
             color = valueColor,
             maxLines = 1,

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,11 +28,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,16 +49,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulScaffold
@@ -69,16 +64,6 @@ import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsSearchBar
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -242,9 +227,24 @@ private fun TransactionsScreen(
                         NavIconButton(
                             icon = painterResource(DsRes.drawable.ic_search),
                             contentDescription = stringResource(Res.string.search_open),
-                            containerColor = if (uiState.isSearchOpen) GoldDim else Surface,
-                            contentColor = if (uiState.isSearchOpen) Gold else TextSecondary,
-                            borderColor = if (uiState.isSearchOpen) Gold.copy(alpha = 0.45f) else Border,
+                            containerColor =
+                                if (uiState.isSearchOpen) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                            contentColor =
+                                if (uiState.isSearchOpen) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            borderColor =
+                                if (uiState.isSearchOpen) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
                             onClick = { onIntent(TransactionsIntent.SetSearchOpen(!uiState.isSearchOpen)) },
                         )
                         PrimaryButton(
@@ -285,7 +285,7 @@ private fun TransactionsScreen(
                         hint = stringResource(Res.string.no_trade_records_hint),
                         actionLabel = stringResource(Res.string.add_first_trade),
                         onAction = onAddTransaction,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
                     )
                 }
             } else {
@@ -418,7 +418,7 @@ private fun FilterChipsRow(
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GainfulFilterChip(
             label = stringResource(Res.string.all),
@@ -453,7 +453,7 @@ private fun SummaryCard(
     count: Int,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     Column(
         modifier =
             modifier
@@ -461,10 +461,14 @@ private fun SummaryCard(
                 .clip(shape)
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(Gold.copy(alpha = 0.075f), Card.copy(alpha = 0.93f)),
+                        colors =
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.075f),
+                                MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.93f),
+                            ),
                     ),
-                ).border(1.dp, Border, shape)
-                .padding(horizontal = 13.dp, vertical = 11.dp),
+                ).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -472,15 +476,14 @@ private fun SummaryCard(
         ) {
             Text(
                 text = stringResource(Res.string.summary_all_trades),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = stringResource(Res.string.trade_count_unit, count),
-                fontSize = 10.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -490,12 +493,8 @@ private fun SummaryCard(
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
             val valueStyle =
-                TextStyle(
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
-                )
-            val availableCellWidth = with(density) { ((maxWidth - 2.dp) / 3 - 18.dp).toPx() }
+                MaterialTheme.typography.titleSmall.copy(fontFamily = FontFamily.Monospace)
+            val availableCellWidth = with(density) { ((maxWidth - 2.dp) / 3 - 16.dp).toPx() }
             val values = listOf(summary.buyAmount, summary.sellAmount, summary.dividendAmount)
             val useStackedLayout =
                 values.any { amount ->
@@ -506,7 +505,7 @@ private fun SummaryCard(
                     ).size.width > availableCellWidth
                 }
             if (useStackedLayout) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     SummaryCell(
                         label = stringResource(Res.string.summary_buy_amount),
                         value = summary.buyAmount.formatLocalized(),
@@ -522,7 +521,7 @@ private fun SummaryCard(
                     SummaryCell(
                         label = stringResource(Res.string.summary_dividend_income),
                         value = summary.dividendAmount.formatLocalized(),
-                        valueColor = Gold,
+                        valueColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -550,27 +549,27 @@ private fun SummaryCard(
                     SummaryCell(
                         label = stringResource(Res.string.summary_dividend_income),
                         value = summary.dividendAmount.formatLocalized(),
-                        valueColor = Gold,
+                        valueColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Box(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.64f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
         Spacer(modifier = Modifier.height(8.dp))
 
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
@@ -578,22 +577,21 @@ private fun SummaryCard(
                         stringResource(
                             if (summary.isNetInflow) Res.string.net_inflow else Res.string.net_outflow,
                         ),
-                    fontSize = 10.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = abs(summary.netFlow).formatLocalized(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             Text(
                 text = stringResource(Res.string.summary_fee_format, summary.fee.formatLocalized()),
-                fontSize = 10.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -606,17 +604,16 @@ private fun SummaryCell(
     valueColor: Color,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(horizontal = 9.dp)) {
+    Column(modifier = modifier.padding(horizontal = 8.dp)) {
         Text(
             text = label,
-            fontSize = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleSmall,
             fontFamily = FontFamily.Monospace,
             color = valueColor,
         )
@@ -630,7 +627,7 @@ private fun SummaryDivider() {
             Modifier
                 .width(1.dp)
                 .fillMaxHeight()
-                .background(Border.copy(alpha = 0.64f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
 
@@ -647,17 +644,16 @@ private fun SearchResultLine(
     ) {
         Text(
             text = stringResource(Res.string.search_result_line, query, count),
-            fontSize = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = stringResource(Res.string.clear),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            color = Gold,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.clickable(onClick = onClear),
         )
     }
@@ -680,10 +676,14 @@ private fun MonthHeader(
         }
     val meta =
         buildAnnotatedString {
-            withStyle(SpanStyle(color = TextMuted)) { append(countLabel) }
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(countLabel) }
             if (flowLabel != null) {
-                withStyle(SpanStyle(color = TextMuted)) { append(" · $flowLabel ") }
-                withStyle(SpanStyle(color = TextSecondary)) { append(abs(netFlow).formatLocalized()) }
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
+                    append(" · $flowLabel ")
+                }
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
+                    append(abs(netFlow).formatLocalized())
+                }
             }
         }
 
@@ -691,15 +691,16 @@ private fun MonthHeader(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(Background),
+                .background(MaterialTheme.colorScheme.background),
     ) {
         BoxWithConstraints(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             val textMeasurer = rememberTextMeasurer()
             val density = LocalDensity.current
-            val labelStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-            val metaStyle = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            val labelStyle = MaterialTheme.typography.titleSmall
+            val metaStyle =
+                MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
             val labelWidth =
                 textMeasurer.measure(
                     text = AnnotatedString(label),
@@ -735,7 +736,7 @@ private fun MonthHeader(
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.28f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
     }
 }
@@ -744,9 +745,8 @@ private fun MonthHeader(
 private fun MonthLabel(label: String) {
     Text(
         text = label,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.ExtraBold,
-        color = TextSecondary,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -754,8 +754,9 @@ private fun MonthLabel(label: String) {
 private fun MonthMeta(meta: AnnotatedString, modifier: Modifier = Modifier) {
     Text(
         text = meta,
-        fontSize = 10.sp,
+        style = MaterialTheme.typography.labelSmall,
         fontFamily = FontFamily.Monospace,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.End,
         modifier = modifier,
     )
@@ -769,67 +770,50 @@ private fun EmptyState(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Card)
-                .border(1.dp, Border, shape)
-                .padding(horizontal = 18.dp, vertical = 28.dp),
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                .padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
             modifier =
                 Modifier
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(Surface2)
-                    .border(1.dp, Border, CircleShape),
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_clipboard),
                 contentDescription = null,
-                modifier = Modifier.size(19.dp),
-                tint = TextSecondary,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextSecondary,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = hint,
-            fontSize = 11.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            lineHeight = 17.sp,
         )
-        Spacer(modifier = Modifier.height(14.dp))
-        val buttonShape = RoundedCornerShape(50)
-        Box(
-            modifier =
-                Modifier
-                    .heightIn(min = 32.dp)
-                    .clip(buttonShape)
-                    .background(GoldDim)
-                    .border(1.dp, Gold.copy(alpha = 0.45f), buttonShape)
-                    .clickable(onClick = onAction)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = actionLabel,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = Gold,
-            )
-        }
+        Spacer(modifier = Modifier.height(16.dp))
+        PrimaryButton(
+            label = actionLabel,
+            onClick = onAction,
+        )
     }
 }

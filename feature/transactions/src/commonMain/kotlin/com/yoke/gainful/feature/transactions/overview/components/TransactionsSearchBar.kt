@@ -7,14 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,17 +26,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulTextField
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_search
 import gainful.feature.transactions.generated.resources.Res
@@ -54,25 +46,32 @@ internal fun TransactionsSearchBar(
     modifier: Modifier = Modifier,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.medium
 
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .heightIn(min = 40.dp)
+                .height(44.dp)
                 .clip(shape)
-                .background(Surface)
-                .border(1.dp, if (focused) Gold.copy(alpha = 0.42f) else Border, shape)
-                .padding(horizontal = 11.dp),
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(
+                    1.dp,
+                    if (focused) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                    shape,
+                ).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             painter = painterResource(DsRes.drawable.ic_search),
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = TextMuted,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         GainfulTextField(
@@ -83,7 +82,10 @@ internal fun TransactionsSearchBar(
                     .focusRequester(focusRequester)
                     .onFocusChanged { focused = it.isFocused },
             placeholder = stringResource(Res.string.search_transactions_hint),
-            textStyle = TextStyle(fontSize = 13.sp, color = TextPrimary),
+            textStyle =
+                MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         )
 
@@ -93,7 +95,7 @@ internal fun TransactionsSearchBar(
                     Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(TextSecondary.copy(alpha = 0.16f))
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f))
                         .clickable(onClick = onClear),
                 contentAlignment = Alignment.Center,
             ) {
@@ -101,7 +103,7 @@ internal fun TransactionsSearchBar(
                     painter = painterResource(DsRes.drawable.ic_close),
                     contentDescription = stringResource(Res.string.clear_search),
                     modifier = Modifier.size(10.dp),
-                    tint = TextSecondary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

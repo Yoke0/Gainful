@@ -13,15 +13,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,24 +37,13 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.ui.gainColor
@@ -80,7 +68,7 @@ internal fun WatchlistSearchBar(
     focusRequester: FocusRequester,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(12.dp)
+    val shape = MaterialTheme.shapes.small
 
     Row(
         modifier =
@@ -88,17 +76,21 @@ internal fun WatchlistSearchBar(
                 .fillMaxWidth()
                 .height(44.dp)
                 .clip(shape)
-                .background(Surface)
-                .border(1.dp, if (focused) Gold.copy(alpha = 0.5f) else Border, shape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(
+                    1.dp,
+                    if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    shape,
+                )
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             painter = painterResource(DsRes.drawable.ic_search),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = TextMuted,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         GainfulTextField(
@@ -109,7 +101,10 @@ internal fun WatchlistSearchBar(
                     .focusRequester(focusRequester)
                     .onFocusChanged { focused = it.isFocused },
             placeholder = stringResource(Res.string.search_placeholder),
-            textStyle = TextStyle(fontSize = 14.sp, color = TextPrimary),
+            textStyle =
+                MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
         )
 
         if (state.text.isNotEmpty()) {
@@ -118,7 +113,7 @@ internal fun WatchlistSearchBar(
                     Modifier
                         .size(22.dp)
                         .clip(CircleShape)
-                        .background(TextSecondary.copy(alpha = 0.14f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable { state.clearText() },
                 contentAlignment = Alignment.Center,
             ) {
@@ -126,7 +121,7 @@ internal fun WatchlistSearchBar(
                     painter = painterResource(DsRes.drawable.ic_close),
                     contentDescription = stringResource(Res.string.clear_search),
                     modifier = Modifier.size(10.dp),
-                    tint = TextSecondary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -143,7 +138,7 @@ internal fun WatchlistSearchPanel(
     modifier: Modifier = Modifier,
 ) {
     val displayed = results.take(MAX_SEARCH_RESULTS)
-    val shape = RoundedCornerShape(14.dp)
+    val shape = MaterialTheme.shapes.large
 
     Column(
         modifier =
@@ -151,28 +146,30 @@ internal fun WatchlistSearchPanel(
                 .fillMaxWidth()
                 .shadow(elevation = 24.dp, shape = shape, clip = false)
                 .clip(shape)
-                .background(Card)
-                .border(1.dp, Border, shape),
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = stringResource(Res.string.search_results),
-                fontSize = 10.5.sp,
-                letterSpacing = 0.8.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (isSearching) {
-                LoadingDots(size = 4.dp, spacing = 3.dp)
+                LoadingDots(size = 4.dp, spacing = 4.dp)
             } else {
                 Text(
                     text = stringResource(Res.string.search_result_count, results.size),
-                    fontSize = 10.5.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = Gold,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -188,9 +185,9 @@ internal fun WatchlistSearchPanel(
                 if (!isSearching) {
                     Text(
                         text = stringResource(Res.string.search_empty),
-                        fontSize = 11.5.sp,
-                        color = TextMuted,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 20.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
                     )
                 }
             } else {
@@ -218,10 +215,11 @@ private fun SearchResultRow(
 ) {
     val changeColor =
         when {
-            quote == null -> TextMuted
+            quote == null -> MaterialTheme.colorScheme.onSurfaceVariant
             quote.changePercent >= 0 -> gainColor
             else -> lossColor
         }
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
 
     Row(
         modifier =
@@ -232,7 +230,7 @@ private fun SearchResultRow(
                         Modifier.drawBehind {
                             val stroke = 1.dp.toPx()
                             drawLine(
-                                color = TextMuted.copy(alpha = 0.09f),
+                                color = dividerColor,
                                 start = Offset(0f, stroke / 2f),
                                 end = Offset(size.width, stroke / 2f),
                                 strokeWidth = stroke,
@@ -242,26 +240,24 @@ private fun SearchResultRow(
                         Modifier
                     },
                 ).clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = asset.name,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = asset.pinYin.ifBlank { asset.code },
-                fontSize = 9.5.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextMuted,
-                letterSpacing = 0.2.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -269,17 +265,15 @@ private fun SearchResultRow(
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 text = quote?.latestPrice?.formatLocalized() ?: "--",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = quote?.let { it.changePercent.formatSigned() + "%" } ?: "--",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = changeColor,
                 maxLines = 1,
@@ -297,9 +291,11 @@ private fun AddPill(isFollowed: Boolean) {
             Modifier
                 .widthIn(min = 56.dp)
                 .height(26.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (isFollowed) Color.Transparent else GoldDim)
-                .padding(horizontal = 9.dp),
+                .clip(CircleShape)
+                .background(
+                    if (isFollowed) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
+                )
+                .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -309,9 +305,13 @@ private fun AddPill(isFollowed: Boolean) {
                 } else {
                     stringResource(Res.string.follow_add)
                 },
-            fontSize = 11.sp,
-            fontWeight = if (isFollowed) FontWeight.Medium else FontWeight.Bold,
-            color = if (isFollowed) TextMuted else Gold,
+            style = MaterialTheme.typography.labelSmall,
+            color =
+                if (isFollowed) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
             maxLines = 1,
         )
     }

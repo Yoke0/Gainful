@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,28 +48,17 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_eye_closed
 import gainful.core.designsystem.generated.resources.ic_eye_open
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
-
-private val LabeledTextFieldShape = RoundedCornerShape(8.dp)
 
 /** Gap kept between a focused field and the keyboard when scrolling it into view. */
 private val KeyboardFieldMargin = 12.dp
@@ -98,7 +87,10 @@ fun GainfulTextField(
     state: TextFieldState,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    textStyle: TextStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+    textStyle: TextStyle =
+        MaterialTheme.typography.bodyLarge.copy(
+            color = MaterialTheme.colorScheme.onSurface,
+        ),
     readOnly: Boolean = false,
     enabled: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
@@ -120,7 +112,7 @@ fun GainfulTextField(
         lineLimits = lineLimits,
         inputTransformation = inputTransformation,
         outputTransformation = outputTransformation,
-        cursorBrush = SolidColor(Gold),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         decorator =
             TextFieldDecorator { innerTextField ->
                 TextFieldDecoration(
@@ -193,7 +185,10 @@ private fun TextFieldDecoration(
         leadingIcon?.invoke()
         Box(modifier = Modifier.weight(1f)) {
             if (state.text.isEmpty() && placeholder.isNotEmpty()) {
-                Text(text = placeholder, style = textStyle.copy(color = TextMuted))
+                Text(
+                    text = placeholder,
+                    style = textStyle.copy(color = MaterialTheme.colorScheme.onSurfaceVariant),
+                )
             }
             innerTextField()
         }
@@ -208,8 +203,8 @@ fun LabeledTextField(
     label: String,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    focusedBorderColor: Color = Gold,
-    unfocusedBorderColor: Color = Border,
+    focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     imeAction: ImeAction = ImeAction.Next,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -218,10 +213,9 @@ fun LabeledTextField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextMuted,
-            modifier = Modifier.padding(bottom = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         GainfulTextField(
             state = textFieldState,
@@ -230,12 +224,19 @@ fun LabeledTextField(
                 Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(LabeledTextFieldShape)
-                    .background(Surface)
-                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, LabeledTextFieldShape)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        if (isFocused) focusedBorderColor else unfocusedBorderColor,
+                        MaterialTheme.shapes.small,
+                    )
                     .onFocusChanged { isFocused = it.isFocused }
-                    .padding(horizontal = 14.dp),
-            textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+                    .padding(horizontal = 16.dp),
+            textStyle =
+                MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
             lineLimits = TextFieldLineLimits.SingleLine,
         )
@@ -251,8 +252,8 @@ fun LabeledPasswordField(
     onToggleVisibility: () -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "",
-    focusedBorderColor: Color = Gold,
-    unfocusedBorderColor: Color = Border,
+    focusedBorderColor: Color = MaterialTheme.colorScheme.primary,
+    unfocusedBorderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     imeAction: ImeAction = ImeAction.Done,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -262,10 +263,9 @@ fun LabeledPasswordField(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextMuted,
-            modifier = Modifier.padding(bottom = 6.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         BasicSecureTextField(
             state = textFieldState,
@@ -274,12 +274,19 @@ fun LabeledPasswordField(
                     .bringIntoViewAboveIme(bringIntoViewRequester)
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(LabeledTextFieldShape)
-                    .background(Surface)
-                    .border(1.dp, if (isFocused) focusedBorderColor else unfocusedBorderColor, LabeledTextFieldShape)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        if (isFocused) focusedBorderColor else unfocusedBorderColor,
+                        MaterialTheme.shapes.small,
+                    )
                     .onFocusChanged { isFocused = it.isFocused },
-            textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
-            cursorBrush = SolidColor(Gold),
+            textStyle =
+                MaterialTheme.typography.bodyLarge.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
             textObfuscationMode =
                 if (isPasswordVisible) {
@@ -296,7 +303,10 @@ fun LabeledPasswordField(
                         TextFieldDecoration(
                             state = textFieldState,
                             placeholder = placeholder,
-                            textStyle = TextStyle(color = TextPrimary, fontSize = 15.sp),
+                            textStyle =
+                                MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
                             trailingIcon = {
                                 Icon(
                                     painter =
@@ -305,7 +315,7 @@ fun LabeledPasswordField(
                                         ),
                                     contentDescription = null,
                                     modifier = Modifier.size(24.dp).clickable { onToggleVisibility() },
-                                    tint = TextMuted,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                             innerTextField = innerTextField,
@@ -328,11 +338,15 @@ private fun TextFieldPreview() {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Background)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
-            Text(text = "LabeledTextField", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "LabeledTextField",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             LabeledTextField(
                 initialText = text1,
@@ -341,7 +355,11 @@ private fun TextFieldPreview() {
                 placeholder = "Enter username",
             )
 
-            Text(text = "LabeledPasswordField", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "LabeledPasswordField",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             LabeledPasswordField(
                 initialText = text2,
@@ -352,15 +370,19 @@ private fun TextFieldPreview() {
                 onToggleVisibility = { passwordVisible = !passwordVisible },
             )
 
-            Text(text = "Error state", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "Error state",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             LabeledTextField(
                 initialText = "",
                 onTextChanged = {},
                 label = "Confirm password",
                 placeholder = "Re-enter password",
-                focusedBorderColor = Color(0xFFE74C3C),
-                unfocusedBorderColor = Color(0xFFE74C3C),
+                focusedBorderColor = MaterialTheme.colorScheme.error,
+                unfocusedBorderColor = MaterialTheme.colorScheme.error,
             )
         }
     }

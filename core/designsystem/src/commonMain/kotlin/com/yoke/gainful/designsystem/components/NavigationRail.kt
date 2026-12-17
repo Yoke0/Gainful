@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,10 +37,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.app_icon
 import org.jetbrains.compose.resources.painterResource
@@ -53,6 +50,7 @@ fun NavigationRail(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val outlineColor = MaterialTheme.colorScheme.outlineVariant
     val targetWidthPx = with(density) { if (visible) NavigationRailWidth.roundToPx() else 0 }
     val animatedWidth =
         animateIntAsState(
@@ -79,10 +77,10 @@ fun NavigationRail(
                 Modifier
                     .width(NavigationRailWidth)
                     .fillMaxHeight()
-                    .background(Surface.copy(alpha = 0.96f))
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f))
                     .drawBehind {
                         drawLine(
-                            color = Border,
+                            color = outlineColor,
                             start = Offset(size.width, 0f),
                             end = Offset(size.width, size.height),
                             strokeWidth = 1.dp.toPx(),
@@ -127,6 +125,8 @@ fun NavigationRailItem(
     icon: @Composable () -> Unit,
     label: @Composable () -> Unit,
 ) {
+    val indicatorColor = MaterialTheme.colorScheme.primary
+    val selectedContainerColor = MaterialTheme.colorScheme.primaryContainer
     val bgAlpha by animateFloatAsState(
         targetValue = if (isSelected) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
@@ -149,7 +149,7 @@ fun NavigationRailItem(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
                 .clickable(
                     interactionSource = interaction,
                     indication = null,
@@ -158,12 +158,12 @@ fun NavigationRailItem(
                 .drawBehind {
                     // Selection fade is read in the draw phase.
                     if (bgAlpha > 0f) {
-                        drawRect(GoldDim.copy(alpha = 0.15f * bgAlpha))
+                        drawRect(selectedContainerColor.copy(alpha = 0.15f * bgAlpha))
                     }
                     if (indicator > 0f) {
                         val barHeight = 28.dp.toPx() * indicator
                         drawRoundRect(
-                            color = Gold.copy(alpha = indicator),
+                            color = indicatorColor.copy(alpha = indicator),
                             topLeft = Offset(4.dp.toPx(), (size.height - barHeight) / 2f),
                             size = Size(3.dp.toPx(), barHeight),
                             cornerRadius = CornerRadius(4.dp.toPx()),

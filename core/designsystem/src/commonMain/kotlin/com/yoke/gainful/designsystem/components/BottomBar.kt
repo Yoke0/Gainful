@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,16 +37,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
 
 val BottomBarHeight = 80.dp
-
-private val BottomBarShape = RoundedCornerShape(22.dp)
-
-private val BottomBarIndicatorShape = RoundedCornerShape(16.dp)
 
 /** The pill is placed at logical Start, but graphics-layer translation uses physical coordinates. */
 internal fun bottomBarPillTranslation(
@@ -96,9 +88,13 @@ fun BottomBar(
                 Modifier
                     .fillMaxWidth()
                     .height(BottomBarHeight)
-                    .clip(BottomBarShape)
-                    .background(Surface.copy(alpha = 0.92f))
-                    .border(1.dp, Border.copy(alpha = 0.8f), BottomBarShape)
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f),
+                        MaterialTheme.shapes.extraLarge,
+                    )
                     .padding(8.dp),
         ) {
             val tabWidth = maxWidth / itemCount.coerceAtLeast(1)
@@ -112,9 +108,13 @@ fun BottomBar(
                         .graphicsLayer {
                             translationX = bottomBarPillTranslation(pillProgress, size.width, layoutDirection)
                         }
-                        .clip(BottomBarIndicatorShape)
-                        .background(GoldDim)
-                        .border(1.dp, Gold.copy(alpha = 0.20f), BottomBarIndicatorShape),
+                        .clip(MaterialTheme.shapes.large)
+                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .border(
+                            1.dp,
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.20f),
+                            MaterialTheme.shapes.large,
+                        ),
             )
 
             Row(

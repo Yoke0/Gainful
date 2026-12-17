@@ -12,23 +12,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.PnlSparkline
 import com.yoke.gainful.ui.StockRow
@@ -116,8 +110,18 @@ private fun DashboardHoldingRow(
         StockRowValues(
             primary = if (holding.hasQuote) holding.totalMarketValue.formatLocalized() else "--",
             secondary = if (holding.hasQuote) holding.totalGain.formatSigned() else "--",
-            primaryColor = if (holding.hasQuote) TextPrimary else TextMuted,
-            secondaryColor = if (holding.hasQuote) pnlColor else TextMuted,
+            primaryColor =
+                if (holding.hasQuote) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            secondaryColor =
+                if (holding.hasQuote) {
+                    pnlColor
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
     val trailing: @Composable () -> Unit = {
         if (dailyPnl.size >= 2) {
@@ -147,7 +151,7 @@ private fun ViewAllRow(onClick: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.5f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
         Row(
             modifier =
@@ -160,16 +164,14 @@ private fun ViewAllRow(onClick: () -> Unit) {
         ) {
             Text(
                 text = stringResource(Res.string.view_all_holdings),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Gold,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
             Icon(
                 painter = painterResource(DsRes.drawable.ic_chevron_right),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
-                tint = Gold.copy(alpha = 0.8f),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
             )
         }
     }
@@ -180,17 +182,14 @@ private fun CountPill(count: Int) {
     DashboardHeaderPill {
         Text(
             text = count.toString(),
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = Gold,
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = stringResource(Res.string.holdings_count_unit),
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

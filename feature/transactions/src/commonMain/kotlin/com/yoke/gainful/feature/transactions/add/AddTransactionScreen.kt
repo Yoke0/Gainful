@@ -24,12 +24,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,16 +48,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
@@ -67,17 +64,6 @@ import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.TransactionType
@@ -233,7 +219,7 @@ private fun AddTransactionScreen(
                             .fillMaxWidth()
                             .verticalScroll(rememberScrollState())
                             .padding(top = 4.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     TypeSection(
                         selectedType = uiState.type,
@@ -331,22 +317,28 @@ private fun TransactionTypeTab(
     onClick: () -> Unit,
 ) {
     val accent = type.displayColor()
-    val background = if (isSelected) type.displayDimColor() else Surface
+    val background =
+        if (isSelected) {
+            type.displayDimColor()
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        }
     val borderColor =
         when {
-            !isSelected -> Border
+            !isSelected -> MaterialTheme.colorScheme.outlineVariant
             type == TransactionType.DIVIDEND -> accent.copy(alpha = 0.22f)
             else -> accent.copy(alpha = 0.45f)
         }
-    val contentColor = if (isSelected) accent else TextSecondary
+    val contentColor =
+        if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant
 
     Row(
         modifier =
             modifier
                 .height(44.dp)
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(background)
-                .border(1.dp, borderColor, RoundedCornerShape(50))
+                .border(1.dp, borderColor, CircleShape)
                 .selectable(
                     selected = isSelected,
                     role = Role.Tab,
@@ -358,14 +350,13 @@ private fun TransactionTypeTab(
         Icon(
             painter = icon,
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
+            modifier = Modifier.size(16.dp),
             tint = contentColor,
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
             color = contentColor,
             maxLines = 1,
         )
@@ -411,23 +402,25 @@ private fun SelectedAssetCard(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(GoldDim)
-                .border(1.dp, Gold.copy(alpha = 0.22f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                    MaterialTheme.shapes.medium,
+                ).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = asset.name,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
@@ -439,9 +432,9 @@ private fun SelectedAssetCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = if (asset.pinYin.isBlank()) asset.code else "${asset.code} · ${asset.pinYin}",
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -451,16 +444,15 @@ private fun SelectedAssetCard(
             modifier =
                 Modifier
                     .height(44.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .clickable(onClick = onChange)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = stringResource(Res.string.change_asset),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                color = GoldLight,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
             )
         }
     }
@@ -470,15 +462,14 @@ private fun SelectedAssetCard(
 private fun HoldingPill(quantity: Double) {
     Text(
         text = stringResource(Res.string.holding_quantity_format, quantity.formatShares()),
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Bold,
-        color = GoldLight,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(5.dp))
-                .background(Gold.copy(alpha = 0.16f))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }
 
@@ -492,9 +483,9 @@ private fun AssetSelectCard(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -503,13 +494,13 @@ private fun AssetSelectCard(
         Icon(
             painter = painterResource(DsRes.drawable.ic_search),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = TextMuted,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = placeholder,
-            fontSize = 13.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
@@ -517,8 +508,8 @@ private fun AssetSelectCard(
         Icon(
             painter = painterResource(DsRes.drawable.ic_chevron_right),
             contentDescription = null,
-            modifier = Modifier.size(14.dp),
-            tint = TextMuted,
+            modifier = Modifier.size(16.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -549,9 +540,9 @@ private fun EmptyDetailCard(isDividend: Boolean) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface.copy(alpha = 0.42f))
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .padding(horizontal = 16.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -559,9 +550,9 @@ private fun EmptyDetailCard(isDividend: Boolean) {
             modifier =
                 Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Surface2)
-                    .border(1.dp, Border, RoundedCornerShape(12.dp)),
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -571,17 +562,16 @@ private fun EmptyDetailCard(isDividend: Boolean) {
                     ),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = TextSecondary,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(Res.string.select_asset_first),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextSecondary,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text =
                 stringResource(
@@ -591,9 +581,8 @@ private fun EmptyDetailCard(isDividend: Boolean) {
                         Res.string.select_asset_trade_hint
                     },
                 ),
-            fontSize = 11.sp,
-            lineHeight = 17.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
@@ -608,7 +597,7 @@ private fun TradeFields(
     val integerKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 
     Column {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -666,7 +655,7 @@ private fun TradeFields(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         FormulaNote(
             text =
                 stringResource(
@@ -688,7 +677,7 @@ private fun DividendFields(
     val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
     Column {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             FormField(
                 label = stringResource(Res.string.dividend_amount),
                 value = uiState.amount,
@@ -707,7 +696,7 @@ private fun DividendFields(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         FormulaNote(text = stringResource(Res.string.formula_dividend))
     }
 }
@@ -726,40 +715,41 @@ private fun FormField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(9.dp)
+    val shape = MaterialTheme.shapes.small
     val borderColor =
         when {
-            isError -> GainRed
-            focused -> Gold.copy(alpha = 0.5f)
-            else -> Border
+            isError -> MaterialTheme.colorScheme.error
+            focused -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            else -> MaterialTheme.colorScheme.outlineVariant
         }
 
     Column(modifier = modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextSecondary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (badge != null) {
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = badge,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier =
                         Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(Surface2)
-                            .border(1.dp, Border, RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                            .clip(MaterialTheme.shapes.extraSmall)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                MaterialTheme.shapes.extraSmall,
+                            ).padding(horizontal = 4.dp, vertical = 2.dp),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(5.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier =
@@ -767,19 +757,24 @@ private fun FormField(
                     .fillMaxWidth()
                     .height(44.dp)
                     .clip(shape)
-                    .background(if (readOnly) Surface2 else Surface)
+                    .background(
+                        if (readOnly) {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    )
                     .border(1.dp, borderColor, shape)
-                    .padding(horizontal = 11.dp),
+                    .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             if (readOnly) {
                 Text(
                     text = value.ifBlank { "—" },
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.bodyLarge,
                     fontFamily = FontFamily.Monospace,
-                    color = TextSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -799,9 +794,9 @@ private fun FormField(
             if (suffix != null) {
                 Text(
                     text = suffix,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -830,11 +825,9 @@ private fun EditableFieldValue(
                 },
         placeholder = placeholder,
         textStyle =
-            TextStyle(
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+            MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
             ),
         keyboardOptions = keyboardOptions,
     )
@@ -846,14 +839,14 @@ private fun FormulaNote(text: String) {
     val annotatedText =
         buildAnnotatedString {
             if (separatorIndex >= 0) {
-                withStyle(SpanStyle(color = TextSecondary, fontWeight = FontWeight.Bold)) {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
                     append(text.substring(0, separatorIndex + 1))
                 }
-                withStyle(SpanStyle(color = TextMuted)) {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                     append(text.substring(separatorIndex + 1))
                 }
             } else {
-                withStyle(SpanStyle(color = TextMuted)) {
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
                     append(text)
                 }
             }
@@ -863,10 +856,10 @@ private fun FormulaNote(text: String) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface.copy(alpha = 0.5f))
-                .border(1.dp, Border.copy(alpha = 0.64f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 9.dp),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -875,14 +868,14 @@ private fun FormulaNote(text: String) {
             contentDescription = null,
             modifier =
                 Modifier
-                    .padding(top = 1.dp)
-                    .size(14.dp),
-            tint = Gold,
+                    .padding(top = 2.dp)
+                    .size(16.dp),
+            tint = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = annotatedText,
-            fontSize = 11.sp,
-            lineHeight = 18.sp,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -897,10 +890,10 @@ private fun AddTransactionFooter(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .background(Background)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(
-                    top = if (compact) 6.dp else 12.dp,
-                    bottom = if (compact) 6.dp else 18.dp,
+                    top = if (compact) 4.dp else 12.dp,
+                    bottom = if (compact) 4.dp else 24.dp,
                 ),
         verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp),
     ) {
@@ -913,22 +906,24 @@ private fun AddTransactionFooter(
             modifier = Modifier.fillMaxWidth(),
             enabled = uiState.canSave,
             height = 48.dp,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
             onClick = onSave,
         )
 
         val hint = uiState.hint
         Text(
             text = hint.toHintText(uiState),
-            fontSize = 10.5.sp,
-            lineHeight = 14.sp,
-            color = if (hint?.isError == true) GainRed else TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color =
+                if (hint?.isError == true) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
             textAlign = TextAlign.Center,
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 14.dp),
+                    .heightIn(min = 16.dp),
         )
     }
 }
@@ -936,16 +931,21 @@ private fun AddTransactionFooter(
 @Composable
 private fun TransactionAmountSummary(uiState: AddTransactionUiState) {
     val isDividend = uiState.type == TransactionType.DIVIDEND
-    val totalColor = if (uiState.totalValue != null) uiState.type.displayColor() else TextMuted
+    val totalColor =
+        if (uiState.totalValue != null) {
+            uiState.type.displayColor()
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
 
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FooterSummaryItem(
@@ -983,7 +983,7 @@ private fun FooterSummaryItem(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    valueColor: Color = TextPrimary,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
     isTotal: Boolean = false,
 ) {
     Column(
@@ -992,16 +992,20 @@ private fun FooterSummaryItem(
     ) {
         Text(
             text = label,
-            fontSize = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = value,
-            fontSize = if (isTotal) 17.sp else 12.sp,
-            fontWeight = FontWeight.Bold,
+            style =
+                if (isTotal) {
+                    MaterialTheme.typography.titleMedium
+                } else {
+                    MaterialTheme.typography.bodySmall
+                },
             fontFamily = FontFamily.Monospace,
             color = valueColor,
             maxLines = 1,
@@ -1097,9 +1101,8 @@ private fun AssetPickerSheet(
                         stringResource(
                             if (isBuy) Res.string.search_asset_title else Res.string.search_holding_title,
                         ),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -1107,11 +1110,10 @@ private fun AssetPickerSheet(
                         stringResource(
                             if (isBuy) Res.string.search_asset_subtitle else Res.string.search_holding_subtitle,
                         ),
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(13.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 AssetSearchField(
                     state = searchState,
                     placeholder =
@@ -1143,21 +1145,25 @@ private fun AssetSearchField(
             Modifier
                 .fillMaxWidth()
                 .height(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface)
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(
                     1.dp,
-                    if (focused) Gold.copy(alpha = 0.42f) else Border,
-                    RoundedCornerShape(10.dp),
-                ).padding(horizontal = 11.dp),
+                    if (focused) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant
+                    },
+                    MaterialTheme.shapes.medium,
+                ).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             painter = painterResource(DsRes.drawable.ic_search),
             contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = TextMuted,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         GainfulTextField(
             state = state,
@@ -1168,9 +1174,8 @@ private fun AssetSearchField(
                     .onFocusChanged { focused = it.isFocused },
             placeholder = placeholder,
             textStyle =
-                TextStyle(
-                    fontSize = 13.sp,
-                    color = TextPrimary,
+                MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
                 ),
         )
         if (state.text.isNotBlank()) {
@@ -1187,14 +1192,14 @@ private fun AssetSearchField(
                         Modifier
                             .size(22.dp)
                             .clip(CircleShape)
-                            .background(TextSecondary.copy(alpha = 0.16f)),
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(DsRes.drawable.ic_close),
                         contentDescription = stringResource(Res.string.clear_search),
                         modifier = Modifier.size(11.dp),
-                        tint = TextSecondary,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -1258,16 +1263,15 @@ private fun AssetPickerResults(
             ) {
                 Text(
                     text = stringResource(Res.string.existing_holdings),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
                     text = stringResource(Res.string.holdings_count_format, rows.size),
-                    fontSize = 10.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1298,9 +1302,8 @@ private fun AssetPickerEmpty(uiState: AddTransactionUiState) {
             query.isBlank() && isBuy -> {
                 Text(
                     text = stringResource(Res.string.search_prompt),
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -1308,9 +1311,8 @@ private fun AssetPickerEmpty(uiState: AddTransactionUiState) {
             query.isBlank() -> {
                 Text(
                     text = stringResource(Res.string.no_holdings_hint),
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -1318,20 +1320,18 @@ private fun AssetPickerEmpty(uiState: AddTransactionUiState) {
             else -> {
                 Text(
                     text = stringResource(Res.string.no_match_stock),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text =
                         stringResource(
                             if (isBuy) Res.string.search_no_result_hint else Res.string.search_no_result_holding_hint,
                         ),
-                    fontSize = 11.sp,
-                    lineHeight = 17.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -1351,20 +1351,19 @@ private fun AssetPickerRowItem(
                 Modifier
                     .fillMaxWidth()
                     .clickable(onClick = onClick)
-                    .padding(horizontal = 2.dp, vertical = 12.dp),
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = row.name,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -1377,8 +1376,8 @@ private fun AssetPickerRowItem(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (row.typeName != null) "${row.typeName} · ${row.code}" else row.code,
-                    fontSize = 11.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1386,10 +1385,9 @@ private fun AssetPickerRowItem(
 
             Text(
                 text = row.pinYin.ifBlank { row.code },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
-                color = TextSecondary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -1400,7 +1398,7 @@ private fun AssetPickerRowItem(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(Border.copy(alpha = 0.64f)),
+                        .background(MaterialTheme.colorScheme.outlineVariant),
             )
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -47,13 +48,7 @@ import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDay
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.common.extensions.localYear
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.currentPricePnl
@@ -217,7 +212,7 @@ internal fun TradePnlChart(
 
     Column(modifier = modifier.chartCard()) {
         TradeChartHeader(count = bars.size)
-        Spacer(modifier = Modifier.height(9.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val visibleCount =
@@ -304,34 +299,30 @@ private fun TradeChartHeader(count: Int) {
         Column {
             Text(
                 text = stringResource(Res.string.trade_pnl_title),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = stringResource(Res.string.trade_pnl_subtitle),
-                fontSize = 9.sp,
-                lineHeight = 12.sp,
-                color = TextMuted,
-                modifier = Modifier.padding(top = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
                 text = count.toString(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium,
                 fontFamily = FontFamily.Monospace,
-                color = Gold,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = stringResource(Res.string.trade_count_unit),
-                fontSize = 9.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -355,7 +346,7 @@ private fun TradeChartTrack(
                     .fillMaxWidth()
                     .offset(y = TradeYearRowHeight + TradeYearRowGap + geometry.zeroY)
                     .height(1.dp)
-                    .background(TextSecondary.copy(alpha = 0.2f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
 
         Row(
@@ -384,17 +375,20 @@ private fun TradeBarColumn(
     showYearSeparator: Boolean,
 ) {
     val isDividend = bar.type == TransactionType.DIVIDEND
+    val colors = MaterialTheme.colorScheme
+    val primary = colors.primary
+    val neutral = colors.onSurfaceVariant
     val barColor =
         when {
             isDividend -> Gold
             bar.pnl > 0.0 -> gainColor
             bar.pnl < 0.0 -> lossColor
-            else -> TextMuted
+            else -> neutral
         }
     val gain = gainColor
     val loss = lossColor
     val barBrush =
-        remember(isDividend, bar.pnl, gain, loss) {
+        remember(isDividend, bar.pnl, gain, loss, neutral) {
             when {
                 isDividend -> {
                     Brush.verticalGradient(listOf(Gold.copy(alpha = 0.98f), Gold.copy(alpha = 0.48f)))
@@ -409,7 +403,7 @@ private fun TradeBarColumn(
                 }
 
                 else -> {
-                    SolidColor(TextMuted.copy(alpha = 0.55f))
+                    SolidColor(neutral.copy(alpha = 0.55f))
                 }
             }
         }
@@ -423,13 +417,13 @@ private fun TradeBarColumn(
         when (bar.type) {
             TransactionType.BUY -> gainColor
             TransactionType.SELL -> lossColor
-            TransactionType.DIVIDEND -> Gold
+            TransactionType.DIVIDEND -> primary
         }
     val typeBackground =
         when (bar.type) {
             TransactionType.BUY -> gainDimColor
             TransactionType.SELL -> lossDimColor
-            TransactionType.DIVIDEND -> GoldDim
+            TransactionType.DIVIDEND -> colors.primaryContainer
         }
     val dateLabel = bar.tradeDate.formatLocalizedMonthDay()
     val fullDateLabel = bar.tradeDate.formatLocalizedDate()
@@ -526,9 +520,9 @@ private fun TradeBarColumn(
             text = dateLabel,
             fontSize = 8.sp,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
+            color = neutral,
             maxLines = 1,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         Text(
             text = typeLabel,
@@ -539,7 +533,7 @@ private fun TradeBarColumn(
             modifier =
                 Modifier
                     .padding(top = 4.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(typeBackground)
                     .padding(horizontal = 4.dp, vertical = 1.dp),
         )
@@ -576,13 +570,14 @@ private fun TradeChartFooter(
     scrollable: Boolean,
     atEnd: Boolean,
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .drawBehind {
                     drawLine(
-                        color = Border.copy(alpha = 0.55f),
+                        color = colors.outlineVariant,
                         start = Offset.Zero,
                         end = Offset(size.width, 0f),
                         strokeWidth = 1.dp.toPx(),
@@ -608,7 +603,7 @@ private fun TradeChartFooter(
                         if (atEnd) Res.string.trade_hint_end else Res.string.trade_hint_scroll,
                     ),
                 fontSize = 8.sp,
-                color = TextMuted,
+                color = colors.onSurfaceVariant,
                 maxLines = 1,
             )
         }
@@ -632,7 +627,7 @@ private fun ChartLegendItem(color: Color, label: String) {
         Text(
             text = label,
             fontSize = 8.sp,
-            color = TextMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -646,17 +641,14 @@ private fun TradeChartEmpty(
     Column(modifier = modifier.chartCard()) {
         Text(
             text = stringResource(Res.string.trade_pnl_title),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = stringResource(Res.string.trade_pnl_subtitle),
-            fontSize = 9.sp,
-            lineHeight = 12.sp,
-            color = TextMuted,
-            modifier = Modifier.padding(top = 3.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
         )
         Box(
             modifier =
@@ -667,18 +659,19 @@ private fun TradeChartEmpty(
         ) {
             Text(
                 text = message,
-                fontSize = 10.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }
     }
 }
 
+@Composable
 private fun Modifier.chartCard(): Modifier =
     this
         .fillMaxWidth()
-        .clip(RoundedCornerShape(14.dp))
-        .border(1.dp, Border, RoundedCornerShape(14.dp))
-        .background(Surface.copy(alpha = 0.54f))
-        .padding(11.dp)
+        .clip(MaterialTheme.shapes.large)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.54f))
+        .padding(12.dp)

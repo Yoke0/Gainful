@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,9 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,8 +48,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.model.WatchlistItem
 import com.yoke.gainful.ui.StockRow
 import com.yoke.gainful.ui.StockRowData
@@ -80,7 +77,7 @@ internal fun ReorderableWatchlist(
     val rowHeightPx = watchlistRowHeightPx(density)
     val autoScrollBandPx = with(density) { AutoScrollBand.toPx() }
     val autoScrollHysteresisPx = with(density) { AutoScrollHysteresis.toPx() }
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = MaterialTheme.shapes.large
     val itemIds = items.map { it.quoteId }
     val currentItemIds by rememberUpdatedState(itemIds)
     val currentEditMode by rememberUpdatedState(editMode)
@@ -187,8 +184,8 @@ internal fun ReorderableWatchlist(
                 Modifier
                     .fillMaxWidth()
                     .clip(cardShape)
-                    .background(Card)
-                    .border(1.dp, Color.White.copy(alpha = 0.04f), cardShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
                     // Window-relative bounds change when the page scrolls, but a throttled
                     // layout-rect callback avoids the per-frame onGloballyPositioned traffic.
                     .onLayoutRectChanged(throttleMillis = 100L) {
@@ -382,7 +379,8 @@ private fun WatchlistDragOverlay(
     settleProgressReady: Boolean,
     settleProgress: () -> Float,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.medium
+    val primary = MaterialTheme.colorScheme.primary
 
     Box(
         modifier =
@@ -405,11 +403,11 @@ private fun WatchlistDragOverlay(
                 }
                 .shadow(elevation = 18.dp, shape = shape, clip = false)
                 .clip(shape)
-                .border(width = 1.dp, color = Gold.copy(alpha = 0.5f), shape = shape),
+                .border(width = 1.dp, color = primary.copy(alpha = 0.5f), shape = shape),
     ) {
         StockRow(
             data = item.toStockRowData(),
-            containerColor = DraggingRowBackground,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             leading = { WatchlistRemoveButton(item = item, onClick = {}) },
             badge =
                 if (item.isHolding) {
@@ -427,7 +425,8 @@ private fun WatchlistDropSlot(
     targetIndex: Int,
     rowHeightPx: Float,
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = MaterialTheme.shapes.medium
+    val primary = MaterialTheme.colorScheme.primary
 
     Box(
         modifier =
@@ -437,11 +436,11 @@ private fun WatchlistDropSlot(
                 .offset { IntOffset(0, (targetIndex * rowHeightPx).roundToInt() + 2.dp.roundToPx()) }
                 .height(StockRowHeight - 4.dp)
                 .clip(shape)
-                .background(Gold.copy(alpha = 0.05f))
+                .background(primary.copy(alpha = 0.05f))
                 .drawBehind {
-                    drawRoundRect(
-                        color = Gold.copy(alpha = 0.45f),
-                        cornerRadius = CornerRadius(10.dp.toPx()),
+                    drawOutline(
+                        outline = shape.createOutline(size, layoutDirection, this),
+                        color = primary.copy(alpha = 0.45f),
                         style =
                             Stroke(
                                 width = 1.dp.toPx(),

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,14 +17,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.settings.import.ImportIntent
 import com.yoke.gainful.feature.settings.import.ImportSheet
 import com.yoke.gainful.feature.settings.import.ImportViewModel
@@ -233,7 +231,7 @@ private fun SettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             UserCard(
                 isLoggedIn = uiState.isLoggedIn,
@@ -257,8 +255,8 @@ private fun SettingsScreen(
                         Icon(
                             painter = painterResource(DsRes.drawable.ic_clock),
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.open_time),
@@ -272,8 +270,8 @@ private fun SettingsScreen(
                         Icon(
                             painter = painterResource(DsRes.drawable.ic_clock),
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.close_time),
@@ -291,8 +289,8 @@ private fun SettingsScreen(
                         Icon(
                             painter = painterResource(DsRes.drawable.ic_palette),
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.gain_loss_color),
@@ -312,8 +310,8 @@ private fun SettingsScreen(
                         Icon(
                             painter = painterResource(DsRes.drawable.ic_refresh),
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.refresh_frequency),
@@ -336,8 +334,8 @@ private fun SettingsScreen(
                         Icon(
                             painter = painterResource(DsRes.drawable.ic_upload),
                             contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.import_transactions),
@@ -362,10 +360,8 @@ private fun SettingsScreen(
                     leading = {
                         Text(
                             text = "G",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = TextSecondary,
-                            letterSpacing = (-0.5).sp,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
                     title = stringResource(Res.string.about_app_name),
@@ -378,7 +374,7 @@ private fun SettingsScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Spacer(modifier = Modifier.bottomBarPadding())
         }
     }
@@ -409,8 +405,8 @@ private fun ExportTransactionsRow(
             Icon(
                 painter = painterResource(DsRes.drawable.ic_download),
                 contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = TextSecondary,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         },
         title = stringResource(Res.string.export_transactions),

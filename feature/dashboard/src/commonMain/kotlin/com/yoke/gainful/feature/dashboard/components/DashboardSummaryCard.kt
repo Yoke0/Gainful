@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -25,7 +26,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,10 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
@@ -45,28 +41,6 @@ import gainful.feature.dashboard.generated.resources.historical_pnl
 import gainful.feature.dashboard.generated.resources.today_pnl
 import gainful.feature.dashboard.generated.resources.total_assets
 import org.jetbrains.compose.resources.stringResource
-
-private val SummaryLabelStyle =
-    TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 14.sp,
-    )
-
-private val SummaryValueStyle =
-    TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-        fontFamily = FontFamily.Monospace,
-    )
-
-private val SummaryPercentStyle =
-    TextStyle(
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        fontFamily = FontFamily.Monospace,
-    )
 
 @Composable
 internal fun DashboardSummaryCard(
@@ -77,6 +51,7 @@ internal fun DashboardSummaryCard(
     historicalPnlPercent: Double,
     modifier: Modifier = Modifier,
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     DashboardCard(
         modifier = modifier,
         decoration =
@@ -85,7 +60,7 @@ internal fun DashboardSummaryCard(
                     Brush.linearGradient(
                         colorStops =
                             arrayOf(
-                                0f to Gold.copy(alpha = 0.065f),
+                                0f to primary.copy(alpha = 0.065f),
                                 0.54f to Color.Transparent,
                                 1f to Color.Transparent,
                             ),
@@ -97,9 +72,9 @@ internal fun DashboardSummaryCard(
                 val outerStroke = Stroke(width = 44.dp.toPx())
                 val middleStroke = Stroke(width = 20.dp.toPx())
                 val ringStroke = Stroke(width = 1.dp.toPx())
-                val outerColor = Gold.copy(alpha = 0.012f)
-                val middleColor = Gold.copy(alpha = 0.022f)
-                val ringColor = Gold.copy(alpha = 0.075f)
+                val outerColor = primary.copy(alpha = 0.012f)
+                val middleColor = primary.copy(alpha = 0.022f)
+                val ringColor = primary.copy(alpha = 0.075f)
                 onDrawBehind {
                     drawRect(brush)
                     drawCircle(
@@ -256,9 +231,8 @@ private fun TotalValue(totalValue: Double) {
         text = totalValue.formatLocalized(),
         maxFontSize = 30.sp,
         minFontSize = 22.sp,
-        color = TextPrimary,
-        fontWeight = FontWeight.ExtraBold,
-        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.displaySmall,
+        color = MaterialTheme.colorScheme.onSurface,
         textAlign = TextAlign.Start,
     )
 }
@@ -276,8 +250,8 @@ private fun SummaryPnlColumn(
     Column(modifier = modifier) {
         Text(
             text = label,
-            style = SummaryLabelStyle,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -304,22 +278,25 @@ private fun SummaryPnlValue(
 ) {
     val valueText = value.formatSigned()
     val percentText = "${percent.formatSigned()}%"
+    val valueStyle =
+        MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    val percentStyle =
+        MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
 
     if (stacked) {
         Column(modifier = Modifier.fillMaxWidth()) {
             AutoSizeText(
                 text = valueText,
-                maxFontSize = 13.sp,
-                minFontSize = 9.sp,
+                maxFontSize = 14.sp,
+                minFontSize = 10.sp,
                 color = color,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
+                style = valueStyle,
                 textAlign = TextAlign.Start,
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = percentText,
-                style = SummaryPercentStyle,
+                style = percentStyle,
                 color = color.copy(alpha = 0.85f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -332,13 +309,13 @@ private fun SummaryPnlValue(
         ) {
             Text(
                 text = valueText,
-                style = SummaryValueStyle,
+                style = valueStyle,
                 color = color,
                 maxLines = 1,
             )
             Text(
                 text = percentText,
-                style = SummaryPercentStyle,
+                style = percentStyle,
                 color = color.copy(alpha = 0.85f),
                 maxLines = 1,
                 modifier = Modifier.padding(bottom = 1.dp),
@@ -362,6 +339,10 @@ private fun rememberSummaryStacked(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val gapPx = with(density) { 5.dp.roundToPx() }
+    val valueStyle =
+        MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    val percentStyle =
+        MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
     return remember(
         firstValue,
         firstPercent,
@@ -370,9 +351,11 @@ private fun rememberSummaryStacked(
         columnWidthPx,
         gapPx,
         measurer,
+        valueStyle,
+        percentStyle,
     ) {
-        measurer.metricOverflows(firstValue, firstPercent, columnWidthPx, gapPx) ||
-            measurer.metricOverflows(secondValue, secondPercent, columnWidthPx, gapPx)
+        measurer.metricOverflows(firstValue, firstPercent, columnWidthPx, gapPx, valueStyle, percentStyle) ||
+            measurer.metricOverflows(secondValue, secondPercent, columnWidthPx, gapPx, valueStyle, percentStyle)
     }
 }
 
@@ -381,18 +364,20 @@ private fun TextMeasurer.metricOverflows(
     percent: Double,
     availableWidthPx: Int,
     gapPx: Int,
+    valueStyle: TextStyle,
+    percentStyle: TextStyle,
 ): Boolean {
     val valueWidth =
         measure(
             text = value.formatSigned(),
-            style = SummaryValueStyle,
+            style = valueStyle,
             maxLines = 1,
             softWrap = false,
         ).size.width
     val percentWidth =
         measure(
             text = "${percent.formatSigned()}%",
-            style = SummaryPercentStyle,
+            style = percentStyle,
             maxLines = 1,
             softWrap = false,
         ).size.width
@@ -405,6 +390,6 @@ private fun SummaryDivider(modifier: Modifier = Modifier) {
         modifier =
             modifier
                 .width(1.dp)
-                .background(Border.copy(alpha = 0.6f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }

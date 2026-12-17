@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -24,16 +25,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.model.StockTrend
 
 /** Height of every [StockRow]; reorderable lists use it to map drag offsets to row slots. */
@@ -70,8 +67,8 @@ data class StockRowData(
 data class StockRowValues(
     val primary: String,
     val secondary: String,
-    val primaryColor: Color = TextPrimary,
-    val secondaryColor: Color = TextMuted,
+    val primaryColor: Color = Color.Unspecified,
+    val secondaryColor: Color = Color.Unspecified,
 )
 
 /** Default quote values: the latest price and the day's signed change. */
@@ -81,8 +78,8 @@ fun StockRowData.toStockRowValues(): StockRowValues {
         return StockRowValues(
             primary = "--",
             secondary = "--",
-            primaryColor = TextMuted,
-            secondaryColor = TextMuted,
+            primaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     return StockRowValues(
@@ -120,8 +117,29 @@ fun StockRow(
     contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp),
     leading: (@Composable () -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
-    trailing: @Composable () -> Unit = { StockRowTrend(data, strokeColor = values.secondaryColor) },
+    trailing: @Composable () -> Unit = {
+        val strokeColor =
+            if (values.secondaryColor == Color.Unspecified) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                values.secondaryColor
+            }
+        StockRowTrend(data, strokeColor = strokeColor)
+    },
 ) {
+    val primaryColor =
+        if (values.primaryColor == Color.Unspecified) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            values.primaryColor
+        }
+    val secondaryColor =
+        if (values.secondaryColor == Color.Unspecified) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            values.secondaryColor
+        }
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier =
             modifier
@@ -149,7 +167,7 @@ fun StockRow(
                     if (showDivider) {
                         val stroke = 1.dp.toPx()
                         drawLine(
-                            color = Border.copy(alpha = 0.68f),
+                            color = dividerColor,
                             start = Offset(0f, size.height - stroke / 2f),
                             end = Offset(size.width, size.height - stroke / 2f),
                             strokeWidth = stroke,
@@ -178,23 +196,21 @@ fun StockRow(
                     }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
-                StockRowValue(text = values.primary, color = values.primaryColor, primary = true)
+                StockRowValue(text = values.primary, color = primaryColor, primary = true)
             }
             Spacer(modifier = Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = data.subtitle,
                     modifier = Modifier.weight(1f),
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
-                    color = TextMuted,
-                    letterSpacing = 0.2.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                StockRowValue(text = values.secondary, color = values.secondaryColor, primary = false)
+                StockRowValue(text = values.secondary, color = secondaryColor, primary = false)
             }
         }
 
@@ -240,10 +256,8 @@ private fun StockRowName(
     Text(
         text = name,
         modifier = modifier,
-        fontSize = 15.sp,
-        lineHeight = 20.sp,
-        fontWeight = FontWeight.Bold,
-        color = TextPrimary,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
@@ -261,16 +275,18 @@ private fun StockRowValue(
         // Keep long market values inside the fixed column instead of clipping them.
         autoSize =
             if (primary) {
-                TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.5.sp)
+                TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 16.sp)
             } else {
-                TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp)
+                TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp)
             },
-        fontSize = if (primary) 16.5.sp else 11.sp,
-        lineHeight = if (primary) 20.sp else 14.sp,
-        fontWeight = if (primary) FontWeight.Bold else FontWeight.SemiBold,
+        style =
+            if (primary) {
+                MaterialTheme.typography.titleMedium
+            } else {
+                MaterialTheme.typography.bodySmall
+            },
         fontFamily = FontFamily.Monospace,
         color = color,
-        letterSpacing = if (primary) (-0.3).sp else 0.sp,
         textAlign = TextAlign.End,
         maxLines = 1,
         softWrap = false,

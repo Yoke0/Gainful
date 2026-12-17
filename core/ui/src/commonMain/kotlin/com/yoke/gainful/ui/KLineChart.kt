@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,11 +49,10 @@ import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatCompact
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.theme.Blue
+import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldLight
 import com.yoke.gainful.designsystem.theme.Purple
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.model.KLine
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.kline_high
@@ -237,10 +236,11 @@ private fun KLineChartContent(
     var initializedScroll by remember(kLines) { mutableStateOf(false) }
 
     val textMeasurer = rememberTextMeasurer()
-    val labelTextStyle = TextStyle(fontSize = 9.sp, color = TextMuted)
+    val labelTextStyle = TextStyle(fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val totalCandleCount = kLines.size
     val currentGainColor = gainColor
     val currentLossColor = lossColor
+    val surfaceColor = MaterialTheme.colorScheme.surface
 
     val maDataList =
         remember(kLines) {
@@ -570,7 +570,7 @@ private fun KLineChartContent(
                     center = Offset(x, y),
                 )
                 drawCircle(
-                    color = Surface,
+                    color = surfaceColor,
                     radius = 3.4.dp.toPx(),
                     center = Offset(x, y),
                     style = Stroke(2.dp.toPx()),
@@ -858,13 +858,20 @@ private fun generateKlineData(n: Int): List<KLine> {
 @Composable
 private fun KLineChartBasicPreview() {
     val data = remember { generateKlineData(30) }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
-    ) {
-        KLineChart(
-            kLines = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4 / 3f).clip(RoundedCornerShape(6.dp)).background(Surface),
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.surface).fillMaxWidth(),
+        ) {
+            KLineChart(
+                kLines = data,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4 / 3f)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surface),
+            )
+        }
     }
 }
 
@@ -872,13 +879,20 @@ private fun KLineChartBasicPreview() {
 @Composable
 private fun KLineChartWithMAPreview() {
     val data = remember { generateKlineData(50) }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
-    ) {
-        KLineChart(
-            kLines = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4 / 3f).clip(RoundedCornerShape(6.dp)).background(Surface),
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.surface).fillMaxWidth(),
+        ) {
+            KLineChart(
+                kLines = data,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4 / 3f)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surface),
+            )
+        }
     }
 }
 
@@ -886,13 +900,20 @@ private fun KLineChartWithMAPreview() {
 @Composable
 private fun KLineChartFullPreview() {
     val data = remember { generateKlineData(100) }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Surface).fillMaxWidth(),
-    ) {
-        KLineChart(
-            kLines = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(4 / 3f).clip(RoundedCornerShape(6.dp)).background(Surface),
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.surface).fillMaxWidth(),
+        ) {
+            KLineChart(
+                kLines = data,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4 / 3f)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surface),
+            )
+        }
     }
 }
 
@@ -913,9 +934,11 @@ private fun KLineTooltipPreview() {
             changeAmount = 0.01,
             turnoverRate = 0.29,
         )
-    Column(
-        modifier = Modifier.padding(16.dp).background(Surface),
-    ) {
-        KLineTooltip(candle = sampleCandle)
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.surface),
+        ) {
+            KLineTooltip(candle = sampleCandle)
+        }
     }
 }

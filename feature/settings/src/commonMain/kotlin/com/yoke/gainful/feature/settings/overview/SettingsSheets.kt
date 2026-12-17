@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,19 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GainGreen
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.GreenDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.model.GainLossColorScheme
+import com.yoke.gainful.ui.toColors
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.cancel
@@ -96,8 +89,9 @@ internal fun ColorOptionSheet(
         onSave = onSave,
         onDismiss = onDismiss,
     ) { scheme ->
-        val upColor = if (scheme == GainLossColorScheme.RED_UP) GainRed else GainGreen
-        val downColor = if (scheme == GainLossColorScheme.RED_UP) GainGreen else GainRed
+        val colors = scheme.toColors()
+        val upColor = colors.gain
+        val downColor = colors.loss
         val label =
             if (scheme == GainLossColorScheme.RED_UP) {
                 stringResource(Res.string.color_red_up)
@@ -117,33 +111,28 @@ internal fun ColorOptionSheet(
                 Column {
                     Text(
                         text = label,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = description,
-                        fontSize = 10.5.sp,
-                        lineHeight = 14.sp,
-                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             val preview: @Composable () -> Unit = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = stringResource(Res.string.color_demo_up),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = upColor,
                     )
                     Text(
                         text = stringResource(Res.string.color_demo_down),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = downColor,
                     )
@@ -182,12 +171,10 @@ internal fun RefreshOptionSheet(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(Res.string.minutes_format, minutes),
-                fontSize = 13.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text =
                     when (minutes) {
@@ -195,9 +182,8 @@ internal fun RefreshOptionSheet(
                         10 -> stringResource(Res.string.option_refresh_10_desc)
                         else -> stringResource(Res.string.option_refresh_3_desc)
                     },
-                fontSize = 10.5.sp,
-                lineHeight = 14.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -252,8 +238,8 @@ internal fun ExportSheet(
         if (error) {
             Text(
                 text = stringResource(if (success) Res.string.export_history_error else Res.string.export_error),
-                color = GainRed,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -293,25 +279,23 @@ internal fun LogoutSheet(
     ) {
         Text(
             text = stringResource(Res.string.logout_confirm_body),
-            fontSize = 12.sp,
-            lineHeight = 21.sp,
-            color = TextSecondary,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(Res.string.logout_confirm_account, account),
-            fontSize = 10.sp,
-            lineHeight = 13.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
         if (error) {
             Text(
                 text = stringResource(Res.string.logout_error),
-                color = GainRed,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -328,9 +312,13 @@ private fun ExportConfirmContent(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(12.dp)),
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.medium,
+                    ),
         ) {
             ExportDetailRow(
                 label = stringResource(Res.string.export_detail_records),
@@ -348,13 +336,12 @@ private fun ExportConfirmContent(
                 mono = true,
             )
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(Res.string.export_sheet_hint),
-            fontSize = 11.sp,
-            lineHeight = 17.sp,
-            color = TextSecondary,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 }
@@ -370,43 +357,39 @@ private fun ExportSuccessContent(fileName: String) {
                 Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(GreenDim)
-                    .border(1.dp, GainGreen.copy(alpha = 0.24f), CircleShape),
+                    .background(Green.copy(alpha = 0.12f))
+                    .border(1.dp, Green.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_check),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = GainGreen,
+                tint = Green,
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(Res.string.export_success),
-            fontSize = 18.sp,
-            lineHeight = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = fileName,
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = stringResource(Res.string.export_success_saved),
-            fontSize = 11.sp,
-            lineHeight = 15.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
     }
@@ -422,22 +405,29 @@ private fun ExportDetailRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            fontSize = if (mono) 11.sp else 12.sp,
-            lineHeight = if (mono) 15.sp else 16.sp,
-            fontWeight = if (mono) FontWeight.Normal else FontWeight.SemiBold,
-            color = if (mono) TextSecondary else TextPrimary,
+            style =
+                if (mono) {
+                    MaterialTheme.typography.labelSmall
+                } else {
+                    MaterialTheme.typography.labelMedium
+                },
+            color =
+                if (mono) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
             fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default,
             textAlign = TextAlign.End,
             maxLines = if (mono) 2 else 1,
@@ -454,6 +444,6 @@ private fun ExportDetailDivider() {
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Border.copy(alpha = 0.64f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }

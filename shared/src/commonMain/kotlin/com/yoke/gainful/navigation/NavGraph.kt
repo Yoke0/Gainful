@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
@@ -29,9 +30,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
@@ -45,9 +44,6 @@ import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
 import com.yoke.gainful.designsystem.components.SharedLabelOverlayState
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.ui.GainfulSnackbar
 import com.yoke.gainful.ui.LocalSnackbarHostState
 
@@ -77,6 +73,8 @@ fun GainfulNavGraph(
     val navItems = TOP_LEVEL_NAV_ITEMS.values.toList()
     val visible = navigationState.currentKey == navigationState.currentTopLevelKey
     val selectedIndex = keys.indexOf(navigationState.currentTopLevelKey).coerceAtLeast(0)
+    val selectedLabelColor = MaterialTheme.colorScheme.primary
+    val unselectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isLargeScreen = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
 
@@ -89,7 +87,7 @@ fun GainfulNavGraph(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(Background)
+                        .background(MaterialTheme.colorScheme.background)
                         .onGloballyPositioned { rootCoordinates[0] = it },
             ) {
                 Row(
@@ -116,7 +114,7 @@ fun GainfulNavGraph(
                             navItems.forEachIndexed { index, item ->
                                 val selected = index == selectedIndex
                                 val labelColor by animateColorAsState(
-                                    targetValue = if (selected) Gold else TextMuted,
+                                    targetValue = if (selected) selectedLabelColor else unselectedLabelColor,
                                     animationSpec = NavMotion.LabelColor,
                                     label = "railLabelColor",
                                 )
@@ -129,8 +127,7 @@ fun GainfulNavGraph(
                                     label = {
                                         Text(
                                             text = item.label(),
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = labelColor,
                                         )
                                     },
@@ -161,7 +158,7 @@ fun GainfulNavGraph(
                             navItems.forEachIndexed { index, item ->
                                 val selected = index == selectedIndex
                                 val labelColor by animateColorAsState(
-                                    targetValue = if (selected) Gold else TextMuted,
+                                    targetValue = if (selected) selectedLabelColor else unselectedLabelColor,
                                     animationSpec = NavMotion.LabelColor,
                                     label = "barLabelColor",
                                 )
@@ -174,8 +171,7 @@ fun GainfulNavGraph(
                                     label = {
                                         Text(
                                             text = item.label(),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            style = MaterialTheme.typography.labelMedium,
                                             color = labelColor,
                                         )
                                     },

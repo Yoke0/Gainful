@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,20 +29,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GainRed
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
@@ -58,9 +48,9 @@ fun NavIconButton(
     icon: Painter,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
-    containerColor: Color = Surface,
-    contentColor: Color = TextSecondary,
-    borderColor: Color = Border,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     onClick: () -> Unit,
 ) {
     Box(
@@ -86,18 +76,17 @@ fun NavIconButton(
 fun PrimaryButton(
     label: String,
     modifier: Modifier = Modifier,
-    color: Color = Gold,
+    color: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     enabled: Boolean = true,
-    height: Dp = 36.dp,
-    fontSize: TextUnit = 14.sp,
-    fontWeight: FontWeight = FontWeight.SemiBold,
+    height: Dp = 40.dp,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
             modifier
                 .height(height)
-                .clip(RoundedCornerShape(50))
+                .clip(CircleShape)
                 .background(color.copy(alpha = if (enabled) 1f else 0.4f))
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -105,9 +94,8 @@ fun PrimaryButton(
     ) {
         Text(
             text = label,
-            fontSize = fontSize,
-            fontWeight = fontWeight,
-            color = Background,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor.copy(alpha = if (enabled) 1f else 0.6f),
         )
     }
 }
@@ -116,9 +104,8 @@ fun PrimaryButton(
 fun SecondaryButton(
     label: String,
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 15.sp,
-    height: Dp = 36.dp,
-    shape: Shape = RoundedCornerShape(50),
+    height: Dp = 40.dp,
+    shape: Shape = CircleShape,
     onClick: () -> Unit,
 ) {
     Box(
@@ -126,17 +113,16 @@ fun SecondaryButton(
             modifier
                 .height(height)
                 .clip(shape)
-                .background(Surface)
-                .border(1.dp, Border, shape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                 .clickable(onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = fontSize,
-            fontWeight = FontWeight.SemiBold,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -152,15 +138,15 @@ fun SelectChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val bgColor = if (isSelected) activeBackground else Surface
-    val borderColor = if (isSelected) activeColor else Border
-    val textColor = if (isSelected) activeColor else TextSecondary
+    val bgColor = if (isSelected) activeBackground else MaterialTheme.colorScheme.surfaceContainer
+    val borderColor = if (isSelected) activeColor else MaterialTheme.colorScheme.outlineVariant
+    val textColor = if (isSelected) activeColor else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier =
             modifier
-                .clip(RoundedCornerShape(50))
-                .border(1.dp, borderColor, RoundedCornerShape(50))
+                .clip(CircleShape)
+                .border(1.dp, borderColor, CircleShape)
                 .background(bgColor)
                 .clickable(onClick = onClick)
                 .padding(vertical = 10.dp),
@@ -175,8 +161,7 @@ fun SelectChip(
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelLarge,
             color = textColor,
         )
     }
@@ -185,7 +170,7 @@ fun SelectChip(
 @Composable
 fun SquareIconButton(
     icon: Painter,
-    iconTint: Color = TextSecondary,
+    iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -194,9 +179,9 @@ fun SquareIconButton(
             modifier
                 .width(44.dp)
                 .height(44.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(10.dp))
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -219,27 +204,45 @@ private fun ButtonPreview() {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Background)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(text = "NavIconButton", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "NavIconButton",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 NavIconButton(painterResource(Res.drawable.ic_chevron_left)) {}
                 NavIconButton(painterResource(Res.drawable.ic_chevron_right)) {}
             }
 
-            Text(text = "PrimaryButton / SecondaryButton", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "PrimaryButton / SecondaryButton",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(label = "Confirm", modifier = Modifier.weight(1f), onClick = {})
                 SecondaryButton(label = "Cancel", modifier = Modifier.weight(1f), onClick = {})
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(label = "Danger", modifier = Modifier.weight(1f), color = GainRed, onClick = {})
+                PrimaryButton(
+                    label = "Danger",
+                    modifier = Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                    onClick = {},
+                )
                 PrimaryButton(label = "Disabled", modifier = Modifier.weight(1f), enabled = false, onClick = {})
             }
 
-            Text(text = "SelectChip", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "SelectChip",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -247,36 +250,40 @@ private fun ButtonPreview() {
                 SelectChip(
                     label = "Buy",
                     icon = painterResource(Res.drawable.ic_trending_up),
-                    iconTint = TextSecondary,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                     isSelected = selectedType == 0,
-                    activeColor = Gold,
-                    activeBackground = GoldDim,
+                    activeColor = MaterialTheme.colorScheme.primary,
+                    activeBackground = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f),
                     onClick = { selectedType = 0 },
                 )
                 SelectChip(
                     label = "Sell",
                     icon = painterResource(Res.drawable.ic_trending_down),
-                    iconTint = TextSecondary,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                     isSelected = selectedType == 1,
-                    activeColor = GainRed,
-                    activeBackground = GainRed.copy(alpha = 0.15f),
+                    activeColor = MaterialTheme.colorScheme.error,
+                    activeBackground = MaterialTheme.colorScheme.errorContainer,
                     modifier = Modifier.weight(1f),
                     onClick = { selectedType = 1 },
                 )
                 SelectChip(
                     label = "Dividend",
                     icon = painterResource(Res.drawable.ic_coin_dollar),
-                    iconTint = TextSecondary,
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
                     isSelected = selectedType == 2,
-                    activeColor = Gold,
-                    activeBackground = GoldDim,
+                    activeColor = MaterialTheme.colorScheme.primary,
+                    activeBackground = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.weight(1f),
                     onClick = { selectedType = 2 },
                 )
             }
 
-            Text(text = "SquareIconButton", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                text = "SquareIconButton",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SquareIconButton(icon = painterResource(Res.drawable.ic_search)) {}
                 SquareIconButton(icon = painterResource(Res.drawable.ic_close)) {}

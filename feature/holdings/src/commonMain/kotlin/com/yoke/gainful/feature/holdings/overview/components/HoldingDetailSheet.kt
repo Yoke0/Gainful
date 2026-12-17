@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,21 +28,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
@@ -68,10 +61,8 @@ internal data class HoldingSheetData(
 internal data class DetailCell(
     val label: String,
     val value: String,
-    val color: Color = TextPrimary,
+    val color: Color? = null,
 )
-
-private val SheetCardShape = RoundedCornerShape(14.dp)
 
 @Composable
 internal fun HoldingDetailSheet(
@@ -91,21 +82,19 @@ internal fun HoldingDetailSheet(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(top = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SecondaryButton(
                     label = stringResource(Res.string.close),
                     modifier = Modifier.width(82.dp),
-                    fontSize = 13.sp,
-                    height = 44.dp,
+                    height = 48.dp,
                     onClick = { dismissRequested = true },
                 )
                 PrimaryButton(
                     label = stringResource(Res.string.view_stock_detail),
                     modifier = Modifier.weight(1f),
-                    fontSize = 13.sp,
-                    height = 44.dp,
+                    height = 48.dp,
                     onClick = onViewStock,
                 )
             }
@@ -123,9 +112,8 @@ internal fun HoldingDetailSheet(
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = data.note,
-                fontSize = 10.sp,
-                lineHeight = 15.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -136,48 +124,24 @@ private fun SheetTitle(data: HoldingSheetData) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = data.kicker,
-            fontSize = 9.sp,
-            lineHeight = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = Gold,
-            letterSpacing = 1.6.sp,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = data.name,
-            fontSize = 20.sp,
-            lineHeight = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextPrimary,
-            modifier = Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = 8.dp),
         )
         Text(
             text = data.code,
-            fontSize = 10.sp,
-            lineHeight = 13.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
-            letterSpacing = 0.2.sp,
-            modifier = Modifier.padding(top = 3.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
-
-private val PriceTextStyle =
-    TextStyle(
-        fontSize = 30.sp,
-        lineHeight = 34.sp,
-        fontWeight = FontWeight.ExtraBold,
-        fontFamily = FontFamily.Monospace,
-        letterSpacing = (-1).sp,
-    )
-
-private val ChangeTextStyle =
-    TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.Bold,
-        fontFamily = FontFamily.Monospace,
-    )
 
 /**
  * Quote hero: the price carries the visual weight on the start edge, the change sits in a tinted
@@ -191,6 +155,9 @@ private fun PriceHero(data: HoldingSheetData) {
     val changeBackground = if (isGain) gainDimColor else lossDimColor
     val priceText = if (data.hasQuote) data.price.formatLocalized() else "--"
     val changeText = "${data.changeAmount.formatSigned()}  ${data.changePercent.formatSigned()}%"
+    val priceStyle = MaterialTheme.typography.displaySmall
+    val changeStyle =
+        MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace)
 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -200,14 +167,22 @@ private fun PriceHero(data: HoldingSheetData) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         // Text shaping is expensive and the inputs rarely change; cache it per width/quote.
         val stacked =
-            remember(priceText, changeText, data.hasQuote, constraints.maxWidth, density) {
-                val priceWidth = measurer.measure(priceText, PriceTextStyle, maxLines = 1, softWrap = false).size.width
+            remember(
+                priceText,
+                changeText,
+                data.hasQuote,
+                constraints.maxWidth,
+                density,
+                priceStyle,
+                changeStyle,
+            ) {
+                val priceWidth = measurer.measure(priceText, priceStyle, maxLines = 1, softWrap = false).size.width
                 val changeWidth =
                     if (data.hasQuote) {
-                        measurer.measure(changeText, ChangeTextStyle, maxLines = 1, softWrap = false).size.width +
+                        measurer.measure(changeText, changeStyle, maxLines = 1, softWrap = false).size.width +
                             badgePadding
                     } else {
-                        measurer.measure("--", ChangeTextStyle, maxLines = 1, softWrap = false).size.width
+                        measurer.measure("--", changeStyle, maxLines = 1, softWrap = false).size.width
                     }
                 priceWidth + lineGap + changeWidth > constraints.maxWidth
             }
@@ -217,15 +192,17 @@ private fun PriceHero(data: HoldingSheetData) {
                 PriceValue(
                     text = priceText,
                     hasQuote = data.hasQuote,
+                    style = priceStyle,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                     ChangeValue(
                         hasQuote = data.hasQuote,
                         text = changeText,
                         color = changeColor,
                         background = changeBackground,
+                        style = changeStyle,
                     )
                 }
             }
@@ -238,6 +215,7 @@ private fun PriceHero(data: HoldingSheetData) {
                 PriceValue(
                     text = priceText,
                     hasQuote = data.hasQuote,
+                    style = priceStyle,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 ChangeValue(
@@ -245,6 +223,7 @@ private fun PriceHero(data: HoldingSheetData) {
                     text = changeText,
                     color = changeColor,
                     background = changeBackground,
+                    style = changeStyle,
                 )
             }
         }
@@ -255,12 +234,18 @@ private fun PriceHero(data: HoldingSheetData) {
 private fun PriceValue(
     text: String,
     hasQuote: Boolean,
+    style: TextStyle,
     modifier: Modifier = Modifier,
 ) {
     Text(
         text = text,
-        style = PriceTextStyle,
-        color = if (hasQuote) TextPrimary else TextMuted,
+        style = style,
+        color =
+            if (hasQuote) {
+                MaterialTheme.colorScheme.onSurface
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier,
@@ -273,24 +258,25 @@ private fun ChangeValue(
     text: String,
     color: Color,
     background: Color,
+    style: TextStyle,
 ) {
     if (hasQuote) {
         Text(
             text = text,
-            style = ChangeTextStyle,
+            style = style,
             color = color,
             maxLines = 1,
             modifier =
                 Modifier
-                    .clip(RoundedCornerShape(7.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(background)
                     .padding(horizontal = 8.dp, vertical = 4.dp),
         )
     } else {
         Text(
             text = "--",
-            style = ChangeTextStyle,
-            color = TextMuted,
+            style = style,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -301,6 +287,7 @@ private fun DetailMetricGrid(
     cells: List<DetailCell>,
 ) {
     val fontScale = LocalDensity.current.fontScale
+    val shape = MaterialTheme.shapes.medium
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         // Three columns only while every value fits; narrow sheets and large font scales drop to
@@ -312,9 +299,9 @@ private fun DetailMetricGrid(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(SheetCardShape)
-                    .border(1.dp, Border, SheetCardShape)
-                    .background(Surface.copy(alpha = 0.54f)),
+                    .clip(shape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.54f)),
         ) {
             rows.forEachIndexed { index, row ->
                 MetricRow(cells = row)
@@ -324,7 +311,7 @@ private fun DetailMetricGrid(
                             Modifier
                                 .fillMaxWidth()
                                 .height(1.dp)
-                                .background(Border.copy(alpha = 0.72f)),
+                                .background(MaterialTheme.colorScheme.outlineVariant),
                     )
                 }
             }
@@ -353,7 +340,7 @@ private fun MetricRow(
                         Modifier
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(Border.copy(alpha = 0.72f)),
+                            .background(MaterialTheme.colorScheme.outlineVariant),
                 )
             }
         }
@@ -368,26 +355,23 @@ private fun DetailMetricCell(
     Column(
         modifier =
             modifier.padding(
-                horizontal = 9.dp,
-                vertical = 11.dp,
+                horizontal = 8.dp,
+                vertical = 12.dp,
             ),
     ) {
         Text(
             text = cell.label,
-            fontSize = 9.5.sp,
-            lineHeight = 12.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = cell.value,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = cell.color,
+            color = cell.color ?: MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
