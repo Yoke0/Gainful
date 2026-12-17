@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
@@ -36,15 +37,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -593,6 +598,8 @@ private fun TradeFields(
 ) {
     val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
     val integerKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
+    val quantityFocus = remember { FocusRequester() }
+    val amountFocus = remember { FocusRequester() }
 
     Column {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -608,6 +615,8 @@ private fun TradeFields(
                     placeholder = stringResource(Res.string.amount_placeholder),
                     isError = uiState.priceError,
                     keyboardOptions = decimalKeyboard,
+                    imeAction = ImeAction.Next,
+                    onKeyboardAction = KeyboardActionHandler { quantityFocus.requestFocus() },
                     modifier = Modifier.weight(1f),
                 )
                 FormField(
@@ -618,6 +627,9 @@ private fun TradeFields(
                     placeholder = "0",
                     isError = uiState.quantityError,
                     keyboardOptions = integerKeyboard,
+                    imeAction = ImeAction.Next,
+                    focusRequester = quantityFocus,
+                    onKeyboardAction = KeyboardActionHandler { amountFocus.requestFocus() },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -634,6 +646,13 @@ private fun TradeFields(
                     placeholder = stringResource(Res.string.amount_placeholder),
                     isError = uiState.amountError,
                     keyboardOptions = decimalKeyboard,
+                    imeAction = ImeAction.Done,
+                    focusRequester = amountFocus,
+                    onKeyboardAction =
+                        KeyboardActionHandler { performDefaultAction ->
+                            performDefaultAction()
+                            onIntent(AddTransactionIntent.SaveTransaction)
+                        },
                     modifier = Modifier.weight(1f),
                 )
                 FormField(
@@ -684,6 +703,12 @@ private fun DividendFields(
                 placeholder = stringResource(Res.string.amount_placeholder),
                 isError = uiState.amountError,
                 keyboardOptions = decimalKeyboard,
+                imeAction = ImeAction.Done,
+                onKeyboardAction =
+                    KeyboardActionHandler { performDefaultAction ->
+                        performDefaultAction()
+                        onIntent(AddTransactionIntent.SaveTransaction)
+                    },
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -711,6 +736,9 @@ private fun FormField(
     readOnly: Boolean = false,
     isError: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    imeAction: ImeAction = ImeAction.Default,
+    onKeyboardAction: KeyboardActionHandler? = null,
+    focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
@@ -784,6 +812,9 @@ private fun FormField(
                     onValueChange = onValueChange,
                     placeholder = placeholder,
                     keyboardOptions = keyboardOptions,
+                    imeAction = imeAction,
+                    onKeyboardAction = onKeyboardAction,
+                    focusRequester = focusRequester,
                     onFocusChanged = { focused = it },
                     modifier = Modifier.weight(1f),
                 )
@@ -808,6 +839,9 @@ private fun EditableFieldValue(
     onValueChange: (String) -> Unit,
     placeholder: String,
     keyboardOptions: KeyboardOptions,
+    imeAction: ImeAction,
+    onKeyboardAction: KeyboardActionHandler?,
+    focusRequester: FocusRequester?,
     onFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -820,14 +854,16 @@ private fun EditableFieldValue(
                 .semantics { contentDescription = label }
                 .onFocusChanged {
                     onFocusChanged(it.isFocused)
-                },
+                }
+                .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
         placeholder = placeholder,
         textStyle =
             MaterialTheme.typography.bodyLarge.copy(
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
             ),
-        keyboardOptions = keyboardOptions,
+        keyboardOptions = keyboardOptions.copy(imeAction = imeAction),
+        onKeyboardAction = onKeyboardAction,
     )
 }
 
@@ -1111,18 +1147,18 @@ private fun AssetPickerSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
-                AssetSearchField(
-                    state = searchState,
-                    placeholder =
-                        stringResource(
-                            if (isBuy) Res.string.search_stock_placeholder else Res.string.search_holding_placeholder,
-                        ),
-                    onClear = { searchState.clearText() },
-                )
             }
         },
     ) {
+        AssetSearchField(
+            state = searchState,
+            placeholder =
+                stringResource(
+                    if (isBuy) Res.string.search_stock_placeholder else Res.string.search_holding_placeholder,
+                ),
+            onClear = { searchState.clearText() },
+        )
+        Spacer(modifier = Modifier.height(12.dp))
         AssetPickerResults(
             uiState = uiState,
             onSelect = { pendingSelection = it },
@@ -1137,6 +1173,7 @@ private fun AssetSearchField(
     onClear: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
 
     Row(
         modifier =
@@ -1175,6 +1212,8 @@ private fun AssetSearchField(
                 MaterialTheme.typography.bodyMedium.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            onKeyboardAction = KeyboardActionHandler { focusManager.clearFocus() },
         )
         if (state.text.isNotBlank()) {
             Box(
