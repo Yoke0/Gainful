@@ -47,20 +47,7 @@ class TransactionsViewModel internal constructor(
             }
 
             is TransactionsIntent.SetFilter -> {
-                _uiState.update { it.copy(filterType = intent.type) }
-            }
-
-            is TransactionsIntent.SetSearchQuery -> {
-                _uiState.update { it.copy(searchQuery = intent.query) }
-            }
-
-            is TransactionsIntent.SetSearchOpen -> {
-                _uiState.update {
-                    it.copy(
-                        isSearchOpen = intent.open,
-                        searchQuery = if (intent.open) it.searchQuery else "",
-                    )
-                }
+                _uiState.update { it.copy(filter = intent.filter.normalized()) }
             }
 
             is TransactionsIntent.SelectTransaction -> {
@@ -130,9 +117,7 @@ class TransactionsViewModel internal constructor(
 
 data class TransactionsUiState(
     val transactions: List<TransactionItem> = emptyList(),
-    val filterType: TransactionType? = null,
-    val searchQuery: String = "",
-    val isSearchOpen: Boolean = false,
+    val filter: TransactionFilter = TransactionFilter(),
     val selectedTransactionId: String? = null,
 ) {
     val selectedTransaction: TransactionItem?

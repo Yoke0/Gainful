@@ -1,7 +1,10 @@
 package com.yoke.gainful.feature.transactions.overview
 
 import com.yoke.gainful.model.TransactionType
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
@@ -64,22 +67,68 @@ internal fun groupByMonth(
             MonthGroup(year = key.first, month = key.second, items = groupItems)
         }.sortedWith(compareByDescending<MonthGroup> { it.year }.thenByDescending { it.month })
 
-internal fun matchesSearch(
-    item: TransactionItem,
-    query: String,
-): Boolean {
-    val normalized = query.trim().lowercase()
-    if (normalized.isEmpty()) return true
-    return item.name.lowercase().contains(normalized) ||
-        item.code.lowercase().contains(normalized) ||
-        item.pinYin.lowercase().contains(normalized)
+enum class TransactionDatePreset(
+    internal val months: Int?,
+) {
+    ALL(null),
+    LAST_MONTH(1),
+    LAST_THREE_MONTHS(3),
+    LAST_YEAR(12),
+    CUSTOM(null),
+}
+
+data class TransactionFilter(
+    val type: TransactionType? = null,
+    val datePreset: TransactionDatePreset = TransactionDatePreset.ALL,
+    val customStartDate: LocalDate? = null,
+    val customEndDate: LocalDate? = null,
+    val assetId: String? = null,
+) {
+    val isDateFilterActive: Boolean
+        get() =
+            datePreset != TransactionDatePreset.ALL &&
+                (datePreset != TransactionDatePreset.CUSTOM || customStartDate != null || customEndDate != null)
+
+    val activeCount: Int
+        get() =
+            (if (type != null) 1 else 0) +
+                (if (isDateFilterActive) 1 else 0) +
+                (if (assetId != null) 1 else 0)
+
+    val isActive: Boolean get() = activeCount > 0
+
+    fun normalized(): TransactionFilter =
+        if (datePreset == TransactionDatePreset.CUSTOM && customStartDate == null && customEndDate == null) {
+            copy(datePreset = TransactionDatePreset.ALL)
+        } else {
+            this
+        }
 }
 
 internal fun filterTransactions(
     items: List<TransactionItem>,
-    type: TransactionType?,
-    query: String,
+    filter: TransactionFilter,
+    today: LocalDate,
+    timeZone: TimeZone,
 ): List<TransactionItem> =
     items.filter { item ->
-        (type == null || item.type == type) && matchesSearch(item, query)
+        if (filter.type != null && item.type != filter.type) return@filter false
+        if (filter.assetId != null && item.assetId != filter.assetId) return@filter false
+
+        val date = Instant.fromEpochMilliseconds(item.tradeDate).toLocalDateTime(timeZone).date
+        when (filter.datePreset) {
+            TransactionDatePreset.ALL -> {
+                true
+            }
+
+            TransactionDatePreset.CUSTOM -> {
+                (filter.customStartDate == null || date >= filter.customStartDate) &&
+                    (filter.customEndDate == null || date <= filter.customEndDate)
+            }
+
+            else -> {
+                val cutoff = today.minus(filter.datePreset.months ?: 0, DateTimeUnit.MONTH)
+                date >= cutoff
+            }
+        }
     }

@@ -104,25 +104,44 @@ class TransactionsViewModelTest {
         }
 
     @Test
+    fun setFilter_normalizesEmptyCustomDateRange() =
+        runTest {
+            withViewModel { vm ->
+                vm.onIntent(
+                    TransactionsIntent.SetFilter(
+                        TransactionFilter(
+                            type = TransactionType.BUY,
+                            datePreset = TransactionDatePreset.CUSTOM,
+                        ),
+                    ),
+                )
+                assertEquals(TransactionDatePreset.ALL, vm.uiState.value.filter.datePreset)
+                assertEquals(TransactionType.BUY, vm.uiState.value.filter.type)
+            }
+        }
+
+    @Test
     fun transactionEmission_preservesFiltersAndUpdatesSelectedRecord() =
         runTest {
             val items = MutableStateFlow(listOf(item("a")))
             withViewModel(items = { items }) { vm ->
                 runCurrent()
-                vm.onIntent(TransactionsIntent.SetFilter(TransactionType.BUY))
-                vm.onIntent(TransactionsIntent.SetSearchOpen(true))
-                vm.onIntent(TransactionsIntent.SetSearchQuery("a"))
+                val filter =
+                    TransactionFilter(
+                        type = TransactionType.BUY,
+                        datePreset = TransactionDatePreset.LAST_MONTH,
+                        assetId = "a",
+                    )
+                vm.onIntent(TransactionsIntent.SetFilter(filter))
                 vm.onIntent(TransactionsIntent.SelectTransaction("a"))
                 items.value = listOf(item("a", amount = 120.0))
                 runCurrent()
-                assertEquals(TransactionType.BUY, vm.uiState.value.filterType)
-                assertEquals("a", vm.uiState.value.searchQuery)
-                assertTrue(vm.uiState.value.isSearchOpen)
+                assertEquals(filter, vm.uiState.value.filter)
                 assertEquals(120.0, vm.uiState.value.selectedTransaction?.amount)
                 items.value = emptyList()
                 runCurrent()
                 assertNull(vm.uiState.value.selectedTransactionId)
-                assertEquals("a", vm.uiState.value.searchQuery)
+                assertEquals(filter, vm.uiState.value.filter)
             }
         }
 

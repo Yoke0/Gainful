@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.transactions.overview
 
 import com.yoke.gainful.model.TransactionType
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -93,35 +94,147 @@ class TransactionsGroupingTest {
     }
 
     @Test
-    fun matchesSearchCoversNameCodeAndPinyin() {
-        val transaction =
-            item(
-                id = "byd",
-                name = "比亚迪",
-                code = "002594",
-                pinYin = "BYD",
+    fun filterTransactionsAppliesTypeAndAsset() {
+        val items =
+            listOf(
+                item("buy", TransactionType.BUY, name = "比亚迪", code = "002594"),
+                item("sell", TransactionType.SELL, name = "隆基绿能", code = "601012"),
             )
+        val today = LocalDate(2025, 7, 10)
 
-        assertTrue(matchesSearch(transaction, "比亚迪"))
-        assertTrue(matchesSearch(transaction, "0025"))
-        assertTrue(matchesSearch(transaction, "byd"))
-        assertTrue(matchesSearch(transaction, "  BYD  "))
-        assertTrue(matchesSearch(transaction, ""))
-        assertFalse(matchesSearch(transaction, "茅台"))
+        assertEquals(
+            listOf("buy"),
+            filterTransactions(items, TransactionFilter(type = TransactionType.BUY), today, utc).map { it.id },
+        )
+        assertEquals(
+            listOf("sell"),
+            filterTransactions(items, TransactionFilter(assetId = "601012"), today, utc).map { it.id },
+        )
+        assertEquals(
+            listOf("buy"),
+            filterTransactions(
+                items,
+                TransactionFilter(type = TransactionType.BUY, assetId = "002594"),
+                today,
+                utc,
+            ).map { it.id },
+        )
+        assertTrue(filterTransactions(items, TransactionFilter(type = TransactionType.DIVIDEND), today, utc).isEmpty())
     }
 
     @Test
-    fun filterTransactionsAppliesTypeAndQuery() {
+    fun filterTransactionsAppliesRelativeDatePresets() {
         val items =
             listOf(
-                item("buy", TransactionType.BUY, name = "比亚迪", code = "002594", pinYin = "BYD"),
-                item("sell", TransactionType.SELL, name = "隆基绿能", code = "601012", pinYin = "LJLN"),
+                item("current", TransactionType.BUY, date = "2025-07-10T10:15:00"),
+                item("lastMonth", TransactionType.BUY, date = "2025-06-15T10:15:00"),
+                item("threeMonths", TransactionType.BUY, date = "2025-05-01T10:15:00"),
+                item("lastYear", TransactionType.BUY, date = "2024-12-31T10:15:00"),
             )
+        val today = LocalDate(2025, 7, 10)
 
-        assertEquals(listOf("buy"), filterTransactions(items, TransactionType.BUY, "").map { it.id })
-        assertEquals(listOf("sell"), filterTransactions(items, null, "ljln").map { it.id })
-        assertEquals(listOf("buy"), filterTransactions(items, TransactionType.BUY, "byd").map { it.id })
-        assertTrue(filterTransactions(items, TransactionType.DIVIDEND, "").isEmpty())
+        assertEquals(
+            listOf("current", "lastMonth"),
+            filterTransactions(items, TransactionFilter(datePreset = TransactionDatePreset.LAST_MONTH), today, utc)
+                .map { it.id },
+        )
+        assertEquals(
+            listOf("current", "lastMonth", "threeMonths"),
+            filterTransactions(items, TransactionFilter(datePreset = TransactionDatePreset.LAST_THREE_MONTHS), today, utc)
+                .map { it.id },
+        )
+        assertEquals(
+            listOf("current", "lastMonth", "threeMonths", "lastYear"),
+            filterTransactions(items, TransactionFilter(datePreset = TransactionDatePreset.LAST_YEAR), today, utc)
+                .map { it.id },
+        )
+    }
+
+    @Test
+    fun filterTransactionsAppliesCustomDateBoundsInclusively() {
+        val items =
+            listOf(
+                item("start", TransactionType.BUY, date = "2025-06-01T00:00:00"),
+                item("middle", TransactionType.BUY, date = "2025-06-15T10:15:00"),
+                item("end", TransactionType.BUY, date = "2025-06-30T23:59:00"),
+                item("outside", TransactionType.BUY, date = "2025-07-01T00:00:00"),
+            )
+        val today = LocalDate(2025, 7, 10)
+
+        val custom =
+            TransactionFilter(
+                datePreset = TransactionDatePreset.CUSTOM,
+                customStartDate = LocalDate(2025, 6, 1),
+                customEndDate = LocalDate(2025, 6, 30),
+            )
+        assertEquals(
+            listOf("start", "middle", "end"),
+            filterTransactions(items, custom, today, utc).map { it.id },
+        )
+        assertEquals(
+            listOf("end", "outside"),
+            filterTransactions(
+                items,
+                TransactionFilter(
+                    datePreset = TransactionDatePreset.CUSTOM,
+                    customStartDate = LocalDate(2025, 6, 30),
+                ),
+                today,
+                utc,
+            ).map { it.id },
+        )
+        assertEquals(
+            listOf("start", "middle"),
+            filterTransactions(
+                items,
+                TransactionFilter(
+                    datePreset = TransactionDatePreset.CUSTOM,
+                    customEndDate = LocalDate(2025, 6, 15),
+                ),
+                today,
+                utc,
+            ).map { it.id },
+        )
+    }
+
+    @Test
+    fun filterCountsActiveDimensions() {
+        assertFalse(TransactionFilter().isActive)
+        assertEquals(0, TransactionFilter().activeCount)
+        assertEquals(
+            3,
+            TransactionFilter(
+                type = TransactionType.BUY,
+                datePreset = TransactionDatePreset.CUSTOM,
+                customStartDate = LocalDate(2025, 1, 1),
+                assetId = "600036",
+            ).activeCount,
+        )
+        assertEquals(
+            0,
+            TransactionFilter(
+                datePreset = TransactionDatePreset.ALL,
+                customStartDate = LocalDate(2025, 1, 1),
+            ).activeCount,
+        )
+        assertEquals(0, TransactionFilter(datePreset = TransactionDatePreset.CUSTOM).activeCount)
+        assertFalse(TransactionFilter(datePreset = TransactionDatePreset.CUSTOM).isDateFilterActive)
+    }
+
+    @Test
+    fun normalizedDropsEmptyCustomDateRange() {
+        val emptyCustom = TransactionFilter(type = TransactionType.BUY, datePreset = TransactionDatePreset.CUSTOM)
+
+        val normalized = emptyCustom.normalized()
+
+        assertEquals(TransactionDatePreset.ALL, normalized.datePreset)
+        assertEquals(TransactionType.BUY, normalized.type)
+        val customWithStart =
+            TransactionFilter(
+                datePreset = TransactionDatePreset.CUSTOM,
+                customStartDate = LocalDate(2025, 1, 1),
+            )
+        assertEquals(customWithStart, customWithStart.normalized())
     }
 
     private fun item(

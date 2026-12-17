@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun GainfulFilterChip(
     label: String,
-    count: Int,
+    count: Int? = null,
     isSelected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -58,16 +58,18 @@ fun GainfulFilterChip(
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
         )
-        Text(
-            text = "$count",
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            color =
-                if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
+        if (count != null) {
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color =
+                    if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+            )
+        }
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,8 +29,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.input.clearText
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,42 +40,40 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.pageBottomPadding
-import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
-import com.yoke.gainful.feature.transactions.overview.components.TransactionsSearchBar
-import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.feature.transactions.overview.components.TransactionsFilterSheet
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.TransactionCard
 import com.yoke.gainful.ui.TransactionDisplayItem
+import com.yoke.gainful.ui.displayLabel
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.core.designsystem.generated.resources.ic_clipboard
-import gainful.core.designsystem.generated.resources.ic_search
+import gainful.core.designsystem.generated.resources.ic_close
+import gainful.core.designsystem.generated.resources.ic_filter
 import gainful.core.ui.generated.resources.month_1
 import gainful.core.ui.generated.resources.month_10
 import gainful.core.ui.generated.resources.month_11
@@ -90,23 +90,19 @@ import gainful.core.ui.generated.resources.year_month_format
 import gainful.feature.transactions.generated.resources.Res
 import gainful.feature.transactions.generated.resources.add_button
 import gainful.feature.transactions.generated.resources.add_first_trade
-import gainful.feature.transactions.generated.resources.all
-import gainful.feature.transactions.generated.resources.buy
-import gainful.feature.transactions.generated.resources.clear
-import gainful.feature.transactions.generated.resources.clear_filters
-import gainful.feature.transactions.generated.resources.clear_search
 import gainful.feature.transactions.generated.resources.delete_failed
 import gainful.feature.transactions.generated.resources.delete_success
-import gainful.feature.transactions.generated.resources.dividend
+import gainful.feature.transactions.generated.resources.filter_clear
+import gainful.feature.transactions.generated.resources.filter_clear_all
+import gainful.feature.transactions.generated.resources.filter_no_match_hint
+import gainful.feature.transactions.generated.resources.filter_no_match_title
+import gainful.feature.transactions.generated.resources.filter_open
+import gainful.feature.transactions.generated.resources.filter_remove
+import gainful.feature.transactions.generated.resources.filter_summary
 import gainful.feature.transactions.generated.resources.net_inflow
 import gainful.feature.transactions.generated.resources.net_outflow
-import gainful.feature.transactions.generated.resources.no_match_records_hint
-import gainful.feature.transactions.generated.resources.no_match_records_title
 import gainful.feature.transactions.generated.resources.no_trade_records_empty
 import gainful.feature.transactions.generated.resources.no_trade_records_hint
-import gainful.feature.transactions.generated.resources.search_open
-import gainful.feature.transactions.generated.resources.search_result_line
-import gainful.feature.transactions.generated.resources.sell
 import gainful.feature.transactions.generated.resources.summary_all_trades
 import gainful.feature.transactions.generated.resources.summary_buy_amount
 import gainful.feature.transactions.generated.resources.summary_dividend_income
@@ -114,12 +110,12 @@ import gainful.feature.transactions.generated.resources.summary_fee_format
 import gainful.feature.transactions.generated.resources.summary_sell_amount
 import gainful.feature.transactions.generated.resources.trade_count_unit
 import gainful.feature.transactions.generated.resources.transactions_title
-import gainful.feature.transactions.generated.resources.view_all
-import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
+import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -158,44 +154,28 @@ private fun TransactionsScreen(
     onIntent: (TransactionsIntent) -> Unit,
     onAddTransaction: () -> Unit,
 ) {
-    val searchState =
-        rememberTextFieldStateWithCallback(
-            initialText = uiState.searchQuery,
-            onTextChanged = { onIntent(TransactionsIntent.SetSearchQuery(it)) },
-        )
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
+    val timeZone = remember { TimeZone.currentSystemDefault() }
+    val today = Clock.System.now().toLocalDateTime(timeZone).date
     val listState = rememberLazyListState()
+    var showFilterSheet by remember { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.searchQuery) {
-        if (searchState.text.toString() != uiState.searchQuery) {
-            searchState.setTextAndPlaceCursorAtEnd(uiState.searchQuery)
-        }
-    }
-
-    LaunchedEffect(uiState.isSearchOpen) {
-        if (uiState.isSearchOpen) {
-            delay(150)
-            runCatching { focusRequester.requestFocus() }
-        } else {
-            focusManager.clearFocus()
-        }
-    }
-
-    LaunchedEffect(uiState.filterType, uiState.searchQuery) {
+    LaunchedEffect(uiState.filter) {
         listState.scrollToItem(0)
     }
 
     val filtered =
-        remember(uiState.transactions, uiState.filterType, uiState.searchQuery) {
-            filterTransactions(uiState.transactions, uiState.filterType, uiState.searchQuery)
+        remember(uiState.transactions, uiState.filter, today) {
+            filterTransactions(uiState.transactions, uiState.filter, today, timeZone)
         }
-    val summary = remember(uiState.transactions) { summarize(uiState.transactions) }
-    val groups = remember(filtered) { groupByMonth(filtered, TimeZone.currentSystemDefault()) }
-    val buyCount = remember(uiState.transactions) { uiState.transactions.count { it.type == TransactionType.BUY } }
-    val sellCount = remember(uiState.transactions) { uiState.transactions.count { it.type == TransactionType.SELL } }
-    val dividendCount =
-        remember(uiState.transactions) { uiState.transactions.count { it.type == TransactionType.DIVIDEND } }
+    val summary = remember(filtered) { summarize(filtered) }
+    val groups = remember(filtered) { groupByMonth(filtered, timeZone) }
+    val isFiltered = uiState.filter.isActive
+    val selectedStockLabel =
+        remember(uiState.transactions, uiState.filter.assetId) {
+            uiState.filter.assetId?.let { assetId ->
+                uiState.transactions.firstOrNull { it.assetId == assetId }?.name ?: assetId
+            }
+        }
 
     val monthNames =
         listOf(
@@ -213,11 +193,6 @@ private fun TransactionsScreen(
             stringResource(UiRes.string.month_12),
         )
 
-    val clearSearch = {
-        searchState.clearText()
-        onIntent(TransactionsIntent.SetSearchQuery(""))
-    }
-
     GainfulScaffold(
         modifier = Modifier,
         contentMaxWidth = PageContentMaxWidth,
@@ -226,28 +201,9 @@ private fun TransactionsScreen(
                 GainfulTopAppBar(
                     title = stringResource(Res.string.transactions_title),
                     actions = {
-                        NavIconButton(
-                            icon = painterResource(DsRes.drawable.ic_search),
-                            contentDescription = stringResource(Res.string.search_open),
-                            containerColor =
-                                if (uiState.isSearchOpen) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
-                                },
-                            contentColor =
-                                if (uiState.isSearchOpen) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                },
-                            borderColor =
-                                if (uiState.isSearchOpen) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
-                                },
-                            onClick = { onIntent(TransactionsIntent.SetSearchOpen(!uiState.isSearchOpen)) },
+                        FilterButton(
+                            activeCount = uiState.filter.activeCount,
+                            onClick = { showFilterSheet = true },
                         )
                         PrimaryButton(
                             label = stringResource(Res.string.add_button),
@@ -257,17 +213,34 @@ private fun TransactionsScreen(
                 )
 
                 AnimatedVisibility(
-                    visible = uiState.isSearchOpen,
+                    visible = isFiltered,
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
-                    Column(modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) {
-                        TransactionsSearchBar(
-                            state = searchState,
-                            focusRequester = focusRequester,
-                            onClear = clearSearch,
-                        )
-                    }
+                    ActiveFiltersRow(
+                        filter = uiState.filter,
+                        stockLabel = selectedStockLabel,
+                        onRemoveType = {
+                            onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(type = null)))
+                        },
+                        onRemoveDate = {
+                            onIntent(
+                                TransactionsIntent.SetFilter(
+                                    uiState.filter.copy(
+                                        datePreset = TransactionDatePreset.ALL,
+                                        customStartDate = null,
+                                        customEndDate = null,
+                                    ),
+                                ),
+                            )
+                        },
+                        onRemoveStock = {
+                            onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(assetId = null)))
+                        },
+                        onClear = {
+                            onIntent(TransactionsIntent.SetFilter(TransactionFilter()))
+                        },
+                    )
                 }
             }
         },
@@ -280,70 +253,43 @@ private fun TransactionsScreen(
                     .weight(1f),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (uiState.transactions.isEmpty()) {
-                item(key = "empty") {
-                    EmptyState(
-                        title = stringResource(Res.string.no_trade_records_empty),
-                        hint = stringResource(Res.string.no_trade_records_hint),
-                        actionLabel = stringResource(Res.string.add_first_trade),
-                        onAction = onAddTransaction,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
-                    )
-                }
-            } else {
-                item(key = "chips") {
-                    FilterChipsRow(
-                        filterType = uiState.filterType,
-                        totalCount = uiState.transactions.size,
-                        buyCount = buyCount,
-                        sellCount = sellCount,
-                        dividendCount = dividendCount,
-                        onFilterSelected = { onIntent(TransactionsIntent.SetFilter(it)) },
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
+            when {
+                uiState.transactions.isEmpty() -> {
+                    item(key = "empty") {
+                        EmptyState(
+                            title = stringResource(Res.string.no_trade_records_empty),
+                            hint = stringResource(Res.string.no_trade_records_hint),
+                            actionLabel = stringResource(Res.string.add_first_trade),
+                            onAction = onAddTransaction,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        )
+                    }
                 }
 
-                if (uiState.searchQuery.isBlank()) {
+                filtered.isEmpty() -> {
+                    item(key = "no-match") {
+                        EmptyState(
+                            title = stringResource(Res.string.filter_no_match_title),
+                            hint = stringResource(Res.string.filter_no_match_hint),
+                            actionLabel = stringResource(Res.string.filter_clear_all),
+                            onAction = {
+                                onIntent(TransactionsIntent.SetFilter(TransactionFilter()))
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                        )
+                    }
+                }
+
+                else -> {
                     item(key = "summary") {
                         SummaryCard(
                             summary = summary,
-                            count = uiState.transactions.size,
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-                } else {
-                    item(key = "search-result") {
-                        SearchResultLine(
-                            query = uiState.searchQuery.trim(),
                             count = filtered.size,
-                            onClear = clearSearch,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            isFiltered = isFiltered,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                }
 
-                if (filtered.isEmpty()) {
-                    item(key = "no-match") {
-                        EmptyState(
-                            title = stringResource(Res.string.no_match_records_title),
-                            hint = stringResource(Res.string.no_match_records_hint),
-                            actionLabel =
-                                when {
-                                    uiState.searchQuery.isNotBlank() -> stringResource(Res.string.clear_search)
-                                    uiState.filterType != null -> stringResource(Res.string.clear_filters)
-                                    else -> stringResource(Res.string.view_all)
-                                },
-                            onAction = {
-                                if (uiState.searchQuery.isNotBlank()) {
-                                    clearSearch()
-                                } else {
-                                    onIntent(TransactionsIntent.SetFilter(null))
-                                }
-                            },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        )
-                    }
-                } else {
                     groups.forEach { group ->
                         stickyHeader(key = "month-${group.year}-${group.month}") {
                             MonthHeader(
@@ -354,7 +300,6 @@ private fun TransactionsScreen(
                                         monthNames[group.month - 1],
                                     ),
                                 count = group.count,
-                                showFlow = uiState.filterType == null && uiState.searchQuery.isBlank(),
                                 netFlow = group.summary.netFlow,
                                 isNetInflow = group.summary.isNetInflow,
                             )
@@ -391,6 +336,154 @@ private fun TransactionsScreen(
             )
         }
     }
+
+    if (showFilterSheet) {
+        TransactionsFilterSheet(
+            initialFilter = uiState.filter,
+            transactions = uiState.transactions,
+            onApply = {
+                onIntent(TransactionsIntent.SetFilter(it))
+                showFilterSheet = false
+            },
+            onDismiss = { showFilterSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun FilterButton(
+    activeCount: Int,
+    onClick: () -> Unit,
+) {
+    val isActive = activeCount > 0
+    BadgedBox(
+        badge = {
+            if (isActive) {
+                Badge(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(
+                        text = activeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+        },
+    ) {
+        NavIconButton(
+            icon = painterResource(DsRes.drawable.ic_filter),
+            contentDescription = stringResource(Res.string.filter_open),
+            containerColor =
+                if (isActive) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            contentColor =
+                if (isActive) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            borderColor =
+                if (isActive) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outlineVariant
+                },
+            onClick = onClick,
+        )
+    }
+}
+
+@Composable
+private fun ActiveFiltersRow(
+    filter: TransactionFilter,
+    stockLabel: String?,
+    onRemoveType: () -> Unit,
+    onRemoveDate: () -> Unit,
+    onRemoveStock: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        filter.type?.let { type ->
+            RemovableFilterChip(
+                label = type.displayLabel(),
+                onRemove = onRemoveType,
+            )
+        }
+        if (filter.isDateFilterActive) {
+            RemovableFilterChip(
+                label = filter.dateFilterLabel(),
+                onRemove = onRemoveDate,
+            )
+        }
+        filter.assetId?.let { assetId ->
+            RemovableFilterChip(
+                label = stockLabel ?: assetId,
+                onRemove = onRemoveStock,
+            )
+        }
+        Text(
+            text = stringResource(Res.string.filter_clear),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier
+                    .clickable(onClick = onClear)
+                    .padding(horizontal = 4.dp, vertical = 6.dp),
+        )
+    }
+}
+
+@Composable
+private fun RemovableFilterChip(
+    label: String,
+    onRemove: () -> Unit,
+) {
+    val shape = CircleShape
+    Row(
+        modifier =
+            Modifier
+                .heightIn(min = 30.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.32f), shape)
+                .padding(start = 10.dp, end = 2.dp, top = 3.dp, bottom = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+        Box(
+            modifier =
+                Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onRemove),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_close),
+                contentDescription = stringResource(Res.string.filter_remove, label),
+                modifier = Modifier.size(10.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 private fun TransactionItem.toDisplayItem(): TransactionDisplayItem =
@@ -406,57 +499,14 @@ private fun TransactionItem.toDisplayItem(): TransactionDisplayItem =
     )
 
 @Composable
-private fun FilterChipsRow(
-    filterType: TransactionType?,
-    totalCount: Int,
-    buyCount: Int,
-    sellCount: Int,
-    dividendCount: Int,
-    onFilterSelected: (TransactionType?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        GainfulFilterChip(
-            label = stringResource(Res.string.all),
-            count = totalCount,
-            isSelected = filterType == null,
-            onClick = { onFilterSelected(null) },
-        )
-        GainfulFilterChip(
-            label = stringResource(Res.string.buy),
-            count = buyCount,
-            isSelected = filterType == TransactionType.BUY,
-            onClick = { onFilterSelected(TransactionType.BUY) },
-        )
-        GainfulFilterChip(
-            label = stringResource(Res.string.sell),
-            count = sellCount,
-            isSelected = filterType == TransactionType.SELL,
-            onClick = { onFilterSelected(TransactionType.SELL) },
-        )
-        GainfulFilterChip(
-            label = stringResource(Res.string.dividend),
-            count = dividendCount,
-            isSelected = filterType == TransactionType.DIVIDEND,
-            onClick = { onFilterSelected(TransactionType.DIVIDEND) },
-        )
-    }
-}
-
-@Composable
 private fun SummaryCard(
     summary: TransactionSummary,
     count: Int,
+    isFiltered: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.large
+    val flowColor = if (summary.isNetInflow) gainColor else lossColor
     Column(
         modifier =
             modifier
@@ -478,7 +528,10 @@ private fun SummaryCard(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = stringResource(Res.string.summary_all_trades),
+                text =
+                    stringResource(
+                        if (isFiltered) Res.string.filter_summary else Res.string.summary_all_trades,
+                    ),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -581,14 +634,14 @@ private fun SummaryCard(
                             if (summary.isNetInflow) Res.string.net_inflow else Res.string.net_outflow,
                         ),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = flowColor,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = abs(summary.netFlow).formatLocalized(),
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = flowColor,
                 )
             }
             Text(
@@ -635,59 +688,22 @@ private fun SummaryDivider() {
 }
 
 @Composable
-private fun SearchResultLine(
-    query: String,
-    count: Int,
-    onClear: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = stringResource(Res.string.search_result_line, query, count),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(Res.string.clear),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(onClick = onClear),
-        )
-    }
-}
-
-@Composable
 private fun MonthHeader(
     label: String,
     count: Int,
-    showFlow: Boolean,
     netFlow: Double,
     isNetInflow: Boolean,
 ) {
     val countLabel = stringResource(Res.string.trade_count_unit, count)
-    val flowLabel =
-        if (showFlow) {
-            stringResource(if (isNetInflow) Res.string.net_inflow else Res.string.net_outflow)
-        } else {
-            null
-        }
+    val flowLabel = stringResource(if (isNetInflow) Res.string.net_inflow else Res.string.net_outflow)
+    val flowColor = if (isNetInflow) gainColor else lossColor
     val meta =
         buildAnnotatedString {
             withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(countLabel) }
-            if (flowLabel != null) {
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) {
-                    append(" · $flowLabel ")
-                }
-                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurface)) {
-                    append(abs(netFlow).formatLocalized())
-                }
-            }
+            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant)) { append(" · ") }
+            withStyle(SpanStyle(color = flowColor)) { append(flowLabel) }
+            append(" ")
+            withStyle(SpanStyle(color = flowColor)) { append(abs(netFlow).formatLocalized()) }
         }
 
     Column(
