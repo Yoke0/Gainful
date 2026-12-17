@@ -1,14 +1,9 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -19,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,9 +35,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -104,8 +95,6 @@ internal enum class PickerPanel {
     Time,
     Month,
 }
-
-private val PickerResizeEasing = CubicBezierEasing(0.22f, 0.85f, 0.24f, 1f)
 
 /**
  * Shared bottom-sheet shell for the date + time, date-only and time-only pickers.
@@ -240,14 +229,13 @@ internal fun PickerSheet(
         },
         dismissRequested = dismissRequested,
         header = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (!subtitle.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -263,17 +251,11 @@ internal fun PickerSheet(
                         .fillMaxWidth()
                         .then(if (dismissRequested) Modifier.blockPointerInput() else Modifier),
             ) {
-                AnimatedVisibility(
-                    visible = panel != PickerPanel.Month,
-                    enter = expandVertically(tween(260)) + fadeIn(tween(180)),
-                    exit = shrinkVertically(tween(220)) + fadeOut(tween(140)),
-                ) {
-                    PickerFooter(
-                        confirmLabel = confirmLabel,
-                        onCancel = { requestDismiss(false) },
-                        onConfirm = { requestDismiss(true) },
-                    )
-                }
+                PickerFooter(
+                    confirmLabel = confirmLabel,
+                    onCancel = { requestDismiss(false) },
+                    onConfirm = { requestDismiss(true) },
+                )
             }
         },
     ) {
@@ -282,10 +264,11 @@ internal fun PickerSheet(
                 Modifier
                     .fillMaxWidth()
                     .then(if (dismissRequested) Modifier.blockPointerInput() else Modifier),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (mode) {
                 PickerMode.DateTime -> {
-                    DateTimeSummary(
+                    PickerDateTimeSummary(
                         selectedDate = selectedDate,
                         selectedHour = selectedHour,
                         selectedMinute = selectedMinute,
@@ -297,7 +280,7 @@ internal fun PickerSheet(
                 }
 
                 PickerMode.DateOnly -> {
-                    DateOnlySummary(
+                    PickerDateOnlySummary(
                         selectedDate = selectedDate,
                         today = today,
                         weekdays = weekdays,
@@ -305,83 +288,84 @@ internal fun PickerSheet(
                 }
 
                 PickerMode.TimeOnly -> {
-                    TimeOnlySummary(
+                    PickerTimeOnlySummary(
                         hour = selectedHour,
                         minute = selectedMinute,
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(13.dp))
-
-            AnimatedContent(
-                targetState = panel,
-                transitionSpec = {
-                    val forward = targetState.ordinal >= initialState.ordinal
-                    (
-                        fadeIn(tween(220)) +
-                            slideInVertically(tween(240)) { if (forward) it / 40 else -it / 40 }
-                    ) togetherWith (
-                        fadeOut(tween(160)) +
-                            slideOutVertically(tween(200)) { if (forward) -it / 40 else it / 40 }
-                    ) using
-                        SizeTransform(
-                            clip = false,
-                            sizeAnimationSpec = { _, _ -> tween(340, easing = PickerResizeEasing) },
-                        )
-                },
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth(),
                 contentAlignment = Alignment.TopCenter,
-                label = "picker-panel",
-            ) { target ->
-                when (target) {
-                    PickerPanel.Date -> {
-                        DatePickerPanel(
-                            today = today,
-                            selectedDate = selectedDate,
-                            calendarYear = calendarYear,
-                            calendarMonth = calendarMonth,
-                            monthNames = monthNames,
-                            weekdays = weekdays,
-                            selectableToTodayOnly = selectableToTodayOnly,
-                            onSelectDate = { selectDate(it) },
-                            onPrevMonth = { changeMonth(-1) },
-                            onNextMonth = { changeMonth(1) },
-                            onOpenMonth = { panel = PickerPanel.Month },
+            ) {
+                AnimatedContent(
+                    targetState = panel,
+                    transitionSpec = {
+                        val forward = targetState.ordinal >= initialState.ordinal
+                        (
+                            fadeIn(tween(220)) +
+                                slideInVertically(tween(240)) { if (forward) it / 40 else -it / 40 }
+                        ) togetherWith (
+                            fadeOut(tween(160)) +
+                                slideOutVertically(tween(200)) { if (forward) -it / 40 else it / 40 }
                         )
-                    }
+                    },
+                    contentAlignment = Alignment.TopCenter,
+                    label = "picker-panel",
+                ) { target ->
+                    when (target) {
+                        PickerPanel.Date -> {
+                            DateCalendarPanel(
+                                today = today,
+                                selectedDate = selectedDate,
+                                calendarYear = calendarYear,
+                                calendarMonth = calendarMonth,
+                                monthNames = monthNames,
+                                weekdays = weekdays,
+                                selectableToTodayOnly = selectableToTodayOnly,
+                                onSelectDate = { selectDate(it) },
+                                onPrevMonth = { changeMonth(-1) },
+                                onNextMonth = { changeMonth(1) },
+                                onOpenMonth = { panel = PickerPanel.Month },
+                            )
+                        }
 
-                    PickerPanel.Time -> {
-                        TimePickerPanel(
-                            hour = selectedHour,
-                            minute = selectedMinute,
-                            onHourChanged = { selectedHour = it },
-                            onMinuteChanged = { selectedMinute = it },
-                        )
-                    }
+                        PickerPanel.Time -> {
+                            TimePickerPanel(
+                                hour = selectedHour,
+                                minute = selectedMinute,
+                                onHourChanged = { selectedHour = it },
+                                onMinuteChanged = { selectedMinute = it },
+                            )
+                        }
 
-                    PickerPanel.Month -> {
-                        MonthPickerPanel(
-                            year = calendarYear,
-                            selectedMonth = calendarMonth,
-                            today = today,
-                            monthNames = monthNames,
-                            selectableToTodayOnly = selectableToTodayOnly,
-                            onPrevYear = {
-                                if (calendarYear > 1) setCalendarYear(calendarYear - 1)
-                            },
-                            onNextYear = {
-                                if (!selectableToTodayOnly || calendarYear < today.year) {
-                                    setCalendarYear(calendarYear + 1)
-                                }
-                            },
-                            onSelectMonth = { month ->
-                                if (canOpenMonth(calendarYear, month)) {
-                                    calendarMonth = month
-                                    panel = PickerPanel.Date
-                                }
-                            },
-                            onBack = { panel = PickerPanel.Date },
-                        )
+                        PickerPanel.Month -> {
+                            MonthPickerPanel(
+                                year = calendarYear,
+                                selectedMonth = calendarMonth,
+                                today = today,
+                                monthNames = monthNames,
+                                selectableToTodayOnly = selectableToTodayOnly,
+                                onPrevYear = {
+                                    if (calendarYear > 1) setCalendarYear(calendarYear - 1)
+                                },
+                                onNextYear = {
+                                    if (!selectableToTodayOnly || calendarYear < today.year) {
+                                        setCalendarYear(calendarYear + 1)
+                                    }
+                                },
+                                onSelectMonth = { month ->
+                                    if (canOpenMonth(calendarYear, month)) {
+                                        calendarMonth = month
+                                        panel = PickerPanel.Date
+                                    }
+                                },
+                                onBack = { panel = PickerPanel.Date },
+                            )
+                        }
                     }
                 }
             }
@@ -390,12 +374,15 @@ internal fun PickerSheet(
 }
 
 @Composable
-private fun PickerFooter(
+internal fun PickerFooter(
     confirmLabel: String,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Box(
             modifier =
                 Modifier
@@ -403,7 +390,6 @@ private fun PickerFooter(
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant),
         )
-        Spacer(modifier = Modifier.height(13.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -425,7 +411,7 @@ private fun PickerFooter(
 }
 
 @Composable
-private fun DateTimeSummary(
+private fun PickerDateTimeSummary(
     selectedDate: LocalDate,
     selectedHour: Int,
     selectedMinute: Int,
@@ -443,10 +429,10 @@ private fun DateTimeSummary(
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
     ) {
-        SummaryCell(
+        PickerSummaryCell(
             label = stringResource(Res.string.date_label),
             value = stringResource(Res.string.month_day_format, selectedDate.month.number, selectedDate.day),
-            meta = dateMeta(selectedDate, today, weekdays),
+            meta = pickerDateMeta(selectedDate, today, weekdays),
             active = activePanel != PickerPanel.Time,
             modifier = Modifier.weight(1f),
             onClick = { onSelectPanel(PickerPanel.Date) },
@@ -458,7 +444,7 @@ private fun DateTimeSummary(
                     .fillMaxHeight()
                     .background(MaterialTheme.colorScheme.outlineVariant),
         )
-        SummaryCell(
+        PickerSummaryCell(
             label = stringResource(Res.string.time_label),
             value = "${selectedHour.pad2()}:${selectedMinute.pad2()}",
             meta = null,
@@ -470,7 +456,7 @@ private fun DateTimeSummary(
 }
 
 @Composable
-private fun SummaryCell(
+private fun PickerSummaryCell(
     label: String,
     value: String,
     meta: String?,
@@ -482,7 +468,8 @@ private fun SummaryCell(
         modifier =
             modifier
                 .fillMaxHeight()
-                .clickable(onClick = onClick),
+                .clickable(onClick = onClick)
+                .semantics { selected = active },
     ) {
         if (active) {
             Box(
@@ -505,8 +492,12 @@ private fun SummaryCell(
                 Modifier
                     .fillMaxSize()
                     .padding(horizontal = 13.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
@@ -517,7 +508,6 @@ private fun SummaryCell(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
                 )
-                Spacer(modifier = Modifier.width(4.dp))
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_chevron_down),
                     contentDescription = null,
@@ -530,7 +520,6 @@ private fun SummaryCell(
                         },
                 )
             }
-            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.titleLarge,
@@ -544,7 +533,6 @@ private fun SummaryCell(
                 maxLines = 1,
             )
             if (meta != null) {
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = meta,
                     style = MaterialTheme.typography.labelSmall,
@@ -572,7 +560,7 @@ private fun SummaryCell(
 }
 
 @Composable
-private fun DateOnlySummary(
+private fun PickerDateOnlySummary(
     selectedDate: LocalDate,
     today: LocalDate,
     weekdays: List<String>,
@@ -593,6 +581,7 @@ private fun DateOnlySummary(
                 ).border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                 .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier =
@@ -610,8 +599,7 @@ private fun DateOnlySummary(
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = stringResource(Res.string.month_day_format, selectedDate.month.number, selectedDate.day),
                 style = MaterialTheme.typography.titleLarge,
@@ -619,9 +607,8 @@ private fun DateOnlySummary(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
-            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = dateMeta(selectedDate, today, weekdays),
+                text = pickerDateMeta(selectedDate, today, weekdays),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -631,7 +618,7 @@ private fun DateOnlySummary(
 }
 
 @Composable
-private fun TimeOnlySummary(
+private fun PickerTimeOnlySummary(
     hour: Int,
     minute: Int,
 ) {
@@ -653,7 +640,7 @@ private fun TimeOnlySummary(
 }
 
 @Composable
-private fun dateMeta(
+private fun pickerDateMeta(
     date: LocalDate,
     today: LocalDate,
     weekdays: List<String>,
@@ -676,114 +663,3 @@ private fun dateMeta(
         }
     }
 }
-
-@Composable
-internal fun PickerQuickChip(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .height(26.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                )
-                .border(
-                    width = 1.dp,
-                    color =
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    shape = MaterialTheme.shapes.small,
-                ).clickable(enabled = enabled, onClick = onClick)
-                .semantics { this.selected = selected }
-                .padding(horizontal = 9.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            color =
-                when {
-                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-internal fun PickerNavButton(
-    icon: Painter,
-    contentDescription: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier =
-            Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(13.dp),
-            tint =
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                    alpha = if (enabled) 1f else 0.26f,
-                ),
-        )
-    }
-}
-
-@Composable
-internal fun PickerSectionLabel(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-}
-
-@Composable
-internal fun PickerHintDot() {
-    Box(
-        modifier =
-            Modifier
-                .size(4.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)),
-    )
-}
-
-/**
- * Swallows all pointer events while the sheet is playing its exit animation, so taps that land on
- * the moving panel cannot mutate the draft or trigger a second dismiss.
- */
-private fun Modifier.blockPointerInput(): Modifier =
-    pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                event.changes.forEach { it.consume() }
-            }
-        }
-    }

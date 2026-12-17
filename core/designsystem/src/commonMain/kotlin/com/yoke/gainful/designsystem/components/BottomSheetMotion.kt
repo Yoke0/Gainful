@@ -28,6 +28,8 @@ internal class BottomSheetMotion(private val scope: CoroutineScope) {
     private var dragging = false
     private var animation: Job? = null
 
+    val isClosing: Boolean get() = closing
+
     fun enter() {
         if (entered || closing) return
         entered = true

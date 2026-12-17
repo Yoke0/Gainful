@@ -47,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -175,6 +176,18 @@ fun GainfulBottomSheet(
                         .offset { IntOffset(0, (motion.offsetFraction * panelHeightPx).roundToInt()) }
                         .clip(GainfulSheetShape)
                         .background(sheetBrush)
+                        // Consume panel input while the sheet is sliding out so taps cannot reach
+                        // the content during the exit animation.
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (motion.isClosing) {
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
+                        }
                         // Keep taps on the panel from reaching the scrim below it.
                         .pointerInput(Unit) { detectTapGestures { } }
                         .then(

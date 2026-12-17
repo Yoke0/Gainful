@@ -223,10 +223,15 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 
 **Charts, pickers, and business UI** (`core/ui/`):
 
-- **DatePicker.kt** — `DatePickerField`, `CalendarDialog`
-- **TimePicker.kt** — `TimePickerField`, `TimePickerDialog`
-- **DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerDialog`
+- **DatePicker.kt** — `DatePickerField`, `DatePickerSheet`
+- **DateRangePicker.kt** — `DateRangePickerField`, `DateRangePickerSheet`
+- **MonthPicker.kt** — `MonthPickerPanel` (shared month picker, internal)
+- **CalendarComponents.kt** — `WeekdayHeader`, `SwipeMonthHint` (shared calendar pieces, internal)
+- **TimePicker.kt** — `TimePickerField`, `TimePickerSheet`
+- **DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerSheet`
 - **PickerSheet.kt** — shared sheet shell for the three picker modes (internal)
+- **PickerControls.kt** — `PickerQuickChip`, `PickerNavButton`, `PickerSectionLabel`, `PickerHintDot` (internal)
+- **DateRangeSelection.kt** — date range model and selection logic (internal)
 - **Sparkline.kt** — `Sparkline` (compact intraday trend line for holdings and watchlist rows)
 - **StockRow.kt** — `StockRow` (stock item shared by dashboard, holdings and watchlist; holdings-style layout with leading/badge/trailing slots)
 - **LineChart.kt** — `LineChart` (reusable line chart with trend lines, baseline, touch interaction)

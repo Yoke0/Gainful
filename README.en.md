@@ -241,10 +241,14 @@ See [docs/design-system.html](docs/design-system.html) for the visual reference 
 
 | Component | File | Description |
 |-----------|------|-------------|
-| `DatePickerField` / `CalendarDialog` | `DatePicker.kt` | Date picker |
-| `TimePickerField` / `TimePickerDialog` | `TimePicker.kt` | Time picker |
-| `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | Date-time picker |
+| `DatePickerField` / `DatePickerSheet` | `DatePicker.kt` | Date picker |
+| `DateRangePickerField` / `DateRangePickerSheet` | `DateRangePicker.kt` | Date-range picker |
+| `TimePickerField` / `TimePickerSheet` | `TimePicker.kt` | Time picker |
+| `DateTimePickerField` / `DateTimePickerSheet` | `DateTimePicker.kt` | Date-time picker |
 | `PickerSheet` | `PickerSheet.kt` | Shared sheet shell for all three picker modes (internal) |
+| `MonthPickerPanel` | `MonthPicker.kt` | Shared month picker panel (internal) |
+| `PickerQuickChip` / `PickerNavButton` / `PickerSectionLabel` / `PickerHintDot` | `PickerControls.kt` | Shared picker controls (internal) |
+| `WeekdayHeader` / `SwipeMonthHint` | `CalendarComponents.kt` | Shared calendar header and swipe hint (internal) |
 | `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
 | `StockRow` | `StockRow.kt` | Stock item shared by dashboard, holdings and watchlist (sparkline, badge and drag slots) |
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
