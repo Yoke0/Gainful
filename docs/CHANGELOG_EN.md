@@ -2,6 +2,50 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.4] - 2026-12-17
+
+### Added
+
+#### Holdings
+- Stock detail is now cache-first: cached quotes and daily/weekly/monthly/minute K-lines render immediately, then refresh incrementally in the background, keeping cached data on network failure
+- K-lines are cached per asset, adjustment type, and period; raw-price bars refresh incrementally after the initial available history fetch, and weekly/monthly bars refresh from calendar-period starts with atomic overlap replacement
+- Quote snapshot writes are ordered by request start time and preserve existing intraday trends so slower requests cannot overwrite newer data
+- Added the Room v7 → v8 migration, preserving existing daily QFQ bars and falling back to QFQ data until raw bars are available
+- Unified stock detail candlestick charts with the daily chart: fixed candle widths, horizontal pan only, left-aligned short histories, and shared grid, date-span, progress-rail, and tooltip components
+- Tooltips now sit near the selected point while avoiding plotted points and safe screen bounds, and moving-average legend values moved into the chart card
+
+#### Shared UI
+- Extracted the shared `StockRow` component; dashboard, holdings, and watchlist now share one name/price and code/change grid with inset dividers and auto-sized values
+- The dashboard holding P&L sparkline now covers the last three months instead of 22 trading days
+
+#### Design System
+- `GainfulTheme` now provides a complete Material 3 color scheme, typography, and shape tokens; design-system components, date/time pickers, charts, and feature screens use `MaterialTheme` roles
+- Added a bilingual design-system reference at `docs/design-system.html` and synced the README and AGENTS theme and styling guidance
+
+### UX Improvements
+
+- Holding detail sheet: long names wrap, quotes wrap and the metrics grid drops to two columns on narrow screens or large fonts, and notes align with consistent section spacing
+- Dashboard cards: unified radius, padding, and section spacing; adaptive metric stacking; larger P&L tabs, paging, and calendar typography; fixed footer wrapping and P&L truncation at large font scales
+
+### Performance
+
+- Compose hot paths: deferred animation reads to the layout/draw phases, added lazy keys/contentTypes, and cached text measurements and chart resources
+- `AutoSizeText` now uses built-in `TextAutoSize`, removing per-cell `BoxWithConstraints` and binary-search measurement
+- Allocation shared-element transitions, K-line chart sizing and panning, `ExpandableSheet` content height, and dashboard row heights now compute in layout/draw phases to cut recomposition and layout overhead
+- Moved `initKoin` to platform entry points, pushed the settings minute ticker into leaf composables, and read watchlist highlights and summary-card decorations in the draw phase
+
+### Fixed
+
+- Fixed quote and K-line cache races so canceled or failed refreshes no longer overwrite the current period and slower quote requests cannot overwrite newer snapshots
+- Fixed weekly/monthly K-line dates drifting on unfinished periods
+
+### Build & Dependencies
+
+- Added macOS DMG, Windows MSI, and Linux DEB desktop packaging to the release workflow
+- CI now installs `libasound2t64` on newer Ubuntu runners
+- Increased Android versionCode to 11 and app version to 1.3.4
+- Increased iOS MARKETING_VERSION to 1.3.4 and CURRENT_PROJECT_VERSION to 11
+
 ## [1.3.3] - 2026-12-11
 
 ### Added
