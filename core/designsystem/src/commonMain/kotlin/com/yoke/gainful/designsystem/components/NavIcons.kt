@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -28,8 +29,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -96,7 +95,11 @@ private fun lerpOffset(
 ): Offset = Offset(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction)
 
 /** Colour arrives ahead of the geometry, so the icon is already gold while it is still moving. */
-private fun mixNavColor(progress: Float): Color = lerp(TextMuted, Gold, (progress * 1.3f).coerceIn(0f, 1f))
+private fun mixNavColor(
+    progress: Float,
+    muted: Color,
+    primary: Color,
+): Color = lerp(muted, primary, (progress * 1.3f).coerceIn(0f, 1f))
 
 private fun navStroke(
     unit: Float,
@@ -126,12 +129,14 @@ fun DashboardIcon(
     iconSize: Dp = 26.dp,
 ) {
     val progress = rememberNavIconProgress(isSelected)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Canvas(modifier = modifier.size(iconSize)) {
         val unit = size.minDimension / GRID_SIZE
         val p = progress.value
         val q = p.coerceIn(0f, 1f)
-        val color = mixNavColor(p)
+        val color = mixNavColor(p, muted, primary)
         val stroke = navStroke(unit)
         val tileSize = Size(DASHBOARD_TILE_SIZE * unit, DASHBOARD_TILE_SIZE * unit)
         val corner = CornerRadius(DASHBOARD_TILE_CORNER * unit)
@@ -142,7 +147,7 @@ fun DashboardIcon(
                 val filled = ((q - index * DASHBOARD_FILL_STAGGER) / DASHBOARD_FILL_SPAN).coerceIn(0f, 1f)
                 if (filled > 0f) {
                     drawRoundRect(
-                        color = Gold,
+                        color = primary,
                         topLeft = topLeft,
                         size = tileSize,
                         cornerRadius = corner,
@@ -168,12 +173,14 @@ fun RecordsIcon(
     iconSize: Dp = 26.dp,
 ) {
     val progress = rememberNavIconProgress(isSelected)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Canvas(modifier = modifier.size(iconSize)) {
         val unit = size.minDimension / GRID_SIZE
         val p = progress.value
         val q = p.coerceIn(0f, 1f)
-        val color = mixNavColor(p)
+        val color = mixNavColor(p, muted, primary)
         val stroke = navStroke(unit)
         val checkStroke = navStroke(unit, GRID_STROKE + 0.5f * q)
 
@@ -192,7 +199,7 @@ fun RecordsIcon(
             }
 
         drawNavGlyph(q, unit) {
-            drawPath(receipt, color = Gold, alpha = 0.16f * q)
+            drawPath(receipt, color = primary, alpha = 0.16f * q)
             drawPath(receipt, color = color, style = stroke)
 
             // The first two rules fold into the two strokes of a check mark.
@@ -222,12 +229,14 @@ fun HoldingsIcon(
     iconSize: Dp = 26.dp,
 ) {
     val progress = rememberNavIconProgress(isSelected)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Canvas(modifier = modifier.size(iconSize)) {
         val unit = size.minDimension / GRID_SIZE
         val p = progress.value
         val q = p.coerceIn(0f, 1f)
-        val color = mixNavColor(p)
+        val color = mixNavColor(p, muted, primary)
         val stroke = navStroke(unit)
 
         val body =
@@ -275,7 +284,7 @@ fun HoldingsIcon(
         drawNavGlyph(q, unit) {
             // Fill rises from the bottom edge, so the case reads as "filling up".
             clipRect(top = (20.8f - 13.4f * q) * unit) {
-                drawPath(fill, color = Gold, alpha = q)
+                drawPath(fill, color = primary, alpha = q)
             }
 
             withTransform({ translate(0f, -1.2f * q * unit) }) {
@@ -348,12 +357,14 @@ fun SettingsIcon(
     iconSize: Dp = 26.dp,
 ) {
     val progress = rememberNavIconProgress(isSelected)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Canvas(modifier = modifier.size(iconSize)) {
         val unit = size.minDimension / GRID_SIZE
         val p = progress.value
         val q = p.coerceIn(0f, 1f)
-        val color = mixNavColor(p)
+        val color = mixNavColor(p, muted, primary)
         val stroke = navStroke(unit)
         val center = Offset(GRID_CENTER * unit, GRID_CENTER * unit)
         val holeRadius = 3.1f * unit
@@ -383,7 +394,7 @@ fun SettingsIcon(
                 rotate(30f * q, pivot = center)
             },
         ) {
-            drawPath(filled, color = Gold, alpha = q)
+            drawPath(filled, color = primary, alpha = q)
             drawPath(gear, color = color, style = stroke)
             drawCircle(
                 color = color,
@@ -403,12 +414,14 @@ fun WatchlistIcon(
     iconSize: Dp = 26.dp,
 ) {
     val progress = rememberNavIconProgress(isSelected)
+    val primary = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Canvas(modifier = modifier.size(iconSize)) {
         val unit = size.minDimension / GRID_SIZE
         val p = progress.value
         val q = p.coerceIn(0f, 1f)
-        val color = mixNavColor(p)
+        val color = mixNavColor(p, muted, primary)
         val stroke = navStroke(unit)
         val center = Offset(GRID_CENTER * unit, 12.4f * unit)
         val star = starPoints(GRID_CENTER, 12.4f, outer = 9.0f, inner = 4.0f).toClosedPath(unit)
@@ -423,7 +436,7 @@ fun WatchlistIcon(
         ) {
             val fillScale = 0.35f + 0.65f * NavMotion.Overshoot.transform(q)
             scale(fillScale, fillScale, pivot = center) {
-                drawPath(star, color = Gold, alpha = (p * 1.8f).coerceIn(0f, 1f))
+                drawPath(star, color = primary, alpha = (p * 1.8f).coerceIn(0f, 1f))
             }
             drawPath(star, color = color, style = stroke)
         }

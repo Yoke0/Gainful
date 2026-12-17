@@ -10,19 +10,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.app_icon
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.app_name
@@ -56,7 +52,7 @@ fun SplashScreen(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(Background),
+                .background(MaterialTheme.colorScheme.background),
     ) {
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -76,20 +72,16 @@ fun SplashScreen(
 
             Text(
                 text = stringResource(Res.string.app_name),
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
-                letterSpacing = (-0.02).sp,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = stringResource(Res.string.splash_subtitle),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Normal,
-                color = TextSecondary,
-                letterSpacing = 0.02.sp,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(32.dp))

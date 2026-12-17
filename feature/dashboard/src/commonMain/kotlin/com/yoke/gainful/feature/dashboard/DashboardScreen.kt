@@ -15,8 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -26,13 +25,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.feature.dashboard.components.DashboardEmptyState
 import com.yoke.gainful.feature.dashboard.components.DashboardHoldingsSection
 import com.yoke.gainful.feature.dashboard.components.DashboardSummaryCard
@@ -119,108 +116,106 @@ private fun DashboardScreen(
             }
         },
     ) {
-        ProvideTextStyle(LocalTextStyle.current.copy(lineHeight = TextUnit.Unspecified)) {
-            when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        LoadingDots()
-                    }
+        when {
+            uiState.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LoadingDots()
                 }
+            }
 
-                !uiState.hasPortfolioData -> {
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        DashboardEmptyState(
-                            onAddTransaction = onAddTransaction,
-                            modifier = Modifier.widthIn(max = 480.dp),
+            !uiState.hasPortfolioData -> {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    DashboardEmptyState(
+                        onAddTransaction = onAddTransaction,
+                        modifier = Modifier.widthIn(max = 480.dp),
+                    )
+                }
+            }
+
+            else -> {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    DashboardContentContainer(maxWidth = contentMaxWidth) {
+                        DashboardSummaryCard(
+                            totalValue = uiState.totalMarketValue,
+                            dayPnl = uiState.dayPnl,
+                            dayPnlPercent = uiState.dayPnlPercent,
+                            historicalPnl = uiState.totalGain,
+                            historicalPnlPercent = uiState.totalGainPercent,
                         )
-                    }
-                }
 
-                else -> {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        DashboardContentContainer(maxWidth = contentMaxWidth) {
-                            DashboardSummaryCard(
-                                totalValue = uiState.totalMarketValue,
-                                dayPnl = uiState.dayPnl,
-                                dayPnlPercent = uiState.dayPnlPercent,
-                                historicalPnl = uiState.totalGain,
-                                historicalPnlPercent = uiState.totalGainPercent,
-                            )
-
-                            if (isExpanded && uiState.holdings.isNotEmpty()) {
-                                // Both cards share a deterministic height: the holdings card is
-                                // built from fixed-height rows, so intrinsic measurement (which
-                                // would measure the chart and every row twice) is unnecessary.
-                                val holdingsHeight = dashboardHoldingsSectionHeight(uiState.holdings.size)
-                                Row(
+                        if (isExpanded && uiState.holdings.isNotEmpty()) {
+                            // Both cards share a deterministic height: the holdings card is
+                            // built from fixed-height rows, so intrinsic measurement (which
+                            // would measure the chart and every row twice) is unnecessary.
+                            val holdingsHeight = dashboardHoldingsSectionHeight(uiState.holdings.size)
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                DashboardTrendCard(
+                                    holdings = uiState.holdings,
+                                    expanded = true,
                                     modifier =
                                         Modifier
-                                            .fillMaxWidth()
-                                            .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
-                                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                                ) {
-                                    DashboardTrendCard(
-                                        holdings = uiState.holdings,
-                                        expanded = true,
-                                        modifier =
-                                            Modifier
-                                                .weight(1.4f)
-                                                .fillMaxHeight(),
-                                    )
-                                    DashboardHoldingsSection(
-                                        holdings = uiState.holdings,
-                                        dailyPnl = uiState.holdingDailyPnl,
-                                        onViewAll = onViewAllHoldings,
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
-                                PnlOverviewCard(
-                                    uiState = uiState,
-                                    expanded = true,
-                                    onIntent = onIntent,
-                                    modifier = Modifier.padding(bottom = 24.dp),
+                                            .weight(1.4f)
+                                            .fillMaxHeight(),
                                 )
-                            } else {
-                                if (uiState.holdings.isNotEmpty()) {
-                                    DashboardTrendCard(
-                                        holdings = uiState.holdings,
-                                        expanded = false,
-                                    )
-                                }
-                                PnlOverviewCard(
-                                    uiState = uiState,
-                                    expanded = isExpanded,
-                                    onIntent = onIntent,
-                                    modifier =
-                                        when {
-                                            isExpanded -> Modifier.padding(bottom = 24.dp)
-                                            uiState.holdings.isEmpty() -> Modifier.bottomBarPadding().padding(bottom = 14.dp)
-                                            else -> Modifier
-                                        },
+                                DashboardHoldingsSection(
+                                    holdings = uiState.holdings,
+                                    dailyPnl = uiState.holdingDailyPnl,
+                                    onViewAll = onViewAllHoldings,
+                                    modifier = Modifier.weight(1f),
                                 )
-                                if (uiState.holdings.isNotEmpty()) {
-                                    DashboardHoldingsSection(
-                                        holdings = uiState.holdings,
-                                        dailyPnl = uiState.holdingDailyPnl,
-                                        onViewAll = onViewAllHoldings,
-                                        modifier = Modifier.bottomBarPadding().padding(bottom = 14.dp),
-                                    )
-                                }
+                            }
+                            PnlOverviewCard(
+                                uiState = uiState,
+                                expanded = true,
+                                onIntent = onIntent,
+                                modifier = Modifier.padding(bottom = 24.dp),
+                            )
+                        } else {
+                            if (uiState.holdings.isNotEmpty()) {
+                                DashboardTrendCard(
+                                    holdings = uiState.holdings,
+                                    expanded = false,
+                                )
+                            }
+                            PnlOverviewCard(
+                                uiState = uiState,
+                                expanded = isExpanded,
+                                onIntent = onIntent,
+                                modifier =
+                                    when {
+                                        isExpanded -> Modifier.padding(bottom = 24.dp)
+                                        uiState.holdings.isEmpty() -> Modifier.bottomBarPadding().padding(bottom = 14.dp)
+                                        else -> Modifier
+                                    },
+                            )
+                            if (uiState.holdings.isNotEmpty()) {
+                                DashboardHoldingsSection(
+                                    holdings = uiState.holdings,
+                                    dailyPnl = uiState.holdingDailyPnl,
+                                    onViewAll = onViewAllHoldings,
+                                    modifier = Modifier.bottomBarPadding().padding(bottom = 14.dp),
+                                )
                             }
                         }
+                    }
 
-                        if (!isExpanded) {
-                            BottomFade()
-                        }
+                    if (!isExpanded) {
+                        BottomFade()
                     }
                 }
             }
@@ -274,8 +269,8 @@ private fun BoxScope.BottomFade() {
                         colors =
                             listOf(
                                 Color.Transparent,
-                                Background.copy(alpha = 0.82f),
-                                Background,
+                                MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
+                                MaterialTheme.colorScheme.background,
                             ),
                     ),
                 ),

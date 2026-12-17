@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,28 +30,17 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDayTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.CardTop
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.model.TransactionType
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.cancel
@@ -78,8 +67,6 @@ data class TransactionDisplayItem(
     val amount: Double,
     val tradeDate: Long,
 )
-
-private val CardShape = RoundedCornerShape(13.dp)
 
 @Composable
 fun TransactionCard(
@@ -109,11 +96,12 @@ fun TransactionCard(
 
     val borderColor =
         when {
-            isInvalid -> Gold
-            isDuplicate -> GainRed
-            isPressed -> Gold.copy(alpha = 0.34f)
-            else -> Border
+            isInvalid -> MaterialTheme.colorScheme.primary
+            isDuplicate -> MaterialTheme.colorScheme.error
+            isPressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
+            else -> MaterialTheme.colorScheme.outlineVariant
         }
+    val shape = MaterialTheme.shapes.medium
 
     Column(
         modifier =
@@ -124,19 +112,23 @@ fun TransactionCard(
                     scaleX = scale
                     scaleY = scale
                 }
-                .clip(CardShape)
+                .clip(shape)
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(CardTop.copy(alpha = 0.82f), Card),
+                        colors =
+                            listOf(
+                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.82f),
+                                MaterialTheme.colorScheme.surfaceContainer,
+                            ),
                     ),
-                ).border(1.dp, borderColor, CardShape)
+                ).border(1.dp, borderColor, shape)
                 .combinedClickable(
                     enabled = onClick != null || onDelete != null,
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = { onClick?.invoke() },
                     onLongClick = if (onDelete != null) ({ showDeleteDialog = true }) else null,
-                ).padding(horizontal = 13.dp, vertical = 12.dp),
+                ).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         TransactionCardHeader(item = item, showYear = showYear)
 
@@ -146,7 +138,7 @@ fun TransactionCard(
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.64f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -158,23 +150,27 @@ fun TransactionCard(
 private fun TransactionCardHeader(item: TransactionDisplayItem, showYear: Boolean) {
     val amount = "${item.type.cashSign()}${item.amount.formatLocalized()}"
     val date = if (showYear) item.tradeDate.formatLocalizedDate() else item.tradeDate.formatLocalizedMonthDayTime()
+    val amountStyle =
+        MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
+    val dateStyle =
+        MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val measurer = rememberTextMeasurer()
         val density = LocalDensity.current
         // Text shaping is expensive; cache it per (amount, date, width, density) instead of
         // re-measuring on every row recomposition.
         val useStackedLayout =
-            remember(amount, date, constraints.maxWidth, density) {
+            remember(amount, date, constraints.maxWidth, density, amountStyle, dateStyle) {
                 val amountWidth =
                     measurer.measure(
                         AnnotatedString(amount),
-                        style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace),
+                        style = amountStyle,
                         softWrap = false,
                     ).size.width
                 val dateWidth =
                     measurer.measure(
                         AnnotatedString(date),
-                        style = TextStyle(fontSize = 10.sp, fontFamily = FontFamily.Monospace),
+                        style = dateStyle,
                         softWrap = false,
                     ).size.width
                 val identityWidth = with(density) { (100.dp * density.fontScale).toPx() }
@@ -186,7 +182,7 @@ private fun TransactionCardHeader(item: TransactionDisplayItem, showYear: Boolea
                 TransactionCash(item = item, amount = amount, date = date)
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
                 TransactionIdentity(item = item, modifier = Modifier.weight(1f))
                 TransactionCash(item = item, amount = amount, date = date)
             }
@@ -200,9 +196,8 @@ private fun TransactionIdentity(item: TransactionDisplayItem, modifier: Modifier
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = item.name,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -212,9 +207,9 @@ private fun TransactionIdentity(item: TransactionDisplayItem, modifier: Modifier
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (item.pinYin.isBlank()) item.code else "${item.code} · ${item.pinYin}",
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -226,13 +221,17 @@ private fun TransactionCash(item: TransactionDisplayItem, amount: String, date: 
     Column(horizontalAlignment = Alignment.End) {
         Text(
             text = amount,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleMedium,
             fontFamily = FontFamily.Monospace,
             color = item.type.displayColor(),
         )
         Spacer(modifier = Modifier.height(4.dp))
-        Text(text = date, fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = TextMuted)
+        Text(
+            text = date,
+            style = MaterialTheme.typography.bodySmall,
+            fontFamily = FontFamily.Monospace,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -247,31 +246,31 @@ private fun TransactionCardBottomRow(item: TransactionDisplayItem) {
         if (item.type == TransactionType.DIVIDEND) {
             Text(
                 text = stringResource(Res.string.dividend_cash_label),
-                fontSize = 11.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = " · ",
-                fontSize = 11.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = stringResource(Res.string.dividend_received_label),
-                fontSize = 11.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             Text(
                 text =
                     "${stringResource(Res.string.trade_shares_value_format, item.quantity.formatShares())} × " +
                         item.price.formatLocalized(),
-                fontSize = 11.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
                 text = "${stringResource(Res.string.trade_fee_label)} ${item.fee().formatLocalized()}",
-                fontSize = 11.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -308,8 +307,8 @@ private fun TransactionDeleteDialog(
             ) {
                 Text(
                     text = stringResource(Res.string.delete_confirm_text),
-                    fontSize = 14.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Row(
@@ -319,16 +318,15 @@ private fun TransactionDeleteDialog(
                     TransactionTypeBadge(type = item.type)
                     Text(
                         text = item.name,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyMedium,
                         fontFamily = FontFamily.Monospace,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(Res.string.delete_confirm_suffix),
-                    fontSize = 14.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -344,54 +342,56 @@ private fun TransactionCardPreview() {
             .toInstant(TimeZone.currentSystemDefault())
             .toEpochMilliseconds()
 
-    Column(
-        modifier =
-            Modifier
-                .padding(16.dp)
-                .background(Background),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TransactionCard(
-            item =
-                TransactionDisplayItem(
-                    name = "Kweichow Moutai",
-                    code = "600519",
-                    pinYin = "GZMT",
-                    type = TransactionType.BUY,
-                    quantity = 100.0,
-                    price = 1800.00,
-                    amount = 180500.00,
-                    tradeDate = tradeDate,
-                ),
-            onClick = {},
-        )
-        TransactionCard(
-            item =
-                TransactionDisplayItem(
-                    name = "Kweichow Moutai",
-                    code = "600519",
-                    pinYin = "GZMT",
-                    type = TransactionType.SELL,
-                    quantity = 100.0,
-                    price = 1850.00,
-                    amount = 184500.00,
-                    tradeDate = tradeDate,
-                ),
-            onClick = {},
-        )
-        TransactionCard(
-            item =
-                TransactionDisplayItem(
-                    name = "Kweichow Moutai",
-                    code = "600519",
-                    pinYin = "GZMT",
-                    type = TransactionType.DIVIDEND,
-                    quantity = 0.0,
-                    price = 0.0,
-                    amount = 200.00,
-                    tradeDate = tradeDate,
-                ),
-            onClick = {},
-        )
+    GainfulTheme {
+        Column(
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .background(MaterialTheme.colorScheme.background),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            TransactionCard(
+                item =
+                    TransactionDisplayItem(
+                        name = "Kweichow Moutai",
+                        code = "600519",
+                        pinYin = "GZMT",
+                        type = TransactionType.BUY,
+                        quantity = 100.0,
+                        price = 1800.00,
+                        amount = 180500.00,
+                        tradeDate = tradeDate,
+                    ),
+                onClick = {},
+            )
+            TransactionCard(
+                item =
+                    TransactionDisplayItem(
+                        name = "Kweichow Moutai",
+                        code = "600519",
+                        pinYin = "GZMT",
+                        type = TransactionType.SELL,
+                        quantity = 100.0,
+                        price = 1850.00,
+                        amount = 184500.00,
+                        tradeDate = tradeDate,
+                    ),
+                onClick = {},
+            )
+            TransactionCard(
+                item =
+                    TransactionDisplayItem(
+                        name = "Kweichow Moutai",
+                        code = "600519",
+                        pinYin = "GZMT",
+                        type = TransactionType.DIVIDEND,
+                        quantity = 0.0,
+                        price = 0.0,
+                        amount = 200.00,
+                        tradeDate = tradeDate,
+                    ),
+                onClick = {},
+            )
+        }
     }
 }

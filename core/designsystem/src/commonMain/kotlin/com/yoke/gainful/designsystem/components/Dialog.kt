@@ -8,21 +8,15 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.TextPrimary
 
 @Composable
 fun GainfulDialog(
@@ -38,17 +32,16 @@ fun GainfulDialog(
             modifier =
                 modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Card)
-                    .border(1.dp, Border, RoundedCornerShape(14.dp))
-                    .padding(20.dp),
+                    .clip(MaterialTheme.shapes.extraLarge)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge)
+                    .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = title,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = titleAlign,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -67,7 +60,8 @@ fun ConfirmDialog(
     dismissText: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    confirmColor: Color = GainRed,
+    confirmColor: Color = MaterialTheme.colorScheme.error,
+    confirmContentColor: Color = MaterialTheme.colorScheme.onError,
     content: @Composable () -> Unit,
 ) {
     GainfulDialog(
@@ -88,6 +82,7 @@ fun ConfirmDialog(
                     label = confirmText,
                     modifier = Modifier.weight(1f),
                     color = confirmColor,
+                    contentColor = confirmContentColor,
                     onClick = onConfirm,
                 )
             }

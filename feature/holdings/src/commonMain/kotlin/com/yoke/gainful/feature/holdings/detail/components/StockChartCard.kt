@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,14 +45,8 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.theme.Blue
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
 import com.yoke.gainful.designsystem.theme.Purple
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.ChartPeriod
 import com.yoke.gainful.model.TransactionType
@@ -146,7 +141,7 @@ internal fun StockChartCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Box(
                 modifier =
                     Modifier
@@ -162,8 +157,8 @@ internal fun StockChartCard(
                     state.kLines.isEmpty() -> {
                         Text(
                             text = stringResource(Res.string.no_data),
-                            fontSize = 12.sp,
-                            color = TextMuted,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
 
@@ -232,9 +227,9 @@ private fun PeriodTabs(
                 onDismissRequest = { minutesExpanded = false },
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Card)
-                        .border(1.dp, Border, RoundedCornerShape(10.dp)),
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
             ) {
                 listOf(ChartPeriod.MIN_1, ChartPeriod.MIN_5, ChartPeriod.MIN_15, ChartPeriod.MIN_30, ChartPeriod.MIN_60)
                     .forEach { period ->
@@ -242,9 +237,14 @@ private fun PeriodTabs(
                             text = {
                                 Text(
                                     text = period.localizedLabel(),
-                                    fontSize = 11.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontFamily = FontFamily.Monospace,
-                                    color = if (selectedPeriod == period) Gold else TextSecondary,
+                                    color =
+                                        if (selectedPeriod == period) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             },
@@ -259,7 +259,7 @@ private fun PeriodTabs(
                                             painter = painterResource(DsRes.drawable.ic_check),
                                             contentDescription = null,
                                             modifier = Modifier.size(11.dp),
-                                            tint = Gold,
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 } else {
@@ -280,26 +280,43 @@ private fun PeriodTab(
     showChevron: Boolean = false,
     chevronUp: Boolean = false,
 ) {
+    val shape = CircleShape
+    val contentColor =
+        if (isActive) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
     Row(
         modifier =
             Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(shape)
                 .border(
                     width = 1.dp,
-                    color = if (isActive) Gold.copy(alpha = 0.35f) else Border,
-                    shape = RoundedCornerShape(8.dp),
+                    color =
+                        if (isActive) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    shape = shape,
                 )
-                .background(if (isActive) GoldDim else Surface.copy(alpha = 0.4f))
+                .background(
+                    if (isActive) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
+                    },
+                )
                 .clickable(onClick = onClick)
-                .padding(horizontal = 7.dp, vertical = 3.dp),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isActive) Gold else TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = contentColor,
             maxLines = 1,
         )
         if (showChevron) {
@@ -311,7 +328,7 @@ private fun PeriodTab(
                             lineTo(size.width / 2f, size.height)
                             lineTo(size.width, 0f)
                         },
-                    color = if (isActive) Gold else TextMuted,
+                    color = contentColor,
                     style = Stroke(width = 1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 )
             }
@@ -322,9 +339,10 @@ private fun PeriodTab(
 @Composable
 private fun RangeStatsRow(stats: ChartRangeStats) {
     val changeColor = if (stats.changePercent >= 0) gainColor else lossColor
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = stringResource(Res.string.range_change, "${stats.changePercent.formatSigned()}%"),
@@ -334,20 +352,20 @@ private fun RangeStatsRow(stats: ChartRangeStats) {
             color = changeColor,
             maxLines = 1,
         )
-        Text(text = "·", fontSize = 9.sp, color = TextMuted)
+        Text(text = "·", fontSize = 9.sp, color = muted)
         Text(
             text = stringResource(Res.string.range_high, stats.high.formatLocalized()),
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
+            color = muted,
             maxLines = 1,
         )
-        Text(text = "·", fontSize = 9.sp, color = TextMuted)
+        Text(text = "·", fontSize = 9.sp, color = muted)
         Text(
             text = stringResource(Res.string.range_low, stats.low.formatLocalized()),
             fontSize = 9.sp,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
+            color = muted,
             maxLines = 1,
         )
     }
@@ -357,14 +375,19 @@ private fun RangeStatsRow(stats: ChartRangeStats) {
 private fun DailyLegend(showTrades: Boolean) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(modifier = Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
-            Text(text = stringResource(Res.string.close_price), fontSize = 9.sp, lineHeight = 11.sp, color = TextSecondary)
+            Text(
+                text = stringResource(Res.string.close_price),
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         if (showTrades) {
             LegendDot(color = gainColor, label = stringResource(Res.string.buy))
@@ -377,7 +400,7 @@ private fun DailyLegend(showTrades: Boolean) {
 private fun KLineLegendRow(legend: KLineLegend) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         KLineLegendItem(label = "MA5", value = legend.ma5, color = Gold)
         KLineLegendItem(label = "MA10", value = legend.ma10, color = Blue)
@@ -393,7 +416,7 @@ private fun KLineLegendItem(
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             modifier =
@@ -415,7 +438,7 @@ private fun KLineLegendItem(
             fontSize = 8.5.sp,
             lineHeight = 10.sp,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -436,6 +459,11 @@ private fun LegendDot(
                     .clip(CircleShape)
                     .background(color),
         )
-        Text(text = label, fontSize = 9.sp, lineHeight = 11.sp, color = TextSecondary)
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

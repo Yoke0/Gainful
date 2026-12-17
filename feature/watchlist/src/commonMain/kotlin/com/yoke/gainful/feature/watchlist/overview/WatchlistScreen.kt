@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,7 +26,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulDialog
@@ -35,8 +35,6 @@ import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.watchlist.overview.components.ReorderableWatchlist
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistEmptyState
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchBar
@@ -151,8 +149,8 @@ private fun WatchlistScreen(
             content = {
                 Text(
                     text = stringResource(Res.string.remove_confirm_message, itemToRemove.name),
-                    fontSize = 14.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             },
         )
@@ -164,7 +162,11 @@ private fun WatchlistScreen(
             onDismiss = { error = null },
             content = {
                 failure.message?.takeIf { it.isNotBlank() }?.let { message ->
-                    Text(text = message, fontSize = 14.sp, color = TextSecondary)
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             },
             buttons = {
@@ -278,7 +280,7 @@ private fun WatchlistFootnote(lastUpdated: Long?) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 6.dp)
+                .padding(top = 8.dp, bottom = 8.dp)
                 .height(20.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -289,10 +291,9 @@ private fun WatchlistFootnote(lastUpdated: Long?) {
                 } else {
                     stringResource(Res.string.market_updated_unknown)
                 },
-            fontSize = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            letterSpacing = 0.3.sp,
         )
     }
 }

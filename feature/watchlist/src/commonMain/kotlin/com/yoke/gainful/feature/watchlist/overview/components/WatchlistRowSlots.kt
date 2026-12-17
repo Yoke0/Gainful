@@ -10,23 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.RedDim
-import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.model.WatchlistItem
 import gainful.core.designsystem.generated.resources.ic_drag_handle
 import gainful.core.designsystem.generated.resources.ic_minus
@@ -38,15 +30,17 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-/** Background of the floating row while it is being dragged. */
-internal val DraggingRowBackground = Color(0xFF18213A)
-
 /** Row background that flashes when a newly added quote scrolls into view. */
 @Composable
 internal fun rememberWatchlistRowBackground(highlighted: Boolean): () -> Color {
     val background =
         animateColorAsState(
-            targetValue = if (highlighted) Gold.copy(alpha = 0.18f) else Card,
+            targetValue =
+                if (highlighted) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
             animationSpec = tween(durationMillis = if (highlighted) 600 else 150),
             label = "watchlistRowBackground",
         )
@@ -57,15 +51,13 @@ internal fun rememberWatchlistRowBackground(highlighted: Boolean): () -> Color {
 internal fun WatchlistHoldingBadge() {
     Text(
         text = stringResource(Res.string.holding_badge),
-        fontSize = 10.sp,
-        fontWeight = FontWeight.Medium,
-        color = Gold,
-        lineHeight = 14.sp,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(GoldDim)
-                .padding(horizontal = 7.dp, vertical = 1.dp),
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .padding(horizontal = 8.dp),
     )
 }
 
@@ -83,7 +75,12 @@ internal fun WatchlistDragHandle(
             painter = painterResource(DsRes.drawable.ic_drag_handle),
             contentDescription = stringResource(Res.string.drag_handle_description, item.name),
             modifier = Modifier.size(width = 14.dp, height = 20.dp),
-            tint = if (dragging) Gold else TextMuted,
+            tint =
+                if (dragging) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
     }
 }
@@ -99,7 +96,7 @@ internal fun WatchlistRemoveButton(
             modifier
                 .size(24.dp)
                 .clip(CircleShape)
-                .background(RedDim)
+                .background(MaterialTheme.colorScheme.errorContainer)
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -107,7 +104,7 @@ internal fun WatchlistRemoveButton(
             painter = painterResource(DsRes.drawable.ic_minus),
             contentDescription = stringResource(Res.string.remove_description, item.name),
             modifier = Modifier.size(12.dp),
-            tint = GainRed,
+            tint = MaterialTheme.colorScheme.error,
         )
     }
 }

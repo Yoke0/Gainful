@@ -1,6 +1,7 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -12,7 +13,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Border
 import kotlin.math.abs
 
 /**
@@ -31,6 +31,7 @@ fun PnlSparkline(
     if (values.size < 2) return
 
     val color = if (values.sum() >= 0) positiveColor else negativeColor
+    val baselineColor = MaterialTheme.colorScheme.outlineVariant
     val maxAbs = values.maxOf { abs(it) }.coerceAtLeast(1e-6)
 
     Spacer(
@@ -81,7 +82,7 @@ fun PnlSparkline(
                     onDrawBehind {
                         if (dashEffect != null) {
                             drawLine(
-                                color = Border.copy(alpha = 0.35f),
+                                color = baselineColor.copy(alpha = 0.35f),
                                 start = Offset(0f, mid),
                                 end = Offset(width, mid),
                                 strokeWidth = 1.dp.toPx(),

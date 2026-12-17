@@ -11,24 +11,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Card
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_arrow_back
 import org.jetbrains.compose.resources.painterResource
@@ -59,17 +51,16 @@ fun GainfulTopAppBar(
         ) {
             Text(
                 text = title,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.alignByBaseline(),
             )
 
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    fontSize = 16.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.alignByBaseline(),
                 )
             }
@@ -86,7 +77,7 @@ fun BackNavigationIcon(onClick: () -> Unit) {
             Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(Card)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
@@ -94,7 +85,7 @@ fun BackNavigationIcon(onClick: () -> Unit) {
             painter = painterResource(Res.drawable.ic_arrow_back),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = TextSecondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -105,7 +96,7 @@ private fun GainfulTopAppBarPreview() {
     GainfulTheme {
         GainfulTopAppBar(
             title = "Dashboard",
-            modifier = Modifier.background(Background),
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
         )
     }
 }
@@ -117,7 +108,7 @@ private fun GainfulTopAppBarWithBackPreview() {
         GainfulTopAppBar(
             title = "Stock Detail",
             navigationIcon = { BackNavigationIcon(onClick = {}) },
-            modifier = Modifier.background(Background),
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
         )
     }
 }
@@ -130,7 +121,7 @@ private fun GainfulTopAppBarWithSubtitlePreview() {
             title = "AAPL",
             subtitle = "Apple Inc.",
             navigationIcon = { BackNavigationIcon(onClick = {}) },
-            modifier = Modifier.background(Background),
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
         )
     }
 }
@@ -141,20 +132,19 @@ private fun GainfulTopAppBarWithActionsPreview() {
     GainfulTheme {
         GainfulTopAppBar(
             title = "Transactions",
-            modifier = Modifier.background(Background),
+            modifier = Modifier.background(MaterialTheme.colorScheme.background),
             actions = {
                 Box(
                     modifier =
                         Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Gold)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
                             .padding(horizontal = 16.dp, vertical = 6.dp),
                 ) {
                     Text(
                         text = "+ Add",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Background,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimary,
                     )
                 }
             },

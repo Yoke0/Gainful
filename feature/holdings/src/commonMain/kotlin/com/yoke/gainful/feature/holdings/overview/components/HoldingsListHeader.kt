@@ -10,10 +10,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,16 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.overview.HoldingsSort
 import com.yoke.gainful.feature.holdings.overview.label
 import gainful.core.designsystem.generated.resources.ic_check
@@ -66,10 +58,8 @@ internal fun HoldingsListHeader(
     ) {
         Text(
             text = stringResource(Res.string.holdings_detail_header),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextSecondary,
-            letterSpacing = 0.35.sp,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
         Row(
@@ -88,17 +78,22 @@ internal fun HoldingsListHeader(
                     onDismissRequest = { expanded = false },
                     modifier =
                         Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(Surface2)
-                            .border(1.dp, Border, RoundedCornerShape(12.dp)),
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
                 ) {
                     HoldingsSort.entries.forEach { option ->
                         DropdownMenuItem(
                             text = {
                                 Text(
                                     text = option.label(),
-                                    fontSize = 12.sp,
-                                    color = if (option == sort) Gold else TextPrimary,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color =
+                                        if (option == sort) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
                                 )
                             },
                             onClick = {
@@ -112,7 +107,7 @@ internal fun HoldingsListHeader(
                                             painter = painterResource(DsRes.drawable.ic_check),
                                             contentDescription = null,
                                             modifier = Modifier.size(14.dp),
-                                            tint = Gold,
+                                            tint = MaterialTheme.colorScheme.primary,
                                         )
                                     }
                                 } else {
@@ -138,17 +133,14 @@ internal fun ClosedListHeader(count: Int) {
     ) {
         Text(
             text = stringResource(Res.string.closed_positions),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextSecondary,
-            letterSpacing = 0.35.sp,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
             text = stringResource(Res.string.closed_count, count),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = TextMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -159,24 +151,23 @@ private fun CountPill(count: Int) {
         modifier =
             Modifier
                 .height(28.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(50))
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Text(
             text = count.toString(),
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = Gold,
+            color = MaterialTheme.colorScheme.primary,
         )
         Text(
             text = stringResource(Res.string.count_unit),
-            fontSize = 10.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -191,9 +182,9 @@ private fun SortChip(
         modifier =
             Modifier
                 .height(32.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(50))
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .clickable(
                     onClickLabel = stringResource(Res.string.sort_content_description, label),
                     onClick = onClick,
@@ -203,9 +194,8 @@ private fun SortChip(
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Icon(
@@ -215,7 +205,7 @@ private fun SortChip(
                 Modifier
                     .size(10.dp)
                     .rotate(if (expanded) 180f else 0f),
-            tint = TextSecondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -40,11 +40,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -269,9 +264,13 @@ internal fun ChartTooltipShell(
         modifier =
             Modifier
                 .width(width)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Surface2)
-                .border(1.dp, Gold.copy(alpha = 0.24f), RoundedCornerShape(12.dp))
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.24f),
+                    MaterialTheme.shapes.medium,
+                )
                 .verticalScroll(rememberScrollState())
                 .padding(10.dp),
         content = content,
@@ -294,7 +293,7 @@ internal fun ChartTooltipHeader(
             fontSize = 11.sp,
             lineHeight = 13.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = "${changePercent.formatSigned()}%",
@@ -314,7 +313,7 @@ internal fun ChartTooltipClose(value: String) {
         lineHeight = 19.sp,
         fontWeight = FontWeight.ExtraBold,
         fontFamily = FontFamily.Monospace,
-        color = TextPrimary,
+        color = MaterialTheme.colorScheme.onSurface,
     )
 }
 
@@ -334,14 +333,20 @@ internal fun ChartTooltipCell(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Text(text = label, fontSize = 8.sp, lineHeight = 10.sp, color = TextMuted, maxLines = 1)
+        Text(
+            text = label,
+            fontSize = 8.sp,
+            lineHeight = 10.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
         Text(
             text = value,
             fontSize = 10.sp,
             lineHeight = 12.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }

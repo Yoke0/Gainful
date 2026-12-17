@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,11 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.TextMuted
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
 import com.yoke.gainful.feature.settings.model.ImportFilter
 import com.yoke.gainful.ui.TransactionDisplayItem
@@ -87,10 +85,10 @@ internal fun ImportPreviewContent(
             modifier = Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(
-                    start = 18.dp,
-                    end = 18.dp,
+                    start = 24.dp,
+                    end = 24.dp,
                     top = 8.dp,
-                    bottom = dockHeight + 28.dp,
+                    bottom = dockHeight + 32.dp,
                 ),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -123,7 +121,7 @@ internal fun ImportPreviewContent(
                                 Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             GainfulFilterChip(
                                 label = stringResource(Res.string.import_filter_all),
@@ -151,7 +149,7 @@ internal fun ImportPreviewContent(
                             )
                         }
                         if (!isImporting && filter == ImportFilter.DUPLICATE && counts.duplicates > 0) {
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             ImportBulkRow(
                                 text =
                                     stringResource(Res.string.import_duplicate_count, counts.duplicates) +
@@ -161,7 +159,7 @@ internal fun ImportPreviewContent(
                                 onAction = { onRemoveAll(ImportFilter.DUPLICATE) },
                             )
                         } else if (!isImporting && filter == ImportFilter.INVALID && counts.invalid > 0) {
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             ImportBulkRow(
                                 text = stringResource(Res.string.import_invalid_notice, counts.invalid),
                                 actionLabel = stringResource(Res.string.import_bulk_remove_all),
@@ -176,8 +174,8 @@ internal fun ImportPreviewContent(
                 item {
                     Text(
                         text = stringResource(Res.string.import_empty_filtered),
-                        fontSize = 11.sp,
-                        color = TextMuted,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 }
@@ -212,7 +210,7 @@ internal fun ImportPreviewContent(
                     .height(28.dp)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, Background),
+                            colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background),
                         ),
                     ),
         )
@@ -222,7 +220,7 @@ internal fun ImportPreviewContent(
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(horizontal = 18.dp)
+                    .padding(horizontal = 24.dp)
                     .padding(bottom = dockHeight + 8.dp),
         ) {
             ImportUndoBar(count = undoCount, onUndo = onUndo)

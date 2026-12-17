@@ -1,0 +1,1202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gainful Design System</title>
+  <meta name="description" content="Gainful Material 3 design system: color, typography, shape, spacing, components, and documented exceptions.">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #070B15;
+      --surface: #0E1422;
+      --surface-2: #131B2E;
+      --surface-3: #172137;
+      --surface-4: #182238;
+      --border: #1C2640;
+      --border-soft: rgba(28, 38, 64, 0.64);
+      --text: #EEF0F5;
+      --muted: #8F99B3;
+      --gold: #C8A34E;
+      --gold-light: #E0C06A;
+      --gold-dark: #A8862E;
+      --gold-soft: rgba(200, 163, 78, 0.12);
+      --green: #1DB954;
+      --red: #E74C3C;
+      --blue: #4285F4;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-xl: 28px;
+      --max: 1180px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--gold-light); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    code, pre { font-family: var(--mono); }
+    :focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 24px;
+      background: rgba(7, 11, 21, 0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .brand:hover { text-decoration: none; }
+    .brand-mark {
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold-dark));
+      box-shadow: 0 0 0 1px rgba(224, 192, 106, 0.25);
+    }
+    .nav {
+      display: flex;
+      gap: 4px;
+      flex: 1;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav a {
+      color: var(--muted);
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .nav a:hover { color: var(--text); background: var(--surface-2); text-decoration: none; }
+    #lang-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #lang-toggle:hover { border-color: var(--gold); color: var(--gold-light); }
+
+    main {
+      width: min(var(--max), calc(100% - 48px));
+      margin: 0 auto;
+      padding: 40px 0 80px;
+    }
+
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+      gap: 32px;
+      align-items: center;
+      padding: 48px 0 24px;
+    }
+    .eyebrow {
+      color: var(--gold);
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      font-weight: 700;
+      margin: 0 0 12px;
+    }
+    h1 {
+      font-size: clamp(34px, 5vw, 56px);
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+      margin: 0 0 18px;
+      font-weight: 800;
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 17px;
+      max-width: 620px;
+      margin: 0 0 24px;
+    }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+    .badge strong { color: var(--gold-light); }
+
+    .hero-panel { position: relative; min-height: 260px; display: grid; place-items: center; }
+    .hero-panel::before {
+      content: "";
+      position: absolute;
+      inset: 10%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(200, 163, 78, 0.18), transparent 65%);
+      filter: blur(10px);
+    }
+    .demo-card {
+      position: relative;
+      width: min(100%, 340px);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    .demo-card::after {
+      content: "";
+      position: absolute;
+      right: -40px;
+      top: -60px;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      border: 1px solid rgba(200, 163, 78, 0.16);
+      box-shadow: 0 0 0 18px rgba(200, 163, 78, 0.03), 0 0 0 36px rgba(200, 163, 78, 0.02);
+    }
+    .demo-label { color: var(--muted); font-size: 12px; font-weight: 600; }
+    .demo-value {
+      font-family: var(--mono);
+      font-weight: 800;
+      font-size: 34px;
+      letter-spacing: -0.03em;
+      margin: 6px 0 14px;
+      color: var(--text);
+    }
+    .demo-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-top: 1px solid var(--border-soft);
+      padding-top: 12px;
+    }
+    .demo-gain { color: var(--green); font-family: var(--mono); font-weight: 700; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin: 20px 0 8px;
+    }
+    .stat {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+    }
+    .stat strong {
+      display: block;
+      font-family: var(--mono);
+      font-size: 24px;
+      color: var(--gold-light);
+    }
+    .stat span { color: var(--muted); font-size: 12px; }
+
+    .section { padding: 56px 0 0; scroll-margin-top: 80px; }
+    .section-head { margin-bottom: 24px; }
+    .section-head h2 {
+      font-size: 28px;
+      line-height: 1.2;
+      margin: 0 0 8px;
+      letter-spacing: -0.02em;
+    }
+    .section-head p { color: var(--muted); max-width: 780px; margin: 0; }
+    .subsection { margin-top: 28px; }
+    .subsection h3 { font-size: 16px; margin: 0 0 12px; color: var(--gold-light); }
+
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+    .card h3 { margin: 0 0 8px; font-size: 15px; color: var(--text); }
+    .card p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .swatch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+    .swatch {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .swatch-color { height: 64px; border-bottom: 1px solid var(--border-soft); }
+    .swatch--alpha .swatch-color {
+      background-image:
+        linear-gradient(45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.04) 75%),
+        linear-gradient(45deg, rgba(255, 255, 255, 0.04) 25%, transparent 25%, transparent 75%, rgba(255, 255, 255, 0.04) 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 6px 6px;
+    }
+    .swatch-meta { padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; }
+    .swatch-meta code { font-size: 12px; color: var(--text); }
+    .swatch-meta span { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      background: var(--surface);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(28, 38, 64, 0.45);
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      font-weight: 700;
+      background: rgba(14, 20, 34, 0.6);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr.group th {
+      color: var(--gold-light);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: rgba(200, 163, 78, 0.06);
+    }
+    td code, th code { font-size: 12px; color: var(--text); }
+    .hex { font-family: var(--mono); color: var(--muted); }
+
+    .type-sample { color: var(--text); white-space: nowrap; }
+    .type-display { font-family: var(--mono); font-weight: 800; }
+    .type-headline { font-weight: 800; }
+    .type-title { font-weight: 700; }
+    .type-body { font-weight: 400; }
+    .type-label { font-weight: 600; }
+
+    .code-block {
+      background: #0B1120;
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 16px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.6;
+      color: #D8DEEE;
+    }
+    .code-block pre { margin: 0; }
+
+    .shape-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .shape-card {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+    .shape-demo {
+      width: 64px;
+      height: 64px;
+      background: linear-gradient(135deg, var(--gold-soft), rgba(200, 163, 78, 0.04));
+      border: 1px solid var(--gold);
+      flex: 0 0 auto;
+    }
+    .shape-4 { border-radius: 4px; }
+    .shape-8 { border-radius: 8px; }
+    .shape-12 { border-radius: 12px; }
+    .shape-16 { border-radius: 16px; }
+    .shape-28 { border-radius: 28px; }
+    .shape-full { border-radius: 999px; }
+    .shape-card h3 { margin: 0 0 4px; font-size: 14px; }
+    .shape-card p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .spacing-list { display: grid; gap: 10px; }
+    .spacing-row {
+      display: grid;
+      grid-template-columns: 72px 1fr minmax(180px, 280px);
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+    .spacing-value { font-family: var(--mono); font-size: 13px; color: var(--gold-light); }
+    .spacing-bar {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), var(--gold-light));
+      min-width: 4px;
+    }
+    .spacing-use { color: var(--muted); font-size: 13px; }
+
+    .rules { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .rule {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+    .rule h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 14px; }
+    .rule ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; display: grid; gap: 6px; }
+    .rule.do h3 { color: var(--green); }
+    .rule.dont h3 { color: var(--red); }
+
+    .component-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .component {
+      background: var(--surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 14px 16px;
+    }
+    .component code.name { display: block; font-size: 13px; color: var(--gold-light); margin-bottom: 4px; }
+    .component p { margin: 0; color: var(--muted); font-size: 13px; }
+    .component .path { display: block; margin-top: 8px; color: #6F7C99; font-size: 11px; }
+
+    .exception-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .exception {
+      border-left: 3px solid var(--gold);
+      background: var(--surface);
+      border-radius: 0 12px 12px 0;
+      padding: 14px 16px;
+    }
+    .exception h3 { margin: 0 0 4px; font-size: 14px; }
+    .exception p { margin: 0; color: var(--muted); font-size: 13px; }
+
+    .source-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .source-grid a {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .source-grid a:hover { border-color: var(--gold); color: var(--gold-light); text-decoration: none; }
+
+    .footer {
+      margin-top: 56px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 900px) {
+      .hero { grid-template-columns: 1fr; }
+      .hero-panel { min-height: 220px; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .stats { grid-template-columns: repeat(3, 1fr); }
+      .shape-grid { grid-template-columns: repeat(2, 1fr); }
+      .component-grid, .exception-grid, .rules { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      main { width: min(var(--max), calc(100% - 32px)); padding-top: 24px; }
+      .topbar { padding: 10px 16px; }
+      .brand span:last-child { display: none; }
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .spacing-row { grid-template-columns: 64px 1fr; }
+      .spacing-use { grid-column: 2; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Gainful Design System">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>Gainful Design System</span>
+    </a>
+    <nav class="nav" aria-label="Sections" data-i18n-aria-label="nav.aria">
+      <a href="#principles" data-i18n="nav.principles">Principles</a>
+      <a href="#colors" data-i18n="nav.colors">Color</a>
+      <a href="#typography" data-i18n="nav.typography">Typography</a>
+      <a href="#shape" data-i18n="nav.shape">Shape</a>
+      <a href="#spacing" data-i18n="nav.spacing">Spacing</a>
+      <a href="#theme" data-i18n="nav.theme">Theme</a>
+      <a href="#components" data-i18n="nav.components">Components</a>
+      <a href="#exceptions" data-i18n="nav.exceptions">Exceptions</a>
+      <a href="#source" data-i18n="nav.source">Source</a>
+    </nav>
+    <button id="lang-toggle" type="button" aria-label="切换到中文">中</button>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow" data-i18n="hero.eyebrow">Material 3 · Compose Multiplatform</p>
+        <h1 data-i18n="hero.title">Gainful Design System</h1>
+        <p class="lead" data-i18n="hero.lead">A dark Material 3 design system for a finance app: color, typography, shape, and spacing are unified through MaterialTheme, with explicit exceptions for charts and dense data.</p>
+        <div class="badges">
+          <span class="badge"><strong>Material 3</strong></span>
+          <span class="badge" data-i18n="hero.badge.dark">Dark only</span>
+          <span class="badge">Compose Multiplatform</span>
+        </div>
+      </div>
+      <div class="hero-panel" aria-hidden="true">
+        <div class="demo-card">
+          <div class="demo-label" data-i18n="demo.total">Total assets</div>
+          <div class="demo-value">214,949.00</div>
+          <div class="demo-row">
+            <span class="demo-label" data-i18n="demo.today">Today P&amp;L</span>
+            <span class="demo-gain">+1,234.00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Design system statistics" data-i18n-aria-label="stats.aria">
+      <div class="stat"><strong>36</strong><span data-i18n="stats.roles">M3 color roles</span></div>
+      <div class="stat"><strong>15</strong><span data-i18n="stats.types">Type styles</span></div>
+      <div class="stat"><strong>5</strong><span data-i18n="stats.shapes">Shape steps</span></div>
+      <div class="stat"><strong>6</strong><span data-i18n="stats.spacing">Spacing steps</span></div>
+      <div class="stat"><strong>26</strong><span data-i18n="stats.palette">Palette colors</span></div>
+    </section>
+
+    <section class="section" id="principles">
+      <div class="section-head">
+        <h2 data-i18n="principles.title">Principles</h2>
+        <p data-i18n="principles.lead">Use Material 3 roles first; make every exception explicit.</p>
+      </div>
+      <div class="grid-4">
+        <article class="card">
+          <h3 data-i18n="principles.m3.title">Material 3 first</h3>
+          <p data-i18n="principles.m3.body">Color, typography, and shape come from MaterialTheme; screens do not hardcode design values.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="principles.palette.title">Color-named palette</h3>
+          <p data-i18n="principles.palette.body">Color.kt uses color names such as Midnight, CloudWhite, and Green; Theme.kt maps them to semantic roles.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="principles.density.title">Finance-grade density</h3>
+          <p data-i18n="principles.density.body">Numbers use monospace; charts and import previews keep compact typography as explicit exceptions.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="principles.exceptions.title">Exceptions are traceable</h3>
+          <p data-i18n="principles.exceptions.body">Chart palettes, market colors, and the Glance widget are not forced into Material 3; their reasons are documented.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="colors">
+      <div class="section-head">
+        <h2 data-i18n="colors.title">Color</h2>
+        <p data-i18n="colors.lead">The palette is color-named in Color.kt; semantic roles are mapped in Theme.kt. UI code should use colorScheme roles, not palette constants.</p>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="colors.surfaces">Dark surfaces</h3>
+        <div class="swatch-grid">
+          <article class="swatch"><div class="swatch-color" style="background-color:#070B15"></div><div class="swatch-meta"><code>Midnight950</code><span>#070B15</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#0E1422"></div><div class="swatch-meta"><code>Midnight900</code><span>#0E1422</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#131B2E"></div><div class="swatch-meta"><code>Midnight850</code><span>#131B2E</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#172137"></div><div class="swatch-meta"><code>Midnight800</code><span>#172137</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#182238"></div><div class="swatch-meta"><code>Midnight750</code><span>#182238</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#1C2640"></div><div class="swatch-meta"><code>Midnight700</code><span>#1C2640</span></div></article>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="colors.text">Text and overlays</h3>
+        <div class="swatch-grid">
+          <article class="swatch"><div class="swatch-color" style="background-color:#EEF0F5"></div><div class="swatch-meta"><code>CloudWhite</code><span>#EEF0F5</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#8F99B3"></div><div class="swatch-meta"><code>SlateGray</code><span>#8F99B3</span></div></article>
+          <article class="swatch swatch--alpha"><div class="swatch-color" style="background-color:rgba(255,255,255,0.031)"></div><div class="swatch-meta"><code>WhiteAlpha3</code><span>#08FFFFFF</span></div></article>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="colors.accent">Accent and market</h3>
+        <div class="swatch-grid">
+          <article class="swatch"><div class="swatch-color" style="background-color:#1DB954"></div><div class="swatch-meta"><code>Green</code><span>#1DB954</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#E74C3C"></div><div class="swatch-meta"><code>Red</code><span>#E74C3C</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#C8A34E"></div><div class="swatch-meta"><code>Gold</code><span>#C8A34E</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#E0C06A"></div><div class="swatch-meta"><code>GoldLight</code><span>#E0C06A</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#A8862E"></div><div class="swatch-meta"><code>GoldDark</code><span>#A8862E</span></div></article>
+          <article class="swatch swatch--alpha"><div class="swatch-color" style="background-color:rgba(200,163,78,0.118)"></div><div class="swatch-meta"><code>GoldDim</code><span>#1EC8A34E</span></div></article>
+          <article class="swatch swatch--alpha"><div class="swatch-color" style="background-color:rgba(29,185,84,0.078)"></div><div class="swatch-meta"><code>GreenDim</code><span>#141DB954</span></div></article>
+          <article class="swatch swatch--alpha"><div class="swatch-color" style="background-color:rgba(231,76,60,0.078)"></div><div class="swatch-meta"><code>RedDim</code><span>#14E74C3C</span></div></article>
+        </div>
+        <p class="section-head" style="margin-top:14px;margin-bottom:0" data-i18n="colors.note">Alpha swatches use a checkerboard to show transparency; in the app they are typically layered over dark surfaces.</p>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="colors.chart">Chart palette</h3>
+        <div class="swatch-grid">
+          <article class="swatch"><div class="swatch-color" style="background-color:#4285F4"></div><div class="swatch-meta"><code>Blue</code><span>#4285F4</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#1ABC9C"></div><div class="swatch-meta"><code>Teal</code><span>#1ABC9C</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#E67E22"></div><div class="swatch-meta"><code>Orange</code><span>#E67E22</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#AB47BC"></div><div class="swatch-meta"><code>Purple</code><span>#AB47BC</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#3498DB"></div><div class="swatch-meta"><code>SkyBlue</code><span>#3498DB</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#27AE60"></div><div class="swatch-meta"><code>Emerald</code><span>#27AE60</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#D94F4F"></div><div class="swatch-meta"><code>Coral</code><span>#D94F4F</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#D4850A"></div><div class="swatch-meta"><code>Amber</code><span>#D4850A</span></div></article>
+          <article class="swatch"><div class="swatch-color" style="background-color:#C2185B"></div><div class="swatch-meta"><code>Pink</code><span>#C2185B</span></div></article>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="colors.roles">Semantic roles</h3>
+        <p class="section-head" style="margin-bottom:12px" data-i18n="colors.rolesLead">Material 3 roles defined in Theme.kt; screens and components read colors through these roles.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="colors.role">Role</th>
+                <th data-i18n="colors.token">Palette</th>
+                <th data-i18n="colors.hex">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group"><th colspan="3" data-i18n="colors.group.accent">Accent</th></tr>
+              <tr><td><code>primary</code></td><td><code>Gold</code></td><td class="hex">#C8A34E</td></tr>
+              <tr><td><code>onPrimary</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>primaryContainer</code></td><td><code>GoldDim</code></td><td class="hex">#1EC8A34E</td></tr>
+              <tr><td><code>onPrimaryContainer</code></td><td><code>GoldLight</code></td><td class="hex">#E0C06A</td></tr>
+              <tr><td><code>secondary</code></td><td><code>SlateGray</code></td><td class="hex">#8F99B3</td></tr>
+              <tr><td><code>onSecondary</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>secondaryContainer</code></td><td><code>Midnight850</code></td><td class="hex">#131B2E</td></tr>
+              <tr><td><code>onSecondaryContainer</code></td><td><code>CloudWhite</code></td><td class="hex">#EEF0F5</td></tr>
+              <tr><td><code>tertiary</code></td><td><code>Blue</code></td><td class="hex">#4285F4</td></tr>
+              <tr><td><code>onTertiary</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>tertiaryContainer</code></td><td><code>Blue</code> at 16%</td><td class="hex">rgba(66,133,244,0.16)</td></tr>
+              <tr><td><code>onTertiaryContainer</code></td><td><code>Blue</code></td><td class="hex">#4285F4</td></tr>
+              <tr><td><code>error</code></td><td><code>Red</code></td><td class="hex">#E74C3C</td></tr>
+              <tr><td><code>onError</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>errorContainer</code></td><td><code>RedDim</code></td><td class="hex">#14E74C3C</td></tr>
+              <tr><td><code>onErrorContainer</code></td><td><code>Red</code></td><td class="hex">#E74C3C</td></tr>
+
+              <tr class="group"><th colspan="3" data-i18n="colors.group.surface">Surface</th></tr>
+              <tr><td><code>background</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>onBackground</code></td><td><code>CloudWhite</code></td><td class="hex">#EEF0F5</td></tr>
+              <tr><td><code>surface</code></td><td><code>Midnight900</code></td><td class="hex">#0E1422</td></tr>
+              <tr><td><code>onSurface</code></td><td><code>CloudWhite</code></td><td class="hex">#EEF0F5</td></tr>
+              <tr><td><code>surfaceVariant</code></td><td><code>Midnight850</code></td><td class="hex">#131B2E</td></tr>
+              <tr><td><code>onSurfaceVariant</code></td><td><code>SlateGray</code></td><td class="hex">#8F99B3</td></tr>
+              <tr><td><code>surfaceDim</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>surfaceBright</code></td><td><code>Midnight800</code></td><td class="hex">#172137</td></tr>
+              <tr><td><code>surfaceTint</code></td><td><code>Gold</code></td><td class="hex">#C8A34E</td></tr>
+              <tr><td><code>surfaceContainerLowest</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>surfaceContainerLow</code></td><td><code>Midnight900</code></td><td class="hex">#0E1422</td></tr>
+              <tr><td><code>surfaceContainer</code></td><td><code>Midnight850</code></td><td class="hex">#131B2E</td></tr>
+              <tr><td><code>surfaceContainerHigh</code></td><td><code>Midnight800</code></td><td class="hex">#172137</td></tr>
+              <tr><td><code>surfaceContainerHighest</code></td><td><code>Midnight750</code></td><td class="hex">#182238</td></tr>
+              <tr><td><code>inverseSurface</code></td><td><code>CloudWhite</code></td><td class="hex">#EEF0F5</td></tr>
+              <tr><td><code>inverseOnSurface</code></td><td><code>Midnight950</code></td><td class="hex">#070B15</td></tr>
+              <tr><td><code>inversePrimary</code></td><td><code>GoldLight</code></td><td class="hex">#E0C06A</td></tr>
+
+              <tr class="group"><th colspan="3" data-i18n="colors.group.outline">Outline and scrim</th></tr>
+              <tr><td><code>outline</code></td><td><code>Midnight700</code></td><td class="hex">#1C2640</td></tr>
+              <tr><td><code>outlineVariant</code></td><td><code>Midnight700</code> at 64%</td><td class="hex">#A31C2640</td></tr>
+              <tr><td><code>scrim</code></td><td><code>Color.Black</code></td><td class="hex">#000000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="typography">
+      <div class="section-head">
+        <h2 data-i18n="type.title">Typography</h2>
+        <p data-i18n="type.lead">15 Material 3 type slots; large numbers use display slots with monospace, and other numeric text overrides FontFamily.Monospace at the call site.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th data-i18n="type.style">Style</th>
+              <th data-i18n="type.size">Size / line height</th>
+              <th data-i18n="type.weight">Weight / family</th>
+              <th data-i18n="type.sample">Sample</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>displayLarge</code></td><td class="hex">40 / 48</td><td class="hex">ExtraBold · Monospace</td><td class="type-sample type-display" style="font-size:40px;line-height:48px">214,949.00</td></tr>
+            <tr><td><code>displayMedium</code></td><td class="hex">34 / 40</td><td class="hex">ExtraBold · Monospace</td><td class="type-sample type-display" style="font-size:34px;line-height:40px">214,949.00</td></tr>
+            <tr><td><code>displaySmall</code></td><td class="hex">30 / 36</td><td class="hex">ExtraBold · Monospace</td><td class="type-sample type-display" style="font-size:30px;line-height:36px">214,949.00</td></tr>
+            <tr><td><code>headlineLarge</code></td><td class="hex">32 / 40</td><td class="hex">ExtraBold</td><td class="type-sample type-headline" style="font-size:32px;line-height:40px">Dashboard</td></tr>
+            <tr><td><code>headlineMedium</code></td><td class="hex">28 / 36</td><td class="hex">ExtraBold</td><td class="type-sample type-headline" style="font-size:28px;line-height:36px">Dashboard</td></tr>
+            <tr><td><code>headlineSmall</code></td><td class="hex">24 / 32</td><td class="hex">ExtraBold</td><td class="type-sample type-headline" style="font-size:24px;line-height:32px">Dashboard</td></tr>
+            <tr><td><code>titleLarge</code></td><td class="hex">22 / 28</td><td class="hex">ExtraBold</td><td class="type-sample type-title" style="font-size:22px;line-height:28px">Total assets</td></tr>
+            <tr><td><code>titleMedium</code></td><td class="hex">16 / 24</td><td class="hex">Bold</td><td class="type-sample type-title" style="font-size:16px;line-height:24px">Total assets</td></tr>
+            <tr><td><code>titleSmall</code></td><td class="hex">14 / 20</td><td class="hex">Bold</td><td class="type-sample type-title" style="font-size:14px;line-height:20px">Total assets</td></tr>
+            <tr><td><code>bodyLarge</code></td><td class="hex">16 / 24</td><td class="hex">Normal</td><td class="type-sample type-body" style="font-size:16px;line-height:24px">Today P&amp;L +1,234.00</td></tr>
+            <tr><td><code>bodyMedium</code></td><td class="hex">14 / 20</td><td class="hex">Normal</td><td class="type-sample type-body" style="font-size:14px;line-height:20px">Today P&amp;L +1,234.00</td></tr>
+            <tr><td><code>bodySmall</code></td><td class="hex">12 / 16</td><td class="hex">Normal</td><td class="type-sample type-body" style="font-size:12px;line-height:16px">Today P&amp;L +1,234.00</td></tr>
+            <tr><td><code>labelLarge</code></td><td class="hex">14 / 20</td><td class="hex">SemiBold</td><td class="type-sample type-label" style="font-size:14px;line-height:20px">TOTAL ASSETS</td></tr>
+            <tr><td><code>labelMedium</code></td><td class="hex">12 / 16</td><td class="hex">SemiBold</td><td class="type-sample type-label" style="font-size:12px;line-height:16px">TOTAL ASSETS</td></tr>
+            <tr><td><code>labelSmall</code></td><td class="hex">11 / 16</td><td class="hex">SemiBold</td><td class="type-sample type-label" style="font-size:11px;line-height:16px">TOTAL ASSETS</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="type.noteTitle">Numbers and auto-size</h3>
+        <p class="section-head" style="margin-bottom:12px" data-i18n="type.note">displaySmall/displayMedium already use Monospace. Numbers in other slots add fontFamily = FontFamily.Monospace at the call site; long amounts use AutoSizeText(style = ...) to shrink from 30sp to 22sp.</p>
+        <pre class="code-block"><code>AutoSizeText(
+    text = totalValue.formatLocalized(),
+    style = MaterialTheme.typography.displaySmall,
+    maxFontSize = 30.sp,
+    minFontSize = 22.sp,
+    color = MaterialTheme.colorScheme.onSurface,
+)</code></pre>
+      </div>
+    </section>
+
+    <section class="section" id="shape">
+      <div class="section-head">
+        <h2 data-i18n="shape.title">Shape</h2>
+        <p data-i18n="shape.lead">Five Material 3 corner radii plus CircleShape for buttons and pills.</p>
+      </div>
+      <div class="shape-grid">
+        <article class="shape-card"><div class="shape-demo shape-4"></div><div><h3>Extra small · 4dp</h3><p data-i18n="shape.xs.use">Tags, badges, checkboxes</p></div></article>
+        <article class="shape-card"><div class="shape-demo shape-8"></div><div><h3>Small · 8dp</h3><p data-i18n="shape.sm.use">Inputs, icon tiles, compact menus</p></div></article>
+        <article class="shape-card"><div class="shape-demo shape-12"></div><div><h3>Medium · 12dp</h3><p data-i18n="shape.md.use">Nested cards, detail cells, search fields, option rows</p></div></article>
+        <article class="shape-card"><div class="shape-demo shape-16"></div><div><h3>Large · 16dp</h3><p data-i18n="shape.lg.use">Page cards, summary cards, list cards, empty states</p></div></article>
+        <article class="shape-card"><div class="shape-demo shape-28"></div><div><h3>Extra large · 28dp</h3><p data-i18n="shape.xl.use">Sheet top, dialogs</p></div></article>
+        <article class="shape-card"><div class="shape-demo shape-full"></div><div><h3>Full · CircleShape</h3><p data-i18n="shape.full.use">Buttons, chips, pills, navigation indicators</p></div></article>
+      </div>
+      <p class="section-head" style="margin-top:14px;margin-bottom:0" data-i18n="shape.note">Brand icon 22dp radius and chart marks are exceptions.</p>
+    </section>
+
+    <section class="section" id="spacing">
+      <div class="section-head">
+        <h2 data-i18n="spacing.title">Spacing</h2>
+        <p data-i18n="spacing.lead">A 4/8dp grid: page margins, section gaps, and card padding are 16dp; sheets and dialogs use 24dp. No spacing token objects.</p>
+      </div>
+      <div class="spacing-list">
+        <div class="spacing-row"><span class="spacing-value">4dp</span><div class="spacing-bar" style="width:8px"></div><span class="spacing-use" data-i18n="spacing.4.use">Icon-label gaps, inside tags</span></div>
+        <div class="spacing-row"><span class="spacing-value">8dp</span><div class="spacing-bar" style="width:16px"></div><span class="spacing-use" data-i18n="spacing.8.use">Inline elements, button groups, list items</span></div>
+        <div class="spacing-row"><span class="spacing-value">12dp</span><div class="spacing-bar" style="width:24px"></div><span class="spacing-use" data-i18n="spacing.12.use">Card groups, icon tiles</span></div>
+        <div class="spacing-row"><span class="spacing-value">16dp</span><div class="spacing-bar" style="width:32px"></div><span class="spacing-use" data-i18n="spacing.16.use">Page margins, card padding, section gaps</span></div>
+        <div class="spacing-row"><span class="spacing-value">24dp</span><div class="spacing-bar" style="width:48px"></div><span class="spacing-use" data-i18n="spacing.24.use">Sheet / dialog padding</span></div>
+        <div class="spacing-row"><span class="spacing-value">32dp</span><div class="spacing-bar" style="width:64px"></div><span class="spacing-use" data-i18n="spacing.32.use">Auth / splash spacing</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="theme">
+      <div class="section-head">
+        <h2 data-i18n="theme.title">Theme</h2>
+        <p data-i18n="theme.lead">GainfulTheme provides a complete colorScheme, typography, and shapes through MaterialTheme; UI reads roles only.</p>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="theme.mapping">Color.kt → Theme.kt</h3>
+        <p class="section-head" style="margin-bottom:12px" data-i18n="theme.mappingLead">Mapping from palette to semantic roles; screens should not reference the left-hand constants directly.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th data-i18n="theme.palette">Palette</th><th data-i18n="theme.roles">Semantic roles</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><code>Midnight950</code></td><td><code>background</code>, <code>surfaceDim</code>, <code>surfaceContainerLowest</code>, <code>inverseOnSurface</code>, <code>onPrimary</code>, <code>onSecondary</code>, <code>onTertiary</code>, <code>onError</code></td></tr>
+              <tr><td><code>Midnight900</code></td><td><code>surface</code>, <code>surfaceContainerLow</code></td></tr>
+              <tr><td><code>Midnight850</code></td><td><code>surfaceContainer</code>, <code>surfaceVariant</code>, <code>secondaryContainer</code></td></tr>
+              <tr><td><code>Midnight800</code></td><td><code>surfaceContainerHigh</code>, <code>surfaceBright</code></td></tr>
+              <tr><td><code>Midnight750</code></td><td><code>surfaceContainerHighest</code></td></tr>
+              <tr><td><code>Midnight700</code></td><td><code>outline</code>, <code>outlineVariant</code></td></tr>
+              <tr><td><code>CloudWhite</code></td><td><code>onSurface</code>, <code>onBackground</code>, <code>onSecondaryContainer</code>, <code>inverseSurface</code></td></tr>
+              <tr><td><code>SlateGray</code></td><td><code>onSurfaceVariant</code>, <code>secondary</code></td></tr>
+              <tr><td><code>Gold</code></td><td><code>primary</code>, <code>surfaceTint</code></td></tr>
+              <tr><td><code>GoldDim</code> / <code>GoldLight</code></td><td><code>primaryContainer</code> / <code>onPrimaryContainer</code>, <code>inversePrimary</code></td></tr>
+              <tr><td><code>Blue</code></td><td><code>tertiary</code>, <code>onTertiaryContainer</code></td></tr>
+              <tr><td><code>Red</code> / <code>RedDim</code></td><td><code>error</code>, <code>onErrorContainer</code> / <code>errorContainer</code></td></tr>
+              <tr><td><code>Green</code> / <code>Red</code></td><td>Market gain/loss via <code>LocalGainLossColors</code> (not <code>colorScheme</code>)</td></tr>
+              <tr><td><code>WhiteAlpha3</code></td><td>Chart grid lines (chart exception)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="theme.codeTitle">Component usage</h3>
+        <pre class="code-block"><code>@Composable
+fun TotalAssetsCard() {
+    Column(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+            .padding(16.dp)
+    ) {
+        Text(
+            text = "Total assets",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "214,949.00",
+            style = MaterialTheme.typography.displaySmall,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}</code></pre>
+      </div>
+
+      <div class="subsection">
+        <div class="rules">
+          <article class="rule do">
+            <h3 data-i18n="theme.do">Do</h3>
+            <ul>
+              <li data-i18n="theme.do1">Use MaterialTheme.colorScheme, typography, and shapes</li>
+              <li data-i18n="theme.do2">Use AutoSizeText(style = ...) for long amounts</li>
+              <li data-i18n="theme.do3">Use 16dp / 12dp for page and card spacing</li>
+              <li data-i18n="theme.do4">Use CircleShape for buttons and chips</li>
+            </ul>
+          </article>
+          <article class="rule dont">
+            <h3 data-i18n="theme.dont">Don't</h3>
+            <ul>
+              <li data-i18n="theme.dont1">Do not hardcode colors, font sizes, line heights, or page-level radii</li>
+              <li data-i18n="theme.dont2">Do not map market colors to error</li>
+              <li data-i18n="theme.dont3">Do not add spacing token objects</li>
+              <li data-i18n="theme.dont4">Do not add another 16dp horizontal inset inside GainfulScaffold</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="components">
+      <div class="section-head">
+        <h2 data-i18n="components.title">Components</h2>
+        <p data-i18n="components.lead">Design-system components live in core/designsystem; charts, pickers, and business components live in core/ui.</p>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="components.design">Design system</h3>
+        <div class="component-grid">
+          <article class="component"><code class="name">GainfulScaffold</code><p data-i18n="comp.scaffold">Common screen container with 16dp horizontal padding and an optional top bar.</p><code class="path">core/designsystem/components/Scaffold.kt</code></article>
+          <article class="component"><code class="name">GainfulTheme</code><p data-i18n="comp.theme">Material 3 dark theme: colorScheme, typography, and shapes.</p><code class="path">core/designsystem/theme/Theme.kt</code></article>
+          <article class="component"><code class="name">PrimaryButton / SecondaryButton / NavIconButton / SquareIconButton / SelectChip</code><p data-i18n="comp.buttons">Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.</p><code class="path">core/designsystem/components/Button.kt</code></article>
+          <article class="component"><code class="name">GainfulDialog / ConfirmDialog</code><p data-i18n="comp.dialogs">Generic and confirmation dialogs; extraLarge radius and 24dp padding.</p><code class="path">core/designsystem/components/Dialog.kt</code></article>
+          <article class="component"><code class="name">GainfulTopAppBar / BackNavigationIcon</code><p data-i18n="comp.topbar">Top app bar and back icon.</p><code class="path">core/designsystem/components/TopAppBar.kt</code></article>
+          <article class="component"><code class="name">BottomBar / NavigationRail</code><p data-i18n="comp.navigation">Bottom bar and wide-screen navigation rail; labels use labelMedium.</p><code class="path">core/designsystem/components/BottomBar.kt · NavigationRail.kt</code></article>
+          <article class="component"><code class="name">GainfulBottomSheet / GainfulExpandableSheet</code><p data-i18n="comp.sheets">Unified bottom-sheet shell and expandable workspace.</p><code class="path">core/designsystem/components/BottomSheet.kt · ExpandableSheet.kt</code></article>
+          <article class="component"><code class="name">GainfulFilterChip / GainfulSectionHeading</code><p data-i18n="comp.filters">Filter chips and section headings.</p><code class="path">core/designsystem/components/FilterChip.kt · SectionHeading.kt</code></article>
+          <article class="component"><code class="name">GainfulTextField / LabeledTextField / LabeledPasswordField</code><p data-i18n="comp.textfields">Stateful, labeled, and password text fields.</p><code class="path">core/designsystem/components/TextField.kt</code></article>
+          <article class="component"><code class="name">LoadingDots / LoadingSpinner / NavIcons</code><p data-i18n="comp.loading">Loading indicators and animated navigation icons.</p><code class="path">core/designsystem/components/Loading.kt · NavIcons.kt</code></article>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="components.ui">Charts, pickers and business UI</h3>
+        <div class="component-grid">
+          <article class="component"><code class="name">DatePickerField / TimePickerField / DateTimePickerField</code><p data-i18n="comp.pickers">Date, time, and date-time fields and dialogs.</p><code class="path">core/ui/DatePicker.kt · TimePicker.kt · DateTimePicker.kt</code></article>
+          <article class="component"><code class="name">PickerSheet</code><p data-i18n="comp.pickersheet">Shared panel shell for the three picker modes.</p><code class="path">core/ui/PickerSheet.kt</code></article>
+          <article class="component"><code class="name">StockRow</code><p data-i18n="comp.stockrow">Stock row shared by dashboard, holdings, and watchlist.</p><code class="path">core/ui/StockRow.kt</code></article>
+          <article class="component"><code class="name">LineChart / KLineChart / DailyPriceChart</code><p data-i18n="comp.charts">Line, K-line, and daily price charts; chart palettes and dense typography are exceptions.</p><code class="path">core/ui/LineChart.kt · KLineChart.kt · DailyPriceChart.kt</code></article>
+          <article class="component"><code class="name">MarketCapTreemap</code><p data-i18n="comp.treemap">Holdings weight treemap.</p><code class="path">core/ui/MarketCapTreemap.kt</code></article>
+          <article class="component"><code class="name">TransactionCard / TransactionTypeBadge</code><p data-i18n="comp.transactions">Transaction card and transaction type badge.</p><code class="path">core/ui/TransactionCard.kt · TransactionTypeUi.kt</code></article>
+          <article class="component"><code class="name">GainfulSnackbar / GainfulErrorPage</code><p data-i18n="comp.feedback">Snackbar and error page.</p><code class="path">core/ui/Snackbar.kt · ErrorPage.kt</code></article>
+          <article class="component"><code class="name">AutoSizeText</code><p data-i18n="comp.autosize">Auto-sizing text with a MaterialTheme style.</p><code class="path">core/ui/AutoSizeText.kt</code></article>
+          <article class="component"><code class="name">ProvideGainLossColors</code><p data-i18n="comp.gainloss">Market color context with red-up/green-up switching.</p><code class="path">core/ui/GainLossColors.kt</code></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="exceptions">
+      <div class="section-head">
+        <h2 data-i18n="exceptions.title">Exceptions</h2>
+        <p data-i18n="exceptions.lead">These cases intentionally do not use Material 3 semantic roles; keep their reasons explicit when changing the design system.</p>
+      </div>
+      <div class="exception-grid">
+        <article class="exception"><h3 data-i18n="exceptions.chart.title">Chart palette and dense chart typography</h3><p data-i18n="exceptions.chart.body">K-line, intraday, and treemap charts use categorical palettes and 8–11sp labels; shapes are data marks.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.success.title">Fixed success color</h3><p data-i18n="exceptions.success.body">Material 3 has no success role; success states use the fixed Green.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.market.title">Market colors</h3><p data-i18n="exceptions.market.body">LocalGainLossColors supports red-up/green-up switching and must not map to error.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.import.title">Dense import preview</h3><p data-i18n="exceptions.import.body">CSV previews use local 8.5–14sp sizes to fit more data.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.brand.title">Brand icon radius</h3><p data-i18n="exceptions.brand.body">Splash and navigation icons keep a 22dp radius.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.widget.title">Glance widget and ChartPrimitives</h3><p data-i18n="exceptions.widget.body">The home-screen widget uses its own ColorProvider; ChartPrimitives are non-composable draw helpers with default colors.</p></article>
+        <article class="exception"><h3 data-i18n="exceptions.defs.title">Theme definitions</h3><p data-i18n="exceptions.defs.body">Color.kt, Type.kt, and Shape.kt are the token sources and naturally contain raw values.</p></article>
+      </div>
+    </section>
+
+    <section class="section" id="source">
+      <div class="section-head">
+        <h2 data-i18n="source.title">Source</h2>
+        <p data-i18n="source.lead">Start here when reading or changing the design system.</p>
+      </div>
+      <div class="source-grid">
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Color.kt">Color.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Type.kt">Type.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Shape.kt">Shape.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Theme.kt">Theme.kt</a>
+        <a href="../README.md">README.md</a>
+        <a href="../AGENTS.md">AGENTS.md</a>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span data-i18n="footer.note">Generated from the current codebase; update this page when tokens or components change.</span>
+      <a href="#top" data-i18n="footer.back">Back to top</a>
+    </footer>
+  </main>
+
+  <script>
+    const translations = {
+      zh: {
+        "page.title": "Gainful Design System · 设计系统",
+        "nav.aria": "章节",
+        "stats.aria": "设计系统统计",
+        "nav.principles": "原则",
+        "nav.colors": "颜色",
+        "nav.typography": "字体",
+        "nav.shape": "形状",
+        "nav.spacing": "间距",
+        "nav.theme": "主题",
+        "nav.components": "组件",
+        "nav.exceptions": "例外",
+        "nav.source": "源码",
+        "hero.eyebrow": "Material 3 · Compose Multiplatform",
+        "hero.title": "Gainful 设计系统",
+        "hero.lead": "一套面向金融数据应用的深色 Material 3 设计系统：颜色、字体、形状与间距都通过 MaterialTheme 统一，图表与高密度数据区保留明确例外。",
+        "hero.badge.dark": "仅深色",
+        "demo.total": "总资产",
+        "demo.today": "今日盈亏",
+        "stats.roles": "M3 颜色角色",
+        "stats.types": "字体样式",
+        "stats.shapes": "形状档位",
+        "stats.spacing": "间距档位",
+        "stats.palette": "调色板颜色",
+        "principles.title": "设计原则",
+        "principles.lead": "先使用 Material 3 角色，再考虑例外；所有例外都要有明确原因。",
+        "principles.m3.title": "Material 3 优先",
+        "principles.m3.body": "颜色、字体、形状都从 MaterialTheme 读取，页面不直接写死设计值。",
+        "principles.palette.title": "颜色名描述颜色",
+        "principles.palette.body": "Color.kt 用 Midnight、CloudWhite、Green 等颜色名；Theme.kt 再把它们映射成语义角色。",
+        "principles.density.title": "金融级密度",
+        "principles.density.body": "数字使用等宽字体，图表和导入预览保留紧凑排版，但只作为明确例外。",
+        "principles.exceptions.title": "例外可追溯",
+        "principles.exceptions.body": "图表色板、涨跌色、Glance 小组件等不强行套用 Material 3，而是在文档中列出原因。",
+        "colors.title": "颜色",
+        "colors.lead": "调色板在 Color.kt 中按颜色命名；语义角色在 Theme.kt 中映射。UI 代码应使用 colorScheme 角色，而不是调色板常量。",
+        "colors.surfaces": "深色表面",
+        "colors.text": "文字与叠加",
+        "colors.accent": "强调色与市场色",
+        "colors.chart": "图表色板",
+        "colors.note": "Alpha 色块以棋盘格显示底色；实际使用中通常叠加在深色表面上。",
+        "colors.roles": "语义角色",
+        "colors.rolesLead": "Theme.kt 中定义的 Material 3 角色；页面和组件通过这些角色读取颜色。",
+        "colors.role": "角色",
+        "colors.token": "调色板",
+        "colors.hex": "色值",
+        "colors.group.accent": "强调",
+        "colors.group.surface": "表面",
+        "colors.group.outline": "描边与遮罩",
+        "type.title": "字体",
+        "type.lead": "15 个 Material 3 字体槽位；大数字使用 display 槽位并采用等宽字体，其他数字在调用点覆盖 FontFamily.Monospace。",
+        "type.style": "样式",
+        "type.size": "字号 / 行高",
+        "type.weight": "字重 / 字体",
+        "type.sample": "示例",
+        "type.noteTitle": "数字与自适应",
+        "type.note": "displaySmall/displayMedium 已使用 Monospace。其他槽位中的数字在调用点加 fontFamily = FontFamily.Monospace；长金额使用 AutoSizeText(style = ...) 从 30sp 缩到 22sp。",
+        "shape.title": "形状",
+        "shape.lead": "五档 Material 3 圆角，加上按钮/胶囊使用的 CircleShape。",
+        "shape.xs.use": "标签、badge、复选框",
+        "shape.sm.use": "输入框、图标底座、紧凑菜单",
+        "shape.md.use": "嵌套卡片、详情格、搜索框、选项行",
+        "shape.lg.use": "页面卡片、摘要卡、列表卡、空状态",
+        "shape.xl.use": "Sheet 顶部、Dialog",
+        "shape.full.use": "按钮、chip、pill、导航指示器",
+        "shape.note": "品牌图标 22dp 圆角、图表标记形状是例外。",
+        "spacing.title": "间距",
+        "spacing.lead": "4/8dp 网格；页面边距、分区间距、卡片内边距统一为 16dp，Sheet/Dialog 为 24dp。不新增 spacing token 对象。",
+        "spacing.4.use": "图标与文字、标签内部",
+        "spacing.8.use": "行内元素、按钮组、列表项",
+        "spacing.12.use": "卡片内分组、图标底座",
+        "spacing.16.use": "页面边距、卡片内边距、分区间距",
+        "spacing.24.use": "Sheet / Dialog 内边距",
+        "spacing.32.use": "Auth / Splash 大间距",
+        "theme.title": "主题",
+        "theme.lead": "GainfulTheme 用 MaterialTheme 提供完整的 colorScheme、typography 和 shapes；UI 只读取角色。",
+        "theme.mapping": "Color.kt → Theme.kt",
+        "theme.mappingLead": "调色板到语义角色的映射；页面不应直接引用左侧常量。",
+        "theme.palette": "调色板",
+        "theme.roles": "语义角色",
+        "theme.codeTitle": "组件用法",
+        "theme.do": "推荐",
+        "theme.dont": "避免",
+        "theme.do1": "使用 MaterialTheme.colorScheme、typography、shapes",
+        "theme.do2": "用 AutoSizeText(style = ...) 处理长金额",
+        "theme.do3": "页面和卡片间距使用 16dp / 12dp",
+        "theme.do4": "按钮、chip 使用 CircleShape",
+        "theme.dont1": "不要在页面里写死颜色、字号、行高、页面级圆角",
+        "theme.dont2": "不要把涨跌色映射到 error",
+        "theme.dont3": "不要新增 spacing token 对象",
+        "theme.dont4": "不要在 GainfulScaffold 内再加一层 16dp 水平边距",
+        "components.title": "组件",
+        "components.lead": "设计系统组件在 core/designsystem，图表、选择器和业务组件在 core/ui。",
+        "components.design": "设计系统",
+        "components.ui": "图表、选择器与业务组件",
+        "comp.scaffold": "通用页面布局容器，默认 16dp 水平边距，可选顶栏。",
+        "comp.theme": "Material 3 深色主题：colorScheme、typography、shapes。",
+        "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon 与 SelectChip；按钮使用 labelLarge，高度 40/48dp。",
+        "comp.dialogs": "通用对话框与确认对话框；圆角 extraLarge、内边距 24dp。",
+        "comp.topbar": "页面顶部标题栏与返回图标。",
+        "comp.navigation": "底部导航与宽屏侧边导航；标签使用 labelMedium。",
+        "comp.sheets": "统一底部面板外壳与可展开工作区。",
+        "comp.filters": "筛选 chip 与分区标题。",
+        "comp.textfields": "状态化输入框、带标签输入框与密码输入框。",
+        "comp.loading": "加载指示器与导航图标形变。",
+        "comp.pickers": "日期、时间与日期时间字段及对话框。",
+        "comp.pickersheet": "三种选择器模式共享的面板外壳。",
+        "comp.stockrow": "仪表盘、持仓与关注共用的股票条目。",
+        "comp.charts": "折线图、K 线图与日线价格图；图表内部色板和密集排版是例外。",
+        "comp.treemap": "持仓占比热力图。",
+        "comp.transactions": "交易卡片与交易类型徽标。",
+        "comp.feedback": "Snackbar 与错误页。",
+        "comp.autosize": "按 MaterialTheme 文本样式自适应字号。",
+        "comp.gainloss": "涨跌配色上下文，支持红涨/绿涨切换。",
+        "exceptions.title": "例外",
+        "exceptions.lead": "以下情况故意不使用 Material 3 语义角色；修改设计系统时请保持这些例外有明确原因。",
+        "exceptions.chart.title": "图表色板与密集图表排版",
+        "exceptions.chart.body": "K 线、分时图、treemap 使用分类色板和 8–11sp 标签，形状用于数据标记。",
+        "exceptions.success.title": "固定成功色",
+        "exceptions.success.body": "M3 没有 success role，成功状态使用固定 Green。",
+        "exceptions.market.title": "涨跌色",
+        "exceptions.market.body": "LocalGainLossColors 支持红涨/绿涨切换，不能映射到 error。",
+        "exceptions.import.title": "导入预览高密度排版",
+        "exceptions.import.body": "CSV 预览使用 8.5–14sp 局部字号，以容纳更多数据。",
+        "exceptions.brand.title": "品牌图标圆角",
+        "exceptions.brand.body": "启动页和导航栏图标保留 22dp 圆角。",
+        "exceptions.widget.title": "Glance 小组件与 ChartPrimitives",
+        "exceptions.widget.body": "桌面小组件使用自己的 ColorProvider；ChartPrimitives 是非 Composable 绘制函数，保留默认色。",
+        "exceptions.defs.title": "主题定义本身",
+        "exceptions.defs.body": "Color.kt、Type.kt、Shape.kt 是 token 的源头，当然包含原始数值。",
+        "source.title": "源码",
+        "source.lead": "从这些文件开始阅读或修改设计系统。",
+        "footer.note": "根据当前代码库生成；修改 token 或组件后请同步更新本页。",
+        "footer.back": "回到顶部"
+      },
+      en: {
+        "page.title": "Gainful Design System",
+        "nav.aria": "Sections",
+        "stats.aria": "Design system statistics",
+        "nav.principles": "Principles",
+        "nav.colors": "Color",
+        "nav.typography": "Typography",
+        "nav.shape": "Shape",
+        "nav.spacing": "Spacing",
+        "nav.theme": "Theme",
+        "nav.components": "Components",
+        "nav.exceptions": "Exceptions",
+        "nav.source": "Source",
+        "hero.eyebrow": "Material 3 · Compose Multiplatform",
+        "hero.title": "Gainful Design System",
+        "hero.lead": "A dark Material 3 design system for a finance app: color, typography, shape, and spacing are unified through MaterialTheme, with explicit exceptions for charts and dense data.",
+        "hero.badge.dark": "Dark only",
+        "demo.total": "Total assets",
+        "demo.today": "Today P&L",
+        "stats.roles": "M3 color roles",
+        "stats.types": "Type styles",
+        "stats.shapes": "Shape steps",
+        "stats.spacing": "Spacing steps",
+        "stats.palette": "Palette colors",
+        "principles.title": "Principles",
+        "principles.lead": "Use Material 3 roles first; make every exception explicit.",
+        "principles.m3.title": "Material 3 first",
+        "principles.m3.body": "Color, typography, and shape come from MaterialTheme; screens do not hardcode design values.",
+        "principles.palette.title": "Color-named palette",
+        "principles.palette.body": "Color.kt uses color names such as Midnight, CloudWhite, and Green; Theme.kt maps them to semantic roles.",
+        "principles.density.title": "Finance-grade density",
+        "principles.density.body": "Numbers use monospace; charts and import previews keep compact typography as explicit exceptions.",
+        "principles.exceptions.title": "Exceptions are traceable",
+        "principles.exceptions.body": "Chart palettes, market colors, and the Glance widget are not forced into Material 3; their reasons are documented.",
+        "colors.title": "Color",
+        "colors.lead": "The palette is color-named in Color.kt; semantic roles are mapped in Theme.kt. UI code should use colorScheme roles, not palette constants.",
+        "colors.surfaces": "Dark surfaces",
+        "colors.text": "Text and overlays",
+        "colors.accent": "Accent and market",
+        "colors.chart": "Chart palette",
+        "colors.note": "Alpha swatches use a checkerboard to show transparency; in the app they are typically layered over dark surfaces.",
+        "colors.roles": "Semantic roles",
+        "colors.rolesLead": "Material 3 roles defined in Theme.kt; screens and components read colors through these roles.",
+        "colors.role": "Role",
+        "colors.token": "Palette",
+        "colors.hex": "Value",
+        "colors.group.accent": "Accent",
+        "colors.group.surface": "Surface",
+        "colors.group.outline": "Outline and scrim",
+        "type.title": "Typography",
+        "type.lead": "15 Material 3 type slots; large numbers use display slots with monospace, and other numeric text overrides FontFamily.Monospace at the call site.",
+        "type.style": "Style",
+        "type.size": "Size / line height",
+        "type.weight": "Weight / family",
+        "type.sample": "Sample",
+        "type.noteTitle": "Numbers and auto-size",
+        "type.note": "displaySmall/displayMedium already use Monospace. Numbers in other slots add fontFamily = FontFamily.Monospace at the call site; long amounts use AutoSizeText(style = ...) to shrink from 30sp to 22sp.",
+        "shape.title": "Shape",
+        "shape.lead": "Five Material 3 corner radii plus CircleShape for buttons and pills.",
+        "shape.xs.use": "Tags, badges, checkboxes",
+        "shape.sm.use": "Inputs, icon tiles, compact menus",
+        "shape.md.use": "Nested cards, detail cells, search fields, option rows",
+        "shape.lg.use": "Page cards, summary cards, list cards, empty states",
+        "shape.xl.use": "Sheet top, dialogs",
+        "shape.full.use": "Buttons, chips, pills, navigation indicators",
+        "shape.note": "Brand icon 22dp radius and chart marks are exceptions.",
+        "spacing.title": "Spacing",
+        "spacing.lead": "A 4/8dp grid: page margins, section gaps, and card padding are 16dp; sheets and dialogs use 24dp. No spacing token objects.",
+        "spacing.4.use": "Icon-label gaps, inside tags",
+        "spacing.8.use": "Inline elements, button groups, list items",
+        "spacing.12.use": "Card groups, icon tiles",
+        "spacing.16.use": "Page margins, card padding, section gaps",
+        "spacing.24.use": "Sheet / dialog padding",
+        "spacing.32.use": "Auth / splash spacing",
+        "theme.title": "Theme",
+        "theme.lead": "GainfulTheme provides a complete colorScheme, typography, and shapes through MaterialTheme; UI reads roles only.",
+        "theme.mapping": "Color.kt → Theme.kt",
+        "theme.mappingLead": "Mapping from palette to semantic roles; screens should not reference the left-hand constants directly.",
+        "theme.palette": "Palette",
+        "theme.roles": "Semantic roles",
+        "theme.codeTitle": "Component usage",
+        "theme.do": "Do",
+        "theme.dont": "Don't",
+        "theme.do1": "Use MaterialTheme.colorScheme, typography, and shapes",
+        "theme.do2": "Use AutoSizeText(style = ...) for long amounts",
+        "theme.do3": "Use 16dp / 12dp for page and card spacing",
+        "theme.do4": "Use CircleShape for buttons and chips",
+        "theme.dont1": "Do not hardcode colors, font sizes, line heights, or page-level radii",
+        "theme.dont2": "Do not map market colors to error",
+        "theme.dont3": "Do not add spacing token objects",
+        "theme.dont4": "Do not add another 16dp horizontal inset inside GainfulScaffold",
+        "components.title": "Components",
+        "components.lead": "Design-system components live in core/designsystem; charts, pickers, and business components live in core/ui.",
+        "components.design": "Design system",
+        "components.ui": "Charts, pickers and business UI",
+        "comp.scaffold": "Common screen container with 16dp horizontal padding and an optional top bar.",
+        "comp.theme": "Material 3 dark theme: colorScheme, typography, and shapes.",
+        "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.",
+        "comp.dialogs": "Generic and confirmation dialogs; extraLarge radius and 24dp padding.",
+        "comp.topbar": "Top app bar and back icon.",
+        "comp.navigation": "Bottom bar and wide-screen navigation rail; labels use labelMedium.",
+        "comp.sheets": "Unified bottom-sheet shell and expandable workspace.",
+        "comp.filters": "Filter chips and section headings.",
+        "comp.textfields": "Stateful, labeled, and password text fields.",
+        "comp.loading": "Loading indicators and animated navigation icons.",
+        "comp.pickers": "Date, time, and date-time fields and dialogs.",
+        "comp.pickersheet": "Shared panel shell for the three picker modes.",
+        "comp.stockrow": "Stock row shared by dashboard, holdings, and watchlist.",
+        "comp.charts": "Line, K-line, and daily price charts; chart palettes and dense typography are exceptions.",
+        "comp.treemap": "Holdings weight treemap.",
+        "comp.transactions": "Transaction card and transaction type badge.",
+        "comp.feedback": "Snackbar and error page.",
+        "comp.autosize": "Auto-sizing text with a MaterialTheme style.",
+        "comp.gainloss": "Market color context with red-up/green-up switching.",
+        "exceptions.title": "Exceptions",
+        "exceptions.lead": "These cases intentionally do not use Material 3 semantic roles; keep their reasons explicit when changing the design system.",
+        "exceptions.chart.title": "Chart palette and dense chart typography",
+        "exceptions.chart.body": "K-line, intraday, and treemap charts use categorical palettes and 8–11sp labels; shapes are data marks.",
+        "exceptions.success.title": "Fixed success color",
+        "exceptions.success.body": "Material 3 has no success role; success states use the fixed Green.",
+        "exceptions.market.title": "Market colors",
+        "exceptions.market.body": "LocalGainLossColors supports red-up/green-up switching and must not map to error.",
+        "exceptions.import.title": "Dense import preview",
+        "exceptions.import.body": "CSV previews use local 8.5–14sp sizes to fit more data.",
+        "exceptions.brand.title": "Brand icon radius",
+        "exceptions.brand.body": "Splash and navigation icons keep a 22dp radius.",
+        "exceptions.widget.title": "Glance widget and ChartPrimitives",
+        "exceptions.widget.body": "The home-screen widget uses its own ColorProvider; ChartPrimitives are non-composable draw helpers with default colors.",
+        "exceptions.defs.title": "Theme definitions",
+        "exceptions.defs.body": "Color.kt, Type.kt, and Shape.kt are the token sources and naturally contain raw values.",
+        "source.title": "Source",
+        "source.lead": "Start here when reading or changing the design system.",
+        "footer.note": "Generated from the current codebase; update this page when tokens or components change.",
+        "footer.back": "Back to top"
+      }
+    };
+
+    const root = document.documentElement;
+    const toggle = document.getElementById("lang-toggle");
+    const STORAGE_KEY = "gainful-design-system-lang-v2";
+    let currentLang = "en";
+
+    function applyLanguage(lang) {
+      const dictionary = translations[lang] || translations.en;
+      currentLang = lang in translations ? lang : "en";
+      root.lang = currentLang === "zh" ? "zh-CN" : "en";
+      document.title = dictionary["page.title"];
+
+      document.querySelectorAll("[data-i18n]").forEach((element) => {
+        const key = element.getAttribute("data-i18n");
+        if (dictionary[key] !== undefined) {
+          element.textContent = dictionary[key];
+        }
+      });
+
+      document.querySelectorAll("[data-i18n-aria-label]").forEach((element) => {
+        const key = element.getAttribute("data-i18n-aria-label");
+        if (dictionary[key] !== undefined) {
+          element.setAttribute("aria-label", dictionary[key]);
+        }
+      });
+
+      toggle.textContent = currentLang === "zh" ? "EN" : "中";
+      toggle.setAttribute("aria-label", currentLang === "zh" ? "Switch to English" : "切换到中文");
+    }
+
+    function saveLanguage(lang) {
+      try {
+        localStorage.setItem(STORAGE_KEY, lang);
+      } catch (error) {
+        // localStorage may be unavailable in privacy-restricted contexts.
+      }
+    }
+
+    function initialLanguage() {
+      const params = new URLSearchParams(window.location.search);
+      const queryLang = params.get("lang");
+      if (queryLang === "zh" || queryLang === "en") {
+        return queryLang;
+      }
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        if (stored === "zh" || stored === "en") {
+          return stored;
+        }
+      } catch (error) {
+        // Ignore storage errors and use the default.
+      }
+      return "en";
+    }
+
+    toggle.addEventListener("click", () => {
+      const nextLang = currentLang === "zh" ? "en" : "zh";
+      applyLanguage(nextLang);
+      saveLanguage(nextLang);
+    });
+
+    applyLanguage(initialLanguage());
+  </script>
+</body>
+</html>

@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,16 +25,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.holdings.generated.resources.Res
@@ -52,21 +45,22 @@ internal fun HoldingsSummaryCard(
     totalPnlPct: Double,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = MaterialTheme.shapes.large
+    val primary = MaterialTheme.colorScheme.primary
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(Card)
-                .border(1.dp, Border, shape)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
                 .drawWithCache {
                     val brush =
                         Brush.linearGradient(
                             colorStops =
                                 arrayOf(
-                                    0f to Gold.copy(alpha = 0.065f),
+                                    0f to primary.copy(alpha = 0.065f),
                                     0.54f to Color.Transparent,
                                     1f to Color.Transparent,
                                 ),
@@ -78,9 +72,9 @@ internal fun HoldingsSummaryCard(
                     val outerStroke = Stroke(width = 44.dp.toPx())
                     val middleStroke = Stroke(width = 20.dp.toPx())
                     val ringStroke = Stroke(width = 1.dp.toPx())
-                    val outerColor = Gold.copy(alpha = 0.012f)
-                    val middleColor = Gold.copy(alpha = 0.022f)
-                    val ringColor = Gold.copy(alpha = 0.075f)
+                    val outerColor = primary.copy(alpha = 0.012f)
+                    val middleColor = primary.copy(alpha = 0.022f)
+                    val ringColor = primary.copy(alpha = 0.075f)
                     onDrawBehind {
                         drawRect(brush)
                         drawCircle(
@@ -117,10 +111,8 @@ internal fun HoldingsSummaryCard(
             ) {
                 Text(
                     text = stringResource(Res.string.total_assets),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextMuted,
-                    letterSpacing = 1.1.sp,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -128,11 +120,8 @@ internal fun HoldingsSummaryCard(
 
             Text(
                 text = totalValue.formatLocalized(),
-                fontSize = 30.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
-                letterSpacing = (-1.2).sp,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
 
@@ -156,7 +145,7 @@ internal fun HoldingsSummaryCard(
                         Modifier
                             .width(1.dp)
                             .fillMaxHeight()
-                            .background(Border.copy(alpha = 0.6f)),
+                            .background(MaterialTheme.colorScheme.outlineVariant),
                 )
                 PnlColumn(
                     label = stringResource(Res.string.cumulative_pnl),
@@ -181,8 +170,8 @@ private fun PnlColumn(
     Column(modifier = modifier) {
         Text(
             text = label,
-            fontSize = 9.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
         Spacer(modifier = Modifier.height(3.dp))
@@ -192,16 +181,14 @@ private fun PnlColumn(
         ) {
             Text(
                 text = value.formatSigned(),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.bodyMedium,
                 fontFamily = FontFamily.Monospace,
                 color = color,
                 maxLines = 1,
             )
             Text(
                 text = "${percent.formatSigned()}%",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelSmall,
                 fontFamily = FontFamily.Monospace,
                 color = color.copy(alpha = 0.82f),
                 maxLines = 1,

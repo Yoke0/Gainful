@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,10 +58,6 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.theme.Gold
 import com.yoke.gainful.designsystem.theme.GoldDark
 import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -249,6 +245,8 @@ fun DailyPriceChart(
     if (kLines.isEmpty()) return
 
     val density = LocalDensity.current
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val surfaceColor = MaterialTheme.colorScheme.surface
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val textMeasurer = rememberTextMeasurer()
     val timeZone = remember { TimeZone.currentSystemDefault() }
@@ -529,12 +527,13 @@ fun DailyPriceChart(
                     padRight = padRight,
                     padBottom = padBottom,
                     textMeasurer = textMeasurer,
-                    axisStyle = TextStyle(fontSize = 9.sp, color = TextMuted),
+                    axisStyle = TextStyle(fontSize = 9.sp, color = muted),
                     markerTextStyle = TextStyle(fontSize = 7.2.sp, fontWeight = FontWeight.Bold),
                     buyLabel = buyLabel,
                     sellLabel = sellLabel,
                     gain = gain,
                     loss = loss,
+                    surfaceColor = surfaceColor,
                     activeIndex = activeIndex,
                     activeMarker = activeMarker,
                     markerRadius = markerRadius,
@@ -616,6 +615,7 @@ private fun DrawScope.drawDayChart(
     sellLabel: String,
     gain: Color,
     loss: Color,
+    surfaceColor: Color,
     activeIndex: Int?,
     activeMarker: TradeMarker?,
     markerRadius: Float,
@@ -711,7 +711,7 @@ private fun DrawScope.drawDayChart(
         if (activeMarker == marker) {
             drawCircle(Gold.copy(alpha = 0.055f), radius = 14.dp.toPx(), center = Offset(x, y))
         }
-        drawCircle(Surface, radius = markerRadius, center = Offset(x, y))
+        drawCircle(surfaceColor, radius = markerRadius, center = Offset(x, y))
         drawCircle(color, radius = markerRadius, center = Offset(x, y), style = Stroke(1.4.dp.toPx()))
         val label =
             (if (marker.type == TransactionType.BUY) buyLabel else sellLabel) +
@@ -736,7 +736,7 @@ private fun DrawScope.drawDayChart(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 3f)),
             )
             drawCircle(GoldLight, radius = 3.4.dp.toPx(), center = Offset(x, y))
-            drawCircle(Surface, radius = 3.4.dp.toPx(), center = Offset(x, y), style = Stroke(2.dp.toPx()))
+            drawCircle(surfaceColor, radius = 3.4.dp.toPx(), center = Offset(x, y), style = Stroke(2.dp.toPx()))
         }
     }
 
@@ -794,7 +794,13 @@ private fun CandleTooltip(
         }
         if (trades.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.06f)))
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+            )
             Spacer(modifier = Modifier.height(6.dp))
             trades.sortedBy { it.tradeDate }.forEach { trade ->
                 TradeTooltipRow(trade = trade)
@@ -846,7 +852,7 @@ private fun TradeTooltipRow(trade: Transaction) {
             color = badgeColor,
             modifier =
                 Modifier
-                    .clip(RoundedCornerShape(4.dp))
+                    .clip(MaterialTheme.shapes.extraSmall)
                     .background(badgeColor.copy(alpha = 0.12f))
                     .padding(horizontal = 4.dp, vertical = 1.dp),
         )
@@ -855,7 +861,7 @@ private fun TradeTooltipRow(trade: Transaction) {
             fontSize = 9.sp,
             lineHeight = 11.sp,
             fontFamily = FontFamily.Monospace,
-            color = TextSecondary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -881,7 +887,7 @@ private fun MarkerTooltip(
                 color = color,
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(MaterialTheme.shapes.extraSmall)
                         .background(color.copy(alpha = 0.12f))
                         .padding(horizontal = 5.dp, vertical = 1.dp),
             )
@@ -895,7 +901,7 @@ private fun MarkerTooltip(
                 fontSize = 10.sp,
                 lineHeight = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
         Spacer(modifier = Modifier.height(6.dp))

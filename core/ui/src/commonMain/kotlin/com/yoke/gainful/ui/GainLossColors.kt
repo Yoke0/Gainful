@@ -5,9 +5,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.yoke.gainful.designsystem.theme.GainGreen
-import com.yoke.gainful.designsystem.theme.GainRed
+import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.designsystem.theme.GreenDim
+import com.yoke.gainful.designsystem.theme.Red
 import com.yoke.gainful.designsystem.theme.RedDim
 import com.yoke.gainful.model.GainLossColorScheme
 
@@ -22,8 +22,8 @@ data class GainLossColors(
 val LocalGainLossColors =
     staticCompositionLocalOf {
         GainLossColors(
-            gain = GainGreen,
-            loss = GainRed,
+            gain = Green,
+            loss = Red,
             gainDim = GreenDim,
             lossDim = RedDim,
         )
@@ -45,8 +45,8 @@ fun GainLossColorScheme.toColors(): GainLossColors =
     when (this) {
         GainLossColorScheme.RED_UP -> {
             GainLossColors(
-                gain = GainRed,
-                loss = GainGreen,
+                gain = Red,
+                loss = Green,
                 gainDim = RedDim,
                 lossDim = GreenDim,
             )
@@ -54,8 +54,8 @@ fun GainLossColorScheme.toColors(): GainLossColors =
 
         GainLossColorScheme.GREEN_UP -> {
             GainLossColors(
-                gain = GainGreen,
-                loss = GainRed,
+                gain = Green,
+                loss = Red,
                 gainDim = GreenDim,
                 lossDim = RedDim,
             )

@@ -24,8 +24,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,16 +55,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_fullscreen
 import gainful.feature.holdings.generated.resources.Res
@@ -102,6 +97,7 @@ internal fun AllocationCard(
 
     val progress = rememberAllocationProgress(allocationOpen)
     val buttonProgress = rememberAllocationButtonProgress(allocationOpen)
+    val cardColor = MaterialTheme.colorScheme.surfaceContainer
     val labelOverlay = LocalSharedLabelOverlay.current
     val labelClip = rememberAllocationLabelClip()
     val legendScrollState = rememberScrollState()
@@ -158,9 +154,8 @@ internal fun AllocationCard(
                 ) {
                     Text(
                         text = stringResource(Res.string.investment_weight),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         modifier =
                             Modifier.allocationSharedBounds(
@@ -289,13 +284,13 @@ internal fun AllocationCard(
                                     modifier =
                                         Modifier
                                             .size(5.dp)
-                                            .clip(RoundedCornerShape(50))
+                                            .clip(CircleShape)
                                             .background(item.color),
                                 )
                                 Text(
                                     text = item.name,
-                                    fontSize = 9.sp,
-                                    color = TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier =
@@ -311,10 +306,9 @@ internal fun AllocationCard(
                                 )
                                 Text(
                                     text = "${item.percentage.formatPercentage()}%",
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontFamily = FontFamily.Monospace,
-                                    color = TextPrimary,
+                                    color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     modifier =
                                         Modifier.allocationSharedBounds(
@@ -338,7 +332,7 @@ internal fun AllocationCard(
                                         drawRect(
                                             brush =
                                                 Brush.horizontalGradient(
-                                                    0f to Card,
+                                                    0f to cardColor,
                                                     0.14f to Color.Transparent,
                                                     1f to Color.Transparent,
                                                 ),
@@ -357,7 +351,7 @@ internal fun AllocationCard(
                                                 Brush.horizontalGradient(
                                                     0f to Color.Transparent,
                                                     0.86f to Color.Transparent,
-                                                    1f to Card,
+                                                    1f to cardColor,
                                                 ),
                                         )
                                     },
@@ -383,6 +377,8 @@ internal fun AllocationButton(
 ) {
     val fullscreenLabel = stringResource(Res.string.fullscreen)
     val closeLabel = stringResource(Res.string.close)
+    val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
+    val borderColor = MaterialTheme.colorScheme.outlineVariant
 
     Box(
         modifier =
@@ -392,12 +388,12 @@ internal fun AllocationButton(
                     clip = true
                 }
                 .drawBehind {
-                    drawRect(Surface)
+                    drawRect(surfaceColor)
                     val borderWidth = 1.dp.toPx()
                     val inset = borderWidth / 2f
                     val radius = lerpDp(8f, 18f, progress.value).toPx()
                     drawRoundRect(
-                        color = Border,
+                        color = borderColor,
                         topLeft = Offset(inset, inset),
                         size = Size(size.width - borderWidth, size.height - borderWidth),
                         cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
@@ -422,7 +418,7 @@ internal fun AllocationButton(
                     .graphicsLayer { alpha = 1f - faceProgress.value }
                     .padding(horizontal = 8.dp)
                     .size(11.dp),
-            tint = TextSecondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Icon(
             painter = painterResource(DsRes.drawable.ic_close),
@@ -431,7 +427,7 @@ internal fun AllocationButton(
                 Modifier
                     .size(16.dp)
                     .graphicsLayer { alpha = faceProgress.value },
-            tint = TextSecondary,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

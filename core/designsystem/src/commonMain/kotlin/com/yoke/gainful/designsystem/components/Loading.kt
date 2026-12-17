@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -27,9 +28,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
 
 @Composable
 fun LoadingDots(
@@ -39,6 +38,7 @@ fun LoadingDots(
     count: Int = 3,
 ) {
     val transition = rememberInfiniteTransition()
+    val primary = MaterialTheme.colorScheme.primary
 
     Row(
         horizontalArrangement = Arrangement.spacedBy(spacing),
@@ -67,7 +67,7 @@ fun LoadingDots(
 
             Canvas(modifier = Modifier.size(size)) {
                 drawCircle(
-                    color = Gold.copy(alpha = alpha),
+                    color = primary.copy(alpha = alpha),
                     radius = this.size.width / 2f * scale,
                 )
             }
@@ -77,6 +77,7 @@ fun LoadingDots(
 
 @Composable
 fun LoadingSpinner(modifier: Modifier = Modifier) {
+    val primary = MaterialTheme.colorScheme.primary
     val infiniteTransition = rememberInfiniteTransition()
     val outerRotation by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -123,14 +124,14 @@ fun LoadingSpinner(modifier: Modifier = Modifier) {
             val stroke = Stroke(width = 2.dp.toPx())
             rotate(outerRotation) {
                 drawArc(
-                    color = Gold,
+                    color = primary,
                     startAngle = 225f,
                     sweepAngle = 90f,
                     useCenter = false,
                     style = stroke,
                 )
                 drawArc(
-                    color = Gold.copy(alpha = 0.3f),
+                    color = primary.copy(alpha = 0.3f),
                     startAngle = 315f,
                     sweepAngle = 90f,
                     useCenter = false,
@@ -142,14 +143,14 @@ fun LoadingSpinner(modifier: Modifier = Modifier) {
             val stroke = Stroke(width = 2.dp.toPx())
             rotate(midRotation) {
                 drawArc(
-                    color = Gold.copy(alpha = 0.6f),
+                    color = primary.copy(alpha = 0.6f),
                     startAngle = 225f,
                     sweepAngle = 90f,
                     useCenter = false,
                     style = stroke,
                 )
                 drawArc(
-                    color = Gold.copy(alpha = 0.2f),
+                    color = primary.copy(alpha = 0.2f),
                     startAngle = 135f,
                     sweepAngle = 90f,
                     useCenter = false,
@@ -168,14 +169,14 @@ fun LoadingSpinner(modifier: Modifier = Modifier) {
                         alpha = coreAlpha
                     }
                     .clip(CircleShape)
-                    .background(Gold),
+                    .background(MaterialTheme.colorScheme.primary),
         )
         Box(
             modifier =
                 Modifier
                     .size(8.dp)
                     .clip(CircleShape)
-                    .background(Background),
+                    .background(MaterialTheme.colorScheme.background),
         )
     }
 }
@@ -188,7 +189,7 @@ private fun LoadingDotsPreview() {
             modifier =
                 Modifier
                     .size(200.dp)
-                    .background(Background),
+                    .background(MaterialTheme.colorScheme.background),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
@@ -207,7 +208,7 @@ private fun LoadingSpinnerPreview() {
             modifier =
                 Modifier
                     .size(200.dp)
-                    .background(Background),
+                    .background(MaterialTheme.colorScheme.background),
             contentAlignment = Alignment.Center,
         ) {
             LoadingSpinner()

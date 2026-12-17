@@ -2,16 +2,17 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
-import com.yoke.gainful.designsystem.theme.Gold
 
 /**
  * Gold gradients that hint at content hidden above and below the list viewport.
@@ -28,8 +29,9 @@ internal fun WatchlistEdgeCovers(
     modifier: Modifier = Modifier,
 ) {
     val fadePx = with(LocalDensity.current) { EdgeCoverFade.toPx() }
+    val coverColor = MaterialTheme.colorScheme.primary
     // The colour stops are constant; only the overall alpha follows the scroll offset.
-    val coverBrush = remember { createEdgeCoverBrush() }
+    val coverBrush = remember(coverColor) { createEdgeCoverBrush(coverColor) }
 
     Canvas(modifier = modifier) {
         val scroll = scrollState.value.toFloat()
@@ -46,14 +48,14 @@ internal fun WatchlistEdgeCovers(
     }
 }
 
-private fun createEdgeCoverBrush(): Brush {
+private fun createEdgeCoverBrush(color: Color): Brush {
     val colorStops =
         (
-            listOf(0f to Gold.copy(alpha = COVER_EDGE_ALPHA)) +
+            listOf(0f to color.copy(alpha = COVER_EDGE_ALPHA)) +
                 (0..COVER_FADE_STEPS).map { step ->
                     val progress = step.toFloat() / COVER_FADE_STEPS
                     val fraction = edgeFraction() + (1f - edgeFraction()) * progress
-                    fraction to Gold.copy(alpha = COVER_EDGE_ALPHA * edgeCoverAlphaFraction(progress))
+                    fraction to color.copy(alpha = COVER_EDGE_ALPHA * edgeCoverAlphaFraction(progress))
                 }
         ).toTypedArray()
     return Brush.radialGradient(*colorStops, center = Offset(0f, gradientCenterY()), radius = EDGE_COVER_GRADIENT_RADIUS)

@@ -25,8 +25,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,18 +59,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.pad2
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.GoldLight
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_chevron_left
@@ -138,9 +128,8 @@ fun DatePickerField(
     Column {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Row(
@@ -148,9 +137,9 @@ fun DatePickerField(
                 Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -159,13 +148,18 @@ fun DatePickerField(
                 painter = painterResource(DsRes.drawable.ic_calendar),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = TextMuted,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = displayText,
-                fontSize = 15.sp,
-                color = if (dateStr == null) TextMuted else TextPrimary,
+                style = MaterialTheme.typography.bodyLarge,
+                color =
+                    if (dateStr == null) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
                 fontFamily = FontFamily.Monospace,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
@@ -178,7 +172,7 @@ fun DatePickerField(
                 painter = painterResource(DsRes.drawable.ic_chevron_down),
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = TextMuted,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -188,15 +182,13 @@ fun DatePickerField(
 internal fun RelativeDatePill(label: String) {
     Text(
         text = label,
-        fontSize = 9.sp,
-        lineHeight = 11.sp,
-        fontWeight = FontWeight.Bold,
-        color = GoldLight,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
         maxLines = 1,
         modifier =
             Modifier
-                .clip(RoundedCornerShape(5.dp))
-                .background(Gold.copy(alpha = 0.16f))
+                .clip(MaterialTheme.shapes.extraSmall)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -285,9 +277,8 @@ internal fun DatePickerPanel(
             if (selectableToTodayOnly) {
                 Text(
                     text = stringResource(Res.string.future_date_unavailable),
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -324,18 +315,15 @@ internal fun DatePickerPanel(
             ) {
                 Text(
                     text = stringResource(Res.string.year_month_format, calendarYear, monthNames[calendarMonth]),
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    letterSpacing = (-0.1).sp,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.width(5.dp))
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_chevron_down),
                     contentDescription = null,
                     modifier = Modifier.size(10.dp),
-                    tint = TextMuted,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             PickerNavButton(
@@ -539,10 +527,11 @@ private fun WeekdayHeader(weekdays: List<String>) {
             weekdays.forEachIndexed { index, day ->
                 Text(
                     text = day,
-                    fontSize = 9.sp,
-                    lineHeight = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (index >= 5) TextMuted.copy(alpha = 0.62f) else TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                            alpha = if (index >= 5) 0.62f else 1f,
+                        ),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier =
@@ -557,7 +546,7 @@ private fun WeekdayHeader(weekdays: List<String>) {
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.64f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
     }
 }
@@ -634,11 +623,11 @@ private fun CalendarDay(
     val currentOnDayClick by rememberUpdatedState(onDayClick)
     val textColor =
         when {
-            !enabled -> TextMuted.copy(alpha = 0.35f)
-            selected -> Background
-            isToday -> GoldLight
-            weekend -> TextMuted
-            else -> TextSecondary
+            !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+            selected -> MaterialTheme.colorScheme.onPrimary
+            isToday -> MaterialTheme.colorScheme.primary
+            weekend -> MaterialTheme.colorScheme.onSurfaceVariant
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
 
     Box(
@@ -681,17 +670,28 @@ private fun CalendarDay(
                     .clip(CircleShape)
                     .then(
                         when {
-                            selected -> Modifier.background(Gold)
-                            isToday -> Modifier.border(1.dp, Gold.copy(alpha = 0.48f), CircleShape)
-                            else -> Modifier
+                            selected -> {
+                                Modifier.background(MaterialTheme.colorScheme.primary)
+                            }
+
+                            isToday -> {
+                                Modifier.border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.48f),
+                                    CircleShape,
+                                )
+                            }
+
+                            else -> {
+                                Modifier
+                            }
                         },
                     ),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "$dayNum",
-                fontSize = 13.sp,
-                lineHeight = 15.sp,
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected || isToday) FontWeight.Bold else FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
                 color = textColor,
@@ -702,13 +702,14 @@ private fun CalendarDay(
 
 @Composable
 private fun SwipeMonthHint() {
+    val primary = MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Canvas(modifier = Modifier.size(11.dp)) {
-            val color = Gold.copy(alpha = 0.75f)
+            val color = primary.copy(alpha = 0.75f)
             val stroke = 1.1.dp.toPx()
             drawLine(
                 color = color,
@@ -742,9 +743,8 @@ private fun SwipeMonthHint() {
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = stringResource(Res.string.swipe_months),
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
-            color = TextMuted,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -783,24 +783,20 @@ internal fun MonthPickerPanel(
                     painter = painterResource(DsRes.drawable.ic_chevron_left),
                     contentDescription = null,
                     modifier = Modifier.size(13.dp),
-                    tint = TextSecondary,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = stringResource(Res.string.back_to_calendar),
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
             Text(
                 text = stringResource(Res.string.select_month),
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.weight(1f))
             Spacer(modifier = Modifier.width(44.dp))
@@ -822,11 +818,9 @@ internal fun MonthPickerPanel(
             Spacer(modifier = Modifier.width(18.dp))
             Text(
                 text = stringResource(Res.string.year_format, year),
-                fontSize = 17.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.widthIn(min = 82.dp),
             )
@@ -870,9 +864,8 @@ internal fun MonthPickerPanel(
         if (selectableToTodayOnly) {
             Text(
                 text = stringResource(Res.string.future_month_unavailable),
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -888,16 +881,27 @@ private fun MonthCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(9.dp)
+    val shape = MaterialTheme.shapes.small
     Box(
         modifier =
             modifier
                 .height(42.dp)
                 .clip(shape)
-                .background(if (selected) GoldDim else Surface)
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                )
                 .border(
                     width = 1.dp,
-                    color = if (selected) Gold.copy(alpha = 0.24f) else Border,
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
                     shape = shape,
                 ).clickable(enabled = enabled, onClick = onClick)
                 .semantics {
@@ -908,14 +912,13 @@ private fun MonthCell(
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
-            lineHeight = 14.sp,
+            style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
             color =
                 when {
-                    !enabled -> TextSecondary.copy(alpha = 0.25f)
-                    selected -> GoldLight
-                    else -> TextSecondary
+                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                    selected -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
         )
     }
@@ -932,7 +935,7 @@ fun DatePickerPreview() {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Background)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(20.dp),
         ) {
             DatePickerField(
@@ -952,8 +955,8 @@ fun DatePickerPreview() {
                 }
             Text(
                 text = "Selected: $dateStr",
-                fontSize = 15.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

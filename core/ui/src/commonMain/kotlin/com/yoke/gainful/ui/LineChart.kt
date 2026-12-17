@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -20,10 +21,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GridLine
+import com.yoke.gainful.designsystem.theme.GainfulTheme
+import com.yoke.gainful.designsystem.theme.WhiteAlpha3
 
 /**
  * Trend line weight in dp. Clamped to at least one physical pixel inside the canvas, so it stays
@@ -38,7 +37,7 @@ private val HairlineWidth = 0.5.dp
 fun LineChart(
     data: List<Pair<Float, Float>>,
     modifier: Modifier = Modifier,
-    lineColor: Color = Gold,
+    lineColor: Color = MaterialTheme.colorScheme.primary,
     showBaseline: Boolean = false,
     baselineY: Float = 0f,
     baselineColor: Color = Color.Unspecified,
@@ -118,7 +117,7 @@ fun LineChart(
                             for (i in 0..2) {
                                 val y = padTop + chartH * i / 2f
                                 drawLine(
-                                    color = GridLine,
+                                    color = WhiteAlpha3,
                                     start = Offset(0f, y),
                                     end = Offset(w, y),
                                     strokeWidth = hairlineStroke,
@@ -160,13 +159,15 @@ fun LineChart(
 @Composable
 private fun LineChartBasicPreview() {
     val data = listOf(10f, 15f, 8f, 20f, 12f, 18f, 25f, 14f).mapIndexed { i, v -> i.toFloat() to v }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Background),
-    ) {
-        LineChart(
-            data = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.background),
+        ) {
+            LineChart(
+                data = data,
+                modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
+            )
+        }
     }
 }
 
@@ -174,15 +175,17 @@ private fun LineChartBasicPreview() {
 @Composable
 private fun LineChartBaselinePreview() {
     val data = listOf(-5f, 3f, -2f, 8f, 1f, -3f, 6f, -1f).mapIndexed { i, v -> i.toFloat() to v }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Background),
-    ) {
-        LineChart(
-            data = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
-            showBaseline = true,
-            baselineY = 0f,
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.background),
+        ) {
+            LineChart(
+                data = data,
+                modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
+                showBaseline = true,
+                baselineY = 0f,
+            )
+        }
     }
 }
 
@@ -190,15 +193,17 @@ private fun LineChartBaselinePreview() {
 @Composable
 private fun LineChartGridAndGradientPreview() {
     val data = listOf(100f, 110f, 95f, 120f, 105f, 130f, 115f, 140f, 125f).mapIndexed { i, v -> i.toFloat() to v }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Background),
-    ) {
-        LineChart(
-            data = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
-            showGridLines = true,
-            gradientFill = true,
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.background),
+        ) {
+            LineChart(
+                data = data,
+                modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
+                showGridLines = true,
+                gradientFill = true,
+            )
+        }
     }
 }
 
@@ -206,17 +211,19 @@ private fun LineChartGridAndGradientPreview() {
 @Composable
 private fun LineChartRedBaselinePreview() {
     val data = listOf(-8f, -3f, 2f, -5f, 4f, -1f, 6f, -2f, 3f).mapIndexed { i, v -> i.toFloat() to v }
-    Column(
-        modifier = Modifier.padding(16.dp).background(Background),
-    ) {
-        LineChart(
-            data = data,
-            modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
-            lineColor = GainRed,
-            showBaseline = true,
-            baselineY = 0f,
-            showGridLines = true,
-            gradientFill = true,
-        )
+    GainfulTheme {
+        Column(
+            modifier = Modifier.padding(16.dp).background(MaterialTheme.colorScheme.background),
+        ) {
+            LineChart(
+                data = data,
+                modifier = Modifier.fillMaxWidth().aspectRatio(2.4f),
+                lineColor = MaterialTheme.colorScheme.error,
+                showBaseline = true,
+                baselineY = 0f,
+                showGridLines = true,
+                gradientFill = true,
+            )
+        }
     }
 }

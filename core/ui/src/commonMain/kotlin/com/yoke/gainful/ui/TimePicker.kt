@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,22 +40,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.ui.generated.resources.Res
@@ -82,8 +72,6 @@ internal val TIME_ITEM_HEIGHT = 44.dp
 internal const val VISIBLE_ITEMS = 5
 internal const val HALF_VISIBLE = VISIBLE_ITEMS / 2
 
-private val WheelShape = RoundedCornerShape(12.dp)
-
 private val CommonTimePresets: List<Pair<Int, Int>> =
     listOf(0 to 0, 9 to 30, 12 to 0, 15 to 0, 18 to 0)
 
@@ -109,10 +97,8 @@ internal fun TimePickerWheel(
 
         Text(
             text = ":",
-            fontSize = 25.sp,
-            lineHeight = 25.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = TextSecondary,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = FontFamily.Monospace,
             textAlign = TextAlign.Center,
             modifier =
@@ -146,9 +132,8 @@ fun TimePickerField(
     Column {
         Text(
             text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Row(
@@ -156,9 +141,9 @@ fun TimePickerField(
                 Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Surface)
-                    .border(1.dp, Border, RoundedCornerShape(10.dp))
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -167,22 +152,26 @@ fun TimePickerField(
                 painter = painterResource(DsRes.drawable.ic_clock),
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = TextMuted,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = displayText,
-                fontSize = 15.sp,
-                color = if (hasValue) Gold else TextMuted,
+                style = MaterialTheme.typography.bodyLarge,
+                color =
+                    if (hasValue) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 fontFamily = FontFamily.Monospace,
-                fontWeight = if (hasValue) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 painter = painterResource(DsRes.drawable.ic_chevron_down),
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
-                tint = TextMuted,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -264,7 +253,7 @@ internal fun TimePickerPanel(
             }
         }
 
-        Spacer(modifier = Modifier.height(13.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -273,22 +262,16 @@ internal fun TimePickerPanel(
         ) {
             Text(
                 text = stringResource(Res.string.hour),
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(104.dp),
             )
             Spacer(modifier = Modifier.width(20.dp))
             Text(
                 text = stringResource(Res.string.minute),
-                fontSize = 8.5.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.width(104.dp),
             )
@@ -315,9 +298,8 @@ internal fun TimePickerPanel(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.scroll_time),
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
@@ -332,6 +314,7 @@ internal fun WheelColumn(
     onValueChanged: (Int) -> Unit,
     resetToken: Int = 0,
 ) {
+    val primary = MaterialTheme.colorScheme.primary
     val itemCount = valueRange.count()
     val repeatCount = 100
     val totalItems = itemCount * repeatCount
@@ -414,9 +397,9 @@ internal fun WheelColumn(
             Modifier
                 .width(104.dp)
                 .height(TIME_ITEM_HEIGHT * VISIBLE_ITEMS)
-                .clip(WheelShape)
-                .background(Surface)
-                .border(1.dp, Border, WheelShape),
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
     ) {
         Box(
             modifier =
@@ -424,17 +407,17 @@ internal fun WheelColumn(
                     .fillMaxWidth()
                     .height(TIME_ITEM_HEIGHT)
                     .align(Alignment.Center)
-                    .background(GoldDim)
+                    .background(MaterialTheme.colorScheme.primaryContainer)
                     .drawBehind {
                         val stroke = 1.dp.toPx()
                         drawLine(
-                            color = Gold.copy(alpha = 0.44f),
+                            color = primary.copy(alpha = 0.44f),
                             start = Offset(0f, stroke / 2),
                             end = Offset(size.width, stroke / 2),
                             strokeWidth = stroke,
                         )
                         drawLine(
-                            color = Gold.copy(alpha = 0.44f),
+                            color = primary.copy(alpha = 0.44f),
                             start = Offset(0f, size.height - stroke / 2),
                             end = Offset(size.width, size.height - stroke / 2),
                             strokeWidth = stroke,
@@ -473,11 +456,9 @@ internal fun WheelColumn(
                 ) {
                     Text(
                         text = value.pad2(),
-                        fontSize = 24.sp,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.headlineSmall,
                         fontFamily = FontFamily.Monospace,
-                        color = TextPrimary,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier =
                             Modifier.graphicsLayer {
                                 // Read the scroll-derived fraction in the draw phase.
@@ -506,7 +487,7 @@ fun TimePickerPreview() {
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .background(Background)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(20.dp),
         ) {
             TimePickerField(
@@ -520,8 +501,8 @@ fun TimePickerPreview() {
             val time = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault())
             Text(
                 text = "Selected: ${time.hour.pad2()}:${time.minute.pad2()}",
-                fontSize = 15.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,12 +44,6 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.bottomBarPadding
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.feature.holdings.overview.components.AllocationCard
 import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
 import com.yoke.gainful.feature.holdings.overview.components.ClosedListHeader
@@ -325,8 +320,8 @@ private fun HoldingsContent(
                                 colors =
                                     listOf(
                                         Color.Transparent,
-                                        Background.copy(alpha = 0.82f),
-                                        Background,
+                                        MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
+                                        MaterialTheme.colorScheme.background,
                                     ),
                             ),
                         ),
@@ -357,9 +352,24 @@ private fun RefreshAction(
     NavIconButton(
         icon = painterResource(DsRes.drawable.ic_refresh),
         contentDescription = stringResource(Res.string.refresh_quotes),
-        containerColor = if (isRefreshing) GoldDim else Surface,
-        contentColor = if (isRefreshing) Gold else TextSecondary,
-        borderColor = if (isRefreshing) Gold.copy(alpha = 0.45f) else Border,
+        containerColor =
+            if (isRefreshing) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+        contentColor =
+            if (isRefreshing) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        borderColor =
+            if (isRefreshing) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
         modifier =
             Modifier.graphicsLayer {
                 rotationZ = if (isRefreshing) rotation else 0f

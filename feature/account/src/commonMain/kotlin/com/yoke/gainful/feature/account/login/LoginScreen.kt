@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -26,21 +26,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.components.PrimaryButton
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.login_error_empty
@@ -109,8 +101,7 @@ private fun LoginScreen(
                     // Keep the scroll viewport above the keyboard so the focused field can be
                     // brought fully into view instead of being clipped by the IME.
                     .imePadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(32.dp))
@@ -120,14 +111,14 @@ private fun LoginScreen(
                     Modifier
                         .size(72.dp)
                         .clip(CircleShape)
-                        .background(GoldDim),
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_user),
                     contentDescription = null,
                     modifier = Modifier.size(36.dp),
-                    tint = Gold,
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
 
@@ -135,17 +126,16 @@ private fun LoginScreen(
 
             Text(
                 text = stringResource(Res.string.login_hero_title),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = stringResource(Res.string.login_hero_subtitle),
-                fontSize = 14.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -158,7 +148,7 @@ private fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             LabeledPasswordField(
                 initialText = uiState.password,
@@ -179,31 +169,26 @@ private fun LoginScreen(
                             LoginError.INVALID_CREDENTIALS -> stringResource(Res.string.login_error_invalid)
                             LoginError.SESSION_EXPIRED -> stringResource(Res.string.login_error_session_expired)
                         },
-                    fontSize = 13.sp,
-                    color = Color(0xFFE74C3C),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(if (uiState.isLoading) Gold.copy(alpha = 0.6f) else Gold)
-                        .clickable(enabled = !uiState.isLoading) { onIntent(LoginIntent.Submit) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (uiState.isLoading) stringResource(Res.string.login_loading) else stringResource(Res.string.login_submit),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Background,
-                )
-            }
+            PrimaryButton(
+                label =
+                    if (uiState.isLoading) {
+                        stringResource(Res.string.login_loading)
+                    } else {
+                        stringResource(Res.string.login_submit)
+                    },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !uiState.isLoading,
+                height = 48.dp,
+                onClick = { onIntent(LoginIntent.Submit) },
+            )
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -214,14 +199,13 @@ private fun LoginScreen(
             ) {
                 Text(
                     text = stringResource(Res.string.login_no_account),
-                    fontSize = 14.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(Res.string.login_register_link),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Gold,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier =
                         Modifier
                             .clickable { onNavigateToRegister() }

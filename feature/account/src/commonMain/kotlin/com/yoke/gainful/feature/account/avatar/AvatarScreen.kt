@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,23 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.file.decodeImageBitmap
 import com.yoke.gainful.file.rememberImagePickerLauncher
 import gainful.core.designsystem.generated.resources.ic_upload
@@ -114,8 +105,7 @@ fun AvatarScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp),
+                    .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(modifier = Modifier.height(32.dp))
@@ -135,7 +125,7 @@ fun AvatarScreen(
                         Modifier
                             .size(88.dp)
                             .clip(CircleShape)
-                            .border(3.dp, Gold, CircleShape),
+                            .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape),
                     contentScale = ContentScale.Crop,
                 )
             } else if (avatarUrl != null) {
@@ -146,7 +136,7 @@ fun AvatarScreen(
                         Modifier
                             .size(88.dp)
                             .clip(CircleShape)
-                            .border(3.dp, Gold, CircleShape),
+                            .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape),
                     contentScale = ContentScale.Crop,
                 )
             } else {
@@ -155,21 +145,21 @@ fun AvatarScreen(
                         Modifier
                             .size(88.dp)
                             .clip(CircleShape)
-                            .border(3.dp, Gold, CircleShape)
-                            .background(Surface),
+                            .border(3.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = uiState.selectedEmoji ?: "\uD83D\uDE0E",
-                        fontSize = 48.sp,
+                        style = MaterialTheme.typography.displayLarge,
                     )
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(Res.string.avatar_current_label),
-                fontSize = 13.sp,
-                color = TextSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -178,9 +168,8 @@ fun AvatarScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(Res.string.avatar_preset_label),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
                 FlowRow(
@@ -195,10 +184,21 @@ fun AvatarScreen(
                                 Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(if (isSelected) GoldDim else Surface)
+                                    .background(
+                                        if (isSelected) {
+                                            MaterialTheme.colorScheme.primaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceContainer
+                                        },
+                                    )
                                     .border(
                                         width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) Gold else Border,
+                                        color =
+                                            if (isSelected) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant
+                                            },
                                         shape = CircleShape,
                                     )
                                     .clickable { viewModel.onIntent(AvatarIntent.SelectPreset(emoji)) },
@@ -206,7 +206,7 @@ fun AvatarScreen(
                         ) {
                             Text(
                                 text = emoji,
-                                fontSize = 28.sp,
+                                style = MaterialTheme.typography.headlineMedium,
                             )
                         }
                     }
@@ -219,9 +219,8 @@ fun AvatarScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(Res.string.avatar_upload_label),
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
                 Box(
@@ -229,9 +228,13 @@ fun AvatarScreen(
                         Modifier
                             .fillMaxWidth()
                             .height(100.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, Border, RoundedCornerShape(12.dp))
-                            .background(Surface)
+                            .clip(MaterialTheme.shapes.medium)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                MaterialTheme.shapes.medium,
+                            )
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
                             .clickable { imagePickerLauncher.launch() },
                     contentAlignment = Alignment.Center,
                 ) {
@@ -242,18 +245,18 @@ fun AvatarScreen(
                             painter = painterResource(DsRes.drawable.ic_upload),
                             contentDescription = null,
                             modifier = Modifier.size(24.dp),
-                            tint = TextMuted,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
                             text = stringResource(Res.string.avatar_upload_hint),
-                            fontSize = 14.sp,
-                            color = TextSecondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
                             text = stringResource(Res.string.avatar_upload_format),
-                            fontSize = 12.sp,
-                            color = TextMuted,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -270,8 +273,8 @@ fun AvatarScreen(
                             AvatarError.SAVE -> stringResource(Res.string.avatar_error_save)
                             AvatarError.UPLOAD -> stringResource(Res.string.avatar_error_upload)
                         },
-                    fontSize = 13.sp,
-                    color = com.yoke.gainful.designsystem.theme.GainRed,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -279,23 +282,12 @@ fun AvatarScreen(
             }
 
             // Confirm button
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Gold)
-                        .clickable { viewModel.onIntent(AvatarIntent.Confirm) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(Res.string.avatar_confirm),
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Background,
-                )
-            }
+            PrimaryButton(
+                label = stringResource(Res.string.avatar_confirm),
+                modifier = Modifier.fillMaxWidth(),
+                height = 48.dp,
+                onClick = { viewModel.onIntent(AvatarIntent.Confirm) },
+            )
 
             Spacer(modifier = Modifier.height(32.dp))
         }

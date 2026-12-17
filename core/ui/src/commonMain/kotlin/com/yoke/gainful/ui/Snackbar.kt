@@ -1,5 +1,6 @@
 package com.yoke.gainful.ui
 
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarData
 import androidx.compose.material3.SnackbarDuration
@@ -7,9 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.TextPrimary
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -48,9 +46,9 @@ fun GainfulSnackbar(snackbarData: SnackbarData) {
     // override the colors so the snackbar matches the dark theme.
     Snackbar(
         snackbarData = snackbarData,
-        containerColor = Card,
-        contentColor = TextPrimary,
-        actionColor = GainRed,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        actionColor = MaterialTheme.colorScheme.error,
     )
 }
 

@@ -13,21 +13,15 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextPrimary
 
-internal val DashboardCardShape = RoundedCornerShape(16.dp)
 internal val DashboardCardPadding = 16.dp
 internal val DashboardCardHeaderHeight = 28.dp
 internal val DashboardCardHeaderSpacing = 12.dp
@@ -51,9 +45,9 @@ internal fun DashboardCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(DashboardCardShape)
-                .background(Card)
-                .border(1.dp, Border, DashboardCardShape)
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.surfaceContainer)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
                 .then(decoration),
     ) {
         Column(
@@ -90,10 +84,8 @@ internal fun DashboardCardHeader(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
         )
         trailing?.invoke()
     }
@@ -109,9 +101,9 @@ internal fun DashboardHeaderPill(
         modifier =
             modifier
                 .height(DashboardCardHeaderHeight)
-                .clip(RoundedCornerShape(50))
-                .background(Surface)
-                .border(1.dp, Border, RoundedCornerShape(50))
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
                 .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),

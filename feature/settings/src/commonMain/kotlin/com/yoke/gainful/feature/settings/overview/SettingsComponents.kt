@@ -21,8 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,7 +43,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -53,17 +52,7 @@ import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
-import com.yoke.gainful.designsystem.theme.Background
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.Card
-import com.yoke.gainful.designsystem.theme.GainGreen
-import com.yoke.gainful.designsystem.theme.GainRed
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextPrimary
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.designsystem.generated.resources.ic_logout
@@ -83,9 +72,6 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-private val SettingsCardShape = RoundedCornerShape(14.dp)
-private val SettingsIconShape = RoundedCornerShape(8.dp)
-private val OptionShape = RoundedCornerShape(10.dp)
 private val LocalSettingsRowWidth = staticCompositionLocalOf { Dp.Unspecified }
 
 @Composable
@@ -102,15 +88,12 @@ internal fun SettingsSection(
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = title,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextMuted,
-                letterSpacing = 0.3.sp,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier.padding(
-                        start = 2.dp,
-                        top = if (first) 16.dp else 18.dp,
+                        start = 4.dp,
+                        top = if (first) 16.dp else 24.dp,
                         bottom = 8.dp,
                     ),
             )
@@ -119,9 +102,13 @@ internal fun SettingsSection(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clip(SettingsCardShape)
-                            .background(Card)
-                            .border(1.dp, Border, SettingsCardShape),
+                            .clip(MaterialTheme.shapes.large)
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .border(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant,
+                                MaterialTheme.shapes.large,
+                            ),
                     content = content,
                 )
             }
@@ -136,7 +123,7 @@ internal fun SettingsDivider() {
             Modifier
                 .fillMaxWidth()
                 .height(1.dp)
-                .background(Border.copy(alpha = 0.64f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
 
@@ -161,14 +148,13 @@ internal fun SettingsRow(
         Row(
             modifier = if (stacked) Modifier.fillMaxWidth() else Modifier,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (value != null) {
                 Text(
                     text = value,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = if (monoValue) FontFamily.Monospace else FontFamily.Default,
                     modifier = if (stacked) Modifier.weight(1f, fill = false) else Modifier,
                 )
@@ -176,9 +162,8 @@ internal fun SettingsRow(
             if (meta != null) {
                 Text(
                     text = meta,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontFamily = FontFamily.Monospace,
                 )
             }
@@ -186,8 +171,8 @@ internal fun SettingsRow(
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_chevron_right),
                     contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = TextMuted,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -199,16 +184,16 @@ internal fun SettingsRow(
                     .fillMaxWidth()
                     .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
                     .heightIn(min = 58.dp)
-                    .padding(horizontal = 13.dp, vertical = 9.dp),
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
                     Modifier
                         .size(28.dp)
-                        .clip(SettingsIconShape)
-                        .background(Surface2),
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 leading()
@@ -216,19 +201,16 @@ internal fun SettingsRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = if (stacked) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = if (stacked) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -261,20 +243,24 @@ internal fun UserCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(SettingsCardShape)
-                    .background(Card)
-                    .border(1.dp, Border, SettingsCardShape)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.large,
+                    )
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
                     Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .border(1.dp, Border, CircleShape)
-                        .background(Surface2)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable(
                             onClickLabel = stringResource(Res.string.user_card_avatar),
                             role = Role.Button,
@@ -292,7 +278,7 @@ internal fun UserCard(
                 } else {
                     Text(
                         text = avatarEmoji ?: "\uD83D\uDE0E",
-                        fontSize = 21.sp,
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 }
             }
@@ -300,34 +286,31 @@ internal fun UserCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = nickname ?: stringResource(Res.string.user_card_default_name),
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (userId != null) {
                     Text(
                         text = stringResource(Res.string.user_id_format, userId),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        color = TextMuted,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         fontFamily = FontFamily.Monospace,
                         maxLines = 1,
                     )
                 }
-                Spacer(modifier = Modifier.height(5.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
                         modifier =
                             Modifier
                                 .size(5.dp)
                                 .clip(CircleShape)
-                                .background(GainGreen),
+                                .background(Green),
                     )
                     SyncStatusLabel(lastSyncAt = lastSyncAt, nowMillis = nowMillis)
                 }
@@ -342,14 +325,17 @@ internal fun UserCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
-                    modifier = Modifier.size(30.dp).border(1.dp, Border, CircleShape),
+                    modifier =
+                        Modifier
+                            .size(30.dp)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(DsRes.drawable.ic_logout),
                         contentDescription = stringResource(Res.string.user_card_logout),
-                        modifier = Modifier.size(13.dp),
-                        tint = TextSecondary,
+                        modifier = Modifier.size(14.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -359,45 +345,46 @@ internal fun UserCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(SettingsCardShape)
-                    .background(Card)
-                    .border(1.dp, Border, SettingsCardShape)
+                    .clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.large,
+                    )
                     .clickable(onClick = onClickLogin)
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier =
                     Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(Surface2)
-                        .dashedCircleBorder(Border),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .dashedCircleBorder(MaterialTheme.colorScheme.outlineVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     painter = painterResource(DsRes.drawable.ic_user),
                     contentDescription = null,
-                    modifier = Modifier.size(21.dp),
-                    tint = TextMuted,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(Res.string.user_card_login_prompt, stringResource(Res.string.about_app_name)),
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimary,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = stringResource(Res.string.user_card_login_subtitle),
-                    fontSize = 10.5.sp,
-                    lineHeight = 15.sp,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
@@ -414,9 +401,8 @@ private fun SyncStatusLabel(
 ) {
     Text(
         text = syncStatusText(lastSyncAt, nowMillis.value),
-        fontSize = 10.5.sp,
-        lineHeight = 14.sp,
-        color = TextSecondary,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
     )
 }
@@ -439,19 +425,15 @@ internal fun SettingsSheet(
             Column {
                 Text(
                     text = title,
-                    fontSize = 18.sp,
-                    lineHeight = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = TextPrimary,
-                    letterSpacing = (-0.3).sp,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = TextSecondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -476,9 +458,9 @@ internal fun SettingsSheetFooter(
                 Modifier
                     .fillMaxWidth()
                     .height(1.dp)
-                    .background(Border.copy(alpha = 0.64f)),
+                    .background(MaterialTheme.colorScheme.outlineVariant),
         )
-        Spacer(modifier = Modifier.height(13.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val density = LocalDensity.current
             val buttonHeight = maxOf(48.dp, with(density) { 24.sp.toDp() } + 16.dp)
@@ -491,7 +473,6 @@ internal fun SettingsSheetFooter(
                         label = cancelText,
                         modifier = modifier,
                         height = buttonHeight,
-                        fontSize = 14.sp,
                         onClick = cancel,
                     )
                 }
@@ -509,8 +490,6 @@ internal fun SettingsSheetFooter(
                         label = confirmLabel,
                         modifier = modifier,
                         height = buttonHeight,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
                         enabled = confirmEnabled,
                         onClick = onConfirm,
                     )
@@ -531,7 +510,7 @@ internal fun SettingsSheetFooter(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(24.dp))
     }
 }
 
@@ -545,15 +524,26 @@ internal fun OptionRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clip(OptionShape)
-                .background(if (selected) Gold.copy(alpha = 0.05f) else Surface)
+                .clip(MaterialTheme.shapes.medium)
+                .background(
+                    if (selected) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainer
+                    },
+                )
                 .border(
                     width = 1.dp,
-                    color = if (selected) Gold.copy(alpha = 0.38f) else Border,
-                    shape = OptionShape,
+                    color =
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    shape = MaterialTheme.shapes.medium,
                 ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
                 .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
@@ -561,14 +551,27 @@ internal fun OptionRow(
             verticalAlignment = Alignment.CenterVertically,
             content = content,
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Box(
             modifier =
                 Modifier
                     .size(16.dp)
                     .clip(CircleShape)
-                    .background(if (selected) Gold else Color.Transparent)
-                    .border(1.dp, if (selected) Gold else Border, CircleShape),
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            Color.Transparent
+                        },
+                    ).border(
+                        1.dp,
+                        if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                        CircleShape,
+                    ),
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
@@ -576,7 +579,7 @@ internal fun OptionRow(
                     painter = painterResource(DsRes.drawable.ic_check),
                     contentDescription = null,
                     modifier = Modifier.size(10.dp),
-                    tint = Background,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                 )
             }
         }
@@ -625,13 +628,12 @@ internal fun <T> OptionSheet(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = hint,
-            fontSize = 11.sp,
-            lineHeight = 17.sp,
-            color = TextSecondary,
-            modifier = Modifier.padding(horizontal = 2.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 }
@@ -641,18 +643,16 @@ private fun GoldPill(text: String) {
     Box(
         modifier =
             Modifier
-                .heightIn(min = 28.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Gold)
-                .padding(horizontal = 13.dp, vertical = 5.dp),
+                .heightIn(min = 32.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = Background,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onPrimary,
         )
     }
 }
@@ -668,19 +668,21 @@ private fun DangerButton(
         modifier =
             modifier
                 .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(50))
-                .background(GainRed.copy(alpha = 0.12f))
-                .border(1.dp, GainRed.copy(alpha = 0.42f), RoundedCornerShape(50))
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.42f),
+                    CircleShape,
+                )
                 .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            fontSize = 15.sp,
-            lineHeight = 24.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = GainRed,
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.error,
         )
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -23,15 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
-import com.yoke.gainful.designsystem.theme.Border
-import com.yoke.gainful.designsystem.theme.GainGreen
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.GoldDim
-import com.yoke.gainful.designsystem.theme.Surface
-import com.yoke.gainful.designsystem.theme.TextSecondary
+import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.countdown_badge
@@ -86,7 +81,9 @@ private fun SyncCountdown(
                 Modifier
                     .size(4.dp)
                     .clip(CircleShape)
-                    .background(if (refreshing) Gold else GainGreen),
+                    .background(
+                        if (refreshing) MaterialTheme.colorScheme.primary else Green,
+                    ),
         )
         Text(
             text =
@@ -95,10 +92,14 @@ private fun SyncCountdown(
                 } else {
                     stringResource(Res.string.countdown_badge, seconds)
                 },
-            fontSize = 10.sp,
-            lineHeight = 10.sp,
+            style = MaterialTheme.typography.labelSmall,
             fontFamily = FontFamily.Monospace,
-            color = if (refreshing) Gold else TextSecondary,
+            color =
+                if (refreshing) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
         )
     }
 }
@@ -131,9 +132,24 @@ private fun RefreshButton(
     NavIconButton(
         icon = painterResource(DsRes.drawable.ic_refresh),
         contentDescription = stringResource(Res.string.refresh_data),
-        containerColor = if (refreshing) GoldDim else Surface,
-        contentColor = if (refreshing) Gold else TextSecondary,
-        borderColor = if (refreshing) Gold.copy(alpha = 0.45f) else Border,
+        containerColor =
+            if (refreshing) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainer
+            },
+        contentColor =
+            if (refreshing) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+        borderColor =
+            if (refreshing) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            },
         modifier =
             Modifier.graphicsLayer {
                 rotationZ = rotation

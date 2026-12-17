@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,17 +30,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.theme.Amber
-import com.yoke.gainful.designsystem.theme.Background
 import com.yoke.gainful.designsystem.theme.Blue
 import com.yoke.gainful.designsystem.theme.Coral
-import com.yoke.gainful.designsystem.theme.GainGreen
-import com.yoke.gainful.designsystem.theme.GainRed
+import com.yoke.gainful.designsystem.theme.Emerald
+import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.LightBlue
-import com.yoke.gainful.designsystem.theme.LightGreen
+import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.designsystem.theme.Orange
 import com.yoke.gainful.designsystem.theme.Pink
 import com.yoke.gainful.designsystem.theme.Purple
+import com.yoke.gainful.designsystem.theme.Red
+import com.yoke.gainful.designsystem.theme.SkyBlue
 import com.yoke.gainful.designsystem.theme.Teal
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.treemap_other
@@ -62,14 +63,14 @@ data class TreemapRect(
 private val TreemapPalette =
     listOf(
         Blue,
-        GainGreen,
+        Green,
         Gold,
-        GainRed,
+        Red,
         Purple,
         Teal,
         Orange,
-        LightBlue,
-        LightGreen,
+        SkyBlue,
+        Emerald,
         Coral,
         Amber,
         Pink,
@@ -356,13 +357,15 @@ private fun MarketCapTreemapPreview() {
             TreemapItem("META", 8f),
         )
 
-    Column(
-        modifier =
-            Modifier
-                .padding(16.dp)
-                .background(Background),
-    ) {
-        MarketCapTreemap(items = items, otherLabel = "Other")
+    GainfulTheme {
+        Column(
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
+            MarketCapTreemap(items = items, otherLabel = "Other")
+        }
     }
 }
 
@@ -385,13 +388,15 @@ private fun MarketCapTreemapWithOtherPreview() {
             TreemapItem("XOM", 0.5f),
         )
 
-    Column(
-        modifier =
-            Modifier
-                .padding(16.dp)
-                .background(Background),
-    ) {
-        MarketCapTreemap(items = items, otherLabel = "Other")
+    GainfulTheme {
+        Column(
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
+            MarketCapTreemap(items = items, otherLabel = "Other")
+        }
     }
 }
 
@@ -403,12 +408,14 @@ private fun MarketCapTreemapSinglePreview() {
             TreemapItem("AAPL", 100f),
         )
 
-    Column(
-        modifier =
-            Modifier
-                .padding(16.dp)
-                .background(Background),
-    ) {
-        MarketCapTreemap(items = items, otherLabel = "Other")
+    GainfulTheme {
+        Column(
+            modifier =
+                Modifier
+                    .padding(16.dp)
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
+            MarketCapTreemap(items = items, otherLabel = "Other")
+        }
     }
 }

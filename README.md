@@ -32,7 +32,7 @@ Gainful/
 │   ├── common/                # 通用工具、扩展函数、常量
 │   ├── model/                 # 数据模型（DTO、Entity）
 │   ├── ui/                    # 图表、日期时间选择器与业务 UI 组件
-│   ├── designsystem/          # 设计系统组件、主题与样式 tokens
+│   ├── designsystem/          # 设计系统组件、Material 3 主题与配色
 │   ├── data/                  # Repository 接口与离线实现
 │   ├── database/              # 本地数据源（Room + BundledSQLiteDriver）
 │   ├── datastore/             # 偏好设置与 Proto DataStore
@@ -211,7 +211,7 @@ server/
 | 组件 | 文件 | 说明 |
 |------|------|------|
 | `GainfulScaffold` | `components/Scaffold.kt` | 通用页面布局容器（可选顶栏） |
-| `GainfulTheme` | `theme/Theme.kt` | 深色主题与颜色 tokens |
+| `GainfulTheme` | `theme/Theme.kt` | Material 3 深色主题（colorScheme / typography / shapes） |
 | `NavIconButton` | `components/Button.kt` | 圆形图标按钮 |
 | `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | 填充按钮 / 描边按钮 |
 | `SelectChip` | `components/Button.kt` | 可选中 chip，icon + label |
@@ -227,6 +227,14 @@ server/
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | 状态化输入框与带标签输入框 |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | 加载状态指示器 |
 | `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | 导航图标（单一进度驱动形变） |
+
+#### 主题与样式
+
+- `GainfulTheme` 提供完整的 Material 3 `colorScheme`、`typography` 和 `shapes`；页面通过 `MaterialTheme.*` 使用，不直接硬编码颜色、字号、字重、行高和页面级圆角。
+- `Color.kt` 使用颜色相关命名：`Midnight950`–`Midnight700`（深色表面）、`CloudWhite`/`SlateGray`、`Green`/`Red`（涨跌）、`Gold*` 与图表色板；语义角色映射集中在 `Theme.kt`。
+- 间距使用 4/8dp 网格：页面边距 16dp、分区间距 16dp、卡片内边距 16dp、嵌套间距 12dp、行内间距 8dp、Sheet/Dialog 内边距 24dp。
+- 例外：图表色板与图表内部密集排版、固定成功色 `Green`、涨跌色 `LocalGainLossColors`、导入预览高密度字号、品牌图标圆角、Glance 小组件。
+可视化介绍见 [docs/design-system.html](docs/design-system.html)（默认英文，可切换中文）。
 
 #### 图表与选择器 (`core/ui`)
 
@@ -246,7 +254,7 @@ server/
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | 交易类型徽标与展示辅助 |
 | `GainfulSnackbar` / `ObserveSnackbarEvents` | `Snackbar.kt` | 统一 Snackbar 与事件桥接 |
 | `GainfulErrorPage` | `ErrorPage.kt` | 错误页 |
-| `AutoSizeText` | `AutoSizeText.kt` | 自适应字号文本 |
+| `AutoSizeText` | `AutoSizeText.kt` | 按 MaterialTheme 文本样式自适应字号 |
 | `ProvideGainLossColors` | `GainLossColors.kt` | 涨跌配色上下文 |
 
 ### 测试

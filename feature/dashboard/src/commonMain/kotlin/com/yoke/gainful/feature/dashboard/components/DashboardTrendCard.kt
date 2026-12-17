@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,16 +22,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.theme.Surface2
-import com.yoke.gainful.designsystem.theme.TextMuted
-import com.yoke.gainful.designsystem.theme.TextSecondary
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.LineChart
@@ -48,20 +44,6 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Reserves the 180dp expanded chart plus the two-line range footer used at large font scales. */
 internal val DashboardTrendCardMinHeight = 300.dp
-
-private val TrendRangeLabelStyle =
-    TextStyle(
-        fontSize = 9.5.sp,
-        lineHeight = 12.sp,
-    )
-
-private val TrendRangeValueStyle =
-    TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        fontFamily = FontFamily.Monospace,
-    )
 
 @Composable
 internal fun DashboardTrendCard(
@@ -152,15 +134,14 @@ internal fun DashboardTrendCard(
                     Modifier
                         .fillMaxWidth()
                         .then(if (expanded) Modifier.weight(1f).heightIn(min = 112.dp) else Modifier.height(112.dp))
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Surface2.copy(alpha = 0.62f)),
+                        .clip(MaterialTheme.shapes.small)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.62f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = stringResource(Res.string.no_trend_data),
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -172,9 +153,8 @@ private fun TodayBadge() {
     DashboardHeaderPill {
         Text(
             text = stringResource(Res.string.today_badge),
-            fontSize = 10.sp,
-            lineHeight = 14.sp,
-            color = TextSecondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -195,19 +175,21 @@ private fun TrendRangeItem(
         ) {
             Text(
                 text = label,
-                style = TrendRangeLabelStyle,
-                color = TextMuted,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(modifier = Modifier.height(2.dp))
             AutoSizeText(
                 text = value.formatSigned(),
-                maxFontSize = 10.sp,
+                maxFontSize = 11.sp,
                 minFontSize = 7.sp,
                 color = color,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
+                style =
+                    MaterialTheme.typography.labelSmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                    ),
                 textAlign = alignment.toTextAlign(),
             )
         }
@@ -219,15 +201,18 @@ private fun TrendRangeItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = label,
-                    style = TrendRangeLabelStyle,
-                    color = TextMuted,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = value.formatSigned(),
-                    style = TrendRangeValueStyle,
+                    style =
+                        MaterialTheme.typography.labelSmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
                     color = color,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -254,6 +239,9 @@ private fun rememberTrendRangeStacked(
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val gapPx = with(density) { 4.dp.roundToPx() }
+    val labelStyle = MaterialTheme.typography.labelSmall
+    val valueStyle =
+        MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
     return remember(
         firstLabel,
         firstValue,
@@ -264,13 +252,15 @@ private fun rememberTrendRangeStacked(
         columnWidthPx,
         gapPx,
         measurer,
+        labelStyle,
+        valueStyle,
     ) {
         listOf(
             firstLabel to firstValue,
             secondLabel to secondValue,
             thirdLabel to thirdValue,
         ).any { (label, value) ->
-            measurer.rangeOverflows(label, value, columnWidthPx, gapPx)
+            measurer.rangeOverflows(label, value, columnWidthPx, gapPx, labelStyle, valueStyle)
         }
     }
 }
@@ -280,12 +270,14 @@ private fun TextMeasurer.rangeOverflows(
     value: Double,
     availableWidthPx: Int,
     gapPx: Int,
+    labelStyle: TextStyle,
+    valueStyle: TextStyle,
 ): Boolean {
-    val labelWidth = measure(label, TrendRangeLabelStyle, maxLines = 1, softWrap = false).size.width
+    val labelWidth = measure(label, labelStyle, maxLines = 1, softWrap = false).size.width
     val valueWidth =
         measure(
             text = value.formatSigned(),
-            style = TrendRangeValueStyle,
+            style = valueStyle,
             maxLines = 1,
             softWrap = false,
         ).size.width
