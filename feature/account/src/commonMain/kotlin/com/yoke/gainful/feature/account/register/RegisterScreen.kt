@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +37,9 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_user_add
@@ -113,6 +114,7 @@ private fun RegisterScreen(
     val uriHandler = LocalUriHandler.current
 
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.register_title),
@@ -126,7 +128,7 @@ private fun RegisterScreen(
                     .fillMaxSize()
                     // Keep the scroll viewport above the keyboard so the focused field can be
                     // brought fully into view instead of being clipped by the IME.
-                    .imePadding()
+                    .platformImePadding()
                     .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -376,7 +378,7 @@ private fun RegisterScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

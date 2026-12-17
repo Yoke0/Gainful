@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.holdings.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +18,8 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.LoadingSpinner
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.holdings.detail.components.PositionCard
 import com.yoke.gainful.feature.holdings.detail.components.PriceHeroCard
 import com.yoke.gainful.feature.holdings.detail.components.QuoteDataCard
@@ -73,6 +73,7 @@ private fun StockDetailScreen(
 
         is StockDetailUiState.Success -> {
             GainfulScaffold(
+                contentMaxWidth = PageContentMaxWidth,
                 appTopBar = {
                     GainfulTopAppBar(
                         title = uiState.name,
@@ -88,7 +89,8 @@ private fun StockDetailScreen(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(rememberScrollState())
+                            .pageBottomPadding(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     PriceHeroCard(uiState)
@@ -102,8 +104,6 @@ private fun StockDetailScreen(
                         PositionCard(uiState)
                         TradesCard(state = uiState, onIntent = onIntent)
                     }
-
-                    Spacer(modifier = Modifier.bottomBarPadding())
                 }
             }
         }

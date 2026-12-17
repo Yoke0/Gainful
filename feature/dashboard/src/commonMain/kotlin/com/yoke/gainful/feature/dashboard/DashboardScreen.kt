@@ -1,9 +1,7 @@
 package com.yoke.gainful.feature.dashboard
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,21 +13,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
+import com.yoke.gainful.designsystem.components.pageBottomPadding
+import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.feature.dashboard.components.DashboardEmptyState
 import com.yoke.gainful.feature.dashboard.components.DashboardHoldingsSection
 import com.yoke.gainful.feature.dashboard.components.DashboardSummaryCard
@@ -52,9 +48,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.ui.generated.resources.Res as UiRes
-
-private val CompactContentMaxWidth = 720.dp
-private val ExpandedContentMaxWidth = 1200.dp
 
 @Composable
 fun DashboardScreen(
@@ -93,33 +86,23 @@ private fun DashboardScreen(
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isExpanded = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
-    val contentMaxWidth = if (isExpanded) ExpandedContentMaxWidth else CompactContentMaxWidth
 
     GainfulScaffold(
-        modifier = Modifier.fillMaxSize(),
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
-            Box(
+            DashboardTopBar(
+                countdown = countdown,
+                isRefreshing = isRefreshing,
+                refreshEnabled = uiState.hasPortfolioData,
+                onRefresh = { onIntent(DashboardIntent.Refresh) },
                 modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                DashboardTopBar(
-                    countdown = countdown,
-                    isRefreshing = isRefreshing,
-                    refreshEnabled = uiState.hasPortfolioData,
-                    onRefresh = { onIntent(DashboardIntent.Refresh) },
-                    modifier =
-                        Modifier
-                            .widthIn(max = contentMaxWidth)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                )
-            }
+            )
         },
     ) {
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().platformNavigationBarsPadding(),
                     contentAlignment = Alignment.Center,
                 ) {
                     LoadingDots()
@@ -131,7 +114,7 @@ private fun DashboardScreen(
                     modifier =
                         Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 16.dp),
+                            .platformNavigationBarsPadding(),
                     contentAlignment = Alignment.Center,
                 ) {
                     DashboardEmptyState(
@@ -142,80 +125,74 @@ private fun DashboardScreen(
             }
 
             else -> {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    DashboardContentContainer(maxWidth = contentMaxWidth) {
-                        DashboardSummaryCard(
-                            totalValue = uiState.totalMarketValue,
-                            dayPnl = uiState.dayPnl,
-                            dayPnlPercent = uiState.dayPnlPercent,
-                            historicalPnl = uiState.totalGain,
-                            historicalPnlPercent = uiState.totalGainPercent,
-                        )
+                DashboardContentContainer {
+                    DashboardSummaryCard(
+                        totalValue = uiState.totalMarketValue,
+                        dayPnl = uiState.dayPnl,
+                        dayPnlPercent = uiState.dayPnlPercent,
+                        historicalPnl = uiState.totalGain,
+                        historicalPnlPercent = uiState.totalGainPercent,
+                    )
 
-                        if (isExpanded && uiState.holdings.isNotEmpty()) {
-                            // Both cards share a deterministic height: the holdings card is
-                            // built from fixed-height rows, so intrinsic measurement (which
-                            // would measure the chart and every row twice) is unnecessary.
-                            val holdingsHeight = dashboardHoldingsSectionHeight(uiState.holdings.size)
-                            Row(
+                    if (isExpanded && uiState.holdings.isNotEmpty()) {
+                        // Both cards share a deterministic height: the holdings card is
+                        // built from fixed-height rows, so intrinsic measurement (which
+                        // would measure the chart and every row twice) is unnecessary.
+                        val holdingsHeight = dashboardHoldingsSectionHeight(uiState.holdings.size)
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            DashboardTrendCard(
+                                holdings = uiState.holdings,
+                                expanded = true,
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .height(maxOf(holdingsHeight, DashboardTrendCardMinHeight)),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                            ) {
-                                DashboardTrendCard(
-                                    holdings = uiState.holdings,
-                                    expanded = true,
-                                    modifier =
-                                        Modifier
-                                            .weight(1.4f)
-                                            .fillMaxHeight(),
-                                )
-                                DashboardHoldingsSection(
-                                    holdings = uiState.holdings,
-                                    dailyPnl = uiState.holdingDailyPnl,
-                                    onViewAll = onViewAllHoldings,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            PnlOverviewCard(
-                                uiState = uiState,
-                                expanded = true,
-                                onIntent = onIntent,
-                                modifier = Modifier.padding(bottom = 24.dp),
+                                        .weight(1.4f)
+                                        .fillMaxHeight(),
                             )
-                        } else {
-                            if (uiState.holdings.isNotEmpty()) {
-                                DashboardTrendCard(
-                                    holdings = uiState.holdings,
-                                    expanded = false,
-                                )
-                            }
-                            PnlOverviewCard(
-                                uiState = uiState,
-                                expanded = isExpanded,
-                                onIntent = onIntent,
-                                modifier =
-                                    when {
-                                        isExpanded -> Modifier.padding(bottom = 24.dp)
-                                        uiState.holdings.isEmpty() -> Modifier.bottomBarPadding().padding(bottom = 14.dp)
-                                        else -> Modifier
-                                    },
+                            DashboardHoldingsSection(
+                                holdings = uiState.holdings,
+                                dailyPnl = uiState.holdingDailyPnl,
+                                onViewAll = onViewAllHoldings,
+                                modifier = Modifier.weight(1f),
                             )
-                            if (uiState.holdings.isNotEmpty()) {
-                                DashboardHoldingsSection(
-                                    holdings = uiState.holdings,
-                                    dailyPnl = uiState.holdingDailyPnl,
-                                    onViewAll = onViewAllHoldings,
-                                    modifier = Modifier.bottomBarPadding().padding(bottom = 14.dp),
-                                )
-                            }
                         }
-                    }
-
-                    if (!isExpanded) {
-                        BottomFade()
+                        PnlOverviewCard(
+                            uiState = uiState,
+                            expanded = true,
+                            onIntent = onIntent,
+                            modifier = Modifier.pageBottomPadding(),
+                        )
+                    } else {
+                        if (uiState.holdings.isNotEmpty()) {
+                            DashboardTrendCard(
+                                holdings = uiState.holdings,
+                                expanded = false,
+                            )
+                        }
+                        PnlOverviewCard(
+                            uiState = uiState,
+                            expanded = isExpanded,
+                            onIntent = onIntent,
+                            modifier =
+                                if (uiState.holdings.isEmpty()) {
+                                    Modifier.pageBottomPadding()
+                                } else {
+                                    Modifier
+                                },
+                        )
+                        if (uiState.holdings.isNotEmpty()) {
+                            DashboardHoldingsSection(
+                                holdings = uiState.holdings,
+                                dailyPnl = uiState.holdingDailyPnl,
+                                onViewAll = onViewAllHoldings,
+                                modifier = Modifier.pageBottomPadding(),
+                            )
+                        }
                     }
                 }
             }
@@ -234,46 +211,16 @@ private fun DashboardScreen(
 
 @Composable
 private fun DashboardContentContainer(
-    maxWidth: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(max = maxWidth)
-                    .fillMaxWidth()
-                    .fillMaxHeight()
-                    .padding(horizontal = 16.dp)
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = 4.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            content = content,
-        )
-    }
-}
-
-@Composable
-private fun BoxScope.BottomFade() {
-    Box(
+    Column(
         modifier =
             Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(108.dp)
-                .background(
-                    Brush.verticalGradient(
-                        colors =
-                            listOf(
-                                Color.Transparent,
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
-                                MaterialTheme.colorScheme.background,
-                            ),
-                    ),
-                ),
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+        content = content,
     )
 }
 

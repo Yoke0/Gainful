@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -48,6 +47,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
+import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.investment_weight
 import org.jetbrains.compose.resources.stringResource
@@ -209,9 +209,9 @@ internal fun AllocationFullscreen(
                         modifier =
                             Modifier
                                 .fillMaxSize()
-                                .navigationBarsPadding()
+                                .platformNavigationBarsPadding()
                                 .statusBarsPadding()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     ) {
                         AllocationHeader(
                             allocationOpen = allocationOpen,

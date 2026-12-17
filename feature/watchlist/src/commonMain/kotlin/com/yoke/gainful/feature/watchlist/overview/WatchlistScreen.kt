@@ -32,8 +32,9 @@ import com.yoke.gainful.designsystem.components.GainfulDialog
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LoadingDots
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.feature.watchlist.overview.components.ReorderableWatchlist
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistEmptyState
@@ -180,6 +181,7 @@ private fun WatchlistScreen(
     }
 
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(title = stringResource(Res.string.watchlist_title))
         },
@@ -189,7 +191,7 @@ private fun WatchlistScreen(
                 Modifier
                     .fillMaxSize()
                     // Reserve the floating bottom bar so the fixed card and footnote stay above it.
-                    .bottomBarPadding(),
+                    .pageBottomPadding(),
         ) {
             WatchlistSearchBar(
                 state = searchState,
@@ -280,7 +282,7 @@ private fun WatchlistFootnote(lastUpdated: Long?) {
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 8.dp)
+                .padding(top = 8.dp)
                 .height(20.dp),
         contentAlignment = Alignment.Center,
     ) {

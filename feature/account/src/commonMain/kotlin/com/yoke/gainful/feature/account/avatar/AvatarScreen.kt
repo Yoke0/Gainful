@@ -37,7 +37,9 @@ import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.file.decodeImageBitmap
 import com.yoke.gainful.file.rememberImagePickerLauncher
 import gainful.core.designsystem.generated.resources.ic_upload
@@ -94,6 +96,7 @@ fun AvatarScreen(
     }
 
     GainfulScaffold(
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.avatar_title),
@@ -105,6 +108,7 @@ fun AvatarScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    .platformNavigationBarsPadding()
                     .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -289,7 +293,7 @@ fun AvatarScreen(
                 onClick = { viewModel.onIntent(AvatarIntent.Confirm) },
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

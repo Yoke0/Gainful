@@ -198,7 +198,9 @@ server/
 - **Compose 资源**: 每个模块独立维护 `src/commonMain/composeResources/values/strings.xml`（中文）和 `values-en/strings.xml`（英文）
 - **生成的资源 ID**: `gainful.<module>.generated.resources.*`（如 `gainful.feature.dashboard.generated.resources.*`）
 - **格式化字符串**: 使用位置参数 `%1$d`、`%2$s`（CMP 要求）
-- **响应式导航**: 紧凑窗口使用 `BottomBar`，宽度 ≥ 840dp 时切换为 `NavigationRail`；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
+- **响应式导航**: 紧凑窗口使用 `BottomBar`（仅顶层页面），宽度 ≥ 840dp 时始终显示 `NavigationRail`；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
+- **底部间距**: 页面尾部统一 16dp；`Modifier.pageBottomPadding()` 自动处理 80dp 底栏（仅窄屏顶层页面）和平台底部 inset；键盘页使用 `Modifier.platformImePadding()`
+- **宽屏内容宽度**: 所有页面统一最大 960dp，通过 `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)` 居中
 - **测试命令**: `./gradlew allTests` 运行所有平台测试
 - **网络请求**: `publicHttpClient` 添加平台标识 User-Agent（Android/iOS/Desktop），其他客户端不添加
 
@@ -218,9 +220,9 @@ server/
 | `SquareIconButton` | `components/Button.kt` | 方形图标按钮 |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | 通用对话框 / 确认对话框 |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | 顶部导航栏 / 返回图标 |
-| `BottomBar` / `BottomBarItem` / `Modifier.bottomBarPadding()` | `components/BottomBar.kt` | 底部导航栏 / 导航项 / 底部间距修饰符 |
+| `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | 底部导航栏 / 导航项 / 页面底部间距修饰符 |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | 大屏侧边导航栏 |
-| `GainfulBottomSheet` | `components/BottomSheet.kt` | 统一底部面板外壳 |
+| `GainfulBottomSheet` | `components/BottomSheet.kt` | 统一底部面板外壳（底部安全区 + 12dp） |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | 内容自适应入口面板，可展开为全屏工作区 |
 | `GainfulFilterChip` | `components/FilterChip.kt` | 带数量的交易与导入筛选标签 |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | 分区标题与分隔线，可附加元信息 |

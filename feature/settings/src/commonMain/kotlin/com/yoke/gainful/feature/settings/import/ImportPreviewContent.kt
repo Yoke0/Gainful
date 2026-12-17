@@ -210,7 +210,7 @@ internal fun ImportPreviewContent(
                     .height(28.dp)
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(Color.Transparent, MaterialTheme.colorScheme.background),
+                            colors = listOf(Color.Transparent, MaterialTheme.colorScheme.surface),
                         ),
                     ),
         )

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -26,10 +25,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -43,7 +39,8 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.NavIconButton
-import com.yoke.gainful.designsystem.components.bottomBarPadding
+import com.yoke.gainful.designsystem.components.PageContentMaxWidth
+import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.holdings.overview.components.AllocationCard
 import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
 import com.yoke.gainful.feature.holdings.overview.components.ClosedListHeader
@@ -218,6 +215,7 @@ private fun HoldingsContent(
                         Modifier
                     },
                 ),
+        contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.holdings_title),
@@ -301,31 +299,9 @@ private fun HoldingsContent(
                     )
                 }
 
-                // Keep the last section clear of the floating bar and its bottom fade.
-                Spacer(
-                    modifier =
-                        Modifier
-                            .padding(top = 14.dp)
-                            .bottomBarPadding(),
-                )
+                // Keep the last section clear of the floating bar.
+                Spacer(modifier = Modifier.pageBottomPadding())
             }
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(108.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                colors =
-                                    listOf(
-                                        Color.Transparent,
-                                        MaterialTheme.colorScheme.background.copy(alpha = 0.82f),
-                                        MaterialTheme.colorScheme.background,
-                                    ),
-                            ),
-                        ),
-            )
         }
     }
 }

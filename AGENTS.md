@@ -206,13 +206,13 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 
 **Design system** (`designsystem/components/`):
 
-- **Scaffold.kt** — `GainfulScaffold` (common screen layout with optional top bar)
+- **Scaffold.kt** — `GainfulScaffold` (common screen layout with optional top bar and wide-screen content max width)
 - **Button.kt** — `NavIconButton`, `PrimaryButton`, `SecondaryButton`, `SelectChip`, `SquareIconButton`
 - **Dialog.kt** — `GainfulDialog`, `ConfirmDialog`
 - **TopAppBar.kt** — `GainfulTopAppBar`, `BackNavigationIcon`
-- **BottomBar.kt** — `BottomBar`, `BottomBarItem`, `Modifier.bottomBarPadding()`
+- **BottomBar.kt** — `BottomBar`, `BottomBarItem`, `Modifier.pageBottomPadding()`, `LocalBottomBarVisible`
 - **NavigationRail.kt** — `NavigationRail`, `NavigationRailItem` (width ≥ 840dp)
-- **BottomSheet.kt** — `GainfulBottomSheet` (unified sheet shell with header/content/footer)
+- **BottomSheet.kt** — `GainfulBottomSheet` (unified sheet shell with header/content/footer; 12dp bottom inset above the safe area; horizontal safe insets apply only when the panel fills the window width)
 - **ExpandableSheet.kt** — `GainfulExpandableSheet` (content-sized entry sheet that expands into a full-height workspace)
 - **FilterChip.kt** — `GainfulFilterChip` (counted filters shared by transactions and import)
 - **SectionHeading.kt** — `GainfulSectionHeading` (section title and divider with optional metadata)
@@ -249,7 +249,7 @@ Button naming follows Material3 conventions: `PrimaryButton` (filled), `Secondar
 - Map palette colors to Material 3 roles in `Theme.kt`; UI code should use the role (e.g. `surfaceContainer`, `onSurfaceVariant`, `outlineVariant`), not the palette constant.
 - Keep market gain/loss colors in `LocalGainLossColors` (`GainLossColors.kt`); do not map them to `error`.
 - Deliberate exceptions that may keep raw palette/chart values: chart series colors and chart-internal typography/shapes, fixed success color `Green`, dense import preview typography, brand icon 22dp radius, Glance widget colors, and non-composable `ChartPrimitives` defaults.
-- Spacing uses a 4/8dp grid: page horizontal padding 16dp, section spacing 16dp, card padding 16dp, nested gaps 12dp, inline gaps 8dp, sheet/dialog padding 24dp. Do not add spacing token objects.
+- Spacing uses a 4/8dp grid: page horizontal padding 16dp, section spacing 16dp, card padding 16dp, nested gaps 12dp, inline gaps 8dp, sheet/dialog padding 24dp, bottom sheet bottom inset 12dp. Do not add spacing token objects.
 - `AutoSizeText` takes a `style` (default `bodyMedium`); for large numeric values use `MaterialTheme.typography.displaySmall`/`displayMedium` and `fontFamily = FontFamily.Monospace` where the slot is not numeric.
 - `PrimaryButton` / `SecondaryButton` use `labelLarge`; they expose `height` (40dp standard, 48dp large) but not `fontSize`/`fontWeight`. Use `color`/`contentColor` for variants such as danger.
 
@@ -295,6 +295,7 @@ GainfulScaffold(
 - `appTopBar` is optional — omit when no top bar needed (e.g., Loading/Error states)
 - `modifier` defaults to horizontal padding; callers override for additional modifiers
 - `GainfulScaffold` already applies 16dp horizontal padding by default; do not add another horizontal 16dp inside the screen
+- Wide layouts center the top bar and content with `contentMaxWidth = PageContentMaxWidth` (960dp) on every page, including Dashboard, forms, and auth.
 - Located in `core/designsystem/components/Scaffold.kt`
 
 ### Inner Column
@@ -305,17 +306,16 @@ GainfulScaffold(
 
 ### Bottom Bar Padding
 
-- Use `Modifier.bottomBarPadding()` on the last content element
-- Defined in `core/designsystem/components/BottomBar.kt`
-- Do NOT use `Spacer(modifier = Modifier.height(BottomBarHeight))` — use the modifier instead
-- Omit when no bottom bar offset needed (e.g., detail screens)
+- Use `Modifier.pageBottomPadding()` on the last content element: 16dp page tail + 80dp floating bar only when `LocalBottomBarVisible` is true + platform bottom inset.
+- IME-aware pages: apply `Modifier.platformImePadding()` to the viewport and keep the 16dp tail inside the scroll content.
+- Never hardcode `BottomBarHeight`; detail screens do not reserve the bar.
 
 ## Gotchas
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.
 - `local.properties` is gitignored — SDK path must be set per machine
 - Tests live in each module's `commonTest` (shared logic) or `jvmTest` (Compose/desktop); server tests use `server/src/test` with H2
-- Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar`, widths ≥ 840dp use `NavigationRail`
+- Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar` (top-level only), widths ≥ 840dp always show `NavigationRail`
 - Configuration cache is enabled — Gradle will re-run if scripts change
 - Room schemas stored in `core/database/schemas/` — checked in for migration tracking
 - Ktor HTTP client uses `expect`/`actual` — platform engines: OkHttp (Android), Darwin (iOS), Java (JVM)
