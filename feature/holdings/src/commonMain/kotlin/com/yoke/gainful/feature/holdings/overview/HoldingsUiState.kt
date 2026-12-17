@@ -1,5 +1,6 @@
 package com.yoke.gainful.feature.holdings.overview
 
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
@@ -31,4 +32,5 @@ data class HoldingsUiState(
     val isAllocationOpen: Boolean = false,
     val selectedDetail: SelectedDetail? = null,
     val detailTransactions: List<Transaction> = emptyList(),
+    val time: TimeSnapshot,
 )

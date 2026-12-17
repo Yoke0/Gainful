@@ -55,6 +55,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -257,7 +258,10 @@ private fun WatchlistScreen(
                     }
 
                     if (uiState.items.isNotEmpty()) {
-                        WatchlistFootnote(lastUpdated = uiState.lastUpdated)
+                        WatchlistFootnote(
+                            lastUpdated = uiState.lastUpdated,
+                            timeZone = uiState.time.timeZone,
+                        )
                     }
                 }
 
@@ -277,7 +281,10 @@ private fun WatchlistScreen(
 }
 
 @Composable
-private fun WatchlistFootnote(lastUpdated: Long?) {
+private fun WatchlistFootnote(
+    lastUpdated: Long?,
+    timeZone: TimeZone,
+) {
     Box(
         modifier =
             Modifier
@@ -289,7 +296,7 @@ private fun WatchlistFootnote(lastUpdated: Long?) {
         Text(
             text =
                 if (lastUpdated != null && lastUpdated > 0L) {
-                    stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime())
+                    stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime(timeZone))
                 } else {
                     stringResource(Res.string.market_updated_unknown)
                 },

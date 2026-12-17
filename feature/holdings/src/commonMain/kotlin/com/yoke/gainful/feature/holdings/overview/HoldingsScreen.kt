@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
@@ -161,6 +162,7 @@ private fun HoldingsScreen(
             HoldingDetailSheet(
                 data = selectedHolding.toSheetData(),
                 transactions = uiState.detailTransactions,
+                time = uiState.time,
                 onDismiss = { onIntent(HoldingsIntent.DismissDetail) },
                 onViewStock = {
                     onIntent(HoldingsIntent.DismissDetail)
@@ -173,8 +175,9 @@ private fun HoldingsScreen(
     if (selectedClosed != null) {
         key(selectedClosed.assetId) {
             HoldingDetailSheet(
-                data = selectedClosed.toSheetData(),
+                data = selectedClosed.toSheetData(uiState.time),
                 transactions = uiState.detailTransactions,
+                time = uiState.time,
                 onDismiss = { onIntent(HoldingsIntent.DismissDetail) },
                 onViewStock = {
                     onIntent(HoldingsIntent.DismissDetail)
@@ -406,8 +409,9 @@ private fun HoldingDisplay.toSheetData(): HoldingSheetData {
 }
 
 @Composable
-private fun ClosedPosition.toSheetData(): HoldingSheetData {
+private fun ClosedPosition.toSheetData(time: TimeSnapshot): HoldingSheetData {
     val pnlColor = if (realizedGain >= 0) gainColor else lossColor
+    val timeZone = time.timeZone
 
     return HoldingSheetData(
         kicker = stringResource(Res.string.detail_closed_kicker),
@@ -429,7 +433,7 @@ private fun ClosedPosition.toSheetData(): HoldingSheetData {
                 ),
                 DetailCell(
                     label = stringResource(Res.string.closed_date),
-                    value = lastSellDate.formatLocalizedDate(),
+                    value = lastSellDate.formatLocalizedDate(timeZone),
                 ),
                 DetailCell(
                     label = stringResource(Res.string.closed_amount),

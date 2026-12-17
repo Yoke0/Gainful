@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDayTime
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.model.TransactionType
@@ -50,6 +51,7 @@ import gainful.core.ui.generated.resources.delete_confirm_suffix
 import gainful.core.ui.generated.resources.delete_confirm_text
 import gainful.core.ui.generated.resources.trade_fee_label
 import gainful.core.ui.generated.resources.trade_shares_value_format
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -69,6 +71,7 @@ data class TransactionDisplayItem(
 @Composable
 fun TransactionCard(
     item: TransactionDisplayItem,
+    time: TimeSnapshot,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
@@ -128,7 +131,7 @@ fun TransactionCard(
                     onLongClick = if (onDelete != null) ({ showDeleteDialog = true }) else null,
                 ).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        TransactionCardHeader(item = item, showYear = showYear)
+        TransactionCardHeader(item = item, showYear = showYear, time = time)
 
         if (item.type != TransactionType.DIVIDEND) {
             Spacer(modifier = Modifier.height(9.dp))
@@ -147,9 +150,18 @@ fun TransactionCard(
 }
 
 @Composable
-private fun TransactionCardHeader(item: TransactionDisplayItem, showYear: Boolean) {
+private fun TransactionCardHeader(
+    item: TransactionDisplayItem,
+    showYear: Boolean,
+    time: TimeSnapshot,
+) {
     val amount = "${item.type.cashSign()}${item.amount.formatLocalized()}"
-    val date = if (showYear) item.tradeDate.formatLocalizedDate() else item.tradeDate.formatLocalizedMonthDayTime()
+    val date =
+        if (showYear) {
+            item.tradeDate.formatLocalizedDate(time.timeZone)
+        } else {
+            item.tradeDate.formatLocalizedMonthDayTime(time.timeZone)
+        }
     val amountStyle =
         MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace)
     val dateStyle =
@@ -318,9 +330,10 @@ private fun TransactionDeleteDialog(
 @Preview
 @Composable
 private fun TransactionCardPreview() {
+    val time = TimeSnapshot(today = LocalDate(2026, 1, 1), timeZone = TimeZone.of("Asia/Shanghai"))
     val tradeDate =
         LocalDateTime(2026, 1, 1, 10, 0, 0)
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(time.timeZone)
             .toEpochMilliseconds()
 
     GainfulTheme {
@@ -343,6 +356,7 @@ private fun TransactionCardPreview() {
                         amount = 180500.00,
                         tradeDate = tradeDate,
                     ),
+                time = time,
                 onClick = {},
             )
             TransactionCard(
@@ -357,6 +371,7 @@ private fun TransactionCardPreview() {
                         amount = 184500.00,
                         tradeDate = tradeDate,
                     ),
+                time = time,
                 onClick = {},
             )
             TransactionCard(
@@ -371,6 +386,7 @@ private fun TransactionCardPreview() {
                         amount = 200.00,
                         tradeDate = tradeDate,
                     ),
+                time = time,
                 onClick = {},
             )
         }

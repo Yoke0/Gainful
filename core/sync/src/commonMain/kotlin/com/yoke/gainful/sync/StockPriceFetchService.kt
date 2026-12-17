@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -12,13 +13,13 @@ import com.yoke.gainful.widget.syncWidgetData
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlin.time.Clock
 
 class StockPriceFetchService(
     private val assetRepository: AssetRepository,
     private val marketRepository: MarketRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val transactionRepository: TransactionRepository,
+    private val timeProvider: TimeProvider,
 ) {
     suspend fun fetchAllHoldings() {
         val assets = runCatching { assetRepository.getAssets().first() }.getOrNull() ?: return
@@ -45,6 +46,7 @@ class StockPriceFetchService(
                     assetRepository = assetRepository,
                     quoteCacheRepository = quoteCacheRepository,
                     ensureQuotes = EnsureQuotesUseCase(marketRepository, quoteCacheRepository),
+                    timeProvider = timeProvider,
                 )
             val useCase = GetTodayPnlUseCase(holdingsUseCase)
             val pnl = useCase.compute(title = "", noDataText = "")
@@ -55,7 +57,7 @@ class StockPriceFetchService(
     private suspend fun fetchSingleQuote(quoteId: String): QuoteSnapshot? =
         runCatching {
             coroutineScope {
-                val requestedAt = Clock.System.now().toEpochMilliseconds()
+                val requestedAt = timeProvider.nowMillis()
                 val quote = marketRepository.getQuote(quoteId) ?: return@coroutineScope null
                 val trends = marketRepository.getTrends(quoteId)
                 QuoteSnapshot(

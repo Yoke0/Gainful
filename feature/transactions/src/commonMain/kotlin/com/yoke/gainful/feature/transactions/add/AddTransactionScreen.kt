@@ -178,6 +178,8 @@ fun AddTransactionScreen(
     if (uiState.showCalendar) {
         DateTimePickerDialog(
             initialSelectedDateTimeMillis = uiState.dateTimeMillis,
+            time = uiState.time,
+            nowMillis = uiState.nowMillis,
             selectableToTodayOnly = true,
             title = stringResource(Res.string.select_trade_time_title),
             subtitle = stringResource(Res.string.select_trade_time_subtitle),
@@ -668,6 +670,7 @@ private fun TradeFields(
             DateTimePickerField(
                 label = stringResource(Res.string.trade_date),
                 dateTimeMillis = uiState.dateTimeMillis,
+                time = uiState.time,
                 onClick = { onIntent(AddTransactionIntent.ShowCalendar) },
             )
         }
@@ -715,6 +718,7 @@ private fun DividendFields(
             DateTimePickerField(
                 label = stringResource(Res.string.dividend_date),
                 dateTimeMillis = uiState.dateTimeMillis,
+                time = uiState.time,
                 onClick = { onIntent(AddTransactionIntent.ShowCalendar) },
             )
         }

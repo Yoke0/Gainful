@@ -1,13 +1,11 @@
 package com.yoke.gainful.feature.dashboard
 
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.PnlData
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.model.StockPnlDetail
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 
 data class DashboardUiState(
     val isLoading: Boolean = false,
@@ -30,6 +28,7 @@ data class DashboardUiState(
     val firstTransactionMonth: Int = 8,
     val firstTransactionDate: LocalDate? = null,
     val isNonTradingDay: Boolean = false,
+    val time: TimeSnapshot,
 ) {
     val totalMarketValue: Double get() = holdings.sumOf { it.totalMarketValue }
 
@@ -52,11 +51,4 @@ data class DashboardUiState(
 
     val hasPortfolioData: Boolean
         get() = holdings.isNotEmpty() || totalBuys > 0.0 || totalSells > 0.0 || totalDividends > 0.0
-
-    companion object {
-        fun now(): DashboardUiState {
-            val date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-            return DashboardUiState(pnlYear = date.year, pnlMonth = date.month.ordinal + 1)
-        }
-    }
 }

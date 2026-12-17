@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
@@ -44,6 +45,7 @@ import gainful.core.ui.generated.resources.select_datetime
 import gainful.core.ui.generated.resources.today
 import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -53,7 +55,6 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -61,10 +62,11 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 fun DateTimePickerField(
     label: String,
     dateTimeMillis: Long?,
+    time: TimeSnapshot,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = time.timeZone
+    val today = time.today
     val dateTime =
         dateTimeMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
@@ -157,6 +159,8 @@ fun DateTimePickerField(
 @Composable
 fun DateTimePickerDialog(
     initialSelectedDateTimeMillis: Long? = null,
+    time: TimeSnapshot,
+    nowMillis: Long,
     onDateTimeSelected: (dateTimeMillis: Long) -> Unit,
     onDismiss: () -> Unit,
     selectableToTodayOnly: Boolean = false,
@@ -164,8 +168,8 @@ fun DateTimePickerDialog(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val now = Clock.System.now().toLocalDateTime(zone)
+    val zone = time.timeZone
+    val now = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone)
     val initialDateTime =
         initialSelectedDateTimeMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone)
@@ -180,6 +184,8 @@ fun DateTimePickerDialog(
         initialMinute = initialDateTime.minute,
         selectableToTodayOnly = selectableToTodayOnly,
         confirmLabel = confirmLabel ?: stringResource(Res.string.picker_confirm),
+        time = time,
+        nowMillis = nowMillis,
         onDismiss = onDismiss,
         onConfirmDateTime = { date, hour, minute ->
             onDateTimeSelected(
@@ -193,7 +199,9 @@ fun DateTimePickerDialog(
 @Composable
 fun DateTimePickerPreview() {
     var showDialog by remember { mutableStateOf(false) }
-    var dateTimeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val time = TimeSnapshot(today = LocalDate(2026, 12, 17), timeZone = TimeZone.of("Asia/Shanghai"))
+    val nowMillis = LocalDateTime(2026, 12, 17, 10, 0).toInstant(time.timeZone).toEpochMilliseconds()
+    var dateTimeMillis by remember { mutableLongStateOf(nowMillis) }
 
     GainfulTheme {
         Column(
@@ -206,13 +214,14 @@ fun DateTimePickerPreview() {
             DateTimePickerField(
                 label = "Date & Time",
                 dateTimeMillis = dateTimeMillis,
+                time = time,
                 onClick = { showDialog = true },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime()}",
+                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime(time.timeZone)}",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -221,6 +230,8 @@ fun DateTimePickerPreview() {
         if (showDialog) {
             DateTimePickerDialog(
                 initialSelectedDateTimeMillis = dateTimeMillis,
+                time = time,
+                nowMillis = nowMillis,
                 onDateTimeSelected = {
                     dateTimeMillis = it
                     showDialog = false

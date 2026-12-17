@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -84,13 +85,10 @@ import gainful.core.ui.generated.resources.weekday_wednesday
 import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 internal enum class PickerMode {
@@ -124,13 +122,15 @@ internal fun PickerSheet(
     initialMinute: Int,
     selectableToTodayOnly: Boolean,
     confirmLabel: String,
+    time: TimeSnapshot,
     onDismiss: () -> Unit,
+    nowMillis: Long = 0L,
     onConfirmDate: (LocalDate) -> Unit = {},
     onConfirmTime: (Int, Int) -> Unit = { _, _ -> },
     onConfirmDateTime: (LocalDate, Int, Int) -> Unit = { _, _, _ -> },
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = time.timeZone
+    val today = time.today
     val safeInitialDate = if (selectableToTodayOnly && initialDate > today) today else initialDate
 
     var selectedDate by remember { mutableStateOf(safeInitialDate) }
@@ -354,6 +354,8 @@ internal fun PickerSheet(
                         TimePickerPanel(
                             hour = selectedHour,
                             minute = selectedMinute,
+                            time = time,
+                            nowMillis = nowMillis,
                             onHourChanged = { selectedHour = it },
                             onMinuteChanged = { selectedMinute = it },
                         )

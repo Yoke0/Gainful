@@ -1,8 +1,11 @@
 package com.yoke.gainful.feature.transactions.add
 
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.TransactionType
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -284,6 +287,8 @@ class AddTransactionValidationTest {
         price = price,
         quantity = quantity,
         dateTimeMillis = 0L,
+        time = TimeSnapshot(today = LocalDate(2026, 12, 10), timeZone = TimeZone.UTC),
+        nowMillis = 0L,
     )
 
     private fun asset(

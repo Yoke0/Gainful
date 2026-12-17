@@ -12,13 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.BuildConfig
+import com.yoke.gainful.common.extensions.toLocalDate
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
@@ -75,17 +74,13 @@ import gainful.feature.settings.generated.resources.user_sync_hours_ago
 import gainful.feature.settings.generated.resources.user_sync_idle
 import gainful.feature.settings.generated.resources.user_sync_just_now
 import gainful.feature.settings.generated.resources.user_sync_minutes_ago
-import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
-import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -140,12 +135,14 @@ fun SettingsScreen(
             }
         val initMillis =
             LocalDateTime(
-                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+                uiState.time.today,
                 LocalTime(initHour, initMinute),
-            ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            ).toInstant(uiState.time.timeZone).toEpochMilliseconds()
 
         TimePickerDialog(
             initialSelectedTimeMillis = initMillis,
+            time = uiState.time,
+            nowMillis = uiState.nowMillis,
             title =
                 when (uiState.timePickerTarget) {
                     TimePickerTarget.OPEN -> stringResource(Res.string.set_open_time_title)
@@ -217,7 +214,7 @@ private fun SettingsScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToAvatar: () -> Unit,
 ) {
-    val nowMillis = rememberMinuteNow()
+    val nowMillis = uiState.nowMillis
 
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
@@ -243,6 +240,7 @@ private fun SettingsScreen(
                 avatarUrl = uiState.avatarUrl,
                 lastSyncAt = uiState.lastSyncAt,
                 nowMillis = nowMillis,
+                timeZone = uiState.time.timeZone,
                 onClickLogin = onNavigateToLogin,
                 onClickAvatar = onNavigateToAvatar,
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
@@ -329,6 +327,7 @@ private fun SettingsScreen(
                     transactionCount = uiState.transactionCount,
                     lastExportAt = uiState.lastExportAt,
                     nowMillis = nowMillis,
+                    timeZone = uiState.time.timeZone,
                     onClick = { onIntent(SettingsIntent.ShowExportSheet) },
                 )
                 SettingsRow(
@@ -345,7 +344,7 @@ private fun SettingsScreen(
                         if (lastImport.at > 0) {
                             stringResource(
                                 Res.string.import_settings_subtitle,
-                                lastImportTime(lastImport.at),
+                                lastImportTime(lastImport.at, uiState.time.timeZone),
                                 lastImport.imported,
                             )
                         } else {
@@ -381,24 +380,12 @@ private fun SettingsScreen(
     }
 }
 
-/**
- * Wall clock that only advances once a minute. Callers pass the state down and read it in a
- * leaf scope, so the ticker never recomposes the whole settings page.
- */
-@Composable
-private fun rememberMinuteNow(): State<Long> =
-    produceState(Clock.System.now().toEpochMilliseconds()) {
-        while (true) {
-            delay(60_000L)
-            value = Clock.System.now().toEpochMilliseconds()
-        }
-    }
-
 @Composable
 private fun ExportTransactionsRow(
     transactionCount: Int,
     lastExportAt: Long,
-    nowMillis: State<Long>,
+    nowMillis: Long,
+    timeZone: TimeZone,
     onClick: () -> Unit,
 ) {
     SettingsRow(
@@ -411,14 +398,18 @@ private fun ExportTransactionsRow(
             )
         },
         title = stringResource(Res.string.export_transactions),
-        subtitle = exportRowSubtitle(transactionCount, lastExportAt, nowMillis.value),
+        subtitle = exportRowSubtitle(transactionCount, lastExportAt, nowMillis, timeZone),
         meta = "CSV",
         onClick = onClick,
     )
 }
 
 @Composable
-internal fun syncStatusText(lastSyncAt: Long, nowMillis: Long): String {
+internal fun syncStatusText(
+    lastSyncAt: Long,
+    nowMillis: Long,
+    timeZone: TimeZone,
+): String {
     if (lastSyncAt <= 0L) return stringResource(Res.string.user_sync_idle)
 
     val elapsed = (nowMillis - lastSyncAt).coerceAtLeast(0L)
@@ -442,7 +433,7 @@ internal fun syncStatusText(lastSyncAt: Long, nowMillis: Long): String {
         }
 
         else -> {
-            stringResource(Res.string.user_sync_date, formatMonthDay(lastSyncAt))
+            stringResource(Res.string.user_sync_date, formatMonthDay(lastSyncAt, timeZone))
         }
     }
 }
@@ -452,6 +443,7 @@ private fun exportRowSubtitle(
     transactionCount: Int,
     lastExportAt: Long,
     nowMillis: Long,
+    timeZone: TimeZone,
 ): String {
     if (lastExportAt <= 0L) {
         return stringResource(Res.string.export_transactions_desc, transactionCount)
@@ -464,17 +456,16 @@ private fun exportRowSubtitle(
         stringResource(
             Res.string.export_transactions_desc_last,
             transactionCount,
-            formatMonthDay(lastExportAt),
+            formatMonthDay(lastExportAt, timeZone),
         )
     }
 }
 
 @Composable
-private fun formatMonthDay(epochMillis: Long): String {
-    val date =
-        Instant
-            .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date
+private fun formatMonthDay(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String {
+    val date = epochMillis.toLocalDate(timeZone)
     return stringResource(UiRes.string.month_day_format, date.month.number, date.day)
 }

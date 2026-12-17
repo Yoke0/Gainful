@@ -5,6 +5,8 @@ package com.yoke.gainful.feature.settings.`import`
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.ImportRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
@@ -40,12 +42,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
-import kotlin.time.Clock
 
 class ImportViewModel(
     private val transactionRepository: TransactionRepository,
@@ -56,14 +58,20 @@ class ImportViewModel(
     private val assetRepository: AssetRepository,
     private val searchAssetsUseCase: SearchAssetsUseCase,
     private val importRepository: ImportRepository,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(ImportUiState())
+    private val _uiState = MutableStateFlow(ImportUiState(time = timeMonitor.time.value))
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
 
     private var parseJob: Job? = null
     private var undoJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                _uiState.update { it.copy(time = snapshot) }
+            }
+        }
         viewModelScope.launch {
             importRepository.lastImport
                 .catch { /* Import history is optional; keep the last known summary on storage failure. */ }
@@ -195,7 +203,7 @@ class ImportViewModel(
         parseJob = null
         undoJob?.cancel()
         val lastImport = _uiState.value.lastImport
-        _uiState.value = ImportUiState(lastImport = lastImport)
+        _uiState.value = ImportUiState(lastImport = lastImport, time = _uiState.value.time)
     }
 
     private fun collapse() {
@@ -257,7 +265,12 @@ class ImportViewModel(
                 val result =
                     try {
                         withContext(Dispatchers.Default) {
-                            CsvUtil.parseCsv(intent.content, intent.csvConfig, existing)
+                            CsvUtil.parseCsv(
+                                intent.content,
+                                intent.csvConfig,
+                                existing,
+                                timeZone = timeMonitor.timeZone(),
+                            )
                         }
                     } catch (cancelled: CancellationException) {
                         coroutineContext.ensureActive()
@@ -427,7 +440,12 @@ class ImportViewModel(
             return
         }
         val preview = state.preview ?: return
-        val transactions = CsvUtil.toTransactions(preview.parseResult, preview.removedIndices)
+        val transactions =
+            CsvUtil.toTransactions(
+                preview.parseResult,
+                preview.removedIndices,
+                nowMillis = timeMonitor.nowMillis(),
+            )
         if (transactions.isEmpty()) return
 
         _uiState.update { it.copy(isImporting = true, writeError = false) }
@@ -463,7 +481,7 @@ class ImportViewModel(
             bestEffort {
                 importRepository.setLastImport(
                     LastImportSummary(
-                        at = Clock.System.now().toEpochMilliseconds(),
+                        at = timeMonitor.nowMillis(),
                         fileName = preview.fileName,
                         imported = transactions.size,
                         skipped = counts.duplicates,
@@ -551,6 +569,7 @@ data class ImportUiState(
     val lastRemoved: RemovedRows? = null,
     val undoVisible: Boolean = false,
     val lastImport: LastImportSummary = LastImportSummary(),
+    val time: TimeSnapshot,
 ) {
     val progressStep: Int
         get() =

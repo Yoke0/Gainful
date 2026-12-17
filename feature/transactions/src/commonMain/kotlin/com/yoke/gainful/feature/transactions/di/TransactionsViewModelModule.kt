@@ -11,6 +11,7 @@ val transactionsViewModelModule =
             TransactionsViewModel(
                 getTransactionsWithAssetsUseCase = get(),
                 deleteTransactionUseCase = get(),
+                timeMonitor = get(),
             )
         }
         viewModel {
@@ -19,6 +20,7 @@ val transactionsViewModelModule =
                 addTransactionUseCase = get(),
                 getHoldingsDisplayUseCase = get(),
                 insertAssetUseCase = get(),
+                timeMonitor = get(),
             )
         }
     }

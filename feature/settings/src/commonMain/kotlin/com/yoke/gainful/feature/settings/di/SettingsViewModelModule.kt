@@ -14,7 +14,20 @@ val settingsViewModelModule =
                 authRepository = get(),
                 getTransactionsUseCase = get(),
                 syncDataSource = get(),
+                timeMonitor = get(),
             )
         }
-        viewModel { ImportViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }
+        viewModel {
+            ImportViewModel(
+                transactionRepository = get(),
+                syncQueueRepository = get(),
+                transactionApi = get(),
+                userDataSource = get(),
+                getTransactionsWithAssetsOnceUseCase = get(),
+                assetRepository = get(),
+                searchAssetsUseCase = get(),
+                importRepository = get(),
+                timeMonitor = get(),
+            )
+        }
     }

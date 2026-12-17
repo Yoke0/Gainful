@@ -75,6 +75,7 @@ fun ImportSheet(
                 parseError = uiState.parseError,
                 guideExpanded = uiState.guideExpanded,
                 lastImport = uiState.lastImport,
+                timeZone = uiState.time.timeZone,
                 sharedTransitionScope = this,
                 animatedVisibilityScope = animatedVisibilityScope,
                 onPick = {
@@ -126,6 +127,7 @@ fun ImportSheet(
                     writeError = uiState.writeError,
                     undoVisible = uiState.undoVisible,
                     undoCount = uiState.lastRemoved?.indices?.size ?: 0,
+                    timeZone = uiState.time.timeZone,
                     sharedTransitionScope = this,
                     animatedVisibilityScope = animatedVisibilityScope,
                     onFilterChange = { onIntent(ImportIntent.ChangeFilter(it)) },

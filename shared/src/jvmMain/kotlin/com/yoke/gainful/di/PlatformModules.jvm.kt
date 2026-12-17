@@ -1,8 +1,17 @@
 package com.yoke.gainful.di
 
+import com.yoke.gainful.common.time.TimeMonitor
 import com.yoke.gainful.database.di.databaseModule
 import com.yoke.gainful.datastore.di.datastoreModule
 import com.yoke.gainful.ksafe.di.ksafeModule
+import com.yoke.gainful.time.JvmSystemTimeMonitor
 import org.koin.core.module.Module
+import org.koin.dsl.module
 
-actual val platformModules: List<Module> = listOf(ksafeModule, databaseModule, datastoreModule)
+private val timeMonitorModule =
+    module {
+        single<TimeMonitor> { JvmSystemTimeMonitor() }
+    }
+
+actual val platformModules: List<Module> =
+    listOf(ksafeModule, databaseModule, datastoreModule, timeMonitorModule)

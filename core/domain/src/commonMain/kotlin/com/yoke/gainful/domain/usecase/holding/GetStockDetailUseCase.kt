@@ -1,5 +1,7 @@
 package com.yoke.gainful.domain.usecase.holding
 
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -17,10 +19,7 @@ import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * Loads the stock detail with a cache-first strategy.
@@ -35,8 +34,7 @@ class GetStockDetailUseCase(
     private val transactionRepository: TransactionRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val ensureKLines: EnsureKLinesUseCase,
-    private val now: () -> Instant = { Clock.System.now() },
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    private val timeProvider: TimeProvider,
 ) {
     suspend operator fun invoke(stockCode: String): StockDetailResult {
         val context = resolveContext(stockCode)
@@ -157,7 +155,7 @@ class GetStockDetailUseCase(
 
     /** Live quote wins and is written back to the cache; unusable live prices fall back to cache. */
     private suspend fun resolveLiveQuote(quoteId: String): StockQuote? {
-        val requestedAt = now().toEpochMilliseconds()
+        val requestedAt = timeProvider.nowMillis()
         val cachedQuote = resolveCachedQuote(quoteId)
         val liveQuote = bestEffort { marketRepository.getQuote(quoteId) }?.takeIf { it.hasUsablePrice() }
         if (liveQuote == null) return resolveCachedQuote(quoteId) ?: cachedQuote
@@ -226,11 +224,11 @@ class GetStockDetailUseCase(
         var todayBuyAmount = 0.0
         var todaySellAmount = 0.0
 
-        val today = now().toLocalDateTime(timeZone).date
+        val timeZone = timeProvider.timeZone()
+        val today = timeProvider.now().toLocalDateTime(timeZone).date
 
         transactions.sortedWith(compareBy({ it.tradeDate }, { it.timestamp })).forEach { tx ->
-            val isToday =
-                Instant.fromEpochMilliseconds(tx.tradeDate).toLocalDateTime(timeZone).date == today
+            val isToday = tx.tradeDate.toLocalDate(timeZone) == today
             when (tx.type) {
                 TransactionType.BUY -> {
                     totalBuys += tx.amount

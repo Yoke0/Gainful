@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
@@ -99,7 +100,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
-import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -110,10 +110,11 @@ private val CalendarAreaHeight = 190.dp
 fun DatePickerField(
     label: String,
     dateMillis: Long?,
+    time: TimeSnapshot,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = time.timeZone
+    val today = time.today
     val date = dateMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
     val dateStr = date?.let { stringResource(Res.string.date_format, it.year, it.month.number, it.day) }
     val relativeLabel =
@@ -196,6 +197,7 @@ internal fun RelativeDatePill(label: String) {
 @Composable
 fun CalendarDialog(
     initialSelectedDateMillis: Long? = null,
+    time: TimeSnapshot,
     onDateSelected: (Long) -> Unit,
     onDismiss: () -> Unit,
     selectableToTodayOnly: Boolean = false,
@@ -203,8 +205,8 @@ fun CalendarDialog(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
-    val today = Clock.System.now().toLocalDateTime(zone).date
+    val zone = time.timeZone
+    val today = time.today
     val selectedDate =
         initialSelectedDateMillis?.let {
             Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date
@@ -219,6 +221,7 @@ fun CalendarDialog(
         initialMinute = 0,
         selectableToTodayOnly = selectableToTodayOnly,
         confirmLabel = confirmLabel ?: stringResource(Res.string.picker_confirm),
+        time = time,
         onDismiss = onDismiss,
         onConfirmDate = { date ->
             onDateSelected(
@@ -928,7 +931,10 @@ private fun MonthCell(
 @Composable
 fun DatePickerPreview() {
     var showDialog by remember { mutableStateOf(false) }
-    var dateMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val time = TimeSnapshot(today = LocalDate(2026, 12, 17), timeZone = TimeZone.of("Asia/Shanghai"))
+    var dateMillis by remember {
+        mutableLongStateOf(LocalDateTime(2026, 12, 17, 10, 0).toInstant(time.timeZone).toEpochMilliseconds())
+    }
 
     GainfulTheme {
         Column(
@@ -941,6 +947,7 @@ fun DatePickerPreview() {
             DatePickerField(
                 label = "Trade Date",
                 dateMillis = dateMillis,
+                time = time,
                 onClick = { showDialog = true },
             )
 
@@ -948,7 +955,7 @@ fun DatePickerPreview() {
 
             val dateStr =
                 if (dateMillis > 0) {
-                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(time.timeZone).date
                     "${d.year}-${d.month.number.pad2()}-${d.day.pad2()}"
                 } else {
                     stringResource(Res.string.not_selected)
@@ -963,6 +970,7 @@ fun DatePickerPreview() {
         if (showDialog) {
             CalendarDialog(
                 initialSelectedDateMillis = if (dateMillis > 0) dateMillis else null,
+                time = time,
                 onDateSelected = {
                     dateMillis = it
                     showDialog = false

@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.holdings.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.domain.usecase.holding.GetStockDetailUseCase
 import com.yoke.gainful.domain.usecase.holding.StockDetailResult
 import com.yoke.gainful.model.ChartPeriod
@@ -38,12 +40,14 @@ class StockDetailViewModel internal constructor(
     private val stockCode: String,
     stockName: String,
     stockPinYin: String,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         getStockDetailUseCase: GetStockDetailUseCase,
         stockCode: String,
         stockName: String,
         stockPinYin: String,
+        timeMonitor: TimeMonitor,
     ) : this(
         getStockDetail = { getStockDetailUseCase(it) },
         fetchKLines = { quoteId, period -> getStockDetailUseCase.fetchKLines(quoteId, period) },
@@ -52,6 +56,7 @@ class StockDetailViewModel internal constructor(
         stockCode = stockCode,
         stockName = stockName,
         stockPinYin = stockPinYin,
+        timeMonitor = timeMonitor,
     )
 
     private val _uiState =
@@ -69,6 +74,14 @@ class StockDetailViewModel internal constructor(
     private var chartRequest = 0L
 
     init {
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                val current = _uiState.value
+                if (current is StockDetailUiState.Success) {
+                    _uiState.value = current.copy(time = snapshot)
+                }
+            }
+        }
         onIntent(StockDetailIntent.LoadData)
     }
 
@@ -183,6 +196,7 @@ class StockDetailViewModel internal constructor(
                 expandedTradeId = base?.expandedTradeId,
                 highlightedTradeId = base?.highlightedTradeId,
                 highlightNonce = base?.highlightNonce ?: 0,
+                time = timeMonitor.time.value,
             )
     }
 
@@ -322,6 +336,7 @@ sealed interface StockDetailUiState {
         val expandedTradeId: String? = null,
         val highlightedTradeId: String? = null,
         val highlightNonce: Int = 0,
+        val time: TimeSnapshot,
     ) : StockDetailUiState {
         val hasQuote: Boolean
             get() = quote?.latestPrice?.let { it > 0.0 && it.isFinite() } == true

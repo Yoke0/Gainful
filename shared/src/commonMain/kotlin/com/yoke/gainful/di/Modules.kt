@@ -1,5 +1,7 @@
 package com.yoke.gainful.di
 
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.di.dataModule
 import com.yoke.gainful.domain.di.domainModule
 import com.yoke.gainful.feature.account.di.accountViewModelModule
@@ -13,10 +15,17 @@ import com.yoke.gainful.network.di.networkModule
 import com.yoke.gainful.sync.di.syncModule
 import com.yoke.gainful.widget.di.widgetModule
 import org.koin.core.module.Module
+import org.koin.dsl.module
+
+private val timeModule =
+    module {
+        single<TimeProvider> { get<TimeMonitor>() }
+    }
 
 fun allModules(): List<Module> =
     platformModules +
         listOf(
+            timeModule,
             networkModule,
             dataModule,
             domainModule,

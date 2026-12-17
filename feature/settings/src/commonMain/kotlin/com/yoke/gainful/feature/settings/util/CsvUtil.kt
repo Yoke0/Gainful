@@ -9,8 +9,8 @@ import com.yoke.gainful.feature.settings.model.CsvField
 import com.yoke.gainful.feature.settings.model.DuplicateSource
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import kotlinx.datetime.TimeZone
 import kotlin.math.roundToLong
-import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 enum class RowStatus {
@@ -142,13 +142,14 @@ object CsvUtil {
     fun generateCsv(
         transactions: List<TransactionWithAsset>,
         config: CsvConfig,
+        timeZone: TimeZone,
     ): String {
         val sb = StringBuilder()
         sb.appendLine(config.headers.joinToString(",", transform = ::escapeField))
         transactions.forEach { tx ->
             sb.appendLine(
                 listOf(
-                    tx.transaction.tradeDate.formatLocalizedDateTime(),
+                    tx.transaction.tradeDate.formatLocalizedDateTime(timeZone),
                     tx.transaction.assetId,
                     tx.name,
                     config.typeValue(tx.transaction.type),
@@ -216,6 +217,7 @@ object CsvUtil {
         csvContent: String,
         config: CsvConfig,
         existing: List<TransactionWithAsset> = emptyList(),
+        timeZone: TimeZone = TimeZone.currentSystemDefault(),
     ): CsvParseResult? {
         val table = parseCsvTable(csvContent) ?: return null
         val columnMap = CsvColumnMap.from(config, table.headers)
@@ -233,7 +235,7 @@ object CsvUtil {
             )
         }
 
-        return parseRows(table.headers, table.rows, columnMap, config, existing)
+        return parseRows(table.headers, table.rows, columnMap, config, existing, timeZone)
     }
 
     /**
@@ -244,8 +246,8 @@ object CsvUtil {
     fun toTransactions(
         result: CsvParseResult,
         deletedIndices: Set<Int> = emptySet(),
+        nowMillis: Long,
     ): List<Transaction> {
-        val now = Clock.System.now().toEpochMilliseconds()
         return result.rows.mapIndexedNotNull { index, row ->
             if (index in deletedIndices || row.status != RowStatus.VALID) return@mapIndexedNotNull null
             Transaction(
@@ -256,7 +258,7 @@ object CsvUtil {
                 price = row.price,
                 amount = row.amount,
                 tradeDate = row.tradeDateMs,
-                timestamp = now,
+                timestamp = nowMillis,
             )
         }
     }
@@ -356,6 +358,7 @@ object CsvUtil {
         columnMap: CsvColumnMap,
         config: CsvConfig,
         existing: List<TransactionWithAsset>,
+        timeZone: TimeZone,
     ): CsvParseResult {
         val dbFingerprints = existing.mapTo(mutableSetOf()) { TransactionFingerprint.from(it.transaction) }
         val seenFingerprints = mutableMapOf<TransactionFingerprint, Int>()
@@ -368,7 +371,7 @@ object CsvUtil {
         val rows = mutableListOf<CsvRow>()
 
         rawRows.forEachIndexed { index, raw ->
-            val row = parseRow(raw, columnMap, config)
+            val row = parseRow(raw, columnMap, config, timeZone)
             if (row.status == RowStatus.INVALID) {
                 invalidCount++
                 invalidIndices.add(index)
@@ -411,6 +414,7 @@ object CsvUtil {
         raw: List<String>,
         columnMap: CsvColumnMap,
         config: CsvConfig,
+        timeZone: TimeZone,
     ): CsvRow {
         if (raw.size != columnMap.headerCount) {
             return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "column_count")
@@ -440,7 +444,7 @@ object CsvUtil {
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_amount")
         val dateStr = raw.getOrNull(columnMap.dateIndex)?.trim().orEmpty()
         val tradeDateMs =
-            dateStr.tryParseLocalizedDateTimeToEpochMillis()
+            dateStr.tryParseLocalizedDateTimeToEpochMillis(timeZone)
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_date")
         val name = columnMap.nameIndex?.let { raw.getOrNull(it) }.orEmpty()
 

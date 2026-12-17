@@ -3,6 +3,8 @@ package com.yoke.gainful.feature.settings.overview
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.datastore.SyncDataSource
@@ -15,17 +17,17 @@ import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
 
 class SettingsViewModel internal constructor(
     private val repository: AppSettingsRepository,
@@ -33,6 +35,7 @@ class SettingsViewModel internal constructor(
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
     private val lastTransactionSyncTime: Flow<Long>,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         repository: AppSettingsRepository,
@@ -40,20 +43,39 @@ class SettingsViewModel internal constructor(
         authRepository: AuthRepository,
         getTransactionsUseCase: GetTransactionsUseCase,
         syncDataSource: SyncDataSource,
+        timeMonitor: TimeMonitor,
     ) : this(
         repository = repository,
         authRepository = authRepository,
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
         lastTransactionSyncTime = syncDataSource.lastTransactionSyncTime,
+        timeMonitor = timeMonitor,
     )
 
     private var exportJob: Job? = null
     private var exportedRecordCount = 0
-    private val _uiState = MutableStateFlow(SettingsUiState())
+    private val _uiState =
+        MutableStateFlow(
+            SettingsUiState(
+                time = timeMonitor.time.value,
+                nowMillis = timeMonitor.nowMillis(),
+            ),
+        )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                _uiState.update { it.copy(time = snapshot) }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000L)
+                _uiState.update { it.copy(nowMillis = timeMonitor.nowMillis()) }
+            }
+        }
         viewModelScope.launch {
             repository.appSettings.collect { prefs ->
                 _uiState.update {
@@ -192,7 +214,8 @@ class SettingsViewModel internal constructor(
     }
 
     private fun generateFileName(): String {
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        val timeZone = timeMonitor.timeZone()
+        val now = timeMonitor.now().toLocalDateTime(timeZone)
         return "trades_${now.date.year}${now.date.month.number.pad2()}${now.date.day.pad2()}${now.hour.pad2()}${now.minute.pad2()}"
     }
 
@@ -242,7 +265,7 @@ class SettingsViewModel internal constructor(
             viewModelScope.launch {
                 try {
                     val transactions = getTransactionsWithAssets()
-                    val csv = CsvUtil.generateCsv(transactions, csvConfig)
+                    val csv = CsvUtil.generateCsv(transactions, csvConfig, timeMonitor.timeZone())
                     if (_uiState.value.exportRequestId != requestId) return@launch
                     exportedRecordCount = transactions.size
                     _uiState.update {
@@ -280,7 +303,7 @@ class SettingsViewModel internal constructor(
         if (success) {
             viewModelScope.launch {
                 try {
-                    repository.setLastExportAt(Clock.System.now().toEpochMilliseconds())
+                    repository.setLastExportAt(timeMonitor.nowMillis())
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -340,6 +363,8 @@ data class SettingsUiState(
     val userNickname: String? = null,
     val avatarEmoji: String? = null,
     val avatarUrl: String? = null,
+    val time: TimeSnapshot,
+    val nowMillis: Long,
 ) {
     val openTimeDisplay: String get() = "${openHour.pad2()}:${openMinute.pad2()}"
     val closeTimeDisplay: String get() = "${closeHour.pad2()}:${closeMinute.pad2()}"

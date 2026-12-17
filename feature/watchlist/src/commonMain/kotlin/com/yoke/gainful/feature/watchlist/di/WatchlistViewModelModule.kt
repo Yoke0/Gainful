@@ -16,6 +16,7 @@ val watchlistViewModelModule =
                 marketRepository = get(),
                 stockPriceFetchService = get(),
                 appSettingsRepository = get(),
+                timeMonitor = get(),
             )
         }
     }

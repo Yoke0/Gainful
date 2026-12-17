@@ -189,9 +189,9 @@ class CsvUtilTest {
                 ),
             )
         val existing = transactions.map(::txWithAsset)
-        val generated = CsvUtil.generateCsv(existing, config)
+        val generated = CsvUtil.generateCsv(existing, config, TimeZone.UTC)
 
-        val result = CsvUtil.parseCsv(generated, config, existing = existing)
+        val result = CsvUtil.parseCsv(generated, config, existing = existing, timeZone = TimeZone.UTC)
         assertNotNull(result)
         assertEquals(transactions.size, result.totalCount)
         assertEquals(0, result.validCount)
@@ -350,12 +350,12 @@ class CsvUtilTest {
         assertNotNull(result)
 
         // valid rows only; the duplicate and the invalid row are skipped
-        val all = CsvUtil.toTransactions(result)
+        val all = CsvUtil.toTransactions(result, nowMillis = 0L)
         assertEquals(2, all.size)
         assertTrue(all.all { it.assetId in setOf("SH600000", "SH600519") })
 
         // removing the first valid row leaves the other valid row
-        val afterDelete = CsvUtil.toTransactions(result, deletedIndices = setOf(0))
+        val afterDelete = CsvUtil.toTransactions(result, deletedIndices = setOf(0), nowMillis = 0L)
         assertEquals(1, afterDelete.size)
         assertEquals("SH600519", afterDelete[0].assetId)
     }
@@ -374,7 +374,7 @@ class CsvUtilTest {
         assertNotNull(result)
 
         // Deleting row index 1 must skip exactly the second row, keeping rows 2
-        val transactions = CsvUtil.toTransactions(result, deletedIndices = setOf(1))
+        val transactions = CsvUtil.toTransactions(result, deletedIndices = setOf(1), nowMillis = 0L)
         assertEquals(1, transactions.size)
         assertEquals(TransactionType.SELL, transactions[0].type)
     }
@@ -572,7 +572,7 @@ class CsvUtilTest {
                 assertNotNull(result)
                 assertEquals(1, result.invalidCount)
                 assertEquals(reason, result.rows.single().invalidReason)
-                assertTrue(CsvUtil.toTransactions(result).isEmpty())
+                assertTrue(CsvUtil.toTransactions(result, nowMillis = 0L).isEmpty())
             }
         }
     }
@@ -586,8 +586,14 @@ class CsvUtilTest {
             )
         val transaction = tx(assetId = "SH,\"600\n000")
         val original = txWithAsset(transaction).copy(name = "Pu, \"Fa\"\nBank")
-        val generated = CsvUtil.generateCsv(listOf(original), escapedConfig)
-        val result = CsvUtil.parseCsv(generated, escapedConfig, existing = listOf(original))
+        val generated = CsvUtil.generateCsv(listOf(original), escapedConfig, TimeZone.UTC)
+        val result =
+            CsvUtil.parseCsv(
+                generated,
+                escapedConfig,
+                existing = listOf(original),
+                timeZone = TimeZone.UTC,
+            )
         assertNotNull(result)
         assertEquals(escapedConfig.headers, result.headers)
         assertEquals(1, result.totalCount)

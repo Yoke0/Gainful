@@ -15,6 +15,7 @@ val dashboardViewModelModule =
                 assetRepository = get(),
                 stockPriceFetchService = get(),
                 appSettingsRepository = get(),
+                timeMonitor = get(),
             )
         }
     }

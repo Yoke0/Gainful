@@ -166,6 +166,7 @@ internal fun StockChartCard(
                         DailyPriceChart(
                             kLines = state.kLines,
                             transactions = state.transactions,
+                            timeZone = state.time.timeZone,
                             modifier = Modifier.fillMaxSize(),
                             onVisibleStatsChanged = { stats = it },
                             onTradeClick = onTradeClick,

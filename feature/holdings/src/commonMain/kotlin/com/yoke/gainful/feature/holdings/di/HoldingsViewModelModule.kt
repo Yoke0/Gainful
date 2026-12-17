@@ -14,7 +14,16 @@ val holdingsViewModelModule =
                 getTransactionsUseCase = get(),
                 getTransactionsByAssetUseCase = get(),
                 ensureQuotesUseCase = get(),
+                timeMonitor = get(),
             )
         }
-        viewModel { params -> StockDetailViewModel(get(), params.get(), params.get(), params.get()) }
+        viewModel { params ->
+            StockDetailViewModel(
+                getStockDetailUseCase = get(),
+                stockCode = params.get(),
+                stockName = params.get(),
+                stockPinYin = params.get(),
+                timeMonitor = get(),
+            )
+        }
     }

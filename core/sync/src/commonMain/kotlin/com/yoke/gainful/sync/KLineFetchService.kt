@@ -1,5 +1,7 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
@@ -17,23 +19,16 @@ import kotlinx.datetime.format
 import kotlinx.datetime.format.FormatStringsInDatetimeFormats
 import kotlinx.datetime.format.byUnicodePattern
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 class KLineFetchService(
     private val assetRepository: AssetRepository,
     private val transactionRepository: TransactionRepository,
     private val ensureKLines: EnsureKLinesUseCase,
     private val computePnlUseCase: ComputePnlUseCase,
+    private val timeProvider: TimeProvider,
 ) {
-    private fun today(): LocalDate =
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-
     @OptIn(FormatStringsInDatetimeFormats::class)
     private fun formatGuidId(date: LocalDate): String = date.format(LocalDate.Format { byUnicodePattern("yyyyMMdd") })
-
-    private fun Instant.toLocalDate(): LocalDate =
-        this.toLocalDateTime(TimeZone.currentSystemDefault()).date
 
     private data class AssetInfo(
         val assetId: String,
@@ -41,14 +36,17 @@ class KLineFetchService(
         val endDate: LocalDate?,
     )
 
-    private fun computeAssetInfos(transactions: List<Transaction>): Map<String, AssetInfo> {
+    private fun computeAssetInfos(
+        transactions: List<Transaction>,
+        timeZone: TimeZone,
+    ): Map<String, AssetInfo> {
         val sorted = transactions.sortedBy { it.tradeDate }
         val quantities = mutableMapOf<String, Double>()
         val firstBuyDates = mutableMapOf<String, LocalDate>()
         val lastSellDates = mutableMapOf<String, LocalDate>()
 
         for (tx in sorted) {
-            val date = Instant.fromEpochMilliseconds(tx.tradeDate).toLocalDate()
+            val date = tx.tradeDate.toLocalDate(timeZone)
             when (tx.type) {
                 TransactionType.BUY -> {
                     if (tx.assetId !in firstBuyDates) {
@@ -87,7 +85,9 @@ class KLineFetchService(
 
             val assets = assetRepository.getAssets().first()
             val assetsWithQuoteId = assets.filter { it.quoteId.isNotBlank() }
-            val assetInfos = computeAssetInfos(transactions)
+            val timeZone = timeProvider.timeZone()
+            val today = timeProvider.now().toLocalDateTime(timeZone).date
+            val assetInfos = computeAssetInfos(transactions, timeZone)
 
             coroutineScope {
                 assetInfos.map { (assetId, info) ->
@@ -97,7 +97,7 @@ class KLineFetchService(
                                 it.unifiedCode.ifBlank { it.code } == assetId
                             } ?: return@async
 
-                        val endDate = info.endDate ?: today()
+                        val endDate = info.endDate ?: today
                         ensureKLines(
                             assetId = assetId,
                             quoteId = asset.quoteId,

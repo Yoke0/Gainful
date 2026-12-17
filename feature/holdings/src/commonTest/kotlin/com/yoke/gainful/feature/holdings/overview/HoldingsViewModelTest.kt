@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.holdings.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.feature.holdings.FixedTimeMonitor
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
@@ -319,6 +320,7 @@ class HoldingsViewModelTest {
                 getTransactions = { portfolioTransactions },
                 getTransactionsByAsset = transactionsByAsset,
                 refreshQuotes = refresh,
+                timeMonitor = FixedTimeMonitor(),
             )
         backgroundScope.launch { vm.uiState.collect() }
         backgroundScope.launch { vm.refreshEvents.collect { events += it } }

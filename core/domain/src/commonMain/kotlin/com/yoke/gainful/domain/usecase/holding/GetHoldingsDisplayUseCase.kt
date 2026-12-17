@@ -1,5 +1,7 @@
 package com.yoke.gainful.domain.usecase.holding
 
+import com.yoke.gainful.common.extensions.toLocalDate
+import com.yoke.gainful.common.time.TimeProvider
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
@@ -20,15 +22,13 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 class GetHoldingsDisplayUseCase(
     private val transactionRepository: TransactionRepository,
     private val assetRepository: AssetRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val ensureQuotes: EnsureQuotesUseCase,
-    private val now: () -> Instant = { Clock.System.now() },
+    private val timeProvider: TimeProvider,
 ) {
     /** Set [awaitQuotes] for one-shot consumers that require missing quotes before their first result. */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -91,8 +91,8 @@ class GetHoldingsDisplayUseCase(
                 .groupBy { it.unifiedCode.ifBlank { it.code } }
                 .mapValues { (_, group) -> group.firstOrNull { it.quoteId.isNotBlank() } ?: group.first() }
 
-        val timeZone = TimeZone.currentSystemDefault()
-        val today = now().toLocalDateTime(timeZone).date
+        val timeZone = timeProvider.timeZone()
+        val today = timeProvider.now().toLocalDateTime(timeZone).date
         return transactions
             .groupBy { it.assetId }
             .mapNotNull { (assetId, txList) -> computeSingleHolding(assetId, txList, assetMap, today, timeZone) }
@@ -116,7 +116,7 @@ class GetHoldingsDisplayUseCase(
         var todayDividendAmount = 0.0
 
         transactions.sortedBy { it.timestamp }.forEach { tx ->
-            val isToday = Instant.fromEpochMilliseconds(tx.tradeDate).toLocalDateTime(timeZone).date == today
+            val isToday = tx.tradeDate.toLocalDate(timeZone) == today
             when (tx.type) {
                 TransactionType.BUY -> {
                     totalBuys += tx.amount

@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
 plugins {
@@ -16,9 +17,15 @@ val localProps =
 val serverBaseUrlValue = localProps.getProperty("SERVER_BASE_URL", "")
 
 kotlin {
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+        }
+    }
     sourceSets {
         commonMain.dependencies {
-            implementation(libs.kotlinx.datetime)
+            api(libs.kotlinx.datetime)
+            api(libs.kotlinx.coroutines.core)
         }
         jvmMain.dependencies {
             implementation(libs.icu4j)

@@ -110,12 +110,9 @@ import gainful.feature.transactions.generated.resources.summary_fee_format
 import gainful.feature.transactions.generated.resources.summary_sell_amount
 import gainful.feature.transactions.generated.resources.trade_count_unit
 import gainful.feature.transactions.generated.resources.transactions_title
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -154,8 +151,9 @@ private fun TransactionsScreen(
     onIntent: (TransactionsIntent) -> Unit,
     onAddTransaction: () -> Unit,
 ) {
-    val timeZone = remember { TimeZone.currentSystemDefault() }
-    val today = Clock.System.now().toLocalDateTime(timeZone).date
+    val time = uiState.time
+    val timeZone = time.timeZone
+    val today = time.today
     val listState = rememberLazyListState()
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -164,11 +162,11 @@ private fun TransactionsScreen(
     }
 
     val filtered =
-        remember(uiState.transactions, uiState.filter, today) {
+        remember(uiState.transactions, uiState.filter, today, timeZone) {
             filterTransactions(uiState.transactions, uiState.filter, today, timeZone)
         }
     val summary = remember(filtered) { summarize(filtered) }
-    val groups = remember(filtered) { groupByMonth(filtered, timeZone) }
+    val groups = remember(filtered, timeZone) { groupByMonth(filtered, timeZone) }
     val isFiltered = uiState.filter.isActive
     val selectedStockLabel =
         remember(uiState.transactions, uiState.filter.assetId) {
@@ -311,6 +309,7 @@ private fun TransactionsScreen(
                         ) { trade ->
                             TransactionCard(
                                 item = trade.toDisplayItem(),
+                                time = time,
                                 onClick = { onIntent(TransactionsIntent.SelectTransaction(trade.id)) },
                                 showYear = false,
                                 modifier = Modifier.padding(horizontal = 16.dp),
@@ -331,6 +330,7 @@ private fun TransactionsScreen(
         key(transaction.id) {
             TransactionDetailSheet(
                 item = transaction,
+                time = time,
                 onDismiss = { onIntent(TransactionsIntent.DismissTransactionDetail) },
                 onDelete = { onIntent(TransactionsIntent.DeleteTransaction(it)) },
             )
@@ -341,6 +341,7 @@ private fun TransactionsScreen(
         TransactionsFilterSheet(
             initialFilter = uiState.filter,
             transactions = uiState.transactions,
+            time = time,
             onApply = {
                 onIntent(TransactionsIntent.SetFilter(it))
                 showFilterSheet = false

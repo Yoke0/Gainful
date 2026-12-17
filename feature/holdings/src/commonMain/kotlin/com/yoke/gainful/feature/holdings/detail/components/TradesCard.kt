@@ -75,6 +75,7 @@ import gainful.feature.holdings.generated.resources.trade_count
 import gainful.feature.holdings.generated.resources.trade_meta
 import gainful.feature.holdings.generated.resources.trade_records
 import kotlinx.coroutines.delay
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -138,6 +139,7 @@ internal fun TradesCard(
                             )
                     TradeRow(
                         trade = trade,
+                        timeZone = state.time.timeZone,
                         currentPrice = state.price,
                         hasQuote = state.hasQuote,
                         expanded = trade.id == state.expandedTradeId,
@@ -216,6 +218,7 @@ private fun countFor(
 @Composable
 private fun TradeRow(
     trade: Transaction,
+    timeZone: TimeZone,
     currentPrice: Double,
     hasQuote: Boolean,
     expanded: Boolean,
@@ -334,7 +337,7 @@ private fun TradeRow(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = trade.tradeDate.formatLocalizedDate(),
+                        text = trade.tradeDate.formatLocalizedDate(timeZone),
                         style = MaterialTheme.typography.labelSmall,
                         fontFamily = FontFamily.Monospace,
                         color = colors.onSurfaceVariant,

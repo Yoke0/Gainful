@@ -1,7 +1,9 @@
 package com.yoke.gainful.feature.holdings.detail
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.domain.usecase.holding.StockDetailResult
+import com.yoke.gainful.feature.holdings.FixedTimeMonitor
 import com.yoke.gainful.model.ChartPeriod
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.StockPositionSummary
@@ -22,6 +24,8 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -688,6 +692,7 @@ class StockDetailViewModelTest {
                 stockCode = "stock",
                 stockName = "Stock name",
                 stockPinYin = "stockpinyin",
+                timeMonitor = FixedTimeMonitor(),
             )
         try {
             runCurrent()
@@ -745,6 +750,7 @@ class StockDetailViewModelTest {
         pinYin = "stockpinyin",
         quote = quote,
         position = position,
+        time = TimeSnapshot(today = LocalDate(2026, 12, 10), timeZone = TimeZone.UTC),
     )
 
     private fun trade(id: String, type: TransactionType) =

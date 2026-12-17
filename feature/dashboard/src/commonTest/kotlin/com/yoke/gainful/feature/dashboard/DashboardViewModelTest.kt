@@ -39,6 +39,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
+    private val timeZone = TimeZone.of("Asia/Shanghai")
+
     @Test
     fun quoteUpdatesPreserveOpenDetailAndSelectedPeriod() =
         runTest {
@@ -421,16 +423,22 @@ class DashboardViewModelTest {
 
                 override suspend fun deleteByAssetId(assetId: String) = Unit
             }
+        val timeMonitor = FixedTimeMonitor(today = today, zone = timeZone)
         val vm =
             DashboardViewModel(
                 getHoldings = getHoldings,
                 getTransactions = { flowOf(listOf(transaction(firstTradeDate))) },
-                getPnlDataUseCase = GetPnlDataUseCase(pnlRepository, klineRepository, today = { today }),
+                getPnlDataUseCase =
+                    GetPnlDataUseCase(
+                        pnlRepository,
+                        klineRepository,
+                        timeProvider = timeMonitor,
+                    ),
                 getAssets = { flowOf(emptyList()) },
                 refreshQuotes = refresh,
                 refreshMinutes = minutes,
                 syncWidget = {},
-                today = { today },
+                timeMonitor = timeMonitor,
             )
         try {
             runCurrent()
@@ -458,7 +466,7 @@ class DashboardViewModelTest {
         )
 
     private fun transaction(date: LocalDate): Transaction {
-        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(timeZone).toEpochMilliseconds()
         return Transaction(
             id = "buy",
             assetId = "A",

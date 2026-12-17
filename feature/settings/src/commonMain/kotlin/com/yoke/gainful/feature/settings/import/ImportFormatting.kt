@@ -36,20 +36,26 @@ fun formatFileSize(bytes: Long): String {
     }
 }
 
-fun formatTradeDate(epochMillis: Long): String =
+fun formatTradeDate(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String =
     if (epochMillis <= 0L) {
         "—"
     } else {
         // The prototype keeps minute precision: "2026-12-05 09:30".
-        epochMillis.formatLocalizedDateTime().take(16)
+        epochMillis.formatLocalizedDateTime(timeZone).take(16)
     }
 
 @Composable
-fun lastImportTime(epochMillis: Long): String {
+fun lastImportTime(
+    epochMillis: Long,
+    timeZone: TimeZone,
+): String {
     val dateTime =
         Instant
             .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(timeZone)
     val monthDay = stringResource(UiRes.string.month_day_format, dateTime.month.number, dateTime.day)
     return "$monthDay ${dateTime.hour.pad2()}:${dateTime.minute.pad2()}"
 }

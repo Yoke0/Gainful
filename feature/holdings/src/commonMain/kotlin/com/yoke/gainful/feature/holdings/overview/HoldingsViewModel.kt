@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.holdings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
 import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
@@ -35,6 +36,7 @@ class HoldingsViewModel internal constructor(
     private val getTransactions: () -> Flow<List<Transaction>>,
     private val getTransactionsByAsset: (String) -> Flow<List<Transaction>>,
     private val refreshQuotes: suspend (List<String>) -> Int,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
@@ -42,12 +44,14 @@ class HoldingsViewModel internal constructor(
         getTransactionsUseCase: GetTransactionsUseCase,
         getTransactionsByAssetUseCase: GetTransactionsByAssetUseCase,
         ensureQuotesUseCase: EnsureQuotesUseCase,
+        timeMonitor: TimeMonitor,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getClosed = { getClosedPositionsUseCase() },
         getTransactions = { getTransactionsUseCase() },
         getTransactionsByAsset = { assetId -> getTransactionsByAssetUseCase(assetId) },
         refreshQuotes = { quoteIds -> ensureQuotesUseCase(quoteIds, force = true) },
+        timeMonitor = timeMonitor,
     )
 
     private val sort = MutableStateFlow(HoldingsSort.Quantity)
@@ -115,7 +119,7 @@ class HoldingsViewModel internal constructor(
         }
 
     val uiState: StateFlow<HoldingsUiState> =
-        combine(portfolioFlow, preferencesFlow, modalFlow) { portfolio, preferences, modal ->
+        combine(portfolioFlow, preferencesFlow, modalFlow, timeMonitor.time) { portfolio, preferences, modal, time ->
             val totalValue = portfolio.holdings.sumOf { it.totalMarketValue }
             // Use every transaction, including dividend-only assets and fully closed positions.
             // Closed display rows can update independently and must not duplicate cash flows.
@@ -137,11 +141,12 @@ class HoldingsViewModel internal constructor(
                 isAllocationOpen = preferences.isAllocationOpen,
                 selectedDetail = modal.selection,
                 detailTransactions = modal.transactions,
+                time = time,
             )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = HoldingsUiState(),
+            initialValue = HoldingsUiState(time = timeMonitor.time.value),
         )
 
     fun onIntent(intent: HoldingsIntent) {

@@ -17,6 +17,7 @@ import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
+import com.yoke.gainful.feature.settings.FixedTimeMonitor
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.model.ImportFilter
 import com.yoke.gainful.feature.settings.model.ImportParseError
@@ -478,6 +479,7 @@ class ImportViewModelTest {
                 assetRepository = assets,
                 searchAssetsUseCase = SearchAssetsUseCase(market),
                 importRepository = history,
+                timeMonitor = FixedTimeMonitor(),
             )
         try {
             block(vm)

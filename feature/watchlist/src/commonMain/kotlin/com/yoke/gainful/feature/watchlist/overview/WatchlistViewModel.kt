@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
@@ -42,6 +44,7 @@ class WatchlistViewModel internal constructor(
     private val getBatchQuotes: suspend (List<String>) -> List<StockQuote>,
     private val fetchQuotes: suspend () -> Unit,
     private val getRefreshMinutes: suspend () -> Int,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         getWatchlistUseCase: GetWatchlistUseCase,
@@ -52,6 +55,7 @@ class WatchlistViewModel internal constructor(
         marketRepository: MarketRepository,
         stockPriceFetchService: StockPriceFetchService,
         appSettingsRepository: AppSettingsRepository,
+        timeMonitor: TimeMonitor,
     ) : this(
         getWatchlist = { getWatchlistUseCase() },
         searchAssets = { searchAssetsUseCase(it) },
@@ -61,9 +65,10 @@ class WatchlistViewModel internal constructor(
         getBatchQuotes = { marketRepository.getBatchQuotes(it) },
         fetchQuotes = { stockPriceFetchService.fetchAllHoldings() },
         getRefreshMinutes = { appSettingsRepository.appSettings.first().refreshMinutes },
+        timeMonitor = timeMonitor,
     )
 
-    private val _uiState = MutableStateFlow(WatchlistUiState())
+    private val _uiState = MutableStateFlow(WatchlistUiState(time = timeMonitor.time.value))
     val uiState: StateFlow<WatchlistUiState> = _uiState.asStateFlow()
 
     private val _events = EventChannel<WatchlistEvent>()
@@ -81,6 +86,11 @@ class WatchlistViewModel internal constructor(
         observeSearchQuery()
         refreshQuotes()
         startPolling()
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                _uiState.update { it.copy(time = snapshot) }
+            }
+        }
     }
 
     fun onIntent(intent: WatchlistIntent) {
@@ -327,6 +337,7 @@ data class WatchlistUiState(
     val searchQuotes: Map<String, StockQuote> = emptyMap(),
     val isSearching: Boolean = false,
     val lastUpdated: Long? = null,
+    val time: TimeSnapshot,
 ) {
     val followedQuoteIds: Set<String>
         get() = items.mapTo(mutableSetOf()) { it.quoteId }

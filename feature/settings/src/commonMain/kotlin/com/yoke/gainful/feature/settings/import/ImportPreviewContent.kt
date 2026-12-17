@@ -54,6 +54,7 @@ import gainful.feature.settings.generated.resources.import_rows_count
 import gainful.feature.settings.generated.resources.import_rows_total
 import gainful.feature.settings.generated.resources.import_section_rows
 import gainful.feature.settings.generated.resources.import_section_summary
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -66,6 +67,7 @@ internal fun ImportPreviewContent(
     writeError: Boolean,
     undoVisible: Boolean,
     undoCount: Int,
+    timeZone: TimeZone,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onFilterChange: (ImportFilter) -> Unit,
@@ -190,6 +192,7 @@ internal fun ImportPreviewContent(
                         row = indexed.value,
                         item = item,
                         duplicateSource = preview.duplicateSource(indexed.index),
+                        timeZone = timeZone,
                         onRemove =
                             if (isImporting) {
                                 null

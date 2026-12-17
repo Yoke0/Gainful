@@ -1,16 +1,22 @@
 package com.yoke.gainful.feature.dashboard
 
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.model.HoldingDisplay
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class DashboardUiStateTest {
+    private val time = TimeSnapshot(today = LocalDate(2026, 12, 10), timeZone = TimeZone.UTC)
+
     @Test
     fun totalCostIsNetInvestedCapitalFromCashflows() {
         val state =
             DashboardUiState(
+                time = time,
                 holdings =
                     listOf(
                         holding(
@@ -34,6 +40,7 @@ class DashboardUiStateTest {
         // Open position: bought 1_000, now worth 1_200.
         val state =
             DashboardUiState(
+                time = time,
                 holdings =
                     listOf(
                         holding(
@@ -55,6 +62,7 @@ class DashboardUiStateTest {
     fun totalCostAggregatesAllHoldingsAndCashflows() {
         val state =
             DashboardUiState(
+                time = time,
                 holdings =
                     listOf(
                         holding(
@@ -87,6 +95,7 @@ class DashboardUiStateTest {
     fun portfolioMetricsMatchHistoricalDefinition() {
         val state =
             DashboardUiState(
+                time = time,
                 holdings =
                     listOf(
                         holding(
@@ -112,7 +121,7 @@ class DashboardUiStateTest {
     fun historicalPnlIncludesClosedPositionsWithoutOpenHoldings() {
         // Only a closed position remains: bought 1_000, sold 1_100. The dashboard still has
         // portfolio data and reports the realised gain as historical P&L.
-        val state = DashboardUiState(totalBuys = 1_000.0, totalSells = 1_100.0)
+        val state = DashboardUiState(time = time, totalBuys = 1_000.0, totalSells = 1_100.0)
 
         assertEquals(0.0, state.totalMarketValue)
         assertEquals(100.0, state.totalGain)
@@ -122,12 +131,12 @@ class DashboardUiStateTest {
 
     @Test
     fun emptyStateHasNoPortfolioData() {
-        assertFalse(DashboardUiState().hasPortfolioData)
+        assertFalse(DashboardUiState(time = time).hasPortfolioData)
     }
 
     @Test
     fun cashflowsWithoutOpenHoldingsStillCountAsPortfolioData() {
-        assertTrue(DashboardUiState(totalBuys = 1_000.0, totalSells = 1_200.0).hasPortfolioData)
+        assertTrue(DashboardUiState(time = time, totalBuys = 1_000.0, totalSells = 1_200.0).hasPortfolioData)
     }
 
     private fun holding(

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -68,6 +69,7 @@ internal data class DetailCell(
 internal fun HoldingDetailSheet(
     data: HoldingSheetData,
     transactions: List<Transaction>,
+    time: TimeSnapshot,
     onDismiss: () -> Unit,
     onViewStock: () -> Unit,
 ) {
@@ -108,6 +110,7 @@ internal fun HoldingDetailSheet(
             TradePnlChart(
                 trades = transactions,
                 currentPrice = if (data.hasQuote) data.price else 0.0,
+                timeZone = time.timeZone,
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(

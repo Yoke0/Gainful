@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.feature.watchlist.FixedTimeMonitor
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.WatchlistItem
 import kotlinx.coroutines.CancellationException
@@ -451,6 +452,7 @@ class WatchlistViewModelTest {
                 getBatchQuotes = { emptyList() },
                 fetchQuotes = {},
                 getRefreshMinutes = { 3 },
+                timeMonitor = FixedTimeMonitor(),
             )
         try {
             block(vm)

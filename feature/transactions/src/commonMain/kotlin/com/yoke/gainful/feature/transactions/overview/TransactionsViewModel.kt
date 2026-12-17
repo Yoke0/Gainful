@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.transactions.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.domain.usecase.transaction.DeleteTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
@@ -13,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -20,17 +23,20 @@ import kotlinx.coroutines.launch
 class TransactionsViewModel internal constructor(
     private val getTransactionsWithAssets: () -> Flow<List<TransactionWithAsset>>,
     private val deleteTransactionAction: suspend (String) -> Unit,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         getTransactionsWithAssetsUseCase: GetTransactionsWithAssetsUseCase,
         deleteTransactionUseCase: DeleteTransactionUseCase,
+        timeMonitor: TimeMonitor,
     ) : this(
         getTransactionsWithAssets = { getTransactionsWithAssetsUseCase() },
         deleteTransactionAction = { deleteTransactionUseCase(it) },
+        timeMonitor = timeMonitor,
     )
 
     private var transactionsJob: Job? = null
-    private val _uiState = MutableStateFlow(TransactionsUiState())
+    private val _uiState = MutableStateFlow(TransactionsUiState(time = timeMonitor.time.value))
     val uiState: StateFlow<TransactionsUiState> = _uiState.asStateFlow()
 
     private val _events = EventChannel<TransactionsEvent>()
@@ -38,6 +44,11 @@ class TransactionsViewModel internal constructor(
 
     init {
         onIntent(TransactionsIntent.LoadTransactions)
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                _uiState.update { it.copy(time = snapshot) }
+            }
+        }
     }
 
     fun onIntent(intent: TransactionsIntent) {
@@ -119,6 +130,7 @@ data class TransactionsUiState(
     val transactions: List<TransactionItem> = emptyList(),
     val filter: TransactionFilter = TransactionFilter(),
     val selectedTransactionId: String? = null,
+    val time: TimeSnapshot,
 ) {
     val selectedTransaction: TransactionItem?
         get() = selectedTransactionId?.let { id -> transactions.firstOrNull { it.id == id } }

@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +67,7 @@ import gainful.feature.settings.generated.resources.user_card_login_prompt
 import gainful.feature.settings.generated.resources.user_card_login_subtitle
 import gainful.feature.settings.generated.resources.user_card_logout
 import gainful.feature.settings.generated.resources.user_id_format
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -233,7 +233,8 @@ internal fun UserCard(
     avatarEmoji: String?,
     avatarUrl: String?,
     lastSyncAt: Long,
-    nowMillis: State<Long>,
+    nowMillis: Long,
+    timeZone: TimeZone,
     onClickLogin: () -> Unit,
     onClickAvatar: () -> Unit,
     onClickLogout: () -> Unit,
@@ -312,7 +313,7 @@ internal fun UserCard(
                                 .clip(CircleShape)
                                 .background(Green),
                     )
-                    SyncStatusLabel(lastSyncAt = lastSyncAt, nowMillis = nowMillis)
+                    SyncStatusLabel(lastSyncAt = lastSyncAt, nowMillis = nowMillis, timeZone = timeZone)
                 }
             }
 
@@ -397,10 +398,11 @@ internal fun UserCard(
 @Composable
 private fun SyncStatusLabel(
     lastSyncAt: Long,
-    nowMillis: State<Long>,
+    nowMillis: Long,
+    timeZone: TimeZone,
 ) {
     Text(
-        text = syncStatusText(lastSyncAt, nowMillis.value),
+        text = syncStatusText(lastSyncAt, nowMillis, timeZone),
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,

@@ -1,7 +1,10 @@
 package com.yoke.gainful.feature.transactions.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
+import com.yoke.gainful.feature.transactions.FixedTimeMonitor
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.coroutines.CancellationException
@@ -11,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -19,13 +23,41 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TransactionsViewModelTest {
+    @Test
+    fun exposesMonitorTimeState() =
+        runTest {
+            Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+            val monitor = MutableTimeMonitor(TimeSnapshot(LocalDate(2026, 12, 10), TimeZone.UTC))
+            val vm =
+                TransactionsViewModel(
+                    getTransactionsWithAssets = { MutableStateFlow(emptyList()) },
+                    deleteTransactionAction = {},
+                    timeMonitor = monitor,
+                )
+            try {
+                runCurrent()
+                assertEquals(monitor.time.value, vm.uiState.value.time)
+
+                val next = TimeSnapshot(LocalDate(2026, 12, 11), TimeZone.of("Asia/Tokyo"))
+                monitor.update(next)
+                runCurrent()
+                assertEquals(next, vm.uiState.value.time)
+            } finally {
+                vm.viewModelScope.cancel()
+                Dispatchers.resetMain()
+            }
+        }
+
     @Test
     fun deletion_emitsSuccessOnlyAfterCompletion() =
         runTest {
@@ -151,7 +183,12 @@ class TransactionsViewModelTest {
         block: suspend TestScope.(TransactionsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val vm = TransactionsViewModel(getTransactionsWithAssets = items, deleteTransactionAction = delete)
+        val vm =
+            TransactionsViewModel(
+                getTransactionsWithAssets = items,
+                deleteTransactionAction = delete,
+                timeMonitor = FixedTimeMonitor(),
+            )
         try {
             block(vm)
         } finally {
@@ -177,4 +214,17 @@ class TransactionsViewModelTest {
             name = id,
             pinYin = id,
         )
+}
+
+private class MutableTimeMonitor(initial: TimeSnapshot) : TimeMonitor {
+    private val state = MutableStateFlow(initial)
+    override val time: StateFlow<TimeSnapshot> = state
+
+    override fun now(): Instant = Instant.fromEpochMilliseconds(0)
+
+    override fun timeZone(): TimeZone = state.value.timeZone
+
+    fun update(snapshot: TimeSnapshot) {
+        state.value = snapshot
+    }
 }

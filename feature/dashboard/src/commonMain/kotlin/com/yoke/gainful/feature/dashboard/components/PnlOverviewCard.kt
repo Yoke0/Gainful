@@ -94,11 +94,8 @@ import gainful.feature.dashboard.generated.resources.weekday_sun
 import gainful.feature.dashboard.generated.resources.weekday_thu
 import gainful.feature.dashboard.generated.resources.weekday_tue
 import gainful.feature.dashboard.generated.resources.weekday_wed
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private const val PNL_LOADING_ALPHA = 0.55f
@@ -112,7 +109,7 @@ internal fun PnlOverviewCard(
     modifier: Modifier = Modifier,
 ) {
     val selectedPeriod = uiState.selectedPnlPeriod
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val today = uiState.time.today
     val periodBounds = uiState.pnlNavigationState(today)
     val selection = PnlPeriodRequest(selectedPeriod, uiState.pnlYear, uiState.pnlMonth)
     val previousData = uiState.previousPnlData?.takeIf { uiState.previousPnlRequest(today)?.matches(it.period) == true }

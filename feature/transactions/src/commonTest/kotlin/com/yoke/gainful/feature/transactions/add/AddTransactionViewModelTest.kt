@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.transactions.add
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.feature.transactions.FixedTimeMonitor
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
@@ -317,7 +318,14 @@ class AddTransactionViewModelTest {
         block: suspend TestScope.(AddTransactionViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val vm = AddTransactionViewModel(searchAssets = search, addTransaction = add, getHoldings = holdings, insertAsset = insert)
+        val vm =
+            AddTransactionViewModel(
+                searchAssets = search,
+                addTransaction = add,
+                getHoldings = holdings,
+                insertAsset = insert,
+                timeMonitor = FixedTimeMonitor(),
+            )
         try {
             block(vm)
         } finally {

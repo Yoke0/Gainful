@@ -1,9 +1,12 @@
 package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
+import com.yoke.gainful.feature.settings.FixedTimeMonitor
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
@@ -20,19 +23,24 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -41,6 +49,19 @@ class SettingsViewModelTest {
             headers = listOf("Date", "Code", "Name", "Type", "Quantity", "Price", "Amount"),
             typeValues = listOf("Buy", "Sell", "Dividend"),
         )
+
+    @Test
+    fun refreshesNowEveryMinute() =
+        runTest {
+            withViewModel(timeMonitor = TestTimeMonitor { testScheduler.currentTime }) { vm ->
+                runCurrent()
+                assertEquals(0L, vm.uiState.value.nowMillis)
+
+                advanceTimeBy(60_000L)
+                runCurrent()
+                assertEquals(60_000L, vm.uiState.value.nowMillis)
+            }
+        }
 
     @Test
     fun dismiss_dropsLateGenerationEvenWhenQueryIgnoresCancellation() =
@@ -245,6 +266,7 @@ class SettingsViewModelTest {
         auth: FakeAuthRepository = FakeAuthRepository(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
+        timeMonitor: TimeMonitor = FixedTimeMonitor(),
         block: suspend TestScope.(SettingsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -255,6 +277,7 @@ class SettingsViewModelTest {
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
                 lastTransactionSyncTime = MutableStateFlow(0L),
+                timeMonitor = timeMonitor,
             )
         try {
             block(vm)
@@ -325,4 +348,13 @@ class SettingsViewModelTest {
 
         override suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String) = Result.success(Unit)
     }
+}
+
+private class TestTimeMonitor(private val currentTimeMillis: () -> Long) : TimeMonitor {
+    override val time: StateFlow<TimeSnapshot> =
+        MutableStateFlow(TimeSnapshot(today = LocalDate(2026, 12, 10), timeZone = TimeZone.UTC))
+
+    override fun now(): Instant = Instant.fromEpochMilliseconds(currentTimeMillis())
+
+    override fun timeZone(): TimeZone = TimeZone.UTC
 }

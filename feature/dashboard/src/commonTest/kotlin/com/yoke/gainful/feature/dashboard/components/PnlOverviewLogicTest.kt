@@ -1,11 +1,13 @@
 package com.yoke.gainful.feature.dashboard.components
 
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.feature.dashboard.DashboardUiState
 import com.yoke.gainful.feature.dashboard.PnlPeriodRequest
 import com.yoke.gainful.model.PnlPeriod
 import com.yoke.gainful.model.PnlPeriodType
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -151,6 +153,7 @@ class PnlOverviewLogicTest {
 
     private fun state(period: PnlPeriodType, year: Int, month: Int) =
         DashboardUiState(
+            time = TimeSnapshot(today = today, timeZone = TimeZone.UTC),
             selectedPnlPeriod = period,
             pnlYear = year,
             pnlMonth = month,

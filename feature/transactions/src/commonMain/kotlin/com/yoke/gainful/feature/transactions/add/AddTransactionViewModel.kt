@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.transactions.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.common.time.TimeMonitor
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.domain.usecase.asset.InsertAssetUseCase
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -26,7 +29,6 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -35,23 +37,30 @@ class AddTransactionViewModel internal constructor(
     private val addTransaction: suspend (Transaction) -> Unit,
     private val getHoldings: () -> Flow<List<HoldingDisplay>>,
     private val insertAsset: suspend (Asset) -> Unit,
+    private val timeMonitor: TimeMonitor,
 ) : ViewModel() {
     constructor(
         searchAssetsUseCase: SearchAssetsUseCase,
         addTransactionUseCase: AddTransactionUseCase,
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
         insertAssetUseCase: InsertAssetUseCase,
+        timeMonitor: TimeMonitor,
     ) : this(
         searchAssets = { searchAssetsUseCase(it) },
         addTransaction = { addTransactionUseCase(it) },
         getHoldings = { getHoldingsDisplayUseCase() },
         insertAsset = { insertAssetUseCase(it) },
+        timeMonitor = timeMonitor,
     )
 
     private var selectedAssetNeedsInsertion = false
     private val _uiState =
         MutableStateFlow(
-            AddTransactionUiState(),
+            AddTransactionUiState(
+                dateTimeMillis = timeMonitor.nowMillis(),
+                time = timeMonitor.time.value,
+                nowMillis = timeMonitor.nowMillis(),
+            ),
         )
     val uiState: StateFlow<AddTransactionUiState> = _uiState.asStateFlow()
 
@@ -61,6 +70,11 @@ class AddTransactionViewModel internal constructor(
     init {
         loadHoldings()
         observeSearchQuery()
+        viewModelScope.launch {
+            timeMonitor.time.collect { snapshot ->
+                _uiState.update { it.copy(time = snapshot) }
+            }
+        }
     }
 
     fun onIntent(intent: AddTransactionIntent) {
@@ -232,7 +246,7 @@ class AddTransactionViewModel internal constructor(
     }
 
     private fun showCalendar() {
-        _uiState.update { it.copy(showCalendar = true) }
+        _uiState.update { it.copy(showCalendar = true, nowMillis = timeMonitor.nowMillis()) }
     }
 
     private fun hideCalendar() {
@@ -267,7 +281,7 @@ class AddTransactionViewModel internal constructor(
                         price = price,
                         amount = amount,
                         tradeDate = tradeDateMs,
-                        timestamp = Clock.System.now().toEpochMilliseconds(),
+                        timestamp = timeMonitor.nowMillis(),
                     )
                 addTransaction(transaction)
                 _uiState.update { it.copy(saveSuccess = true) }
@@ -318,11 +332,13 @@ data class AddTransactionUiState(
     val amount: String = "",
     val price: String = "",
     val quantity: String = "",
-    val dateTimeMillis: Long = Clock.System.now().toEpochMilliseconds(),
+    val dateTimeMillis: Long,
     val fieldError: FieldError? = null,
     val showCalendar: Boolean = false,
     val saveSuccess: Boolean = false,
     val isSaving: Boolean = false,
+    val time: TimeSnapshot,
+    val nowMillis: Long,
 ) {
     val amountValue: Double get() = amount.toDoubleOrNull() ?: 0.0
     val priceValue: Double get() = price.toDoubleOrNull() ?: 0.0

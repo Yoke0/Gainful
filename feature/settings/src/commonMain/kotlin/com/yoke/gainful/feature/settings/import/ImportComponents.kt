@@ -137,6 +137,7 @@ import gainful.feature.settings.generated.resources.import_summary_dividend
 import gainful.feature.settings.generated.resources.import_summary_sell
 import gainful.feature.settings.generated.resources.import_undo
 import gainful.feature.settings.generated.resources.import_write_error
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -203,6 +204,7 @@ internal fun ImportEntryContent(
     parseError: ImportParseError?,
     guideExpanded: Boolean,
     lastImport: LastImportSummary,
+    timeZone: TimeZone,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onPick: () -> Unit,
@@ -427,7 +429,7 @@ internal fun ImportEntryContent(
                             if (lastImport.at > 0) {
                                 stringResource(
                                     Res.string.import_recent_meta,
-                                    lastImportTime(lastImport.at),
+                                    lastImportTime(lastImport.at, timeZone),
                                     lastImport.imported,
                                     lastImport.skipped,
                                 )
@@ -800,6 +802,7 @@ internal fun ImportRowCard(
     row: CsvRow,
     item: TransactionDisplayItem,
     duplicateSource: DuplicateSource?,
+    timeZone: TimeZone,
     onRemove: (() -> Unit)? = null,
 ) {
     val status = row.status
@@ -856,7 +859,7 @@ internal fun ImportRowCard(
                 }
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "${item.code} · ${formatTradeDate(row.tradeDateMs)}",
+                    text = "${item.code} · ${formatTradeDate(row.tradeDateMs, timeZone)}",
                     fontSize = 9.sp,
                     fontFamily = FontFamily.Monospace,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

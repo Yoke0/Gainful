@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedTime
+import com.yoke.gainful.common.time.TimeSnapshot
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
@@ -66,6 +67,7 @@ import gainful.core.ui.generated.resources.Res as UiRes
 @Composable
 internal fun TransactionDetailSheet(
     item: TransactionItem,
+    time: TimeSnapshot,
     onDismiss: () -> Unit,
     onDelete: (String) -> Unit,
 ) {
@@ -107,7 +109,7 @@ internal fun TransactionDetailSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             TransactionHero(item = item)
-            DetailGrid(item = item)
+            DetailGrid(item = item, time = time)
         }
     }
 
@@ -249,12 +251,16 @@ private fun TransactionTypePill(type: TransactionType) {
 }
 
 @Composable
-private fun DetailGrid(item: TransactionItem) {
+private fun DetailGrid(
+    item: TransactionItem,
+    time: TimeSnapshot,
+) {
+    val timeZone = time.timeZone
     val cells =
         if (item.type == TransactionType.DIVIDEND) {
             listOf(
                 stringResource(Res.string.detail_dividend_amount) to item.amount.formatLocalized(),
-                stringResource(Res.string.detail_dividend_date) to item.tradeDate.formatLocalizedDate(),
+                stringResource(Res.string.detail_dividend_date) to item.tradeDate.formatLocalizedDate(timeZone),
             )
         } else {
             listOf(
@@ -263,8 +269,8 @@ private fun DetailGrid(item: TransactionItem) {
                     stringResource(UiRes.string.trade_shares_value_format, item.quantity.formatShares()),
                 stringResource(Res.string.detail_trade_amount) to item.amount.formatLocalized(),
                 stringResource(UiRes.string.trade_fee_label) to item.fee.formatLocalized(),
-                stringResource(Res.string.detail_trade_date) to item.tradeDate.formatLocalizedDate(),
-                stringResource(Res.string.detail_trade_time) to item.tradeDate.formatLocalizedTime(),
+                stringResource(Res.string.detail_trade_date) to item.tradeDate.formatLocalizedDate(timeZone),
+                stringResource(Res.string.detail_trade_time) to item.tradeDate.formatLocalizedTime(timeZone),
             )
         }
 

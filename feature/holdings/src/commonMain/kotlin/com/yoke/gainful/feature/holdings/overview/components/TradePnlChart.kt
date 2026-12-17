@@ -74,6 +74,7 @@ import gainful.feature.holdings.generated.resources.trade_no_quote
 import gainful.feature.holdings.generated.resources.trade_pnl_compact_value
 import gainful.feature.holdings.generated.resources.trade_pnl_subtitle
 import gainful.feature.holdings.generated.resources.trade_pnl_title
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -116,6 +117,7 @@ internal data class TradeChartGeometry(
 internal fun buildTradePnlBars(
     trades: List<Transaction>,
     currentPrice: Double,
+    timeZone: TimeZone,
 ): List<TradePnlBar> {
     val sorted =
         trades.sortedWith(
@@ -123,7 +125,7 @@ internal fun buildTradePnlBars(
         )
     var previousYear: Int? = null
     return sorted.map { trade ->
-        val year = trade.tradeDate.localYear()
+        val year = trade.tradeDate.localYear(timeZone)
         val isYearStart = year != previousYear
         previousYear = year
         TradePnlBar(
@@ -195,6 +197,7 @@ private fun formatWhole(value: Double): String {
 internal fun TradePnlChart(
     trades: List<Transaction>,
     currentPrice: Double,
+    timeZone: TimeZone,
     modifier: Modifier = Modifier,
 ) {
     if (trades.isEmpty()) {
@@ -206,7 +209,7 @@ internal fun TradePnlChart(
         return
     }
 
-    val bars = remember(trades, currentPrice) { buildTradePnlBars(trades, currentPrice) }
+    val bars = remember(trades, currentPrice, timeZone) { buildTradePnlBars(trades, currentPrice, timeZone) }
     val geometry = remember(bars) { computeTradeChartGeometry(bars.map { it.pnl }) }
     val hasDividend = bars.any { it.type == TransactionType.DIVIDEND }
 
@@ -267,6 +270,7 @@ internal fun TradePnlChart(
                                 bars = bars,
                                 geometry = geometry,
                                 width = trackWidth,
+                                timeZone = timeZone,
                             )
                         }
                     }
@@ -275,6 +279,7 @@ internal fun TradePnlChart(
                         bars = bars,
                         geometry = geometry,
                         width = trackWidth,
+                        timeZone = timeZone,
                     )
                 }
 
@@ -333,6 +338,7 @@ private fun TradeChartTrack(
     bars: List<TradePnlBar>,
     geometry: TradeChartGeometry,
     width: Dp,
+    timeZone: TimeZone,
 ) {
     Box(
         modifier =
@@ -362,6 +368,7 @@ private fun TradeChartTrack(
                     bar = bar,
                     geometry = geometry.bars[index],
                     showYearSeparator = bar.isYearStart && index > 0,
+                    timeZone = timeZone,
                 )
             }
         }
@@ -373,6 +380,7 @@ private fun TradeBarColumn(
     bar: TradePnlBar,
     geometry: TradeBarGeometry,
     showYearSeparator: Boolean,
+    timeZone: TimeZone,
 ) {
     val isDividend = bar.type == TransactionType.DIVIDEND
     val colors = MaterialTheme.colorScheme
@@ -425,8 +433,8 @@ private fun TradeBarColumn(
             TransactionType.SELL -> lossDimColor
             TransactionType.DIVIDEND -> colors.primaryContainer
         }
-    val dateLabel = bar.tradeDate.formatLocalizedMonthDay()
-    val fullDateLabel = bar.tradeDate.formatLocalizedDate()
+    val dateLabel = bar.tradeDate.formatLocalizedMonthDay(timeZone)
+    val fullDateLabel = bar.tradeDate.formatLocalizedDate(timeZone)
     val formattedPnl = formatChartPnl(bar.pnl)
     val valueLabel =
         if (abs(bar.pnl) >= 10_000.0) {

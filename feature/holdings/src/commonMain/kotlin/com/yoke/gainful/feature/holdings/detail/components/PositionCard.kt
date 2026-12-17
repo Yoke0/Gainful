@@ -234,7 +234,7 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
             )
             PositionGridCell(
                 label = stringResource(Res.string.closed_date),
-                value = position.lastSellDate.formatLocalizedDate(),
+                value = position.lastSellDate.formatLocalizedDate(state.time.timeZone),
                 modifier = Modifier.weight(1f),
             )
         }
