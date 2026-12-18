@@ -1,7 +1,6 @@
 package com.yoke.gainful.domain.usecase.transaction
 
 import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
@@ -11,14 +10,12 @@ import kotlinx.coroutines.flow.first
 
 class AddTransactionUseCase(
     private val transactionRepository: TransactionRepository,
-    private val pnlCacheRepository: PnlCacheRepository,
     private val syncQueueRepository: SyncQueueRepository,
     private val transactionSyncRepository: TransactionSyncRepository,
     private val userDataSource: UserDataSource,
 ) {
     suspend operator fun invoke(transaction: Transaction) {
         transactionRepository.insertTransaction(transaction)
-        pnlCacheRepository.clear()
         // Try upload to server immediately
         val state = userDataSource.userState.first()
         if (state.isLoggedIn) {

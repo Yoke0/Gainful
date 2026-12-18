@@ -12,9 +12,8 @@ class OfflinePnlCacheRepository(
     }
 
     override suspend fun saveDailyPnl(dailyPnl: Map<String, Double>) {
-        if (dailyPnl.isEmpty()) return
         val now = Clock.System.now().toEpochMilliseconds()
-        dao.insertAll(
+        dao.replaceAll(
             dailyPnl.map { (date, pnl) ->
                 PnlCacheEntity(
                     date = date,

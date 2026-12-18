@@ -377,6 +377,25 @@ class DashboardViewModelTest {
             }
         }
 
+    @Test
+    fun transactionChangesRecomputePnl() =
+        runTest {
+            val transactions = MutableStateFlow(listOf(transaction(LocalDate(2026, 9, 1))))
+            var computeCalls = 0
+            withViewModel(
+                getTransactions = { transactions },
+                computePnl = { computeCalls++ },
+            ) { vm ->
+                runCurrent()
+                assertEquals(1, computeCalls)
+
+                transactions.value = transactions.value + transaction(LocalDate(2026, 12, 3)).copy(id = "second")
+                runCurrent()
+
+                assertEquals(2, computeCalls)
+            }
+        }
+
     private suspend fun TestScope.withViewModel(
         holdings: MutableStateFlow<List<HoldingDisplay>> = MutableStateFlow(emptyList()),
         getHoldings: () -> Flow<List<HoldingDisplay>> = { holdings },
@@ -384,6 +403,8 @@ class DashboardViewModelTest {
         readKlines: suspend () -> List<KLine> = { emptyList() },
         refresh: suspend () -> Unit = {},
         minutes: MutableStateFlow<Int> = MutableStateFlow(3),
+        getTransactions: (() -> Flow<List<Transaction>>)? = null,
+        computePnl: suspend () -> Unit = {},
         today: LocalDate = LocalDate(2026, 12, 10),
         firstTradeDate: LocalDate = LocalDate(2026, 9, 1),
         block: suspend TestScope.(DashboardViewModel) -> Unit,
@@ -424,12 +445,13 @@ class DashboardViewModelTest {
         val vm =
             DashboardViewModel(
                 getHoldings = getHoldings,
-                getTransactions = { flowOf(listOf(transaction(firstTradeDate))) },
+                getTransactions = getTransactions ?: { flowOf(listOf(transaction(firstTradeDate))) },
                 getPnlDataUseCase = GetPnlDataUseCase(pnlRepository, klineRepository, today = { today }),
                 getAssets = { flowOf(emptyList()) },
                 refreshQuotes = refresh,
                 refreshMinutes = minutes,
                 syncWidget = {},
+                computePnl = computePnl,
                 today = { today },
             )
         try {

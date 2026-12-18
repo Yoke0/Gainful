@@ -105,6 +105,31 @@ class ComputePnlUseCaseTest {
             assertEquals(0.0, cache.values["2026-11-03"])
         }
 
+    @Test
+    fun emptyTransactionsClearStaleCache() =
+        runTest {
+            val cache = FakePnlCacheRepository(mapOf("2026-11-03" to 50.0))
+            val useCase = useCase(emptyList(), cache)
+
+            assertTrue(useCase())
+            assertTrue(cache.values.isEmpty())
+        }
+
+    @Test
+    fun recomputeRemovesStaleDatesOutsideTransactionRange() =
+        runTest {
+            val cache = FakePnlCacheRepository(mapOf("2026-10-01" to 50.0, "2026-11-03" to 50.0))
+            val useCase =
+                useCase(
+                    listOf(transaction("2026-11-03", TransactionType.DIVIDEND, amount = 50.0)),
+                    cache,
+                )
+
+            assertTrue(useCase())
+            assertTrue("2026-10-01" !in cache.values)
+            assertEquals(0.0, cache.values["2026-11-03"])
+        }
+
     private fun useCase(
         transactions: List<Transaction>,
         cache: PnlCacheRepository,
@@ -162,7 +187,8 @@ class ComputePnlUseCaseTest {
             values.filterKeys { it in startDate..endDate }
 
         override suspend fun saveDailyPnl(dailyPnl: Map<String, Double>) {
-            // Mirror the production repository's upsert semantics instead of replacing the whole map.
+            // Mirror the production repository's replace semantics instead of upserting.
+            values.clear()
             values.putAll(dailyPnl)
         }
 
