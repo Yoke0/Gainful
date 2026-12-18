@@ -60,14 +60,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.date_format
 import gainful.core.ui.generated.resources.day_before_yesterday
 import gainful.core.ui.generated.resources.future_date_unavailable
 import gainful.core.ui.generated.resources.next_month
@@ -77,7 +75,6 @@ import gainful.core.ui.generated.resources.previous_month
 import gainful.core.ui.generated.resources.quick
 import gainful.core.ui.generated.resources.select_date
 import gainful.core.ui.generated.resources.today
-import gainful.core.ui.generated.resources.year_month_format
 import gainful.core.ui.generated.resources.yesterday
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -85,7 +82,6 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -106,10 +102,10 @@ fun DatePickerField(
     dateMillis: Long?,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(zone).date
     val date = dateMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(zone).date }
-    val dateStr = date?.let { stringResource(Res.string.date_format, it.year, it.month.number, it.day) }
+    val dateStr = date?.formatDateText()
     val relativeLabel =
         when (date) {
             today -> stringResource(Res.string.today)
@@ -195,7 +191,7 @@ fun DatePickerSheet(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(zone).date
     val selectedDate =
         initialSelectedDateMillis?.let {
@@ -316,7 +312,7 @@ internal fun DateCalendarPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(Res.string.year_month_format, calendarYear, monthNames[calendarMonth]),
+                        text = formatYearMonthText(calendarYear, monthNames[calendarMonth]),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -583,7 +579,7 @@ private fun DateCalendarDay(
 ) {
     val isToday = date == today
     val weekend = date.dayOfWeek.ordinal >= 5
-    val dateDescription = stringResource(Res.string.date_format, date.year, date.month.number, date.day)
+    val dateDescription = date.formatDateText()
     val todayLabel = stringResource(Res.string.today)
     // Keep the gesture handler stable across recompositions: keying it on the freshly allocated
     // lambda restarted every day's pointer coroutine on each calendar update.
@@ -695,8 +691,8 @@ fun DatePickerPreview() {
 
             val dateStr =
                 if (dateMillis > 0) {
-                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
-                    "${d.year}-${d.month.number.pad2()}-${d.day.pad2()}"
+                    val d = Instant.fromEpochMilliseconds(dateMillis).toLocalDateTime(LocalTimeZone.current).date
+                    d.formatDateText()
                 } else {
                     stringResource(Res.string.not_selected)
                 }

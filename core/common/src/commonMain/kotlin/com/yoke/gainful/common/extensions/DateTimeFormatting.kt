@@ -1,54 +1,118 @@
 package com.yoke.gainful.common.extensions
 
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
+/*
+ * Pure date/time formatting and parsing helpers shared by KMP modules.
+ *
+ * These helpers do not depend on Compose resources. The `formatLocalized*` names are kept for
+ * compatibility; their output uses stable patterns such as `yyyy-MM-dd` and `HH:mm`. Localized
+ * Compose display text lives in `core/ui`'s `DateTimeText` helpers.
+ *
+ * Functions taking a [TimeZone] default to the device's current time zone. Pass the observed zone
+ * explicitly when the value should follow the UI's current time zone.
+ */
+
+/** Formats the number with at least two digits. */
 fun Int.pad2(): String = this.toString().padStart(2, '0')
 
-fun Long.formatLocalizedDate(): String {
-    val tz = TimeZone.currentSystemDefault()
-    return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).date.toString()
+/** Formats an hour and minute as `HH:mm`. */
+fun formatTimeText(hour: Int, minute: Int): String = "${hour.pad2()}:${minute.pad2()}"
+
+// Local date and time formatting
+
+/** Formats the date as `yyyy-MM-dd`. */
+fun LocalDate.formatIsoDate(): String = toString()
+
+/** Formats the date as `MM-dd`. */
+fun LocalDate.formatIsoMonthDay(): String = "${month.number.pad2()}-${day.pad2()}"
+
+/** Formats the date as `yyyyMMdd`. */
+fun LocalDate.formatCompactDate(): String =
+    "${year.toString().padStart(4, '0')}${month.number.pad2()}${day.pad2()}"
+
+/** Formats the time as `HH:mm`. */
+fun LocalTime.formatClockTime(): String = formatTimeText(hour, minute)
+
+/** Formats the time as `HH:mm`. */
+fun LocalDateTime.formatClockTime(): String = formatTimeText(hour, minute)
+
+/** Formats the date and time separated by a space, e.g. `2026-12-05 09:30` or `2026-12-05 09:30:45`. */
+fun LocalDateTime.formatIsoDateTime(): String = toString().replace("T", " ")
+
+/** Formats the date and time as `yyyy-MM-dd HH:mm`. */
+fun LocalDateTime.formatIsoDateTimeMinute(): String = "${date.formatIsoDate()} ${formatTimeText(hour, minute)}"
+
+/** Formats the date and time as `yyyyMMddHHmm`. */
+fun LocalDateTime.formatCompactDateTime(): String = "${date.formatCompactDate()}${hour.pad2()}${minute.pad2()}"
+
+// Epoch-millis formatting
+
+/** Formats epoch milliseconds as `yyyy-MM-dd` in [timeZone]. */
+fun Long.formatLocalizedDate(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date.formatIsoDate()
 }
 
-/** Short chart label, e.g. `07-10`. */
-fun Long.formatLocalizedMonthDay(): String {
-    val tz = TimeZone.currentSystemDefault()
-    val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
-    return "${dateTime.month.number.pad2()}-${dateTime.day.pad2()}"
+/** Formats epoch milliseconds as `MM-dd` in [timeZone]. */
+fun Long.formatLocalizedMonthDay(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date.formatIsoMonthDay()
 }
 
-/** Local calendar year, e.g. `2026`. */
-fun Long.localYear(): Int {
-    val tz = TimeZone.currentSystemDefault()
-    return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).year
+/** Returns the local calendar year of epoch milliseconds in [timeZone], e.g. `2026`. */
+fun Long.localYear(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Int {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).year
 }
 
-fun Long.formatLocalizedDateTime(): String {
-    val tz = TimeZone.currentSystemDefault()
-    return Instant.fromEpochMilliseconds(this).toLocalDateTime(tz).toString().replace("T", " ")
+/** Formats epoch milliseconds as `HH:mm` in [timeZone]. */
+fun Long.formatLocalizedTime(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatClockTime()
 }
 
-fun Long.formatLocalizedTime(): String {
-    val tz = TimeZone.currentSystemDefault()
-    val time = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
-    return "${time.hour.pad2()}:${time.minute.pad2()}"
+/** Formats epoch milliseconds as local date-time text separated by a space in [timeZone]. */
+fun Long.formatLocalizedDateTime(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatIsoDateTime()
 }
 
-/** Short list label, e.g. `07-10 10:15`. */
-fun Long.formatLocalizedMonthDayTime(): String {
-    val tz = TimeZone.currentSystemDefault()
-    val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(tz)
-    return "${dateTime.month.number.pad2()}-${dateTime.day.pad2()} ${dateTime.hour.pad2()}:${dateTime.minute.pad2()}"
+/** Formats epoch milliseconds as `yyyy-MM-dd HH:mm` in [timeZone]. */
+fun Long.formatLocalizedDateTimeMinute(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatIsoDateTimeMinute()
 }
 
-fun String.parseLocalizedDateTimeToEpochMillis(): Long {
-    val tz = TimeZone.currentSystemDefault()
+/** Formats epoch milliseconds as `MM-dd HH:mm` in [timeZone]. */
+fun Long.formatLocalizedMonthDayTime(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String {
+    val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone)
+    return "${dateTime.date.formatIsoMonthDay()} ${formatTimeText(dateTime.hour, dateTime.minute)}"
+}
+
+// Parsing
+
+/** Parses `yyyy-MM-dd HH:mm` or `yyyy-MM-dd HH:mm:ss` in [timeZone]. */
+fun String.parseLocalizedDateTimeToEpochMillis(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Long {
     val dt = LocalDateTime.parse(this.replace(" ", "T"))
-    return dt.toInstant(tz).toEpochMilliseconds()
+    return dt.toInstant(timeZone).toEpochMilliseconds()
 }
 
 /**
@@ -61,8 +125,9 @@ fun String.parseLocalizedDateTimeToEpochMillis(): Long {
  *
  * Returns `null` instead of throwing on malformed input.
  */
-fun String.tryParseLocalizedDateTimeToEpochMillis(): Long? {
-    val tz = TimeZone.currentSystemDefault()
+fun String.tryParseLocalizedDateTimeToEpochMillis(
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Long? {
     val normalized = this.trim().replace(" ", "T")
     if (normalized.isBlank()) return null
 
@@ -79,7 +144,7 @@ fun String.tryParseLocalizedDateTimeToEpochMillis(): Long? {
         }
 
     for (candidate in candidates) {
-        val millis = runCatching { LocalDateTime.parse(candidate).toInstant(tz).toEpochMilliseconds() }.getOrNull()
+        val millis = runCatching { LocalDateTime.parse(candidate).toInstant(timeZone).toEpochMilliseconds() }.getOrNull()
         if (millis != null) return millis
     }
     return null

@@ -32,12 +32,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
-import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.date_format
 import gainful.core.ui.generated.resources.day_before_yesterday
 import gainful.core.ui.generated.resources.picker_confirm
 import gainful.core.ui.generated.resources.select_datetime
@@ -46,8 +45,6 @@ import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -63,7 +60,7 @@ fun DateTimePickerField(
     dateTimeMillis: Long?,
     onClick: () -> Unit,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(zone).date
     val dateTime =
         dateTimeMillis?.let {
@@ -107,24 +104,19 @@ fun DateTimePickerField(
                 tint = onSurfaceVariant,
             )
             if (dateTime != null) {
+                val dateText = dateTime.date.formatDateText()
+                val timeText = formatTimeText(dateTime.hour, dateTime.minute)
                 Text(
                     text =
                         buildAnnotatedString {
                             withStyle(SpanStyle(color = onSurface, fontFamily = FontFamily.Monospace)) {
-                                append(
-                                    stringResource(
-                                        Res.string.date_format,
-                                        dateTime.date.year,
-                                        dateTime.date.month.number,
-                                        dateTime.date.day,
-                                    ),
-                                )
+                                append(dateText)
                             }
                             withStyle(SpanStyle(color = onSurfaceVariant)) {
                                 append(" · ")
                             }
                             withStyle(SpanStyle(color = primary, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)) {
-                                append("${dateTime.hour.pad2()}:${dateTime.minute.pad2()}")
+                                append(timeText)
                             }
                         },
                     style = MaterialTheme.typography.bodyLarge,
@@ -162,7 +154,7 @@ fun DateTimePickerSheet(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val now = Clock.System.now().toLocalDateTime(zone)
     val initialDateTime =
         initialSelectedDateTimeMillis?.let {
@@ -210,7 +202,7 @@ fun DateTimePickerPreview() {
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime()}",
+                text = "Selected: ${dateTimeMillis.formatLocalizedDateTime(LocalTimeZone.current)}",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -231,6 +231,7 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **DateTimePicker.kt** — `DateTimePickerField`, `DateTimePickerSheet`
 - **PickerSheet.kt** — shared sheet shell for the three picker modes (internal)
 - **PickerControls.kt** — `PickerQuickChip`, `PickerNavButton`, `PickerSectionLabel`, `PickerHintDot` (internal)
+- **DateTimeText.kt** — localized date text helpers (`formatDateText`, `formatMonthDayText`, `formatYearMonthText`, `pickerDateMeta`; internal)
 - **DateRangeSelection.kt** — date range model and selection logic (internal)
 - **Sparkline.kt** — `Sparkline` (compact intraday trend line for holdings and watchlist rows)
 - **StockRow.kt** — `StockRow` (stock item shared by dashboard, holdings and watchlist; holdings-style layout with leading/badge/trailing slots)
@@ -318,6 +319,8 @@ GainfulScaffold(
 ## Gotchas
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.
+- **Time zone observation** — UI date/time formatting reads `LocalTimeZone.current`; pass it to date/time helpers. Observe system time zone changes through `TimeZoneMonitor`; do not add a separate clock abstraction or call `TimeZone.currentSystemDefault()` directly in UI.
+- **Date/time formatting** — pure formatting/parsing helpers live in `core/common/.../DateTimeFormatting.kt`; `stringResource`-based localized display helpers live in `core/ui/.../DateTimeText.kt`. Do not rebuild date/time strings manually in feature code.
 - `local.properties` is gitignored — SDK path must be set per machine
 - Tests live in each module's `commonTest` (shared logic) or `jvmTest` (Compose/desktop); server tests use `server/src/test` with H2
 - Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar` (top-level only), widths ≥ 840dp always show `NavigationRail`

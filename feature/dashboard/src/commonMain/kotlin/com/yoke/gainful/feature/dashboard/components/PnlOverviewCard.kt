@@ -61,6 +61,7 @@ import com.yoke.gainful.model.PnlCell
 import com.yoke.gainful.model.PnlData
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.ui.AutoSizeText
+import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
 import com.yoke.gainful.ui.lossColor
@@ -94,7 +95,6 @@ import gainful.feature.dashboard.generated.resources.weekday_sun
 import gainful.feature.dashboard.generated.resources.weekday_thu
 import gainful.feature.dashboard.generated.resources.weekday_tue
 import gainful.feature.dashboard.generated.resources.weekday_wed
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -112,7 +112,7 @@ internal fun PnlOverviewCard(
     modifier: Modifier = Modifier,
 ) {
     val selectedPeriod = uiState.selectedPnlPeriod
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val today = Clock.System.now().toLocalDateTime(LocalTimeZone.current).date
     val periodBounds = uiState.pnlNavigationState(today)
     val selection = PnlPeriodRequest(selectedPeriod, uiState.pnlYear, uiState.pnlMonth)
     val previousData = uiState.previousPnlData?.takeIf { uiState.previousPnlRequest(today)?.matches(it.period) == true }

@@ -78,7 +78,6 @@ import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.date_format
 import gainful.core.ui.generated.resources.date_range_between
 import gainful.core.ui.generated.resources.date_range_days
 import gainful.core.ui.generated.resources.date_range_end
@@ -90,7 +89,6 @@ import gainful.core.ui.generated.resources.date_range_last_month
 import gainful.core.ui.generated.resources.date_range_start
 import gainful.core.ui.generated.resources.date_range_this_month
 import gainful.core.ui.generated.resources.date_range_until
-import gainful.core.ui.generated.resources.day_before_yesterday
 import gainful.core.ui.generated.resources.month_1
 import gainful.core.ui.generated.resources.month_10
 import gainful.core.ui.generated.resources.month_11
@@ -103,7 +101,6 @@ import gainful.core.ui.generated.resources.month_6
 import gainful.core.ui.generated.resources.month_7
 import gainful.core.ui.generated.resources.month_8
 import gainful.core.ui.generated.resources.month_9
-import gainful.core.ui.generated.resources.month_day_format
 import gainful.core.ui.generated.resources.next_month
 import gainful.core.ui.generated.resources.picker_confirm
 import gainful.core.ui.generated.resources.previous_month
@@ -113,18 +110,14 @@ import gainful.core.ui.generated.resources.today
 import gainful.core.ui.generated.resources.weekday_friday
 import gainful.core.ui.generated.resources.weekday_monday
 import gainful.core.ui.generated.resources.weekday_saturday
-import gainful.core.ui.generated.resources.weekday_short_format
 import gainful.core.ui.generated.resources.weekday_sunday
 import gainful.core.ui.generated.resources.weekday_thursday
 import gainful.core.ui.generated.resources.weekday_tuesday
 import gainful.core.ui.generated.resources.weekday_wednesday
-import gainful.core.ui.generated.resources.year_month_format
-import gainful.core.ui.generated.resources.yesterday
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -246,7 +239,7 @@ fun DateRangePickerSheet(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(zone).date
     val initialRange =
         remember(initialStartDate, initialEndDate, today, selectableToTodayOnly) {
@@ -643,7 +636,7 @@ private fun DateRangePickerSummaryCell(
                 )
             }
             Text(
-                text = stringResource(Res.string.month_day_format, date.month.number, date.day),
+                text = date.formatMonthDayText(),
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
                 color =
@@ -655,7 +648,7 @@ private fun DateRangePickerSummaryCell(
                 maxLines = 1,
             )
             Text(
-                text = dateRangeMeta(date, today, weekdays),
+                text = pickerDateMeta(date, today, weekdays),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -753,7 +746,7 @@ private fun DateRangeCalendarPanel(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(Res.string.year_month_format, calendarYear, monthNames[calendarMonth]),
+                        text = formatYearMonthText(calendarYear, monthNames[calendarMonth]),
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -1053,7 +1046,7 @@ private fun RangeCalendarDay(
     val single = isStart && isEnd
     val inRange = date >= startDate && date <= endDate
     val isToday = date == today
-    val dateDescription = fullDateText(date)
+    val dateDescription = date.formatDateText()
     val startLabel = stringResource(Res.string.date_range_start)
     val endLabel = stringResource(Res.string.date_range_end)
     val todayLabel = stringResource(Res.string.today)
@@ -1178,50 +1171,21 @@ private fun dateRangeDisplayText(
 ): String {
     if (startDate == null && endDate == null) return stringResource(Res.string.select_date_range)
     if (startDate == null) {
-        return stringResource(Res.string.date_range_until, fullDateText(endDate!!))
+        return stringResource(Res.string.date_range_until, endDate!!.formatDateText())
     }
     if (endDate == null) {
-        return stringResource(Res.string.date_range_from, fullDateText(startDate))
+        return stringResource(Res.string.date_range_from, startDate.formatDateText())
     }
     val start = if (startDate <= endDate) startDate else endDate
     val end = if (startDate <= endDate) endDate else startDate
-    val startText = fullDateText(start)
+    val startText = start.formatDateText()
     val endText =
         if (start.year == end.year) {
-            stringResource(Res.string.month_day_format, end.month.number, end.day)
+            end.formatMonthDayText()
         } else {
-            fullDateText(end)
+            end.formatDateText()
         }
     return stringResource(Res.string.date_range_between, startText, endText)
-}
-
-@Composable
-private fun fullDateText(date: LocalDate): String =
-    stringResource(Res.string.date_format, date.year, date.month.number, date.day)
-
-@Composable
-private fun dateRangeMeta(
-    date: LocalDate,
-    today: LocalDate,
-    weekdays: List<String>,
-): String {
-    val weekday = stringResource(Res.string.weekday_short_format, weekdays[date.dayOfWeek.ordinal])
-    val relative =
-        when (date) {
-            today -> stringResource(Res.string.today)
-            today.minus(1, DateTimeUnit.DAY) -> stringResource(Res.string.yesterday)
-            today.minus(2, DateTimeUnit.DAY) -> stringResource(Res.string.day_before_yesterday)
-            else -> null
-        }
-    return buildString {
-        append(date.year)
-        append(" · ")
-        append(weekday)
-        if (relative != null) {
-            append(" · ")
-            append(relative)
-        }
-    }
 }
 
 private fun previousRangeMonth(
@@ -1237,7 +1201,7 @@ private fun nextRangeMonth(
 @Preview
 @Composable
 fun DateRangePickerPreview() {
-    val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val today = Clock.System.now().toLocalDateTime(LocalTimeZone.current).date
     var start by remember { mutableStateOf(today.minus(6, DateTimeUnit.DAY)) }
     var end by remember { mutableStateOf(today) }
     var showSheet by remember { mutableStateOf(false) }

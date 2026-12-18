@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.common.extensions.formatCompactDate
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
@@ -13,9 +14,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.format
-import kotlinx.datetime.format.FormatStringsInDatetimeFormats
-import kotlinx.datetime.format.byUnicodePattern
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -29,8 +27,7 @@ class KLineFetchService(
     private fun today(): LocalDate =
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
 
-    @OptIn(FormatStringsInDatetimeFormats::class)
-    private fun formatGuidId(date: LocalDate): String = date.format(LocalDate.Format { byUnicodePattern("yyyyMMdd") })
+    private fun formatGuidId(date: LocalDate): String = date.formatCompactDate()
 
     private fun Instant.toLocalDate(): LocalDate =
         this.toLocalDateTime(TimeZone.currentSystemDefault()).date

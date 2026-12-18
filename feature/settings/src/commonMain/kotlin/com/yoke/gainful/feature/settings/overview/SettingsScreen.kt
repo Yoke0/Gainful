@@ -32,13 +32,14 @@ import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
+import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.TimePickerSheet
+import com.yoke.gainful.ui.formatMonthDayText
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.core.designsystem.generated.resources.ic_upload
-import gainful.core.ui.generated.resources.month_day_format
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.about_group
@@ -78,8 +79,6 @@ import gainful.feature.settings.generated.resources.user_sync_minutes_ago
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
@@ -87,7 +86,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
-import gainful.core.ui.generated.resources.Res as UiRes
 
 @Composable
 fun SettingsScreen(
@@ -140,9 +138,9 @@ fun SettingsScreen(
             }
         val initMillis =
             LocalDateTime(
-                Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date,
+                Clock.System.now().toLocalDateTime(LocalTimeZone.current).date,
                 LocalTime(initHour, initMinute),
-            ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+            ).toInstant(LocalTimeZone.current).toEpochMilliseconds()
 
         TimePickerSheet(
             initialSelectedTimeMillis = initMillis,
@@ -474,7 +472,7 @@ private fun formatMonthDay(epochMillis: Long): String {
     val date =
         Instant
             .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
+            .toLocalDateTime(LocalTimeZone.current)
             .date
-    return stringResource(UiRes.string.month_day_format, date.month.number, date.day)
+    return date.formatMonthDayText()
 }

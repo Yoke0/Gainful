@@ -41,6 +41,7 @@ import com.yoke.gainful.feature.watchlist.overview.components.WatchlistEmptyStat
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchBar
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchPanel
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistToolbar
+import com.yoke.gainful.ui.LocalTimeZone
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.cancel
 import gainful.feature.watchlist.generated.resources.confirm
@@ -278,6 +279,7 @@ private fun WatchlistScreen(
 
 @Composable
 private fun WatchlistFootnote(lastUpdated: Long?) {
+    val timeZone = LocalTimeZone.current
     Box(
         modifier =
             Modifier
@@ -289,7 +291,7 @@ private fun WatchlistFootnote(lastUpdated: Long?) {
         Text(
             text =
                 if (lastUpdated != null && lastUpdated > 0L) {
-                    stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime())
+                    stringResource(Res.string.market_updated, lastUpdated.formatLocalizedTime(timeZone))
                 } else {
                     stringResource(Res.string.market_updated_unknown)
                 },
