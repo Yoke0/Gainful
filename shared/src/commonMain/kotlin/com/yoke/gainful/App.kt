@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.time.TimeZoneMonitor
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.feature.account.navigation.AvatarNavKey
@@ -50,6 +51,7 @@ import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.sync.TransactionSyncService
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ProvideGainLossColors
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.app_name
@@ -58,6 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 
@@ -71,10 +74,15 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val transactionSyncService = koinInject<TransactionSyncService>()
     val authRepository = koinInject<AuthRepository>()
     val userDataSource = koinInject<UserDataSource>()
+    val timeZoneMonitor = koinInject<TimeZoneMonitor>()
+    val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
 
     GainfulTheme {
         val snackbarHostState = remember { SnackbarHostState() }
-        CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        CompositionLocalProvider(
+            LocalSnackbarHostState provides snackbarHostState,
+            LocalTimeZone provides currentTimeZone,
+        ) {
             Box(
                 modifier =
                     Modifier

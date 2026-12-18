@@ -3,10 +3,11 @@
 package com.yoke.gainful.feature.settings.`import`
 
 import androidx.compose.runtime.Composable
-import com.yoke.gainful.common.extensions.formatLocalizedDateTime
-import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.extensions.formatLocalizedDateTimeMinute
+import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.feature.settings.model.DuplicateSource
-import gainful.core.ui.generated.resources.month_day_format
+import com.yoke.gainful.ui.LocalTimeZone
+import com.yoke.gainful.ui.formatMonthDayText
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.import_dup_existing
 import gainful.feature.settings.generated.resources.import_dup_in_file
@@ -18,12 +19,10 @@ import gainful.feature.settings.generated.resources.import_reason_blank_code
 import gainful.feature.settings.generated.resources.import_reason_column_count
 import gainful.feature.settings.generated.resources.import_reason_unknown_type
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Instant
-import gainful.core.ui.generated.resources.Res as UiRes
 
 fun formatFileSize(bytes: Long): String {
     if (bytes <= 0L) return "—"
@@ -36,12 +35,15 @@ fun formatFileSize(bytes: Long): String {
     }
 }
 
-fun formatTradeDate(epochMillis: Long): String =
+fun formatTradeDate(
+    epochMillis: Long,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): String =
     if (epochMillis <= 0L) {
         "—"
     } else {
         // The prototype keeps minute precision: "2026-12-05 09:30".
-        epochMillis.formatLocalizedDateTime().take(16)
+        epochMillis.formatLocalizedDateTimeMinute(timeZone)
     }
 
 @Composable
@@ -49,9 +51,8 @@ fun lastImportTime(epochMillis: Long): String {
     val dateTime =
         Instant
             .fromEpochMilliseconds(epochMillis)
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-    val monthDay = stringResource(UiRes.string.month_day_format, dateTime.month.number, dateTime.day)
-    return "$monthDay ${dateTime.hour.pad2()}:${dateTime.minute.pad2()}"
+            .toLocalDateTime(LocalTimeZone.current)
+    return "${dateTime.date.formatMonthDayText()} ${formatTimeText(dateTime.hour, dateTime.minute)}"
 }
 
 @Composable

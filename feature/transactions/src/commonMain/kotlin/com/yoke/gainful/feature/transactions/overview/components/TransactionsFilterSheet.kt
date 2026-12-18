@@ -50,6 +50,7 @@ import com.yoke.gainful.feature.transactions.overview.filterTransactions
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.DateRangePickerField
 import com.yoke.gainful.ui.DateRangePickerSheet
+import com.yoke.gainful.ui.LocalTimeZone
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.ui.generated.resources.date_range_label
 import gainful.feature.transactions.generated.resources.Res
@@ -64,7 +65,6 @@ import gainful.feature.transactions.generated.resources.filter_time
 import gainful.feature.transactions.generated.resources.filter_title
 import gainful.feature.transactions.generated.resources.filter_type
 import gainful.feature.transactions.generated.resources.filter_unlimited
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -91,10 +91,10 @@ internal fun TransactionsFilterSheet(
 ) {
     var draft by remember(initialFilter) { mutableStateOf(initialFilter) }
     var showDateRangePicker by remember { mutableStateOf(false) }
-    val timeZone = remember { TimeZone.currentSystemDefault() }
+    val timeZone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(timeZone).date
     val resultCount =
-        remember(transactions, draft, today) {
+        remember(transactions, draft, today, timeZone) {
             filterTransactions(transactions, draft, today, timeZone).size
         }
     val dateHint =

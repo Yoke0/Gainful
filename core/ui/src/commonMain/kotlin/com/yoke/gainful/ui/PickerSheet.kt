@@ -39,7 +39,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -48,7 +48,6 @@ import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.cancel
 import gainful.core.ui.generated.resources.date_label
-import gainful.core.ui.generated.resources.day_before_yesterday
 import gainful.core.ui.generated.resources.month_1
 import gainful.core.ui.generated.resources.month_10
 import gainful.core.ui.generated.resources.month_11
@@ -61,23 +60,16 @@ import gainful.core.ui.generated.resources.month_6
 import gainful.core.ui.generated.resources.month_7
 import gainful.core.ui.generated.resources.month_8
 import gainful.core.ui.generated.resources.month_9
-import gainful.core.ui.generated.resources.month_day_format
 import gainful.core.ui.generated.resources.time_label
-import gainful.core.ui.generated.resources.today
 import gainful.core.ui.generated.resources.weekday_friday
 import gainful.core.ui.generated.resources.weekday_monday
 import gainful.core.ui.generated.resources.weekday_saturday
-import gainful.core.ui.generated.resources.weekday_short_format
 import gainful.core.ui.generated.resources.weekday_sunday
 import gainful.core.ui.generated.resources.weekday_thursday
 import gainful.core.ui.generated.resources.weekday_tuesday
 import gainful.core.ui.generated.resources.weekday_wednesday
-import gainful.core.ui.generated.resources.yesterday
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
-import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -118,7 +110,7 @@ internal fun PickerSheet(
     onConfirmTime: (Int, Int) -> Unit = { _, _ -> },
     onConfirmDateTime: (LocalDate, Int, Int) -> Unit = { _, _, _ -> },
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(zone).date
     val safeInitialDate = if (selectableToTodayOnly && initialDate > today) today else initialDate
 
@@ -431,7 +423,7 @@ private fun PickerDateTimeSummary(
     ) {
         PickerSummaryCell(
             label = stringResource(Res.string.date_label),
-            value = stringResource(Res.string.month_day_format, selectedDate.month.number, selectedDate.day),
+            value = selectedDate.formatMonthDayText(),
             meta = pickerDateMeta(selectedDate, today, weekdays),
             active = activePanel != PickerPanel.Time,
             modifier = Modifier.weight(1f),
@@ -446,7 +438,7 @@ private fun PickerDateTimeSummary(
         )
         PickerSummaryCell(
             label = stringResource(Res.string.time_label),
-            value = "${selectedHour.pad2()}:${selectedMinute.pad2()}",
+            value = formatTimeText(selectedHour, selectedMinute),
             meta = null,
             active = activePanel == PickerPanel.Time,
             modifier = Modifier.weight(1f),
@@ -601,7 +593,7 @@ private fun PickerDateOnlySummary(
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = stringResource(Res.string.month_day_format, selectedDate.month.number, selectedDate.day),
+                text = selectedDate.formatMonthDayText(),
                 style = MaterialTheme.typography.titleLarge,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -631,35 +623,10 @@ private fun PickerTimeOnlySummary(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = "${hour.pad2()}:${minute.pad2()}",
+            text = formatTimeText(hour, minute),
             style = MaterialTheme.typography.displaySmall,
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.primary,
         )
-    }
-}
-
-@Composable
-private fun pickerDateMeta(
-    date: LocalDate,
-    today: LocalDate,
-    weekdays: List<String>,
-): String {
-    val weekday = stringResource(Res.string.weekday_short_format, weekdays[date.dayOfWeek.ordinal])
-    val relative =
-        when (date) {
-            today -> stringResource(Res.string.today)
-            today.plus(-1, DateTimeUnit.DAY) -> stringResource(Res.string.yesterday)
-            today.plus(-2, DateTimeUnit.DAY) -> stringResource(Res.string.day_before_yesterday)
-            else -> null
-        }
-    return buildString {
-        append(date.year)
-        append(" · ")
-        append(weekday)
-        if (relative != null) {
-            append(" · ")
-            append(relative)
-        }
     }
 }

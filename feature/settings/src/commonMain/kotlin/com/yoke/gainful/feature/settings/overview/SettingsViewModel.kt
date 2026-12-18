@@ -2,7 +2,8 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.common.extensions.formatCompactDateTime
+import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.datastore.SyncDataSource
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -193,7 +193,7 @@ class SettingsViewModel internal constructor(
 
     private fun generateFileName(): String {
         val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        return "trades_${now.date.year}${now.date.month.number.pad2()}${now.date.day.pad2()}${now.hour.pad2()}${now.minute.pad2()}"
+        return "trades_${now.formatCompactDateTime()}"
     }
 
     private fun openExportSheet() {
@@ -341,8 +341,8 @@ data class SettingsUiState(
     val avatarEmoji: String? = null,
     val avatarUrl: String? = null,
 ) {
-    val openTimeDisplay: String get() = "${openHour.pad2()}:${openMinute.pad2()}"
-    val closeTimeDisplay: String get() = "${closeHour.pad2()}:${closeMinute.pad2()}"
+    val openTimeDisplay: String get() = formatTimeText(openHour, openMinute)
+    val closeTimeDisplay: String get() = formatTimeText(closeHour, closeMinute)
 }
 
 data class ExportResult(

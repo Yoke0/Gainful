@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.theme.GainfulTheme
@@ -61,7 +62,6 @@ import gainful.core.ui.generated.resources.scroll_time
 import gainful.core.ui.generated.resources.select_time
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
@@ -126,12 +126,13 @@ fun TimePickerField(
     dateTimeMillis: Long?,
     onClick: () -> Unit,
 ) {
+    val timeZone = LocalTimeZone.current
     val time =
         dateTimeMillis?.let {
-            Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault())
+            Instant.fromEpochMilliseconds(it).toLocalDateTime(timeZone)
         }
     val hasValue = time != null
-    val displayText = if (hasValue) "${time.hour.pad2()}:${time.minute.pad2()}" else stringResource(Res.string.select_time)
+    val displayText = if (hasValue) formatTimeText(time.hour, time.minute) else stringResource(Res.string.select_time)
 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -189,7 +190,7 @@ fun TimePickerSheet(
     subtitle: String? = null,
     confirmLabel: String? = null,
 ) {
-    val zone = TimeZone.currentSystemDefault()
+    val zone = LocalTimeZone.current
     val now = Clock.System.now().toLocalDateTime(zone)
     val initialTime =
         initialSelectedTimeMillis?.let {
@@ -217,7 +218,8 @@ internal fun TimePickerPanel(
     onHourChanged: (Int) -> Unit,
     onMinuteChanged: (Int) -> Unit,
 ) {
-    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val timeZone = LocalTimeZone.current
+    val now = Clock.System.now().toLocalDateTime(timeZone)
     val selectionHaptic = rememberListIndexHaptic()
     var resetToken by remember { mutableIntStateOf(0) }
 
@@ -256,13 +258,13 @@ internal fun TimePickerPanel(
                     label = stringResource(Res.string.now),
                     selected = hour == now.hour && minute == now.minute,
                     onClick = {
-                        val current = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                        val current = Clock.System.now().toLocalDateTime(timeZone)
                         applyTime(current.hour, current.minute)
                     },
                 )
                 CommonTimePresets.forEach { (presetHour, presetMinute) ->
                     PickerQuickChip(
-                        label = "${presetHour.pad2()}:${presetMinute.pad2()}",
+                        label = formatTimeText(presetHour, presetMinute),
                         selected = hour == presetHour && minute == presetMinute,
                         onClick = { applyTime(presetHour, presetMinute) },
                     )
@@ -497,6 +499,7 @@ internal fun TimeWheelColumn(
 fun TimePickerPreview() {
     var showSheet by remember { mutableStateOf(false) }
     var timeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    val timeZone = LocalTimeZone.current
 
     GainfulTheme {
         Column(
@@ -514,9 +517,9 @@ fun TimePickerPreview() {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val time = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault())
+            val time = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(timeZone)
             Text(
-                text = "Selected: ${time.hour.pad2()}:${time.minute.pad2()}",
+                text = "Selected: ${formatTimeText(time.hour, time.minute)}",
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -526,12 +529,12 @@ fun TimePickerPreview() {
             TimePickerSheet(
                 initialSelectedTimeMillis = timeMillis,
                 onTimeSelected = { h, m ->
-                    val currentDate = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
+                    val currentDate = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(timeZone).date
                     timeMillis =
                         LocalDateTime(
                             currentDate,
                             LocalTime(h, m),
-                        ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+                        ).toInstant(timeZone).toEpochMilliseconds()
                     showSheet = false
                 },
                 onDismiss = { showSheet = false },

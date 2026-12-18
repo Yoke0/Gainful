@@ -37,7 +37,7 @@ import com.yoke.gainful.feature.dashboard.components.dashboardHoldingsSectionHei
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
-import gainful.core.ui.generated.resources.month_day_format
+import com.yoke.gainful.ui.formatMonthDayText
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.load_failed
 import gainful.feature.dashboard.generated.resources.pnl_detail_date_range
@@ -47,7 +47,6 @@ import gainful.feature.dashboard.generated.resources.pnl_year_month_label
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
-import gainful.core.ui.generated.resources.Res as UiRes
 
 @Composable
 fun DashboardScreen(
@@ -235,8 +234,8 @@ private fun pnlDetailDateLabel(uiState: DashboardUiState): String? {
 
         PnlPeriodType.WEEK -> {
             val end = uiState.selectedPnlEndDate ?: start
-            val startLabel = stringResource(UiRes.string.month_day_format, start.month.number, start.day)
-            val endLabel = stringResource(UiRes.string.month_day_format, end.month.number, end.day)
+            val startLabel = start.formatMonthDayText()
+            val endLabel = end.formatMonthDayText()
             stringResource(Res.string.pnl_detail_date_range, startLabel, endLabel)
         }
 

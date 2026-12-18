@@ -66,9 +66,11 @@ import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsFilterSheet
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.TransactionCard
 import com.yoke.gainful.ui.TransactionDisplayItem
 import com.yoke.gainful.ui.displayLabel
+import com.yoke.gainful.ui.formatYearMonthText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.core.designsystem.generated.resources.ic_clipboard
@@ -86,7 +88,6 @@ import gainful.core.ui.generated.resources.month_6
 import gainful.core.ui.generated.resources.month_7
 import gainful.core.ui.generated.resources.month_8
 import gainful.core.ui.generated.resources.month_9
-import gainful.core.ui.generated.resources.year_month_format
 import gainful.feature.transactions.generated.resources.Res
 import gainful.feature.transactions.generated.resources.add_button
 import gainful.feature.transactions.generated.resources.add_first_trade
@@ -110,7 +111,6 @@ import gainful.feature.transactions.generated.resources.summary_fee_format
 import gainful.feature.transactions.generated.resources.summary_sell_amount
 import gainful.feature.transactions.generated.resources.trade_count_unit
 import gainful.feature.transactions.generated.resources.transactions_title
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -154,7 +154,7 @@ private fun TransactionsScreen(
     onIntent: (TransactionsIntent) -> Unit,
     onAddTransaction: () -> Unit,
 ) {
-    val timeZone = remember { TimeZone.currentSystemDefault() }
+    val timeZone = LocalTimeZone.current
     val today = Clock.System.now().toLocalDateTime(timeZone).date
     val listState = rememberLazyListState()
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -164,11 +164,11 @@ private fun TransactionsScreen(
     }
 
     val filtered =
-        remember(uiState.transactions, uiState.filter, today) {
+        remember(uiState.transactions, uiState.filter, today, timeZone) {
             filterTransactions(uiState.transactions, uiState.filter, today, timeZone)
         }
     val summary = remember(filtered) { summarize(filtered) }
-    val groups = remember(filtered) { groupByMonth(filtered, timeZone) }
+    val groups = remember(filtered, timeZone) { groupByMonth(filtered, timeZone) }
     val isFiltered = uiState.filter.isActive
     val selectedStockLabel =
         remember(uiState.transactions, uiState.filter.assetId) {
@@ -294,8 +294,7 @@ private fun TransactionsScreen(
                         stickyHeader(key = "month-${group.year}-${group.month}") {
                             MonthHeader(
                                 label =
-                                    stringResource(
-                                        UiRes.string.year_month_format,
+                                    formatYearMonthText(
                                         group.year,
                                         monthNames[group.month - 1],
                                     ),

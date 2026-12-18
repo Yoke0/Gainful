@@ -39,6 +39,7 @@ import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.cashSign
 import com.yoke.gainful.ui.displayColor
 import com.yoke.gainful.ui.displayDimColor
@@ -250,11 +251,12 @@ private fun TransactionTypePill(type: TransactionType) {
 
 @Composable
 private fun DetailGrid(item: TransactionItem) {
+    val timeZone = LocalTimeZone.current
     val cells =
         if (item.type == TransactionType.DIVIDEND) {
             listOf(
                 stringResource(Res.string.detail_dividend_amount) to item.amount.formatLocalized(),
-                stringResource(Res.string.detail_dividend_date) to item.tradeDate.formatLocalizedDate(),
+                stringResource(Res.string.detail_dividend_date) to item.tradeDate.formatLocalizedDate(timeZone),
             )
         } else {
             listOf(
@@ -263,8 +265,8 @@ private fun DetailGrid(item: TransactionItem) {
                     stringResource(UiRes.string.trade_shares_value_format, item.quantity.formatShares()),
                 stringResource(Res.string.detail_trade_amount) to item.amount.formatLocalized(),
                 stringResource(UiRes.string.trade_fee_label) to item.fee.formatLocalized(),
-                stringResource(Res.string.detail_trade_date) to item.tradeDate.formatLocalizedDate(),
-                stringResource(Res.string.detail_trade_time) to item.tradeDate.formatLocalizedTime(),
+                stringResource(Res.string.detail_trade_date) to item.tradeDate.formatLocalizedDate(timeZone),
+                stringResource(Res.string.detail_trade_time) to item.tradeDate.formatLocalizedTime(timeZone),
             )
         }
 
