@@ -3,9 +3,12 @@ package com.yoke.gainful.feature.watchlist.overview
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
@@ -15,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -83,6 +88,11 @@ private fun WatchlistScreen(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     val focusRequester = remember { FocusRequester() }
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val imeVisible by remember(imeInsets, density) {
+        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
     val searchState =
         rememberTextFieldStateWithCallback(
             initialText = uiState.query,
@@ -188,11 +198,7 @@ private fun WatchlistScreen(
         },
     ) {
         Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    // Reserve the floating bottom bar so the fixed card and footnote stay above it.
-                    .pageBottomPadding(),
+            modifier = Modifier.fillMaxSize(),
         ) {
             WatchlistSearchBar(
                 state = searchState,
@@ -205,7 +211,13 @@ private fun WatchlistScreen(
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            // Reserve the floating bottom bar so the fixed card and footnote stay above it.
+                            .pageBottomPadding(),
+                ) {
                     // Pinned below the search bar: only the list itself scrolls.
                     if (uiState.items.isNotEmpty()) {
                         WatchlistToolbar(
@@ -263,14 +275,28 @@ private fun WatchlistScreen(
                 }
 
                 if (uiState.isSearchPanelVisible) {
-                    WatchlistSearchPanel(
-                        results = uiState.searchResults,
-                        quotes = uiState.searchQuotes,
-                        followedQuoteIds = uiState.followedQuoteIds,
-                        isSearching = uiState.isSearching,
-                        onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
-                        modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-                    )
+                    // Bound the overlay to the viewport above the keyboard (or the floating bar) so
+                    // the full result list can scroll instead of being clipped by the screen edge.
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .imePadding()
+                                .pageBottomPadding(bottomBarVisible = !imeVisible),
+                    ) {
+                        WatchlistSearchPanel(
+                            query = uiState.query,
+                            results = uiState.searchResults,
+                            quotes = uiState.searchQuotes,
+                            followedQuoteIds = uiState.followedQuoteIds,
+                            isSearching = uiState.isSearching,
+                            onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 8.dp),
+                        )
+                    }
                 }
             }
         }

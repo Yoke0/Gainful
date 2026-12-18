@@ -6,14 +6,17 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,9 +28,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,10 +44,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
@@ -135,8 +143,13 @@ internal fun WatchlistSearchBar(
     }
 }
 
+/**
+ * Search result dropdown. The caller must provide a bounded height; the list fills the available
+ * space and scrolls when it overflows.
+ */
 @Composable
 internal fun WatchlistSearchPanel(
+    query: String,
     results: List<Asset>,
     quotes: Map<String, StockQuote>,
     followedQuoteIds: Set<String>,
@@ -144,8 +157,24 @@ internal fun WatchlistSearchPanel(
     onResultClick: (Asset) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val displayed = results.take(MAX_SEARCH_RESULTS)
     val shape = MaterialTheme.shapes.large
+    val listState = rememberLazyListState()
+    val canScrollForward by remember(listState) {
+        derivedStateOf { listState.canScrollForward }
+    }
+    val canScrollBackward by remember(listState) {
+        derivedStateOf { listState.canScrollBackward }
+    }
+    var lastResetQuery by rememberSaveable { mutableStateOf("") }
+
+    // A new query starts at the top instead of inheriting the previous scroll position. The last
+    // reset query is saved so a configuration change does not overwrite the restored scroll.
+    LaunchedEffect(query, results.isNotEmpty()) {
+        if (results.isNotEmpty() && lastResetQuery != query) {
+            listState.scrollToItem(0)
+            lastResetQuery = query
+        }
+    }
 
     Column(
         modifier =
@@ -181,34 +210,112 @@ internal fun WatchlistSearchPanel(
             }
         }
 
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 330.dp)
-                    .verticalScroll(rememberScrollState()),
-        ) {
-            if (displayed.isEmpty()) {
-                if (!isSearching) {
-                    Text(
-                        text = stringResource(Res.string.search_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp),
+        if (results.isEmpty()) {
+            if (!isSearching) {
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    SearchEmptyState()
+                }
+            }
+        } else {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+            ) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(bottom = 4.dp),
+                ) {
+                    itemsIndexed(results) { index, asset ->
+                        SearchResultRow(
+                            asset = asset,
+                            quote = quotes[asset.code],
+                            isFollowed = asset.quoteId in followedQuoteIds,
+                            showDivider = index > 0,
+                            onClick = { onResultClick(asset) },
+                        )
+                    }
+                }
+                if (canScrollBackward) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopCenter)
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors =
+                                            listOf(
+                                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                Color.Transparent,
+                                            ),
+                                    ),
+                                ),
                     )
                 }
-            } else {
-                displayed.forEachIndexed { index, asset ->
-                    SearchResultRow(
-                        asset = asset,
-                        quote = quotes[asset.code],
-                        isFollowed = asset.quoteId in followedQuoteIds,
-                        showDivider = index > 0,
-                        onClick = { onResultClick(asset) },
+                if (canScrollForward) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(24.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors =
+                                            listOf(
+                                                Color.Transparent,
+                                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            ),
+                                    ),
+                                ),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SearchEmptyState() {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_search),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.search_empty),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -246,7 +353,7 @@ private fun SearchResultRow(
                     } else {
                         Modifier
                     },
-                ).clickable(onClick = onClick)
+                ).clickable(enabled = !isFollowed, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -323,5 +430,3 @@ private fun AddPill(isFollowed: Boolean) {
         )
     }
 }
-
-private const val MAX_SEARCH_RESULTS = 6
