@@ -69,8 +69,8 @@ import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallba
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.TransactionType
-import com.yoke.gainful.ui.DateTimePickerDialog
 import com.yoke.gainful.ui.DateTimePickerField
+import com.yoke.gainful.ui.DateTimePickerSheet
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
 import com.yoke.gainful.ui.displayColor
@@ -176,7 +176,7 @@ fun AddTransactionScreen(
     )
 
     if (uiState.showCalendar) {
-        DateTimePickerDialog(
+        DateTimePickerSheet(
             initialSelectedDateTimeMillis = uiState.dateTimeMillis,
             selectableToTodayOnly = true,
             title = stringResource(Res.string.select_trade_time_title),

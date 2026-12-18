@@ -3,7 +3,6 @@ package com.yoke.gainful.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,8 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,15 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,23 +67,16 @@ import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.back_to_calendar
 import gainful.core.ui.generated.resources.date_format
 import gainful.core.ui.generated.resources.day_before_yesterday
 import gainful.core.ui.generated.resources.future_date_unavailable
-import gainful.core.ui.generated.resources.future_month_unavailable
 import gainful.core.ui.generated.resources.next_month
-import gainful.core.ui.generated.resources.next_year
 import gainful.core.ui.generated.resources.not_selected
 import gainful.core.ui.generated.resources.picker_confirm
 import gainful.core.ui.generated.resources.previous_month
-import gainful.core.ui.generated.resources.previous_year
 import gainful.core.ui.generated.resources.quick
 import gainful.core.ui.generated.resources.select_date
-import gainful.core.ui.generated.resources.select_month
-import gainful.core.ui.generated.resources.swipe_months
 import gainful.core.ui.generated.resources.today
-import gainful.core.ui.generated.resources.year_format
 import gainful.core.ui.generated.resources.year_month_format
 import gainful.core.ui.generated.resources.yesterday
 import kotlinx.coroutines.Job
@@ -103,8 +97,8 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-private val CalendarEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
-private val CalendarAreaHeight = 190.dp
+private val DateCalendarEasing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
+private val DateCalendarAreaHeight = 188.dp
 
 @Composable
 fun DatePickerField(
@@ -125,13 +119,12 @@ fun DatePickerField(
         }
     val displayText = dateStr ?: stringResource(Res.string.select_date)
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier =
                 Modifier
@@ -143,6 +136,7 @@ fun DatePickerField(
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_calendar),
@@ -150,7 +144,6 @@ fun DatePickerField(
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyLarge,
@@ -167,7 +160,6 @@ fun DatePickerField(
             if (relativeLabel != null) {
                 RelativeDatePill(relativeLabel)
             }
-            Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 painter = painterResource(DsRes.drawable.ic_chevron_down),
                 contentDescription = null,
@@ -194,7 +186,7 @@ internal fun RelativeDatePill(label: String) {
 }
 
 @Composable
-fun CalendarDialog(
+fun DatePickerSheet(
     initialSelectedDateMillis: Long? = null,
     onDateSelected: (Long) -> Unit,
     onDismiss: () -> Unit,
@@ -229,7 +221,7 @@ fun CalendarDialog(
 }
 
 @Composable
-internal fun DatePickerPanel(
+internal fun DateCalendarPanel(
     today: LocalDate,
     selectedDate: LocalDate,
     calendarYear: Int,
@@ -248,32 +240,46 @@ internal fun DatePickerPanel(
             (calendarYear == today.year && calendarMonth < today.month.number - 1)
     val canGoPrev = calendarYear > 1 || calendarMonth > 0
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(28.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PickerSectionLabel(stringResource(Res.string.quick))
-            Spacer(modifier = Modifier.width(2.dp))
-            PickerQuickChip(
-                label = stringResource(Res.string.today),
-                selected = selectedDate == today,
-                onClick = { onSelectDate(today) },
-            )
-            PickerQuickChip(
-                label = stringResource(Res.string.yesterday),
-                selected = selectedDate == today.plus(-1, DateTimeUnit.DAY),
-                onClick = { onSelectDate(today.plus(-1, DateTimeUnit.DAY)) },
-            )
-            PickerQuickChip(
-                label = stringResource(Res.string.day_before_yesterday),
-                selected = selectedDate == today.plus(-2, DateTimeUnit.DAY),
-                onClick = { onSelectDate(today.plus(-2, DateTimeUnit.DAY)) },
-            )
+            Row(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PickerQuickChip(
+                    label = stringResource(Res.string.today),
+                    selected = selectedDate == today,
+                    onClick = { onSelectDate(today) },
+                )
+                PickerQuickChip(
+                    label = stringResource(Res.string.yesterday),
+                    selected = selectedDate == today.plus(-1, DateTimeUnit.DAY),
+                    onClick = { onSelectDate(today.plus(-1, DateTimeUnit.DAY)) },
+                )
+                PickerQuickChip(
+                    label = stringResource(Res.string.day_before_yesterday),
+                    selected = selectedDate == today.plus(-2, DateTimeUnit.DAY),
+                    onClick = { onSelectDate(today.plus(-2, DateTimeUnit.DAY)) },
+                )
+            }
             if (selectableToTodayOnly) {
                 Text(
                     text = stringResource(Res.string.future_date_unavailable),
@@ -282,84 +288,74 @@ internal fun DatePickerPanel(
                     textAlign = TextAlign.End,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(34.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PickerNavButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_left),
-                contentDescription = stringResource(Res.string.previous_month),
-                enabled = canGoPrev,
-                onClick = onPrevMonth,
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier =
                     Modifier
-                        .weight(1f)
-                        .fillMaxSize()
-                        .clickable(onClick = onOpenMonth),
-                horizontalArrangement = Arrangement.Center,
+                        .fillMaxWidth()
+                        .height(32.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(Res.string.year_month_format, calendarYear, monthNames[calendarMonth]),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
+                PickerNavButton(
+                    icon = painterResource(DsRes.drawable.ic_chevron_left),
+                    contentDescription = stringResource(Res.string.previous_month),
+                    enabled = canGoPrev,
+                    onClick = onPrevMonth,
                 )
-                Spacer(modifier = Modifier.width(5.dp))
-                Icon(
-                    painter = painterResource(DsRes.drawable.ic_chevron_down),
-                    contentDescription = null,
-                    modifier = Modifier.size(10.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    modifier =
+                        Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable(onClick = onOpenMonth),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.year_month_format, calendarYear, monthNames[calendarMonth]),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Icon(
+                        painter = painterResource(DsRes.drawable.ic_chevron_down),
+                        contentDescription = null,
+                        modifier = Modifier.size(10.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PickerNavButton(
+                    icon = painterResource(DsRes.drawable.ic_chevron_right),
+                    contentDescription = stringResource(Res.string.next_month),
+                    enabled = canGoNext,
+                    onClick = onNextMonth,
                 )
             }
-            PickerNavButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_right),
-                contentDescription = stringResource(Res.string.next_month),
-                enabled = canGoNext,
-                onClick = onNextMonth,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                WeekdayHeader(weekdays = weekdays)
+                DateCalendarPager(
+                    year = calendarYear,
+                    month = calendarMonth,
+                    today = today,
+                    selectedDate = selectedDate,
+                    selectableToTodayOnly = selectableToTodayOnly,
+                    canGoNext = canGoNext,
+                    onPrevMonth = onPrevMonth,
+                    onNextMonth = onNextMonth,
+                    onDayClick = onSelectDate,
+                )
+            }
         }
 
-        Spacer(modifier = Modifier.height(7.dp))
-
-        WeekdayHeader(weekdays = weekdays)
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        CalendarMonthPager(
-            year = calendarYear,
-            month = calendarMonth,
-            today = today,
-            selectedDate = selectedDate,
-            selectableToTodayOnly = selectableToTodayOnly,
-            canGoNext = canGoNext,
-            onPrevMonth = onPrevMonth,
-            onNextMonth = onNextMonth,
-            onDayClick = onSelectDate,
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
         SwipeMonthHint()
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-private fun CalendarMonthPager(
+private fun DateCalendarPager(
     year: Int,
     month: Int,
     today: LocalDate,
@@ -371,7 +367,7 @@ private fun CalendarMonthPager(
     onDayClick: (LocalDate) -> Unit,
 ) {
     key(year, month) {
-        CalendarMonthPagerContent(
+        DateCalendarPagerContent(
             year = year,
             month = month,
             today = today,
@@ -386,7 +382,7 @@ private fun CalendarMonthPager(
 }
 
 @Composable
-private fun CalendarMonthPagerContent(
+private fun DateCalendarPagerContent(
     year: Int,
     month: Int,
     today: LocalDate,
@@ -398,7 +394,7 @@ private fun CalendarMonthPagerContent(
     onDayClick: (LocalDate) -> Unit,
 ) {
     val density = LocalDensity.current
-    val height = CalendarAreaHeight
+    val height = DateCalendarAreaHeight
     val heightPx = with(density) { height.toPx() }
     val threshold = heightPx * 0.16f
     val flingThreshold = with(density) { 350.dp.toPx() }
@@ -409,8 +405,8 @@ private fun CalendarMonthPagerContent(
     var dragging by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var settleJob by remember { mutableStateOf<Job?>(null) }
-    val previous = previousMonth(year, month)
-    val next = nextMonth(year, month)
+    val previous = previousDateMonth(year, month)
+    val next = nextDateMonth(year, month)
 
     Box(
         modifier =
@@ -450,7 +446,7 @@ private fun CalendarMonthPagerContent(
                                 scope.launch {
                                     offset.snapTo(dragOffset)
                                     dragging = false
-                                    offset.animateTo(target, tween(260, easing = CalendarEasing))
+                                    offset.animateTo(target, tween(260, easing = DateCalendarEasing))
                                     when {
                                         target < 0f -> onNextMonth()
                                         target > 0f -> onPrevMonth()
@@ -462,14 +458,14 @@ private fun CalendarMonthPagerContent(
                                 scope.launch {
                                     offset.snapTo(dragOffset)
                                     dragging = false
-                                    offset.animateTo(0f, tween(200, easing = CalendarEasing))
+                                    offset.animateTo(0f, tween(200, easing = DateCalendarEasing))
                                 }
                         },
                     )
                 },
     ) {
         if (canGoPrev) {
-            CalendarGrid(
+            DateCalendarGrid(
                 year = previous.first,
                 month = previous.second,
                 today = today,
@@ -479,11 +475,11 @@ private fun CalendarMonthPagerContent(
                     Modifier.offset {
                         val y = if (dragging) dragOffset else offset.value
                         IntOffset(0, (-heightPx + y).roundToInt())
-                    },
+                    }.semantics { hideFromAccessibility() },
                 onDayClick = onDayClick,
             )
         }
-        CalendarGrid(
+        DateCalendarGrid(
             year = year,
             month = month,
             today = today,
@@ -497,7 +493,7 @@ private fun CalendarMonthPagerContent(
             onDayClick = onDayClick,
         )
         if (canGoNext) {
-            CalendarGrid(
+            DateCalendarGrid(
                 year = next.first,
                 month = next.second,
                 today = today,
@@ -507,52 +503,21 @@ private fun CalendarMonthPagerContent(
                     Modifier.offset {
                         val y = if (dragging) dragOffset else offset.value
                         IntOffset(0, (heightPx + y).roundToInt())
-                    },
+                    }.semantics { hideFromAccessibility() },
                 onDayClick = onDayClick,
             )
         }
     }
 }
 
-private fun previousMonth(year: Int, month: Int): Pair<Int, Int> =
+private fun previousDateMonth(year: Int, month: Int): Pair<Int, Int> =
     if (month == 0) (year - 1) to 11 else year to (month - 1)
 
-private fun nextMonth(year: Int, month: Int): Pair<Int, Int> =
+private fun nextDateMonth(year: Int, month: Int): Pair<Int, Int> =
     if (month == 11) (year + 1) to 0 else year to (month + 1)
 
 @Composable
-private fun WeekdayHeader(weekdays: List<String>) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekdays.forEachIndexed { index, day ->
-                Text(
-                    text = day,
-                    style = MaterialTheme.typography.labelSmall,
-                    color =
-                        MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                            alpha = if (index >= 5) 0.62f else 1f,
-                        ),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .padding(vertical = 2.dp),
-                )
-            }
-        }
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-    }
-}
-
-@Composable
-internal fun CalendarGrid(
+internal fun DateCalendarGrid(
     year: Int,
     month: Int,
     today: LocalDate,
@@ -566,13 +531,13 @@ internal fun CalendarGrid(
     val daysInMonth = (firstDayOfNextMonth.toEpochDays() - firstDayOfMonth.toEpochDays()).toInt()
     val offset = firstDayOfMonth.dayOfWeek.ordinal
     val rows = (offset + daysInMonth + 6) / 7
-    val rowHeight = CalendarAreaHeight / rows
+    val rowHeight = DateCalendarAreaHeight / rows
 
     Column(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(CalendarAreaHeight),
+                .height(DateCalendarAreaHeight),
     ) {
         repeat(rows) { row ->
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -581,7 +546,7 @@ internal fun CalendarGrid(
                     val dayNum = cellIndex - offset + 1
                     if (dayNum in 1..daysInMonth) {
                         val date = LocalDate(year, month + 1, dayNum)
-                        CalendarDay(
+                        DateCalendarDay(
                             dayNum = dayNum,
                             date = date,
                             today = today,
@@ -606,7 +571,7 @@ internal fun CalendarGrid(
 }
 
 @Composable
-private fun CalendarDay(
+private fun DateCalendarDay(
     dayNum: Int,
     date: LocalDate,
     today: LocalDate,
@@ -618,6 +583,8 @@ private fun CalendarDay(
 ) {
     val isToday = date == today
     val weekend = date.dayOfWeek.ordinal >= 5
+    val dateDescription = stringResource(Res.string.date_format, date.year, date.month.number, date.day)
+    val todayLabel = stringResource(Res.string.today)
     // Keep the gesture handler stable across recompositions: keying it on the freshly allocated
     // lambda restarted every day's pointer coroutine on each calendar update.
     val currentOnDayClick by rememberUpdatedState(onDayClick)
@@ -634,8 +601,12 @@ private fun CalendarDay(
         modifier =
             modifier
                 .height(height)
-                .semantics(mergeDescendants = true) {
+                .clearAndSetSemantics {
+                    contentDescription = dateDescription
                     this.selected = selected
+                    if (isToday) {
+                        stateDescription = todayLabel
+                    }
                     if (enabled) {
                         onClick {
                             onDayClick()
@@ -700,234 +671,10 @@ private fun CalendarDay(
     }
 }
 
-@Composable
-private fun SwipeMonthHint() {
-    val primary = MaterialTheme.colorScheme.primary
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(modifier = Modifier.size(11.dp)) {
-            val color = primary.copy(alpha = 0.75f)
-            val stroke = 1.1.dp.toPx()
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.18f, size.height * 0.4f),
-                end = Offset(size.width * 0.5f, size.height * 0.16f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.5f, size.height * 0.16f),
-                end = Offset(size.width * 0.82f, size.height * 0.4f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.18f, size.height * 0.6f),
-                end = Offset(size.width * 0.5f, size.height * 0.84f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = color,
-                start = Offset(size.width * 0.5f, size.height * 0.84f),
-                end = Offset(size.width * 0.82f, size.height * 0.6f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round,
-            )
-        }
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = stringResource(Res.string.swipe_months),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-internal fun MonthPickerPanel(
-    year: Int,
-    selectedMonth: Int,
-    today: LocalDate,
-    monthNames: List<String>,
-    selectableToTodayOnly: Boolean,
-    onPrevYear: () -> Unit,
-    onNextYear: () -> Unit,
-    onSelectMonth: (Int) -> Unit,
-    onBack: () -> Unit,
-) {
-    val canGoNextYear = !selectableToTodayOnly || year < today.year
-    val canGoPrevYear = year > 1
-
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(30.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                modifier =
-                    Modifier
-                        .clickable(onClick = onBack)
-                        .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(DsRes.drawable.ic_chevron_left),
-                    contentDescription = null,
-                    modifier = Modifier.size(13.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = stringResource(Res.string.back_to_calendar),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                text = stringResource(Res.string.select_month),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Spacer(modifier = Modifier.width(44.dp))
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PickerNavButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_left),
-                contentDescription = stringResource(Res.string.previous_year),
-                enabled = canGoPrevYear,
-                onClick = onPrevYear,
-            )
-            Spacer(modifier = Modifier.width(18.dp))
-            Text(
-                text = stringResource(Res.string.year_format, year),
-                style = MaterialTheme.typography.titleLarge,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(min = 82.dp),
-            )
-            Spacer(modifier = Modifier.width(18.dp))
-            PickerNavButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_right),
-                contentDescription = stringResource(Res.string.next_year),
-                enabled = canGoNextYear,
-                onClick = onNextYear,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            repeat(3) { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                ) {
-                    repeat(4) { col ->
-                        val month = row * 4 + col
-                        val enabled =
-                            !selectableToTodayOnly ||
-                                year < today.year ||
-                                (year == today.year && month <= today.month.number - 1)
-                        MonthCell(
-                            label = monthNames[month],
-                            selected = month == selectedMonth && enabled,
-                            enabled = enabled,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSelectMonth(month) },
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (selectableToTodayOnly) {
-            Text(
-                text = stringResource(Res.string.future_month_unavailable),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MonthCell(
-    label: String,
-    selected: Boolean,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val shape = MaterialTheme.shapes.small
-    Box(
-        modifier =
-            modifier
-                .height(42.dp)
-                .clip(shape)
-                .background(
-                    if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    },
-                )
-                .border(
-                    width = 1.dp,
-                    color =
-                        if (selected) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    shape = shape,
-                ).clickable(enabled = enabled, onClick = onClick)
-                .semantics {
-                    this.selected = selected
-                    if (!enabled) disabled()
-                },
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color =
-                when {
-                    !enabled -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
-                    selected -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
-    }
-}
-
 @Preview
 @Composable
 fun DatePickerPreview() {
-    var showDialog by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var dateMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     GainfulTheme {
@@ -941,7 +688,7 @@ fun DatePickerPreview() {
             DatePickerField(
                 label = "Trade Date",
                 dateMillis = dateMillis,
-                onClick = { showDialog = true },
+                onClick = { showSheet = true },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -960,14 +707,14 @@ fun DatePickerPreview() {
             )
         }
 
-        if (showDialog) {
-            CalendarDialog(
+        if (showSheet) {
+            DatePickerSheet(
                 initialSelectedDateMillis = if (dateMillis > 0) dateMillis else null,
                 onDateSelected = {
                     dateMillis = it
-                    showDialog = false
+                    showSheet = false
                 },
-                onDismiss = { showDialog = false },
+                onDismiss = { showSheet = false },
             )
         }
     }

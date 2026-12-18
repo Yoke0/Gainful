@@ -28,10 +28,6 @@
     <string name="filter_range_from">From %1$s</string>
     <string name="filter_range_until">Until %1$s</string>
     <string name="filter_range_between">%1$s – %2$s</string>
-    <string name="filter_start_date">Start date</string>
-    <string name="filter_end_date">End date</string>
-    <string name="filter_date_invalid">Start date can't be after end date</string>
-    <string name="filter_date_invalid_short">Invalid date range</string>
     <string name="filter_all_stocks">All stocks</string>
     <string name="filter_reset">Reset</string>
     <string name="filter_apply">View %1$d trades</string>

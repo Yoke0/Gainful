@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -71,6 +74,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 internal val TIME_ITEM_HEIGHT = 44.dp
 internal const val VISIBLE_ITEMS = 5
 internal const val HALF_VISIBLE = VISIBLE_ITEMS / 2
+private val TimeWheelGutter = 18.dp
 
 private val CommonTimePresets: List<Pair<Int, Int>> =
     listOf(0 to 0, 9 to 30, 12 to 0, 15 to 0, 18 to 0)
@@ -88,7 +92,7 @@ internal fun TimePickerWheel(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WheelColumn(
+        TimeWheelColumn(
             valueRange = 0..23,
             initialValue = workingHour,
             resetToken = resetToken,
@@ -103,11 +107,11 @@ internal fun TimePickerWheel(
             textAlign = TextAlign.Center,
             modifier =
                 Modifier
-                    .width(18.dp)
+                    .width(TimeWheelGutter)
                     .padding(bottom = 1.dp),
         )
 
-        WheelColumn(
+        TimeWheelColumn(
             valueRange = 0..59,
             initialValue = workingMinute,
             resetToken = resetToken,
@@ -129,13 +133,12 @@ fun TimePickerField(
     val hasValue = time != null
     val displayText = if (hasValue) "${time.hour.pad2()}:${time.minute.pad2()}" else stringResource(Res.string.select_time)
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier =
                 Modifier
@@ -147,6 +150,7 @@ fun TimePickerField(
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_clock),
@@ -154,7 +158,6 @@ fun TimePickerField(
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = displayText,
                 style = MaterialTheme.typography.bodyLarge,
@@ -178,7 +181,7 @@ fun TimePickerField(
 }
 
 @Composable
-fun TimePickerDialog(
+fun TimePickerSheet(
     initialSelectedTimeMillis: Long? = null,
     onTimeSelected: (hour: Int, minute: Int) -> Unit,
     onDismiss: () -> Unit,
@@ -225,90 +228,103 @@ internal fun TimePickerPanel(
         resetToken++
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .height(28.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             PickerSectionLabel(stringResource(Res.string.common_times))
-            Spacer(modifier = Modifier.width(2.dp))
-            PickerQuickChip(
-                label = stringResource(Res.string.now),
-                selected = hour == now.hour && minute == now.minute,
-                onClick = {
-                    val current = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                    applyTime(current.hour, current.minute)
-                },
-            )
-            CommonTimePresets.forEach { (presetHour, presetMinute) ->
+            Row(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 PickerQuickChip(
-                    label = "${presetHour.pad2()}:${presetMinute.pad2()}",
-                    selected = hour == presetHour && minute == presetMinute,
-                    onClick = { applyTime(presetHour, presetMinute) },
+                    label = stringResource(Res.string.now),
+                    selected = hour == now.hour && minute == now.minute,
+                    onClick = {
+                        val current = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                        applyTime(current.hour, current.minute)
+                    },
                 )
+                CommonTimePresets.forEach { (presetHour, presetMinute) ->
+                    PickerQuickChip(
+                        label = "${presetHour.pad2()}:${presetMinute.pad2()}",
+                        selected = hour == presetHour && minute == presetMinute,
+                        onClick = { applyTime(presetHour, presetMinute) },
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(TimeWheelGutter, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(Res.string.hour),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(104.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.minute),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(104.dp),
+                )
+            }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.hour),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(104.dp),
-            )
-            Spacer(modifier = Modifier.width(20.dp))
-            Text(
-                text = stringResource(Res.string.minute),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(104.dp),
+            TimePickerWheel(
+                workingHour = hour,
+                workingMinute = minute,
+                onHourChanged = onHourChanged,
+                onMinuteChanged = onMinuteChanged,
+                resetToken = resetToken,
             )
         }
 
-        Spacer(modifier = Modifier.height(5.dp))
-
-        TimePickerWheel(
-            workingHour = hour,
-            workingMinute = minute,
-            onHourChanged = onHourChanged,
-            onMinuteChanged = onMinuteChanged,
-            resetToken = resetToken,
-        )
-
-        Spacer(modifier = Modifier.height(30.dp))
-
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .heightIn(min = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PickerHintDot()
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = stringResource(Res.string.scroll_time),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
     }
 }
 
 @Composable
-internal fun WheelColumn(
+internal fun TimeWheelColumn(
     valueRange: IntRange,
     initialValue: Int,
     onValueChanged: (Int) -> Unit,
@@ -479,7 +495,7 @@ internal fun WheelColumn(
 @Preview
 @Composable
 fun TimePickerPreview() {
-    var showDialog by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var timeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     GainfulTheme {
@@ -493,7 +509,7 @@ fun TimePickerPreview() {
             TimePickerField(
                 label = "Trade Time",
                 dateTimeMillis = timeMillis,
-                onClick = { showDialog = true },
+                onClick = { showSheet = true },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -506,8 +522,8 @@ fun TimePickerPreview() {
             )
         }
 
-        if (showDialog) {
-            TimePickerDialog(
+        if (showSheet) {
+            TimePickerSheet(
                 initialSelectedTimeMillis = timeMillis,
                 onTimeSelected = { h, m ->
                     val currentDate = Instant.fromEpochMilliseconds(timeMillis).toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -516,9 +532,9 @@ fun TimePickerPreview() {
                             currentDate,
                             LocalTime(h, m),
                         ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
-                    showDialog = false
+                    showSheet = false
                 },
-                onDismiss = { showDialog = false },
+                onDismiss = { showSheet = false },
             )
         }
     }

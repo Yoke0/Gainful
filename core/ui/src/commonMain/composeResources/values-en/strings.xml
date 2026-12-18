@@ -74,7 +74,6 @@
     <string name="future_date_unavailable">No future dates</string>
     <string name="select_month">Select month</string>
     <string name="back_to_calendar">Back to calendar</string>
-    <string name="future_month_unavailable">Future months unavailable</string>
     <string name="swipe_months">Swipe up or down to change month</string>
     <string name="common_times">Common</string>
     <string name="hour">Hour</string>
@@ -88,4 +87,17 @@
     <string name="next_month">Next month</string>
     <string name="previous_year">Previous year</string>
     <string name="next_year">Next year</string>
+    <string name="date_range_label">Date range</string>
+    <string name="select_date_range">Select date range</string>
+    <string name="date_range_inclusive">Both start and end dates are included</string>
+    <string name="date_range_start">Start</string>
+    <string name="date_range_end">End</string>
+    <string name="date_range_days">%1$d days</string>
+    <string name="date_range_between">%1$s – %2$s</string>
+    <string name="date_range_from">From %1$s</string>
+    <string name="date_range_until">Until %1$s</string>
+    <string name="date_range_last_7_days">Last 7 days</string>
+    <string name="date_range_last_30_days">Last 30 days</string>
+    <string name="date_range_this_month">This month</string>
+    <string name="date_range_last_month">Last month</string>
 </resources>

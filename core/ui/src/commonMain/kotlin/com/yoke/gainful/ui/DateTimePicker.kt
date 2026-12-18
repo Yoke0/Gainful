@@ -3,6 +3,7 @@ package com.yoke.gainful.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -81,13 +81,12 @@ fun DateTimePickerField(
     val onSurfaceVariant = MaterialTheme.colorScheme.onSurfaceVariant
     val primary = MaterialTheme.colorScheme.primary
 
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(4.dp))
         Row(
             modifier =
                 Modifier
@@ -99,6 +98,7 @@ fun DateTimePickerField(
                     .clickable(onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_calendar),
@@ -106,7 +106,6 @@ fun DateTimePickerField(
                 modifier = Modifier.size(16.dp),
                 tint = onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.width(8.dp))
             if (dateTime != null) {
                 Text(
                     text =
@@ -134,7 +133,6 @@ fun DateTimePickerField(
                 )
                 if (relativeLabel != null) {
                     RelativeDatePill(relativeLabel)
-                    Spacer(modifier = Modifier.width(6.dp))
                 }
             } else {
                 Text(
@@ -155,7 +153,7 @@ fun DateTimePickerField(
 }
 
 @Composable
-fun DateTimePickerDialog(
+fun DateTimePickerSheet(
     initialSelectedDateTimeMillis: Long? = null,
     onDateTimeSelected: (dateTimeMillis: Long) -> Unit,
     onDismiss: () -> Unit,
@@ -192,7 +190,7 @@ fun DateTimePickerDialog(
 @Preview
 @Composable
 fun DateTimePickerPreview() {
-    var showDialog by remember { mutableStateOf(false) }
+    var showSheet by remember { mutableStateOf(false) }
     var dateTimeMillis by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     GainfulTheme {
@@ -206,7 +204,7 @@ fun DateTimePickerPreview() {
             DateTimePickerField(
                 label = "Date & Time",
                 dateTimeMillis = dateTimeMillis,
-                onClick = { showDialog = true },
+                onClick = { showSheet = true },
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -218,14 +216,14 @@ fun DateTimePickerPreview() {
             )
         }
 
-        if (showDialog) {
-            DateTimePickerDialog(
+        if (showSheet) {
+            DateTimePickerSheet(
                 initialSelectedDateTimeMillis = dateTimeMillis,
                 onDateTimeSelected = {
                     dateTimeMillis = it
-                    showDialog = false
+                    showSheet = false
                 },
-                onDismiss = { showDialog = false },
+                onDismiss = { showSheet = false },
             )
         }
     }

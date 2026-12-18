@@ -32,7 +32,7 @@ import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
-import com.yoke.gainful.ui.TimePickerDialog
+import com.yoke.gainful.ui.TimePickerSheet
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
@@ -144,7 +144,7 @@ fun SettingsScreen(
                 LocalTime(initHour, initMinute),
             ).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
 
-        TimePickerDialog(
+        TimePickerSheet(
             initialSelectedTimeMillis = initMillis,
             title =
                 when (uiState.timePickerTarget) {

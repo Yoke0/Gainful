@@ -242,10 +242,14 @@ server/
 
 | 组件 | 文件 | 说明 |
 |------|------|------|
-| `DatePickerField` / `CalendarDialog` | `DatePicker.kt` | 日期选择器 |
-| `TimePickerField` / `TimePickerDialog` | `TimePicker.kt` | 时间选择器 |
-| `DateTimePickerField` / `DateTimePickerDialog` | `DateTimePicker.kt` | 日期时间选择器 |
+| `DatePickerField` / `DatePickerSheet` | `DatePicker.kt` | 日期选择器 |
+| `DateRangePickerField` / `DateRangePickerSheet` | `DateRangePicker.kt` | 日期范围选择器 |
+| `TimePickerField` / `TimePickerSheet` | `TimePicker.kt` | 时间选择器 |
+| `DateTimePickerField` / `DateTimePickerSheet` | `DateTimePicker.kt` | 日期时间选择器 |
 | `PickerSheet` | `PickerSheet.kt` | 三种日期时间模式共享的面板外壳（内部） |
+| `MonthPickerPanel` | `MonthPicker.kt` | 月份选择面板（内部） |
+| `PickerQuickChip` / `PickerNavButton` / `PickerSectionLabel` / `PickerHintDot` | `PickerControls.kt` | 选择器共享控件（内部） |
+| `WeekdayHeader` / `SwipeMonthHint` | `CalendarComponents.kt` | 日历表头与滑动提示（内部） |
 | `Sparkline` | `Sparkline.kt` | 迷你走势折线图，复用于持仓卡片和关注列表 |
 | `StockRow` | `StockRow.kt` | 股票条目，仪表盘、持仓与关注共用（含走势图、徽标与拖拽插槽） |
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
