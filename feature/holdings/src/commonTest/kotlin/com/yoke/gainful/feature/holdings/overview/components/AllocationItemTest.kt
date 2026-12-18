@@ -40,12 +40,14 @@ class AllocationItemTest {
     }
 
     @Test
-    fun formatsPercentageWithOneDecimal() {
-        assertEquals("58.0", 58.0f.formatPercentage())
-        assertEquals("3.0", 3.0f.formatPercentage())
-        assertEquals("0.4", 0.4f.formatPercentage())
-        assertEquals("0.0", 0.04f.formatPercentage())
-        assertEquals("100.0", 100.0f.formatPercentage())
+    fun formatsPercentageWithTwoDecimals() {
+        assertEquals("58.00", 58.0f.formatPercentage())
+        assertEquals("3.00", 3.0f.formatPercentage())
+        assertEquals("0.40", 0.4f.formatPercentage())
+        assertEquals("0.04", 0.04f.formatPercentage())
+        assertEquals("100.00", 100.0f.formatPercentage())
+        assertEquals("12.35", 12.345f.formatPercentage())
+        assertEquals("12.34", 12.344f.formatPercentage())
     }
 
     @Test

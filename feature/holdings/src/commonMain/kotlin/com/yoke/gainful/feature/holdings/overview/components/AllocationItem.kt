@@ -64,6 +64,6 @@ internal fun buildAllocationItems(
 }
 
 internal fun Float.formatPercentage(): String {
-    val scaled = (this * 10).roundToInt()
-    return "${scaled / 10}.${scaled % 10}"
+    val scaled = (this * 100).roundToInt()
+    return "${scaled / 100}.${(scaled % 100).toString().padStart(2, '0')}"
 }
