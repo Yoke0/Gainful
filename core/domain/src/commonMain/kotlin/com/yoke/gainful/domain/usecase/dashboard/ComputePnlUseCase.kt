@@ -23,11 +23,14 @@ class ComputePnlUseCase(
     suspend operator fun invoke(): Boolean =
         runCatching {
             val transactions = transactionRepository.getTransactions().first()
-            if (transactions.isEmpty()) return@runCatching false
-
-            val klineData = fetchKlineData(transactions)
-            val dailyPositions = computeDailyPositions(transactions)
-            val dailyPnl = computeDailyPnl(transactions, klineData, dailyPositions)
+            val dailyPnl =
+                if (transactions.isEmpty()) {
+                    emptyMap()
+                } else {
+                    val klineData = fetchKlineData(transactions)
+                    val dailyPositions = computeDailyPositions(transactions)
+                    computeDailyPnl(transactions, klineData, dailyPositions)
+                }
 
             pnlCacheRepository.saveDailyPnl(dailyPnl.mapKeys { it.key.toString() })
             true

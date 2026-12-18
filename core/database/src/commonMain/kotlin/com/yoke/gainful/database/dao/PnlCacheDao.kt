@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.yoke.gainful.database.model.PnlCacheEntity
 
 @Dao
@@ -16,4 +17,12 @@ interface PnlCacheDao {
 
     @Query("DELETE FROM pnl_cache")
     suspend fun deleteAll()
+
+    @Transaction
+    suspend fun replaceAll(entities: List<PnlCacheEntity>) {
+        deleteAll()
+        if (entities.isNotEmpty()) {
+            insertAll(entities)
+        }
+    }
 }

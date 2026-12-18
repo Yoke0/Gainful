@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
+import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
 import com.yoke.gainful.domain.usecase.dashboard.GetPnlDataUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
@@ -55,6 +56,7 @@ class DashboardViewModel internal constructor(
     private val refreshQuotes: suspend () -> Unit,
     private val refreshMinutes: Flow<Int>,
     private val syncWidget: suspend () -> Unit,
+    private val computePnl: suspend () -> Unit,
     private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date },
 ) : ViewModel() {
     constructor(
@@ -65,6 +67,7 @@ class DashboardViewModel internal constructor(
         assetRepository: AssetRepository,
         stockPriceFetchService: StockPriceFetchService,
         appSettingsRepository: AppSettingsRepository,
+        computePnlUseCase: ComputePnlUseCase,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getTransactions = { getTransactionsUseCase() },
@@ -76,6 +79,7 @@ class DashboardViewModel internal constructor(
             val pnl = getTodayPnlUseCase.compute(title = "", noDataText = "")
             syncWidgetData(pnl)
         },
+        computePnl = { computePnlUseCase() },
     )
 
     private val _uiState =
@@ -96,8 +100,10 @@ class DashboardViewModel internal constructor(
     private var portfolioJob: Job? = null
     private var refreshJob: Job? = null
     private var pnlJob: Job? = null
+    private var computeJob: Job? = null
     private var detailJob: Job? = null
     private var widgetJob: Job? = null
+    private var lastTransactions: List<Transaction>? = null
 
     init {
         observePortfolio()
@@ -127,6 +133,15 @@ class DashboardViewModel internal constructor(
                         combine(getHoldings(), getTransactions()) { holdings, transactions -> holdings to transactions }
                             .collectLatest { (holdings, transactions) ->
                                 allTransactions = transactions
+                                if (transactions != lastTransactions) {
+                                    lastTransactions = transactions
+                                    computeJob?.cancel()
+                                    computeJob =
+                                        viewModelScope.launch {
+                                            computePnl()
+                                            loadPnlData()
+                                        }
+                                }
                                 val firstDate = transactions.minByOrNull { it.tradeDate }?.tradeDate?.toLocalDate()
                                 val topAssetIds =
                                     holdings.sortedByDescending { it.totalMarketValue }.take(
