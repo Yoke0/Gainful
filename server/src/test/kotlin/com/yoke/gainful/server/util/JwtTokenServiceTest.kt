@@ -8,6 +8,8 @@ import com.yoke.gainful.server.security.token.TokenConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 
 class JwtTokenServiceTest {
     private val config =
@@ -22,13 +24,22 @@ class JwtTokenServiceTest {
 
     private val tokenService = JwtTokenService()
 
+    private fun verifier(config: TokenConfig = this.config) =
+        JWT
+            .require(Algorithm.HMAC256(config.secret))
+            .withAudience(config.audience)
+            .withIssuer(config.issuer)
+            .build()
+
     @Test
     fun `generateAccessToken produces valid JWT`() {
         val token =
             tokenService.generateAccessToken(
                 config,
-                TokenClaim("sub", "user-id"),
-                TokenClaim("username", "testuser"),
+                listOf(
+                    TokenClaim("sub", "user-id"),
+                    TokenClaim("username", "testuser"),
+                ),
             )
 
         assertTrue(token.isNotEmpty())
@@ -40,17 +51,13 @@ class JwtTokenServiceTest {
         val token =
             tokenService.generateAccessToken(
                 config,
-                TokenClaim("sub", "user-id"),
-                TokenClaim("username", "testuser"),
+                listOf(
+                    TokenClaim("sub", "user-id"),
+                    TokenClaim("username", "testuser"),
+                ),
             )
 
-        val verifier =
-            JWT.require(Algorithm.HMAC256(config.secret))
-                .withAudience(config.audience)
-                .withIssuer(config.issuer)
-                .build()
-
-        val decoded = verifier.verify(token)
+        val decoded = verifier().verify(token)
         assertEquals("user-id", decoded.subject)
         assertEquals("testuser", decoded.getClaim("username").asString())
         assertEquals("test-audience", decoded.audience.first())
@@ -61,8 +68,10 @@ class JwtTokenServiceTest {
         val token =
             tokenService.generateRefreshToken(
                 config,
-                TokenClaim("sub", "user-id"),
-                TokenClaim("type", "refresh"),
+                listOf(
+                    TokenClaim("sub", "user-id"),
+                    TokenClaim("type", "refresh"),
+                ),
             )
 
         assertTrue(token.isNotEmpty())
@@ -70,15 +79,45 @@ class JwtTokenServiceTest {
     }
 
     @Test
-    fun `invalid token throws verification exception`() {
-        val verifier =
-            JWT.require(Algorithm.HMAC256(config.secret))
-                .withAudience(config.audience)
-                .withIssuer(config.issuer)
-                .build()
+    fun `generateRefreshToken uses explicit expiry when earlier than configured maximum`() {
+        val expiresAt = Clock.System.now() + 1.days
+        val token =
+            tokenService.generateRefreshToken(
+                config,
+                listOf(
+                    TokenClaim("sub", "user-id"),
+                    TokenClaim("type", "refresh"),
+                ),
+                expiresAt = expiresAt,
+            )
 
+        val decoded = verifier().verify(token)
+        assertEquals(expiresAt.toEpochMilliseconds() / 1000 * 1000, decoded.expiresAt.time)
+    }
+
+    @Test
+    fun `generateRefreshToken caps explicit expiry at configured maximum`() {
+        val shortConfig = config.copy(refreshExpiresIn = 60_000)
+        val before = Clock.System.now().toEpochMilliseconds()
+        val token =
+            tokenService.generateRefreshToken(
+                shortConfig,
+                listOf(
+                    TokenClaim("sub", "user-id"),
+                    TokenClaim("type", "refresh"),
+                ),
+                expiresAt = Clock.System.now() + 1.days,
+            )
+        val after = Clock.System.now().toEpochMilliseconds()
+
+        val expiresAt = verifier(shortConfig).verify(token).expiresAt.time
+        assertTrue(expiresAt in (before + 60_000 - 1000)..(after + 60_000))
+    }
+
+    @Test
+    fun `invalid token throws verification exception`() {
         try {
-            verifier.verify("invalid.token.here")
+            verifier().verify("invalid.token.here")
             throw AssertionError("Should have thrown")
         } catch (e: Exception) {
             // Expected

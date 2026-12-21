@@ -1,3 +1,5 @@
+# Local development defaults. Production deployments must use
+# scripts/deploy-server-docker.sh (sets APP_ENV=production and requires JWT_SECRET).
 services:
   postgres:
     image: postgres:16-alpine
@@ -22,7 +24,8 @@ services:
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/gainful
       DB_USER: yoke
-      JWT_SECRET: test-secret-for-dev
+      APP_ENV: ${APP_ENV:-development}
+      JWT_SECRET: ${JWT_SECRET:-}
     depends_on:
       - postgres
 

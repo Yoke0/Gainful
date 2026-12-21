@@ -134,8 +134,11 @@ Gainful/
 Backend server providing RESTful API, JWT authentication, and data management.
 
 ```bash
-./gradlew :server:run
+# Local development: apply Flyway migrations first (see server/README.md)
+APP_ENV=development ./gradlew :server:run
 ```
+
+> Production defaults to `APP_ENV=production` and requires an explicit `JWT_SECRET`; apply database migrations before deploying.
 
 **Tech Stack**: Kotlin + Ktor (Netty) + Exposed 1.6.1 (DSL) + PostgreSQL
 
@@ -153,7 +156,7 @@ Backend server providing RESTful API, JWT authentication, and data management.
 |----------|-------------|
 | `POST /api/auth/register` | Register |
 | `POST /api/auth/login` | Login (returns JWT) |
-| `POST /api/auth/refresh` | Refresh token |
+| `POST /api/auth/refresh` | Refresh and rotate tokens |
 | `GET /api/users/me` | Get user profile |
 | `PUT /api/users/me` | Update user profile |
 | `POST /api/users/avatar` | Upload avatar (multipart) |
@@ -184,6 +187,7 @@ server/
 │   └── util/                   # Password hashing and helpers
 ├── src/main/resources/
 │   ├── application.conf        # HOCON config
+│   ├── db/migration/           # Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (H2)
 ```

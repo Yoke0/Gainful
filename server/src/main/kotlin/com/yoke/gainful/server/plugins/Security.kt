@@ -28,21 +28,24 @@ fun Application.configureSecurity(config: TokenConfig) {
             )
 
             validate { credential ->
-                if (!credential.payload.audience.contains(config.audience)) {
-                    null
-                } else {
-                    val subject = credential.payload.subject
-                    val sessionId = credential.payload.getClaim("sessionId").asString()
-                    val username = credential.payload.getClaim("username").asString()
-                    if (subject == null || sessionId == null || username == null) {
+                try {
+                    val payload = credential.payload
+                    if (!payload.audience.contains(config.audience)) {
+                        null
+                    } else if (payload.getClaim("type").asString() != "access") {
                         null
                     } else {
-                        try {
-                            UserPrincipal(Uuid.parse(subject), Uuid.parse(sessionId), username)
-                        } catch (_: Exception) {
+                        val subject = payload.subject
+                        val sessionId = payload.getClaim("sid").asString()
+                        val username = payload.getClaim("username").asString()
+                        if (subject == null || sessionId == null || username.isNullOrBlank()) {
                             null
+                        } else {
+                            UserPrincipal(Uuid.parse(subject), Uuid.parse(sessionId), username)
                         }
                     }
+                } catch (_: Exception) {
+                    null
                 }
             }
 

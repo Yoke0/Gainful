@@ -5,6 +5,39 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$DIR/.."
 
+# Schema migrations are versioned Flyway scripts under server/src/main/resources/db/migration.
+# Back up the database and run ./gradlew :server:flywayMigrate before deploying.
+# For the Compose Postgres, start it first and migrate against the host port:
+#   docker compose up -d postgres
+#   DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:flywayMigrate
+# The deploy script does not run migrations automatically.
+
+export APP_ENV=production
+
+if [ -z "${JWT_SECRET:-}" ]; then
+    echo "ERROR: JWT_SECRET must be set for production deployment"
+    exit 1
+fi
+
+JWT_SECRET_BYTES=$(printf %s "$JWT_SECRET" | wc -c | tr -d ' ')
+if [ "$JWT_SECRET_BYTES" -lt 32 ]; then
+    echo "ERROR: JWT_SECRET must be at least 32 bytes (got ${JWT_SECRET_BYTES})"
+    exit 1
+fi
+
+case "$JWT_SECRET" in
+    "gainful-dev-secret-key-change-in-production"|"test-secret-for-dev")
+        echo "ERROR: JWT_SECRET must not use a default or example value"
+        exit 1
+        ;;
+esac
+
+# Keep the signing secret out of the Gradle build/daemon environment. It is only
+# passed explicitly to Docker Compose when starting the server container.
+unset JWT_SECRET_VALUE
+JWT_SECRET_VALUE="$JWT_SECRET"
+unset JWT_SECRET
+
 # Read actual version from gradle.properties (fallback: latest)
 VERSION=$(grep '^VERSION_NAME=' "$PROJECT_DIR/gradle.properties" | cut -d'=' -f2)
 APP_VERSION="${VERSION:-latest}"
@@ -12,6 +45,7 @@ export APP_VERSION
 
 echo "=== Gainful Server Docker Deploy ==="
 echo "Image tag: gainful-server:${APP_VERSION}"
+echo "Environment: ${APP_ENV}"
 
 # --- 1. Build fat jar (Dockerfile depends on this artifact) ---
 echo ""
@@ -27,7 +61,8 @@ fi
 # --- 2. Build image & start services (postgres + server) ---
 echo ""
 echo ">>> Building image and starting services (docker compose up -d --build)..."
-docker compose up -d --build
+JWT_SECRET="$JWT_SECRET_VALUE" docker compose up -d --build
+unset JWT_SECRET_VALUE
 
 # --- 3. Wait for server to be ready ---
 echo ""

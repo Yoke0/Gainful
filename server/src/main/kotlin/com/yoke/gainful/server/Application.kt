@@ -1,5 +1,6 @@
 package com.yoke.gainful.server
 
+import com.yoke.gainful.server.config.AppConfig
 import com.yoke.gainful.server.config.DatabaseFactory
 import com.yoke.gainful.server.config.loadConfig
 import com.yoke.gainful.server.config.serverModule
@@ -15,15 +16,18 @@ import io.ktor.server.plugins.calllogging.CallLogging
 import org.koin.ktor.plugin.Koin
 
 fun main() {
+    val appConfig = loadConfig()
     val port = System.getenv("PORT")?.toIntOrNull() ?: 8080
     val host = System.getenv("HOST") ?: "0.0.0.0"
-    embeddedServer(Netty, port = port, host = host, module = Application::module)
+    embeddedServer(Netty, port = port, host = host) { module(appConfig) }
         .start(wait = true)
 }
 
 fun Application.module() {
-    val appConfig = loadConfig()
+    module(loadConfig())
+}
 
+fun Application.module(appConfig: AppConfig) {
     DatabaseFactory.init(appConfig.database)
 
     install(Koin) {

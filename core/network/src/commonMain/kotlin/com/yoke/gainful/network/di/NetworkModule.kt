@@ -79,7 +79,7 @@ val networkModule =
                             // the user to log in again.
                             val refreshToken = oldTokens?.refreshToken ?: secureTokenStorage.refreshToken ?: ""
                             val newAuth = publicApi.refreshToken(refreshToken)
-                            BearerTokens(newAuth.accessToken, refreshToken)
+                            BearerTokens(newAuth.accessToken, newAuth.refreshToken)
                         }
                         sendWithoutRequest { true }
                         nonCancellableRefresh = true

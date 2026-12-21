@@ -64,7 +64,7 @@ class TransactionRoutesTest {
             SchemaUtils.create(Users, Transactions, UserSessions)
         }
 
-        tokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 86400000, 2592000000)
+        tokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
         tokenService = JwtTokenService()
 
         testUserId = Uuid.random()
@@ -86,9 +86,12 @@ class TransactionRoutesTest {
         testToken =
             tokenService.generateAccessToken(
                 tokenConfig,
-                TokenClaim("sub", testUserId.toString()),
-                TokenClaim("sessionId", testSessionId.toString()),
-                TokenClaim("username", "testuser"),
+                listOf(
+                    TokenClaim("sub", testUserId.toString()),
+                    TokenClaim("sid", testSessionId.toString()),
+                    TokenClaim("username", "testuser"),
+                    TokenClaim("type", "access"),
+                ),
             )
     }
 
@@ -100,7 +103,7 @@ class TransactionRoutesTest {
     }
 
     private fun Application.testModule() {
-        val testTokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 86400000, 2592000000)
+        val testTokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
         val sessionService = SessionService(testTokenConfig)
 
         install(ContentNegotiation) { json() }

@@ -48,6 +48,7 @@ object UserSessions : Table("user_sessions") {
     val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
     val isRevoked = bool("is_revoked").default(false)
     val expiresAt = datetime("expires_at").nullable()
+    val refreshTokenVersion = integer("refresh_token_version").default(1)
 
     override val primaryKey = PrimaryKey(id)
 

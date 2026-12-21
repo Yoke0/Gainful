@@ -1,9 +1,13 @@
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.exposed)
+    alias(libs.plugins.flyway)
     alias(libs.plugins.shadow)
     application
 }
+
+val flywayRuntime = configurations.create("flywayRuntime")
 
 dependencies {
     implementation(projects.api.contract)
@@ -20,8 +24,6 @@ dependencies {
     implementation(libs.exposed.dao)
     implementation(libs.exposed.jdbc)
     implementation(libs.exposed.kotlin.datetime)
-    implementation(libs.exposed.migration.core)
-    implementation(libs.exposed.migration.jdbc)
     implementation(libs.postgresql.driver)
     implementation(libs.h2.driver)
     implementation(libs.logback.classic)
@@ -37,6 +39,10 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+
+    add(flywayRuntime.name, libs.flyway.database.postgresql)
+    add(flywayRuntime.name, libs.postgresql.driver)
+    add(flywayRuntime.name, libs.h2.driver)
 }
 
 application {
@@ -45,6 +51,33 @@ application {
 
 kotlin {
     jvmToolchain(11)
+}
+
+val dbUrl = providers.environmentVariable("DB_URL").orElse("jdbc:postgresql://localhost:5432/gainful")
+val dbUser = providers.environmentVariable("DB_USER").orElse("")
+val dbPassword = providers.environmentVariable("DB_PASSWORD").orElse("")
+
+// Generate versioned migration scripts with: ./gradlew :server:generateMigrations
+// Apply them explicitly after backup with: ./gradlew :server:flywayMigrate
+exposed {
+    migrations {
+        tablesPackage.set("com.yoke.gainful.server.db")
+        databaseUrl.set(dbUrl)
+        databaseUser.set(dbUser)
+        databasePassword.set(dbPassword)
+        fileDirectory.set(layout.projectDirectory.dir("src/main/resources/db/migration"))
+    }
+}
+
+flyway {
+    configurations = arrayOf(flywayRuntime.name)
+    url = dbUrl.get()
+    user = dbUser.get()
+    password = dbPassword.get()
+    locations = arrayOf("filesystem:${layout.projectDirectory.dir("src/main/resources/db/migration").asFile.absolutePath}")
+    baselineOnMigrate = true
+    baselineVersion = "1"
+    cleanDisabled = true
 }
 
 tasks.processResources {

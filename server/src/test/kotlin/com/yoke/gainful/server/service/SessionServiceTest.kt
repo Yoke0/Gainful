@@ -10,23 +10,44 @@ import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.util.PasswordUtils
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import java.util.Date
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import java.util.TimeZone as JvmTimeZone
 
 class SessionServiceTest {
     private lateinit var database: Database
     private lateinit var sessionService: SessionService
     private lateinit var testUserId: Uuid
+
+    private val tokenConfig =
+        TokenConfig(
+            issuer = "test-issuer",
+            audience = "test-audience",
+            realm = "test-realm",
+            secret = "test-secret",
+            expiresIn = 600_000,
+            refreshExpiresIn = 2_592_000_000,
+        )
 
     @BeforeTest
     fun setup() {
@@ -35,17 +56,7 @@ class SessionServiceTest {
             SchemaUtils.create(Users, Transactions, UserSessions)
         }
 
-        sessionService =
-            SessionService(
-                TokenConfig(
-                    issuer = "test-issuer",
-                    audience = "test-audience",
-                    realm = "test-realm",
-                    secret = "test-secret",
-                    expiresIn = 86400000,
-                    refreshExpiresIn = 2592000000,
-                ),
-            )
+        sessionService = SessionService(tokenConfig)
 
         testUserId = Uuid.random()
         transaction(database) {
@@ -65,40 +76,82 @@ class SessionServiceTest {
         }
     }
 
-    private fun generateRefreshToken(jti: String, secret: String = "test-secret", type: String? = "refresh"): String {
+    private fun createSession(expiresInMs: Long = tokenConfig.refreshExpiresIn): SessionService.SessionInfo =
+        sessionService.createSession(Uuid.random(), testUserId, expiresInMs, "Device", "127.0.0.1")
+
+    private fun generateRefreshToken(
+        sessionId: Uuid,
+        userId: Uuid = testUserId,
+        version: Int = 1,
+        secret: String = tokenConfig.secret,
+        type: String? = "refresh",
+        expiresAt: Date = Date(System.currentTimeMillis() + tokenConfig.refreshExpiresIn),
+        includeSid: Boolean = true,
+        includeVersion: Boolean = true,
+    ): String {
         val builder =
-            JWT.create()
-                .withAudience("test-audience")
-                .withIssuer("test-issuer")
-                .withExpiresAt(Date(System.currentTimeMillis() + 2592000000))
-                .withClaim("jti", jti)
-        if (type != null) {
-            builder.withClaim("type", type)
-        }
+            JWT
+                .create()
+                .withAudience(tokenConfig.audience)
+                .withIssuer(tokenConfig.issuer)
+                .withExpiresAt(expiresAt)
+                .withSubject(userId.toString())
+        if (includeSid) builder.withClaim("sid", sessionId.toString())
+        if (includeVersion) builder.withClaim("ver", version)
+        if (type != null) builder.withClaim("type", type)
         return builder.sign(Algorithm.HMAC256(secret))
     }
 
+    private fun sessionRow(sessionId: Uuid) =
+        transaction {
+            UserSessions.selectAll().where { UserSessions.id eq sessionId }.single()
+        }
+
+    private fun rotate(refreshToken: String): SessionService.SessionInfo =
+        sessionService.rotateRefreshToken(refreshToken) { it }
+
     @Test
-    fun `createSession creates session record`() {
+    fun `createSession creates session record with initial version and UTC expiry`() {
         val sessionId = Uuid.random()
-        val session = sessionService.createSession(sessionId, testUserId, 2592000000, "TestDevice", "127.0.0.1")
-        assertNotNull(session.id)
-        assertEquals(testUserId, session.userId)
+        val before = Clock.System.now()
+        val session = sessionService.createSession(sessionId, testUserId, 60_000, "TestDevice", "127.0.0.1")
+        val after = Clock.System.now()
+
         assertEquals(sessionId, session.id)
+        assertEquals(testUserId, session.userId)
+        assertEquals(1, session.refreshTokenVersion)
+        val minExpiry = Instant.fromEpochMilliseconds(before.toEpochMilliseconds() + 60_000)
+        val maxExpiry = Instant.fromEpochMilliseconds(after.toEpochMilliseconds() + 60_000)
+        assertTrue(session.expiresAt >= minExpiry && session.expiresAt <= maxExpiry)
+
+        val stored = sessionRow(sessionId)
+        assertEquals(session.expiresAt, stored[UserSessions.expiresAt]!!.toInstant(TimeZone.UTC))
+        assertEquals(1, stored[UserSessions.refreshTokenVersion])
     }
 
     @Test
     fun `getSessions returns user sessions`() {
-        sessionService.createSession(Uuid.random(), testUserId, 2592000000, "Device1", "127.0.0.1")
-        sessionService.createSession(Uuid.random(), testUserId, 2592000000, "Device2", "192.168.1.1")
+        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device1", "127.0.0.1")
+        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device2", "192.168.1.1")
 
         val sessions = sessionService.getSessions(testUserId)
         assertEquals(2, sessions.size)
     }
 
     @Test
+    fun `getSessions excludes expired sessions`() {
+        val active = sessionService.createSession(Uuid.random(), testUserId, 60_000, "Active", "127.0.0.1")
+        sessionService.createSession(Uuid.random(), testUserId, -1_000, "Expired", "127.0.0.1")
+
+        val sessions = sessionService.getSessions(testUserId)
+
+        assertEquals(1, sessions.size)
+        assertEquals(active.id.toString(), sessions.single().id)
+    }
+
+    @Test
     fun `revokeSession marks session as revoked`() {
-        val session = sessionService.createSession(Uuid.random(), testUserId, 2592000000, "Device1", "127.0.0.1")
+        val session = createSession()
         sessionService.revokeSession(testUserId, session.id)
 
         val sessions = sessionService.getSessions(testUserId)
@@ -114,7 +167,7 @@ class SessionServiceTest {
 
     @Test
     fun `revokeSession for other user's session throws ForbiddenException`() {
-        val session = sessionService.createSession(Uuid.random(), testUserId, 2592000000, "Device1", "127.0.0.1")
+        val session = createSession()
         val otherUserId = Uuid.random()
 
         assertFailsWith<ForbiddenException> {
@@ -123,53 +176,208 @@ class SessionServiceTest {
     }
 
     @Test
-    fun `validateRefreshToken returns session info`() {
-        val sessionId = Uuid.random()
-        sessionService.createSession(sessionId, testUserId, 2592000000, "Device1", "127.0.0.1")
-        val refreshToken = generateRefreshToken(sessionId.toString())
-        val validated = sessionService.validateRefreshToken(refreshToken)
+    fun `rotateRefreshToken increments version and keeps absolute expiry`() {
+        val session = createSession()
+        val refreshToken = generateRefreshToken(session.id)
 
-        assertEquals(sessionId, validated.id)
-        assertEquals(testUserId, validated.userId)
+        val rotated = rotate(refreshToken)
+
+        assertEquals(session.id, rotated.id)
+        assertEquals(session.userId, rotated.userId)
+        assertEquals(session.expiresAt, rotated.expiresAt)
+        assertEquals(2, rotated.refreshTokenVersion)
+        assertEquals(2, sessionRow(session.id)[UserSessions.refreshTokenVersion])
     }
 
     @Test
-    fun `validateRefreshToken rejects forged token with wrong signature`() {
-        val sessionId = Uuid.random()
-        sessionService.createSession(sessionId, testUserId, 2592000000, "Device1", "127.0.0.1")
-        val forgedToken = generateRefreshToken(sessionId.toString(), secret = "attacker-secret")
+    fun `rotateRefreshToken rejects forged token with wrong signature`() {
+        val session = createSession()
+        val forgedToken = generateRefreshToken(session.id, secret = "attacker-secret")
 
         assertFailsWith<UnauthorizedException> {
-            sessionService.validateRefreshToken(forgedToken)
+            rotate(forgedToken)
         }
     }
 
     @Test
-    fun `validateRefreshToken rejects token without refresh type claim`() {
-        val sessionId = Uuid.random()
-        sessionService.createSession(sessionId, testUserId, 2592000000, "Device1", "127.0.0.1")
-        val token = generateRefreshToken(sessionId.toString(), type = null)
+    fun `rotateRefreshToken rejects token without refresh type claim`() {
+        val session = createSession()
+        val token = generateRefreshToken(session.id, type = null)
 
         assertFailsWith<UnauthorizedException> {
-            sessionService.validateRefreshToken(token)
+            rotate(token)
         }
     }
 
     @Test
-    fun `validateRefreshToken rejects expired token`() {
-        val sessionId = Uuid.random()
-        sessionService.createSession(sessionId, testUserId, 2592000000, "Device1", "127.0.0.1")
+    fun `rotateRefreshToken rejects token with access type`() {
+        val session = createSession()
+        val token = generateRefreshToken(session.id, type = "access")
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(token)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects expired token`() {
+        val session = createSession()
         val expired =
-            JWT.create()
-                .withAudience("test-audience")
-                .withIssuer("test-issuer")
+            JWT
+                .create()
+                .withAudience(tokenConfig.audience)
+                .withIssuer(tokenConfig.issuer)
                 .withExpiresAt(Date(System.currentTimeMillis() - 1000))
+                .withSubject(testUserId.toString())
                 .withClaim("type", "refresh")
-                .withClaim("jti", sessionId.toString())
-                .sign(Algorithm.HMAC256("test-secret"))
+                .withClaim("sid", session.id.toString())
+                .withClaim("ver", 1)
+                .sign(Algorithm.HMAC256(tokenConfig.secret))
 
         assertFailsWith<UnauthorizedException> {
-            sessionService.validateRefreshToken(expired)
+            rotate(expired)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects legacy jti token`() {
+        val session = createSession()
+        val legacy =
+            JWT
+                .create()
+                .withAudience(tokenConfig.audience)
+                .withIssuer(tokenConfig.issuer)
+                .withExpiresAt(Date(System.currentTimeMillis() + tokenConfig.refreshExpiresIn))
+                .withSubject(testUserId.toString())
+                .withClaim("type", "refresh")
+                .withClaim("jti", session.id.toString())
+                .sign(Algorithm.HMAC256(tokenConfig.secret))
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(legacy)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects token missing sid`() {
+        val session = createSession()
+        val token = generateRefreshToken(session.id, includeSid = false)
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(token)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects token missing ver`() {
+        val session = createSession()
+        val token = generateRefreshToken(session.id, includeVersion = false)
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(token)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects revoked session`() {
+        val session = createSession()
+        val refreshToken = generateRefreshToken(session.id)
+        sessionService.revokeSession(testUserId, session.id)
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(refreshToken)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects expired session`() {
+        val session = createSession(expiresInMs = -1000)
+        val refreshToken = generateRefreshToken(session.id)
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(refreshToken)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rejects subject that does not match session`() {
+        val session = createSession()
+        val refreshToken = generateRefreshToken(session.id, userId = Uuid.random())
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(refreshToken)
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken revokes session when old version is reused`() {
+        val session = createSession()
+        val firstToken = generateRefreshToken(session.id, version = 1)
+        val rotated = rotate(firstToken)
+        val secondToken = generateRefreshToken(session.id, version = rotated.refreshTokenVersion)
+
+        assertFailsWith<UnauthorizedException> {
+            rotate(firstToken)
+        }
+        assertTrue(sessionRow(session.id)[UserSessions.isRevoked])
+        assertFailsWith<UnauthorizedException> {
+            rotate(secondToken)
+        }
+    }
+
+    @Test
+    fun `concurrent refresh with same token succeeds once and revokes session`() {
+        val session = createSession()
+        val refreshToken = generateRefreshToken(session.id)
+        val start = CountDownLatch(1)
+        val executor = Executors.newFixedThreadPool(2)
+
+        try {
+            val futures =
+                (1..2).map {
+                    executor.submit<Result<SessionService.SessionInfo>> {
+                        start.await()
+                        runCatching { rotate(refreshToken) }
+                    }
+                }
+            start.countDown()
+            val results = futures.map { it.get(10, TimeUnit.SECONDS) }
+
+            assertEquals(1, results.count { it.isSuccess })
+            assertEquals(1, results.count { it.isFailure })
+            assertTrue(sessionRow(session.id)[UserSessions.isRevoked])
+            assertFailsWith<UnauthorizedException> {
+                rotate(refreshToken)
+            }
+        } finally {
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `rotateRefreshToken rolls back version when token issuance fails`() {
+        val session = createSession()
+        val refreshToken = generateRefreshToken(session.id)
+
+        assertFailsWith<IllegalStateException> {
+            sessionService.rotateRefreshToken(refreshToken) { error("token issuance failed") }
+        }
+
+        assertEquals(1, sessionRow(session.id)[UserSessions.refreshTokenVersion])
+        assertEquals(2, rotate(refreshToken).refreshTokenVersion)
+    }
+
+    @Test
+    fun `session expiry is stored as UTC regardless of system timezone`() {
+        val originalTimeZone = JvmTimeZone.getDefault()
+        try {
+            JvmTimeZone.setDefault(JvmTimeZone.getTimeZone("Asia/Shanghai"))
+            val session = createSession(expiresInMs = 60_000)
+            val storedExpiresAt = sessionRow(session.id)[UserSessions.expiresAt]
+            assertNotNull(storedExpiresAt)
+            assertEquals(session.expiresAt, storedExpiresAt.toInstant(TimeZone.UTC))
+        } finally {
+            JvmTimeZone.setDefault(originalTimeZone)
         }
     }
 }
