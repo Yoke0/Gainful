@@ -4,7 +4,7 @@
 
 Kotlin Multiplatform + Compose Multiplatform app targeting Android, iOS, and Desktop (JVM), with a Ktor backend server.
 Architecture: **MVI** (Model-View-Intent), Clean Architecture layering.
-UI is in Chinese. Dark-only Material 3 theme (`GainfulTheme` provides colorScheme, typography, and shapes).
+UI copy is localized in Chinese (default) and English. Dark-only Material 3 theme (`GainfulTheme` provides colorScheme, typography, and shapes).
 
 ## Modules
 
@@ -16,9 +16,9 @@ UI is in Chinese. Dark-only Material 3 theme (`GainfulTheme` provides colorSchem
 - `core/` — Core modules (Clean Architecture)
   - `common/` — Utilities, extensions, constants
   - `model/` — Data models (DTOs, Entities)
-  - `ui/` — Charts, date/time pickers, transaction card, snackbar (see [UI Components](#ui-components) below)
+  - `ui/` — Charts (including shared chart shell/stats), date/time pickers, transaction card, snackbar (see [UI Components](#ui-components) below)
   - `designsystem/` — Design system: Material 3 theme (color, type, shape), scaffold, buttons, dialogs, bottom sheets, navigation
-  - `data/` — Repository interfaces + offline implementations
+  - `data/` — Repository interfaces, offline implementations, and device time-zone monitoring
   - `database/` — Room with BundledSQLiteDriver (cross-platform)
   - `datastore/` — Preferences and Proto DataStore (settings and watchlist order)
   - `network/` — Ktor HTTP client (expect/actual per platform, platform-specific User-Agent)
@@ -67,6 +67,7 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 
 ## Key Versions
 
+- Gainful 1.3.5
 - Kotlin 2.4.21
 - Gradle 9.6.1
 - AGP 9.5.3
@@ -106,8 +107,8 @@ Located in `core/domain/src/commonMain/kotlin/com/yoke/gainful/domain/usecase/`:
 - **`asset/`** — `SearchAssetsUseCase`, `InsertAssetUseCase`
 - **`dashboard/`** — `ComputePnlUseCase` (daily PnL calculation), `GetPnlDataUseCase` (period PnL aggregation + stock detail)
 - **`holding/`** — `GetHoldingsUseCase`, `GetHoldingsDisplayUseCase` (with live quotes), `GetClosedPositionsUseCase`, `GetStockDetailUseCase`
-- **`quote/`** — `EnsureQuotesUseCase` (fetch and cache missing quotes/trends)
-- **`transaction/`** — `GetTransactionsUseCase`, `GetTransactionsWithAssetsUseCase`, `GetTransactionsWithAssetsOnceUseCase`, `AddTransactionUseCase`, `DeleteTransactionUseCase`
+- **`quote/`** — `EnsureQuotesUseCase` (fetch and cache missing quotes/trends), `EnsureKLinesUseCase` (cache-first K-line hydration and incremental refresh)
+- **`transaction/`** — `GetTransactionsUseCase`, `GetTransactionsByAssetUseCase`, `GetTransactionsWithAssetsUseCase`, `GetTransactionsWithAssetsOnceUseCase`, `AddTransactionUseCase`, `DeleteTransactionUseCase`
 - **`watchlist/`** — `GetWatchlistUseCase`, `AddToWatchlistUseCase`, `RemoveFromWatchlistUseCase`, `ReorderWatchlistUseCase`
 
 Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](docs/stock-calculation-rules.md).
@@ -214,7 +215,8 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **NavigationRail.kt** — `NavigationRail`, `NavigationRailItem` (width ≥ 840dp)
 - **BottomSheet.kt** — `GainfulBottomSheet` (unified sheet shell with header/content/footer; 12dp bottom inset above the safe area; horizontal safe insets apply only when the panel fills the window width)
 - **ExpandableSheet.kt** — `GainfulExpandableSheet` (content-sized entry sheet that expands into a full-height workspace)
-- **FilterChip.kt** — `GainfulFilterChip` (counted filters shared by transactions and import)
+- **PlatformImePadding.kt** — `Modifier.platformImePadding()` (bottom IME and platform safe-area padding for keyboard pages)
+- **FilterChip.kt** — `GainfulFilterChip` (compact pill filter with optional count, used by transaction filters and stock-detail trade filters)
 - **SectionHeading.kt** — `GainfulSectionHeading` (section title and divider with optional metadata)
 - **TextField.kt** — `GainfulTextField`, `LabeledTextField`, `LabeledPasswordField`
 - **Loading.kt** — `LoadingDots`, `LoadingSpinner`
@@ -237,6 +239,9 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **StockRow.kt** — `StockRow` (stock item shared by dashboard, holdings and watchlist; holdings-style layout with leading/badge/trailing slots)
 - **LineChart.kt** — `LineChart` (reusable line chart with trend lines, baseline, touch interaction)
 - **KLineChart.kt** — `KLineChart` (candlestick chart with MA lines, volume bars, crosshair, tooltip)
+- **DailyPriceChart.kt** — `DailyPriceChart` (daily close line chart with trade/dividend markers, pan, pinch/wheel zoom, visible-range stats)
+- **ChartPlaceholder.kt** — `ChartPlaceholder` (reserves stable chart header and plot height during loading or empty states)
+- **ChartRangeStatsRow.kt** — `ChartRangeStatsRow` (visible-range change/high/low stats row; internal)
 - **MarketCapTreemap.kt** — `MarketCapTreemap` (holdings weight treemap / investment weight)
 - **TransactionCard.kt** — `TransactionCard`
 - **TransactionTypeUi.kt** — `TransactionTypeBadge`, transaction display helpers
@@ -323,11 +328,11 @@ GainfulScaffold(
 - **Date/time formatting** — pure formatting/parsing helpers live in `core/common/.../DateTimeFormatting.kt`; `stringResource`-based localized display helpers live in `core/ui/.../DateTimeText.kt`. Do not rebuild date/time strings manually in feature code.
 - `local.properties` is gitignored — SDK path must be set per machine
 - Tests live in each module's `commonTest` (shared logic) or `jvmTest` (Compose/desktop); server tests use `server/src/test` with H2
-- Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar` (top-level only), widths ≥ 840dp always show `NavigationRail`
+- Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar` (top-level only), widths ≥ 840dp always show `NavigationRail` (including secondary destinations)
 - Configuration cache is enabled — Gradle will re-run if scripts change
 - Room schemas stored in `core/database/schemas/` — checked in for migration tracking
 - Ktor HTTP client uses `expect`/`actual` — platform engines: OkHttp (Android), Darwin (iOS), Java (JVM)
-- `initKoin()` is called in both `App.kt` (Compose) and `MainActivity.kt` (Android) — don't double-init
+- `initKoin()` runs in platform entry points (`MainActivity`, Android widget entry points, desktop `main`, iOS `MainViewController`), not `App.kt` — don't add another call there
 - `publicHttpClient` includes platform-specific User-Agent; other HTTP clients do not
 
 ## Server

@@ -94,6 +94,12 @@ realizedGainPercent = (realizedGain / totalBuys) × 100    // when totalBuys > 0
 
 Closed-position realised gains are included in the portfolio's historical/cumulative P&L; they are not part of daily P&L.
 
+### 2.5 Stock Detail Insights (`GetStockDetailUseCase` / `StockDetailUiState`)
+
+- `holdingDays`: for `HOLDING`, the number of days from the first BUY date to the latest cached daily K-line date not after today (falling back to today); for `CLOSED`, from the first BUY date to the last sell date. Returns `null` without BUY transactions or for `NONE`. Dates use the app time zone.
+- `breakEvenPercent = (averageCost / currentPrice - 1) × 100`: positive when the price is below the diluted cost, shown as distance to break-even (距回本); negative when the price is above cost, shown as safety cushion (安全垫) using the absolute value.
+- `peDynamic` comes from EastMoney single-quote field `f162` and displays `--` when unavailable.
+
 ---
 
 ## 3. Daily PnL Calculation
@@ -266,7 +272,7 @@ PnL data is aggregated into four periods (calendar/week/month/year):
 | MONTH | Monthly | Monthly cumulative PnL per year |
 | YEAR | Yearly | Annual cumulative PnL |
 
-All periods: `totalPnl` = sum of cell `value`s. Saturday and Sunday cells are empty and excluded from DAY/WEEK/MONTH/YEAR aggregates. All daily and period PnL values exclude dividends, which remain visible separately in stock details. Holding sparklines use the latest 22 available trading-day KLine entries and the same net daily PnL formula (market movement + BUY/SELL execution PnL − fees), excluding dividends.
+All periods: `totalPnl` = sum of cell `value`s. Saturday and Sunday cells are empty and excluded from DAY/WEEK/MONTH/YEAR aggregates. All daily and period PnL values exclude dividends, which remain visible separately in stock details. Holding sparklines cover the last three calendar months (today minus three months) and use the same net daily PnL formula (market movement + BUY/SELL execution PnL − fees), excluding dividends.
 
 ---
 
@@ -276,4 +282,4 @@ All periods: `totalPnl` = sum of cell `value`s. Saturday and Sunday cells are em
 - **No lot size validation**: No enforcement of market-specific lot sizes (e.g., HK 100-share lots). Quantities are user-entered as-is.
 - **Commission embedded in amount**: BUY `amount = price × quantity + fee`, SELL `amount = price × quantity − fee`.
 - **Dividends do not affect share count**: DIVIDEND transactions adjust `totalCost` only, not `quantity`.
-- **No adjusted prices**: Raw KLine closing prices are used directly (no forward/backward adjustment).
+- **Adjustment basis**: the background sync caches QFQ bars for PnL, while stock-detail charts use raw (`NONE`) bars so markers align with execution prices. The two series are cached separately and must not be mixed.
