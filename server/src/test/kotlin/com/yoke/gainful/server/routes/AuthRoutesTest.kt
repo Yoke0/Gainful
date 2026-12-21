@@ -8,6 +8,7 @@ import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
 import com.yoke.gainful.server.plugins.configureStatusPages
@@ -71,7 +72,8 @@ class AuthRoutesTest {
         val sessionService = SessionService(testTokenConfig)
 
         install(ContentNegotiation) { json() }
-        configureStatusPages()
+        configureRequestId()
+        configureStatusPages(testTokenConfig.realm)
         install(Koin) {
             modules(
                 module {

@@ -1,7 +1,7 @@
 openapi: "3.0.3"
 info:
   title: "Gainful Server API"
-  description: "Ktor backend for Gainful stock tracking app"
+  description: "Ktor backend for Gainful stock tracking app. All responses include X-Request-Id; non-2xx responses use the ApiError schema. 401 responses include WWW-Authenticate; 429 responses include Retry-After. Endpoints may return 400, 405, 413, 415, 429, or 500 as applicable."
   version: "@VERSION_NAME@"
 
 components:
@@ -193,13 +193,19 @@ components:
           type: "string"
           nullable: true
 
-    ErrorResponse:
+    ApiError:
       type: "object"
+      required: ["code", "message", "requestId"]
       properties:
-        error:
+        code:
           type: "string"
+          description: "Stable machine-readable error code"
         message:
           type: "string"
+          description: "Safe, user-displayable error message"
+        requestId:
+          type: "string"
+          description: "Server-generated request identifier; matches the X-Request-Id response header"
 
 paths:
   /api/auth/register:
@@ -227,7 +233,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/auth/login:
     post:
@@ -251,7 +257,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/auth/refresh:
     post:
@@ -275,7 +281,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/users/me:
     get:
@@ -295,7 +301,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
     put:
       tags: ["Users"]
       summary: "Update current user profile"
@@ -319,7 +325,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/users/avatar:
     post:
@@ -353,7 +359,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
+        "413":
+          description: "Avatar file too large"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: "Unsupported avatar media type"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 
   /api/users/sessions:
     get:
@@ -375,7 +393,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
     delete:
       tags: ["Users"]
       summary: "Sign out (revoke current session)"
@@ -396,7 +414,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/users/sessions/{sessionId}:
     delete:
@@ -418,13 +436,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
         "403":
           description: "Cannot revoke another user's session"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/transactions:
     get:
@@ -454,7 +472,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
     post:
       tags: ["Transactions"]
       summary: "Create a transaction"
@@ -478,13 +496,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
-        "422":
+                $ref: "#/components/schemas/ApiError"
+        "400":
           description: "Validation error"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
 
   /api/transactions/{id}:
     get:
@@ -510,13 +528,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
         "404":
           description: "Not found"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
     put:
       tags: ["Transactions"]
       summary: "Update a transaction"
@@ -546,7 +564,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"
     delete:
       tags: ["Transactions"]
       summary: "Delete a transaction"
@@ -573,4 +591,4 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorResponse"
+                $ref: "#/components/schemas/ApiError"

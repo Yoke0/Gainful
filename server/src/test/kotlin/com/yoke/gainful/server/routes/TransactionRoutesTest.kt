@@ -5,6 +5,8 @@ import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.plugins.REQUEST_ID_HEADER
+import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
 import com.yoke.gainful.server.plugins.configureStatusPages
@@ -107,7 +109,8 @@ class TransactionRoutesTest {
         val sessionService = SessionService(testTokenConfig)
 
         install(ContentNegotiation) { json() }
-        configureStatusPages()
+        configureRequestId()
+        configureStatusPages(testTokenConfig.realm)
         install(Koin) {
             modules(
                 module {
@@ -175,6 +178,40 @@ class TransactionRoutesTest {
 
             val response = client.get(TRANSACTIONS)
             assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET missing transaction returns unified not found error`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get("$TRANSACTIONS/${Uuid.random()}") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.NotFound, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("NOT_FOUND", body["code"]?.jsonPrimitive?.content)
+            assertEquals("Transaction not found", body["message"]?.jsonPrimitive?.content)
+            assertEquals(response.headers[REQUEST_ID_HEADER], body["requestId"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `GET transaction with invalid id returns validation error`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get("$TRANSACTIONS/not-a-uuid") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("VALIDATION_ERROR", body["code"]?.jsonPrimitive?.content)
+            assertEquals("Invalid transaction id", body["message"]?.jsonPrimitive?.content)
+            assertEquals(response.headers[REQUEST_ID_HEADER], body["requestId"]?.jsonPrimitive?.content)
         }
 
     @Test

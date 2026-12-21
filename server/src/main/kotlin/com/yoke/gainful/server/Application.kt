@@ -4,6 +4,8 @@ import com.yoke.gainful.server.config.AppConfig
 import com.yoke.gainful.server.config.DatabaseFactory
 import com.yoke.gainful.server.config.loadConfig
 import com.yoke.gainful.server.config.serverModule
+import com.yoke.gainful.server.plugins.configureCallLogging
+import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
 import com.yoke.gainful.server.plugins.configureSerialization
@@ -12,7 +14,6 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.plugins.calllogging.CallLogging
 import org.koin.ktor.plugin.Koin
 
 fun main() {
@@ -34,9 +35,10 @@ fun Application.module(appConfig: AppConfig) {
         modules(serverModule(appConfig))
     }
 
-    install(CallLogging)
+    configureRequestId()
+    configureCallLogging()
     configureSerialization()
     configureSecurity(appConfig.jwt)
-    configureStatusPages()
+    configureStatusPages(appConfig.jwt.realm)
     configureRouting()
 }
