@@ -75,16 +75,14 @@ data class CsvPreviewData(
         )
     }
 
-    fun visibleRows(filter: ImportFilter): List<IndexedValue<CsvRow>> =
-        rows.withIndex().filter { (index, row) ->
-            index !in removedIndices &&
-                when (filter) {
-                    ImportFilter.ALL -> true
-                    ImportFilter.VALID -> row.status == RowStatus.VALID
-                    ImportFilter.DUPLICATE -> row.status == RowStatus.DUPLICATE
-                    ImportFilter.INVALID -> row.status == RowStatus.INVALID
-                }
-        }
+    fun visibleRows(): List<IndexedValue<CsvRow>> =
+        rows.withIndex().filter { (index, _) -> index !in removedIndices }
+
+    fun validRows(): List<IndexedValue<CsvRow>> =
+        visibleRows().filter { (_, row) -> row.status == RowStatus.VALID }
+
+    fun problemRows(): List<IndexedValue<CsvRow>> =
+        visibleRows().filter { (_, row) -> row.status != RowStatus.VALID }
 }
 
 /**

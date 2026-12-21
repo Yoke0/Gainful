@@ -41,6 +41,7 @@ data class CsvRow(
 
 data class CsvParseResult(
     val headers: List<String>,
+    val columnMap: CsvColumnMap,
     val rows: List<CsvRow>,
     val totalCount: Int,
     val validCount: Int,
@@ -223,6 +224,7 @@ object CsvUtil {
         if (missingColumns.isNotEmpty()) {
             return CsvParseResult(
                 headers = table.headers,
+                columnMap = columnMap,
                 rows = emptyList(),
                 totalCount = table.rows.size,
                 validCount = 0,
@@ -397,6 +399,7 @@ object CsvUtil {
 
         return CsvParseResult(
             headers = headers,
+            columnMap = columnMap,
             rows = rows,
             totalCount = rawRows.size,
             validCount = validCount,

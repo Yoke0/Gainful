@@ -14,7 +14,6 @@ import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
 import com.yoke.gainful.feature.settings.model.ImportCounts
-import com.yoke.gainful.feature.settings.model.ImportFilter
 import com.yoke.gainful.feature.settings.model.ImportParseError
 import com.yoke.gainful.feature.settings.model.ImportPresentation
 import com.yoke.gainful.feature.settings.model.ImportResult
@@ -97,23 +96,22 @@ class ImportViewModel(
             }
 
             ImportIntent.ToggleGuide -> {
-                _uiState.update { it.copy(guideExpanded = !it.guideExpanded) }
+                val state = _uiState.value
+                if (state.presentation == ImportPresentation.HALF && !state.isImporting && !state.isParsing) {
+                    _uiState.update { it.copy(guideExpanded = !it.guideExpanded) }
+                }
             }
 
             is ImportIntent.SelectFile -> {
                 selectFile(intent)
             }
 
-            is ImportIntent.ChangeFilter -> {
-                _uiState.update { it.copy(filter = intent.filter) }
-            }
-
             is ImportIntent.RemoveRow -> {
                 removeRow(intent.index)
             }
 
-            is ImportIntent.RemoveAll -> {
-                removeAll(intent.filter)
+            is ImportIntent.SetProblemsExpanded -> {
+                setProblemsExpanded(intent.expanded)
             }
 
             ImportIntent.UndoRemove -> {
@@ -152,6 +150,8 @@ class ImportViewModel(
                 returnTo = if (it.presentation == ImportPresentation.FULL) it.step else it.returnTo,
                 guideExpanded = false,
                 parseError = null,
+                parseErrorFileName = null,
+                problemsExpanded = false,
                 leaveDialogOpen = false,
                 dismissRequested = false,
             )
@@ -162,6 +162,10 @@ class ImportViewModel(
         val state = _uiState.value
         if (state.isImporting || state.isParsing) return
         when {
+            state.guideExpanded -> {
+                _uiState.update { it.copy(guideExpanded = false) }
+            }
+
             state.leaveDialogOpen -> {
                 _uiState.update { it.copy(leaveDialogOpen = false) }
             }
@@ -221,10 +225,12 @@ class ImportViewModel(
                 returnTo = null,
                 isParsing = true,
                 parseError = null,
+                parseErrorFileName = null,
+                guideExpanded = false,
+                problemsExpanded = false,
                 writeError = false,
                 preview = null,
                 displayItems = emptyList(),
-                filter = ImportFilter.ALL,
                 result = null,
                 leaveDialogOpen = false,
                 dismissRequested = false,
@@ -248,6 +254,7 @@ class ImportViewModel(
                             it.copy(
                                 isParsing = false,
                                 parseError = ImportParseError.ReadExisting,
+                                parseErrorFileName = intent.fileName,
                                 presentation = ImportPresentation.HALF,
                             )
                         }
@@ -273,6 +280,7 @@ class ImportViewModel(
                         it.copy(
                             isParsing = false,
                             parseError = ImportParseError.Format,
+                            parseErrorFileName = intent.fileName,
                             presentation = ImportPresentation.HALF,
                         )
                     }
@@ -283,6 +291,7 @@ class ImportViewModel(
                         it.copy(
                             isParsing = false,
                             parseError = ImportParseError.MissingColumns(result.missingColumns),
+                            parseErrorFileName = intent.fileName,
                             presentation = ImportPresentation.HALF,
                         )
                     }
@@ -298,6 +307,7 @@ class ImportViewModel(
                 _uiState.update {
                     it.copy(
                         isParsing = false,
+                        parseErrorFileName = null,
                         preview = preview,
                         displayItems = preview.toDisplayItems(),
                         presentation = ImportPresentation.FULL,
@@ -364,7 +374,7 @@ class ImportViewModel(
         if (_uiState.value.isImporting || _uiState.value.isParsing) return
         _uiState.update {
             val preview = it.preview ?: return@update it
-            if (index !in preview.rows.indices || index in preview.removedIndices) return@update it
+            if (!preview.isImportable(index)) return@update it
             it.copy(
                 preview = preview.copy(removedIndices = preview.removedIndices + index),
                 lastRemoved = RemovedRows(setOf(index)),
@@ -374,20 +384,10 @@ class ImportViewModel(
         scheduleUndoDismiss()
     }
 
-    private fun removeAll(filter: ImportFilter) {
-        if (_uiState.value.isImporting || _uiState.value.isParsing) return
-        if (filter != ImportFilter.DUPLICATE && filter != ImportFilter.INVALID) return
-        _uiState.update {
-            val preview = it.preview ?: return@update it
-            val targets = preview.visibleRows(filter).map { indexed -> indexed.index }.toSet()
-            if (targets.isEmpty()) return@update it
-            it.copy(
-                preview = preview.copy(removedIndices = preview.removedIndices + targets),
-                lastRemoved = RemovedRows(targets),
-                undoVisible = true,
-            )
-        }
-        scheduleUndoDismiss()
+    private fun setProblemsExpanded(expanded: Boolean) {
+        val state = _uiState.value
+        if (state.isImporting || state.isParsing || state.step != ImportStep.PREVIEW || state.preview == null) return
+        _uiState.update { it.copy(problemsExpanded = expanded) }
     }
 
     private fun undoRemove() {
@@ -422,7 +422,7 @@ class ImportViewModel(
         val state = _uiState.value
         if (state.isImporting || state.isParsing ||
             state.presentation != ImportPresentation.FULL || state.step != ImportStep.PREVIEW ||
-            state.result != null || state.dismissRequested || state.leaveDialogOpen
+            state.result != null || state.dismissRequested || state.leaveDialogOpen || state.guideExpanded
         ) {
             return
         }
@@ -451,13 +451,14 @@ class ImportViewModel(
                     dividend = transactions.count { it.type == TransactionType.DIVIDEND },
                     skippedDuplicates = counts.duplicates,
                     invalid = counts.invalid,
+                    fileName = preview.fileName,
                 )
             _uiState.update {
                 it.copy(
                     isImporting = false,
                     result = result,
                     step = ImportStep.RESULT,
-                    filter = ImportFilter.ALL,
+                    problemsExpanded = false,
                 )
             }
             bestEffort {
@@ -483,7 +484,8 @@ class ImportViewModel(
                 returnTo = it.step,
                 guideExpanded = false,
                 parseError = null,
-                filter = ImportFilter.ALL,
+                parseErrorFileName = null,
+                problemsExpanded = false,
                 lastRemoved = null,
                 undoVisible = false,
                 dismissRequested = false,
@@ -537,12 +539,13 @@ data class ImportUiState(
     val presentation: ImportPresentation = ImportPresentation.CLOSED,
     val step: ImportStep = ImportStep.PREVIEW,
     val returnTo: ImportStep? = null,
-    val filter: ImportFilter = ImportFilter.ALL,
     val preview: CsvPreviewData? = null,
     val displayItems: List<TransactionDisplayItem> = emptyList(),
     val isParsing: Boolean = false,
     val parseError: ImportParseError? = null,
+    val parseErrorFileName: String? = null,
     val guideExpanded: Boolean = false,
+    val problemsExpanded: Boolean = false,
     val isImporting: Boolean = false,
     val writeError: Boolean = false,
     val result: ImportResult? = null,

@@ -67,6 +67,26 @@ class CsvUtilTest {
     // ---------- basic parsing ----------
 
     @Test
+    fun reorderedColumnsKeepColumnMapForRawFallbacks() {
+        val csv =
+            buildString {
+                appendLine("成交金额,日期,交易类型,资产代码,股票名称,成交价格,股数")
+                appendLine("1060.00,2024-01-15 09:30,买入,SH600000,浦发银行,10.50,100")
+            }
+        val result = CsvUtil.parseCsv(csv, config)
+        assertNotNull(result)
+        assertEquals(1, result.validCount)
+        assertEquals(0, result.columnMap.amountIndex)
+        assertEquals(1, result.columnMap.dateIndex)
+        assertEquals(2, result.columnMap.typeIndex)
+        assertEquals(3, result.columnMap.codeIndex)
+        assertEquals(4, result.columnMap.nameIndex)
+        assertEquals(5, result.columnMap.priceIndex)
+        assertEquals(6, result.columnMap.quantityIndex)
+        assertEquals("SH600000", result.rows.single().code)
+    }
+
+    @Test
     fun parsesValidRowsAndCounts() {
         val result =
             CsvUtil.parseCsv(

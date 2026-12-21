@@ -18,7 +18,6 @@ import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.feature.settings.model.CsvConfig
-import com.yoke.gainful.feature.settings.model.ImportFilter
 import com.yoke.gainful.feature.settings.model.ImportParseError
 import com.yoke.gainful.feature.settings.model.ImportPresentation
 import com.yoke.gainful.feature.settings.model.ImportStep
@@ -55,6 +54,7 @@ import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -95,6 +95,7 @@ class ImportViewModelTest {
                 assertEquals(1, result.sell)
                 assertEquals(1, result.skippedDuplicates)
                 assertEquals(1, result.invalid)
+                assertEquals("trades.csv", result.fileName)
                 assertEquals(ImportStep.RESULT, vm.uiState.value.step)
                 assertEquals(3, vm.uiState.value.progressStep)
                 val saved = ImportDataSource(store).lastImport.first()
@@ -212,9 +213,13 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.RequestClose)
                 vm.onIntent(ImportIntent.ConfirmImport)
+                vm.onIntent(ImportIntent.ToggleGuide)
+                vm.onIntent(ImportIntent.SetProblemsExpanded(true))
                 assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
                 assertTrue(vm.uiState.value.isParsing)
                 assertFalse(vm.uiState.value.dismissRequested)
+                assertFalse(vm.uiState.value.guideExpanded)
+                assertFalse(vm.uiState.value.problemsExpanded)
                 assertEquals(0, transactions.writeCalls)
                 read.complete(Unit)
                 vm.uiState.first { !it.isParsing }
@@ -234,7 +239,6 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
                 vm.onIntent(ImportIntent.RemoveRow(0))
-                vm.onIntent(ImportIntent.RemoveAll(ImportFilter.DUPLICATE))
                 vm.onIntent(ImportIntent.UndoRemove)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 vm.onIntent(ImportIntent.Collapse)
@@ -242,9 +246,13 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.RequestClose)
                 vm.onIntent(ImportIntent.SelectFile(csv(sell), "other.csv", config))
+                vm.onIntent(ImportIntent.SetProblemsExpanded(true))
+                vm.onIntent(ImportIntent.ToggleGuide)
                 assertTrue(vm.uiState.value.isImporting)
                 assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
                 assertSame(preview, vm.uiState.value.preview)
+                assertFalse(vm.uiState.value.problemsExpanded)
+                assertFalse(vm.uiState.value.guideExpanded)
                 assertEquals(1, transactions.writeCalls)
                 written.complete(Unit)
                 runCurrent()
@@ -280,6 +288,7 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.SelectFile(csv(buy), "trades.csv", config))
                 runCurrent()
                 assertEquals(ImportParseError.ReadExisting, vm.uiState.value.parseError)
+                assertEquals("trades.csv", vm.uiState.value.parseErrorFileName)
                 assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
                 assertFalse(vm.uiState.value.isParsing)
                 assertNull(vm.uiState.value.preview)
@@ -404,18 +413,20 @@ class ImportViewModelTest {
         }
 
     @Test
-    fun removeAndUndo_preserveCountsAndResetAcrossSelection() =
+    fun removeAndUndo_ignoreProblemRowsAndResetAcrossSelection() =
         runTest {
             withViewModel { vm ->
                 select(vm, csv(buy, buy, sell))
-                vm.onIntent(ImportIntent.RemoveAll(ImportFilter.DUPLICATE))
-                assertEquals(0, vm.uiState.value.counts.duplicates)
-                assertEquals(2, vm.uiState.value.counts.importable)
-                assertTrue(vm.uiState.value.undoVisible)
-                vm.onIntent(ImportIntent.UndoRemove)
+                vm.onIntent(ImportIntent.RemoveRow(1))
                 assertEquals(1, vm.uiState.value.counts.duplicates)
+                assertEquals(2, vm.uiState.value.counts.importable)
                 assertFalse(vm.uiState.value.undoVisible)
                 vm.onIntent(ImportIntent.RemoveRow(0))
+                assertEquals(1, vm.uiState.value.counts.importable)
+                assertTrue(vm.uiState.value.undoVisible)
+                vm.onIntent(ImportIntent.UndoRemove)
+                assertEquals(2, vm.uiState.value.counts.importable)
+                assertFalse(vm.uiState.value.undoVisible)
                 advanceTimeBy(2_000L)
                 select(vm, csv(buy, sell))
                 assertFalse(vm.uiState.value.undoVisible)
@@ -427,6 +438,85 @@ class ImportViewModelTest {
                 advanceTimeBy(2_000L)
                 runCurrent()
                 assertFalse(vm.uiState.value.undoVisible)
+            }
+        }
+
+    @Test
+    fun removeRow_ignoresInvalidRows() =
+        runTest {
+            withViewModel { vm ->
+                select(vm, csv(buy, "bad,SH600000,Test,Buy,100,10,1000"))
+                assertEquals(1, vm.uiState.value.counts.invalid)
+                vm.onIntent(ImportIntent.RemoveRow(1))
+                assertEquals(1, vm.uiState.value.counts.invalid)
+                assertFalse(vm.uiState.value.undoVisible)
+            }
+        }
+
+    @Test
+    fun problemsExpanded_togglesAndResetsOnNewSelection() =
+        runTest {
+            withViewModel { vm ->
+                select(vm, csv(buy, buy, sell))
+                assertFalse(vm.uiState.value.problemsExpanded)
+                vm.onIntent(ImportIntent.SetProblemsExpanded(true))
+                assertTrue(vm.uiState.value.problemsExpanded)
+                vm.onIntent(ImportIntent.OpenEntry)
+                assertFalse(vm.uiState.value.problemsExpanded)
+                select(vm, csv(buy, sell))
+                assertFalse(vm.uiState.value.problemsExpanded)
+            }
+        }
+
+    @Test
+    fun guideOverlay_closesBeforeSheetAndResetsOnFileSelection() =
+        runTest {
+            withViewModel { vm ->
+                vm.onIntent(ImportIntent.OpenEntry)
+                vm.onIntent(ImportIntent.ToggleGuide)
+                assertTrue(vm.uiState.value.guideExpanded)
+                vm.onIntent(ImportIntent.RequestClose)
+                assertFalse(vm.uiState.value.guideExpanded)
+                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+                assertFalse(vm.uiState.value.dismissRequested)
+                vm.onIntent(ImportIntent.ToggleGuide)
+                assertTrue(vm.uiState.value.guideExpanded)
+                select(vm)
+                assertFalse(vm.uiState.value.guideExpanded)
+                assertNull(vm.uiState.value.parseErrorFileName)
+                vm.onIntent(ImportIntent.RequestClose)
+                assertTrue(vm.uiState.value.leaveDialogOpen)
+            }
+        }
+
+    @Test
+    fun missingColumns_storeFileNameAndColumns() =
+        runTest {
+            withViewModel { vm ->
+                val missingAmount =
+                    "Date,Code,Name,Type,Quantity,Price\n2024-01-15 09:30,SH600000,Test,Buy,100,10.5"
+                vm.onIntent(ImportIntent.SelectFile(missingAmount, "missing.csv", config))
+                vm.uiState.first { !it.isParsing }
+                val error = assertIs<ImportParseError.MissingColumns>(vm.uiState.value.parseError)
+                assertEquals(listOf("Amount"), error.columns)
+                assertEquals("missing.csv", vm.uiState.value.parseErrorFileName)
+                assertNull(vm.uiState.value.preview)
+                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+            }
+        }
+
+    @Test
+    fun formatError_storesFileNameAndClearsOnNewSelection() =
+        runTest {
+            withViewModel { vm ->
+                vm.onIntent(ImportIntent.SelectFile("not a csv", "broken.txt", config))
+                vm.uiState.first { !it.isParsing }
+                assertEquals(ImportParseError.Format, vm.uiState.value.parseError)
+                assertEquals("broken.txt", vm.uiState.value.parseErrorFileName)
+                assertNull(vm.uiState.value.preview)
+                select(vm)
+                assertNull(vm.uiState.value.parseError)
+                assertNull(vm.uiState.value.parseErrorFileName)
             }
         }
 
