@@ -11,13 +11,6 @@ enum class CsvField {
     AMOUNT,
 }
 
-enum class ImportFilter {
-    ALL,
-    VALID,
-    DUPLICATE,
-    INVALID,
-}
-
 /** Maps each logical column to the header name found in the imported file. */
 data class CsvColumnMapping(
     val columns: Map<CsvField, String> = emptyMap(),
@@ -84,4 +77,5 @@ data class ImportResult(
     val dividend: Int,
     val skippedDuplicates: Int,
     val invalid: Int,
+    val fileName: String,
 )

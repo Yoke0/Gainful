@@ -3,7 +3,6 @@
 package com.yoke.gainful.feature.settings.`import`
 
 import com.yoke.gainful.feature.settings.model.CsvConfig
-import com.yoke.gainful.feature.settings.model.ImportFilter
 
 sealed interface ImportIntent {
     data object OpenEntry : ImportIntent
@@ -24,11 +23,9 @@ sealed interface ImportIntent {
         val csvConfig: CsvConfig,
     ) : ImportIntent
 
-    data class ChangeFilter(val filter: ImportFilter) : ImportIntent
-
     data class RemoveRow(val index: Int) : ImportIntent
 
-    data class RemoveAll(val filter: ImportFilter) : ImportIntent
+    data class SetProblemsExpanded(val expanded: Boolean) : ImportIntent
 
     data object UndoRemove : ImportIntent
 
