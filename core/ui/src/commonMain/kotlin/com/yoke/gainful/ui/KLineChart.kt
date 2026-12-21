@@ -659,15 +659,15 @@ private fun KLineLegendItem(
         )
         Text(
             text = label,
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             fontFamily = FontFamily.Monospace,
             color = color,
         )
         Text(
             text = value?.formatLocalized(2) ?: "--",
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             fontFamily = FontFamily.Monospace,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

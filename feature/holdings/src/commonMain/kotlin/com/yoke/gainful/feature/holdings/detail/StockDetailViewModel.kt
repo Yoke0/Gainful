@@ -182,6 +182,7 @@ class StockDetailViewModel internal constructor(
                 position = result.position,
                 transactions = result.transactions,
                 kLines = kLines,
+                holdingDays = result.holdingDays,
                 selectedPeriod = selectedPeriod,
                 dailyChartView = base?.dailyChartView ?: DailyChartView.LINE,
                 isChartLoading =
@@ -364,6 +365,7 @@ sealed interface StockDetailUiState {
         val position: StockPositionSummary = StockPositionSummary(),
         val transactions: List<Transaction> = emptyList(),
         val kLines: List<KLine> = emptyList(),
+        val holdingDays: Int? = null,
         val selectedPeriod: ChartPeriod = ChartPeriod.DAILY,
         val dailyChartView: DailyChartView = DailyChartView.LINE,
         val isChartLoading: Boolean = false,
@@ -411,6 +413,12 @@ sealed interface StockDetailUiState {
         val amplitude: Double
             get() = quote?.amplitude ?: 0.0
 
+        val peDynamic: Double
+            get() = quote?.peDynamic ?: 0.0
+
+        val industry: String
+            get() = quote?.industry.orEmpty()
+
         val changePercent: Double
             get() = quote?.changePercent ?: 0.0
 
@@ -428,6 +436,18 @@ sealed interface StockDetailUiState {
 
         val totalGainPercent: Double
             get() = if (totalCost > 0.0) totalGain / totalCost * 100 else 0.0
+
+        /** Positive when the price is below diluted cost, negative when it is above. */
+        val breakEvenPercent: Double?
+            get() =
+                if (hasQuote && position.averageCost.isFinite() && position.averageCost > 0.0) {
+                    (position.averageCost / price - 1.0) * 100.0
+                } else {
+                    null
+                }
+
+        val isAboveBreakEven: Boolean
+            get() = hasQuote && position.averageCost.isFinite() && position.averageCost > 0.0 && price > position.averageCost
 
         /** Market movement plus today's cash flows, matching [HoldingDisplay.dayPnl]. */
         val todayPnl: Double?

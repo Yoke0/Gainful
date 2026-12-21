@@ -90,15 +90,8 @@
     <string name="buy_badge">B</string>
     <string name="sell_badge">S</string>
     <string name="dividend_badge">D</string>
-    <string name="buy_quantity">Buy %1$d shares</string>
-    <string name="sell_quantity">Sell %1$d shares</string>
-    <string name="cash_dividend">Cash dividend</string>
-    <string name="current_price_pnl">Current-price P&amp;L</string>
-    <string name="dividend_income">Dividend income</string>
-    <string name="execution_price">Execution price</string>
+    <string name="cash_dividend">Dividend credited</string>
     <string name="price_change_percent">Price change</string>
-    <string name="price_difference_per_share">Difference / share</string>
-    <string name="avoided_loss_per_share">Avoided loss / share</string>
     <string name="quantity_unit">shares</string>
     <string name="closed_positions">Closed</string>
     <string name="liquidation_price">Close Price</string>
@@ -119,7 +112,6 @@
     <string name="quote_data">Market data</string>
     <string name="my_position">My position</string>
     <string name="diluted_cost">Diluted cost</string>
-    <string name="current_price">Current price</string>
     <string name="cumulative_buys">Total bought</string>
     <string name="cumulative_sells">Total sold</string>
     <string name="cumulative_dividends">Total dividends</string>
@@ -129,12 +121,20 @@
     <string name="filter_all">All</string>
     <string name="fee">Fee</string>
     <string name="amount">Amount</string>
-    <string name="price_vs_trade">vs. trade</string>
+    <string name="price_vs_trade">vs. price</string>
     <string name="filter_empty">No records in this filter</string>
     <string name="total_market_cap">Market cap</string>
     <string name="circulating_market_cap">Float market cap</string>
     <string name="pb_ratio">P/B</string>
-    <string name="trade_meta">%1$s × %2$s</string>
+    <string name="quote_trade_group">Trading</string>
+    <string name="quote_valuation_group">Valuation</string>
+    <string name="pe_dynamic">P/E (dyn.)</string>
+    <string name="volume_lot_format">%1$s lots</string>
+    <string name="holding_days">Held %1$d days</string>
+    <string name="distance_to_break_even">Break-even</string>
+    <string name="safety_cushion">Cushion</string>
+    <string name="trade_quantity">%1$d shares</string>
+    <string name="trade_price_label">Price</string>
 
     <!-- Error/Success Messages -->
     <string name="load_failed">Failed to load</string>

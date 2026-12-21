@@ -1,6 +1,8 @@
 package com.yoke.gainful.feature.holdings.detail.components
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,15 +21,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -48,35 +53,34 @@ import com.yoke.gainful.model.StockPositionStatus
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.currentPricePnl
+import com.yoke.gainful.model.currentPricePnlPercent
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
 import com.yoke.gainful.ui.lossColor
 import com.yoke.gainful.ui.lossDimColor
+import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.amount
-import gainful.feature.holdings.generated.resources.avoided_loss_per_share
 import gainful.feature.holdings.generated.resources.buy
 import gainful.feature.holdings.generated.resources.buy_badge
-import gainful.feature.holdings.generated.resources.buy_quantity
 import gainful.feature.holdings.generated.resources.cash_dividend
-import gainful.feature.holdings.generated.resources.current_price_pnl
 import gainful.feature.holdings.generated.resources.dividend
 import gainful.feature.holdings.generated.resources.dividend_badge
-import gainful.feature.holdings.generated.resources.dividend_income
 import gainful.feature.holdings.generated.resources.fee
 import gainful.feature.holdings.generated.resources.filter_all
 import gainful.feature.holdings.generated.resources.filter_empty
-import gainful.feature.holdings.generated.resources.price_difference_per_share
 import gainful.feature.holdings.generated.resources.price_vs_trade
 import gainful.feature.holdings.generated.resources.sell
 import gainful.feature.holdings.generated.resources.sell_badge
-import gainful.feature.holdings.generated.resources.sell_quantity
 import gainful.feature.holdings.generated.resources.trade_count
-import gainful.feature.holdings.generated.resources.trade_meta
+import gainful.feature.holdings.generated.resources.trade_price_label
+import gainful.feature.holdings.generated.resources.trade_quantity
 import gainful.feature.holdings.generated.resources.trade_records
 import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
 internal fun TradesCard(
@@ -248,22 +252,15 @@ private fun TradeRow(
             TransactionType.DIVIDEND -> stringResource(Res.string.dividend_badge)
         }
     val title =
-        when (trade.type) {
-            TransactionType.BUY -> stringResource(Res.string.buy_quantity, trade.quantity.toInt())
-            TransactionType.SELL -> stringResource(Res.string.sell_quantity, trade.quantity.toInt())
-            TransactionType.DIVIDEND -> stringResource(Res.string.cash_dividend)
-        }
-    val meta =
         if (isDividend) {
-            stringResource(Res.string.dividend_income)
+            stringResource(Res.string.cash_dividend)
         } else {
-            stringResource(
-                Res.string.trade_meta,
-                trade.price.formatLocalized(),
-                trade.quantity.toInt().toString(),
-            )
+            stringResource(Res.string.trade_quantity, trade.quantity.toInt())
         }
+    val date = trade.tradeDate.formatLocalizedDate(timeZone)
     val pnl = trade.currentPricePnl(currentPrice)
+    val pnlPercent = trade.currentPricePnlPercent(currentPrice)
+    val canShowPnl = isDividend || hasQuote
     val pnlColor =
         when {
             isDividend -> colors.primary
@@ -271,6 +268,12 @@ private fun TradeRow(
             pnl >= 0.0 -> gainColor
             else -> lossColor
         }
+    val chevronRotation by
+        animateFloatAsState(
+            targetValue = if (expanded) 180f else 0f,
+            animationSpec = tween(durationMillis = 200),
+            label = "tradeChevron",
+        )
     Column(
         modifier =
             modifier
@@ -302,12 +305,13 @@ private fun TradeRow(
                         style = Stroke(width = stroke),
                     )
                 }
+                .animateContentSize(animationSpec = tween(durationMillis = 200))
                 .then(if (isDividend) Modifier else Modifier.clickable(onClick = onClick))
                 .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier =
@@ -325,52 +329,54 @@ private fun TradeRow(
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = trade.tradeDate.formatLocalizedDate(timeZone),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = colors.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = meta,
+                    text = date,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
                     color = colors.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.width(8.dp))
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text =
-                        stringResource(
-                            if (isDividend) Res.string.dividend_income else Res.string.current_price_pnl,
-                        ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = if (isDividend || hasQuote) pnl.formatSigned() else "--",
+                    text = if (canShowPnl) pnl.formatSigned() else "--",
                     style = MaterialTheme.typography.labelMedium,
                     fontFamily = FontFamily.Monospace,
-                    color = pnlColor,
+                    color = if (canShowPnl) pnlColor else colors.onSurfaceVariant,
                     maxLines = 1,
+                )
+                if (!isDividend) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text =
+                            if (hasQuote) {
+                                pnlPercent?.let { "${it.formatSigned()}%" } ?: "--"
+                            } else {
+                                "--"
+                            },
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = if (hasQuote) pnlColor else colors.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+            if (!isDividend) {
+                Spacer(modifier = Modifier.width(6.dp))
+                Icon(
+                    painter = painterResource(DsRes.drawable.ic_chevron_down),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp).rotate(chevronRotation),
+                    tint = if (expanded) colors.primary else colors.onSurfaceVariant,
                 )
             }
         }
@@ -379,10 +385,13 @@ private fun TradeRow(
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(colors.outlineVariant))
             Spacer(modifier = Modifier.height(8.dp))
-            val priceDifference =
-                if (trade.type == TransactionType.BUY) currentPrice - trade.price else trade.price - currentPrice
             val priceChangePercent =
-                if (trade.price > 0.0) (currentPrice - trade.price) / trade.price * 100 else 0.0
+                if (trade.price > 0.0) {
+                    val change = (currentPrice - trade.price) / trade.price * 100.0
+                    if (trade.type == TransactionType.SELL) -change else change
+                } else {
+                    0.0
+                }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -404,28 +413,21 @@ private fun TradeRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TradeDetailCell(
-                    label =
-                        stringResource(
-                            if (trade.type == TransactionType.SELL) {
-                                Res.string.avoided_loss_per_share
-                            } else {
-                                Res.string.price_difference_per_share
-                            },
-                        ),
-                    value = if (hasQuote) priceDifference.formatSigned() else "--",
-                    valueColor =
-                        if (!hasQuote) {
-                            colors.onSurfaceVariant
-                        } else if (priceDifference >= 0) {
-                            gainColor
-                        } else {
-                            lossColor
-                        },
+                    label = stringResource(Res.string.trade_price_label),
+                    value = trade.price.formatLocalized(),
                     modifier = Modifier.weight(1f),
                 )
                 TradeDetailCell(
                     label = stringResource(Res.string.price_vs_trade),
                     value = if (hasQuote) "${priceChangePercent.formatSigned()}%" else "--",
+                    valueColor =
+                        if (!hasQuote) {
+                            colors.onSurfaceVariant
+                        } else if (priceChangePercent >= 0.0) {
+                            gainColor
+                        } else {
+                            lossColor
+                        },
                     modifier = Modifier.weight(1f),
                 )
             }

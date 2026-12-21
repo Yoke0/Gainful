@@ -775,6 +775,38 @@ class StockDetailViewModelTest {
         assertEquals(0.0, requireNotNull(state.copy(position = StockPositionSummary()).todayPnl), 1e-9)
     }
 
+    @Test
+    fun breakEvenPercentUsesDilutedCostAndSwitchesToSafetyCushion() {
+        val position = StockPositionSummary(quantity = 600.0, averageCost = 214.48)
+        val belowCost = state(quote = quote(price = 206.16), position = position)
+        assertEquals((214.48 / 206.16 - 1.0) * 100.0, requireNotNull(belowCost.breakEvenPercent), 1e-9)
+        assertFalse(belowCost.isAboveBreakEven)
+
+        val aboveCost = state(quote = quote(price = 220.0), position = position)
+        assertEquals((214.48 / 220.0 - 1.0) * 100.0, requireNotNull(aboveCost.breakEvenPercent), 1e-9)
+        assertTrue(aboveCost.isAboveBreakEven)
+
+        assertNull(state(quote = quote(price = 220.0), position = StockPositionSummary()).breakEvenPercent)
+        assertNull(state(position = position).breakEvenPercent)
+    }
+
+    @Test
+    fun holdingDaysSurvivePeriodAndFilterChanges() =
+        runTest {
+            withViewModel(
+                getStockDetail = { detail(holdingDays = 183) },
+                fetchKLines = { _, _ -> listOf(line("weekly")) },
+            ) { vm ->
+                finishLoad()
+                assertEquals(183, success(vm).holdingDays)
+
+                select(vm, ChartPeriod.WEEKLY)
+                vm.onIntent(StockDetailIntent.SelectTradeFilter(TradeFilter.BUY))
+                vm.onIntent(StockDetailIntent.ToggleTradeExpanded("buy"))
+                assertEquals(183, success(vm).holdingDays)
+            }
+        }
+
     private suspend fun TestScope.withViewModel(
         getStockDetail: suspend (String) -> StockDetailResult = { detail() },
         fetchKLines: suspend (String, ChartPeriod) -> List<KLine> = { _, _ -> emptyList() },
@@ -830,6 +862,7 @@ class StockDetailViewModelTest {
         quote: StockQuote? = null,
         kLines: List<KLine> = listOf(line("daily")),
         transactions: List<Transaction> = emptyList(),
+        holdingDays: Int? = null,
     ) = StockDetailResult(
         code = "stock",
         name = name,
@@ -839,6 +872,7 @@ class StockDetailViewModelTest {
         position = StockPositionSummary(quantity = 10.0),
         transactions = transactions,
         kLines = kLines,
+        holdingDays = holdingDays,
     )
 
     private fun state(

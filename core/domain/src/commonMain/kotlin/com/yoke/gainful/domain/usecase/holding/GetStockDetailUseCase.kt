@@ -17,6 +17,7 @@ import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -52,7 +53,11 @@ class GetStockDetailUseCase(
                 ).ifEmpty { ensureKLines.cached(context.cacheAssetId, KLinePeriod.DAILY, FqType.QFQ) }
             } ?: emptyList()
 
-        return context.toResult(quote = quote, kLines = kLines)
+        return context.toResult(
+            quote = quote,
+            kLines = kLines,
+            holdingDays = holdingDays(context.transactions, context.position, kLines),
+        )
     }
 
     /** Local-only detail used for instant cache-first rendering; never touches the network. */
@@ -64,7 +69,11 @@ class GetStockDetailUseCase(
                 cachedChartKLines(context.cacheAssetId, KLinePeriod.DAILY)
             } ?: emptyList()
 
-        return context.toResult(quote = quote, kLines = kLines)
+        return context.toResult(
+            quote = quote,
+            kLines = kLines,
+            holdingDays = holdingDays(context.transactions, context.position, kLines),
+        )
     }
 
     suspend fun getCachedKLines(
@@ -103,6 +112,7 @@ class GetStockDetailUseCase(
         fun toResult(
             quote: StockQuote?,
             kLines: List<KLine>,
+            holdingDays: Int?,
         ): StockDetailResult =
             StockDetailResult(
                 code = stockCode,
@@ -113,6 +123,7 @@ class GetStockDetailUseCase(
                 position = position,
                 transactions = transactions,
                 kLines = kLines,
+                holdingDays = holdingDays,
             )
     }
 
@@ -212,6 +223,42 @@ class GetStockDetailUseCase(
             null
         }
 
+    private fun holdingDays(
+        transactions: List<Transaction>,
+        position: StockPositionSummary,
+        kLines: List<KLine>,
+    ): Int? {
+        if (position.status == StockPositionStatus.NONE) return null
+        val firstBuyDate =
+            transactions
+                .filter { it.type == TransactionType.BUY }
+                .minOfOrNull { it.tradeDate }
+                ?.toLocalDate()
+                ?: return null
+        val today = now().toLocalDateTime(timeZone).date
+        val endDate =
+            when (position.status) {
+                StockPositionStatus.HOLDING -> latestTradingDate(kLines, today) ?: today
+                StockPositionStatus.CLOSED -> position.lastSellDate.takeIf { it > 0L }?.toLocalDate() ?: return null
+                StockPositionStatus.NONE -> return null
+            }
+        return (endDate.toEpochDays() - firstBuyDate.toEpochDays()).coerceAtLeast(0L).toInt()
+    }
+
+    private fun latestTradingDate(
+        kLines: List<KLine>,
+        today: LocalDate,
+    ): LocalDate? =
+        kLines
+            .mapNotNull { line ->
+                runCatching { LocalDate.parse(line.date.take(10)) }.getOrNull()
+            }
+            .filter { it <= today }
+            .maxOrNull()
+
+    private fun Long.toLocalDate(): LocalDate =
+        Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date
+
     private fun summarizePosition(transactions: List<Transaction>): StockPositionSummary {
         var quantity = 0.0
         var boughtQuantity = 0.0
@@ -308,4 +355,5 @@ data class StockDetailResult(
     val position: StockPositionSummary,
     val transactions: List<Transaction>,
     val kLines: List<KLine>,
+    val holdingDays: Int? = null,
 )

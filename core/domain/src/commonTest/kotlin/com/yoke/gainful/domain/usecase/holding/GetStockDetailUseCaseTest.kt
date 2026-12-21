@@ -68,6 +68,89 @@ class GetStockDetailUseCaseTest {
         }
 
     @Test
+    fun holdingDaysRunFromFirstBuyToLatestTradingDay() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] =
+                mutableListOf(kline("2024-01-04"))
+            val useCase =
+                useCase(
+                    transactions =
+                        listOf(
+                            tx(TransactionType.BUY, quantity = 100.0, price = 10.0, amount = 1000.0, date = at(2024, 1, 2)),
+                            tx(TransactionType.BUY, quantity = 100.0, price = 20.0, amount = 2000.0, date = at(2024, 1, 3)),
+                        ),
+                    market = Market(fail = true),
+                    kLineCache = kLineCache,
+                )
+
+            assertEquals(2, useCase("600519").holdingDays)
+        }
+
+    @Test
+    fun closedPositionHoldingDaysEndAtLastSellDate() =
+        runTest {
+            val useCase =
+                useCase(
+                    transactions =
+                        listOf(
+                            tx(TransactionType.BUY, quantity = 100.0, price = 10.0, amount = 1000.0, date = at(2024, 1, 2)),
+                            tx(TransactionType.SELL, quantity = 100.0, price = 20.0, amount = 2000.0, date = at(2024, 1, 5)),
+                        ),
+                )
+
+            assertEquals(3, useCase("600519").holdingDays)
+        }
+
+    @Test
+    fun holdingDaysFallBackToTodayWithoutValidKLines() =
+        runTest {
+            val useCase =
+                useCase(
+                    transactions =
+                        listOf(
+                            tx(TransactionType.BUY, quantity = 100.0, price = 10.0, amount = 1000.0, date = at(2024, 1, 2)),
+                        ),
+                    market = Market(fail = true),
+                )
+
+            assertEquals(3, useCase("600519").holdingDays)
+        }
+
+    @Test
+    fun futureKLinesDoNotExtendHoldingDays() =
+        runTest {
+            val kLineCache = KLineCache()
+            kLineCache.bars[Triple("600519", KLinePeriod.DAILY, FqType.NONE)] =
+                mutableListOf(kline("2024-01-08"))
+            val useCase =
+                useCase(
+                    transactions =
+                        listOf(
+                            tx(TransactionType.BUY, quantity = 100.0, price = 10.0, amount = 1000.0, date = at(2024, 1, 2)),
+                        ),
+                    market = Market(fail = true),
+                    kLineCache = kLineCache,
+                )
+
+            assertEquals(3, useCase("600519").holdingDays)
+        }
+
+    @Test
+    fun holdingDaysAreNullWithoutBuyTransactions() =
+        runTest {
+            val useCase =
+                useCase(
+                    transactions =
+                        listOf(
+                            tx(TransactionType.SELL, quantity = 100.0, price = 20.0, amount = 2000.0, date = at(2024, 1, 5)),
+                        ),
+                )
+
+            assertNull(useCase("600519").holdingDays)
+        }
+
+    @Test
     fun closedPositionExposesRealizedGainAndBuyAverage() =
         runTest {
             val useCase =
