@@ -34,6 +34,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.testing.testApplication
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -45,6 +47,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
 
 class UserRoutesTest {
@@ -62,7 +66,7 @@ class UserRoutesTest {
             SchemaUtils.create(Users, Transactions, UserSessions)
         }
 
-        tokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 86400000, 2592000000)
+        tokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
         tokenService = JwtTokenService()
 
         testUserId = Uuid.random()
@@ -78,16 +82,28 @@ class UserRoutesTest {
             UserSessions.insert {
                 it[id] = testSessionId
                 it[userId] = testUserId
+                it[expiresAt] = Clock.System.now().plus(1.days).toLocalDateTime(TimeZone.UTC)
             }
         }
 
-        testToken =
-            tokenService.generateAccessToken(
-                tokenConfig,
-                TokenClaim("sub", testUserId.toString()),
-                TokenClaim("sessionId", testSessionId.toString()),
-                TokenClaim("username", "testuser"),
+        testToken = generateAccessToken()
+    }
+
+    private fun generateAccessToken(
+        subject: String = testUserId.toString(),
+        sessionId: String = testSessionId.toString(),
+        username: String = "testuser",
+        type: String? = "access",
+        sessionIdClaim: String = "sid",
+    ): String {
+        val claims =
+            mutableListOf(
+                TokenClaim("sub", subject),
+                TokenClaim(sessionIdClaim, sessionId),
+                TokenClaim("username", username),
             )
+        if (type != null) claims += TokenClaim("type", type)
+        return tokenService.generateAccessToken(tokenConfig, claims)
     }
 
     @AfterTest
@@ -98,7 +114,7 @@ class UserRoutesTest {
     }
 
     private fun Application.testModule() {
-        val testTokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 86400000, 2592000000)
+        val testTokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
         val sessionService = SessionService(testTokenConfig)
 
         install(ContentNegotiation) { json() }
@@ -179,13 +195,111 @@ class UserRoutesTest {
         }
 
     @Test
-    fun `DELETE users sessions revokes other sessions`() =
+    fun `DELETE users sessions revokes current session`() =
         testApplication {
             application { testModule() }
 
             val response =
                 client.delete(USERS_SESSIONS) {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+        }
+
+    @Test
+    fun `GET users me rejects token with legacy sessionId claim`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(sessionIdClaim = "sessionId")}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET users me rejects token without access type`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(type = null)}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET users me rejects refresh type token`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(type = "refresh")}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET users me rejects invalid sid`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(sessionId = "not-a-uuid")}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET users me rejects invalid subject`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(subject = "not-a-uuid")}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
+    fun `GET users me remains valid after session revocation`() =
+        testApplication {
+            application { testModule() }
+
+            client.delete(USERS_SESSIONS) {
+                header(HttpHeaders.Authorization, "Bearer $testToken")
+            }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+        }
+
+    @Test
+    fun `GET users me does not require the access token session to exist`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_ME) {
+                    header(
+                        HttpHeaders.Authorization,
+                        "Bearer ${generateAccessToken(sessionId = Uuid.random().toString())}",
+                    )
                 }
 
             assertEquals(HttpStatusCode.OK, response.status)

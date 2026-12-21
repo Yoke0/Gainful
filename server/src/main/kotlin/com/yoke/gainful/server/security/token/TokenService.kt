@@ -1,7 +1,13 @@
 package com.yoke.gainful.server.security.token
 
-interface TokenService {
-    fun generateAccessToken(config: TokenConfig, vararg claims: TokenClaim): String
+import kotlin.time.Instant
 
-    fun generateRefreshToken(config: TokenConfig, vararg claims: TokenClaim): String
+interface TokenService {
+    fun generateAccessToken(config: TokenConfig, claims: List<TokenClaim>): String
+
+    fun generateRefreshToken(
+        config: TokenConfig,
+        claims: List<TokenClaim>,
+        expiresAt: Instant? = null,
+    ): String
 }

@@ -134,8 +134,11 @@ Gainful/
 后端服务提供 RESTful API、JWT 认证和数据管理。
 
 ```bash
-./gradlew :server:run
+# Local development: apply Flyway migrations first (see server/README.md)
+APP_ENV=development ./gradlew :server:run
 ```
+
+> 生产环境默认 `APP_ENV=production`，必须显式设置 `JWT_SECRET`；部署前请先执行数据库迁移。
 
 **技术栈**: Kotlin + Ktor (Netty) + Exposed 1.6.1 (DSL) + PostgreSQL
 
@@ -153,7 +156,7 @@ Gainful/
 |------|------|
 | `POST /api/auth/register` | 注册 |
 | `POST /api/auth/login` | 登录（返回 JWT） |
-| `POST /api/auth/refresh` | 刷新 Token |
+| `POST /api/auth/refresh` | 刷新并轮换 Token |
 | `GET /api/users/me` | 获取用户信息 |
 | `PUT /api/users/me` | 更新用户信息 |
 | `POST /api/users/avatar` | 上传头像（multipart） |
@@ -184,6 +187,7 @@ server/
 │   └── util/                   # 密码哈希等工具
 ├── src/main/resources/
 │   ├── application.conf        # HOCON 配置
+│   ├── db/migration/           # Flyway 迁移脚本
 │   └── openapi/documentation.yaml
 └── src/test/                   # 单元测试（H2）
 ```

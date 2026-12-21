@@ -53,8 +53,8 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 # iOS — open in Xcode (requires TEAM_ID in iosApp/Configuration/Config.xcconfig)
 open iosApp/iosApp.xcodeproj
 
-# Server
-./gradlew :server:run
+# Server — local development (apply Flyway migrations first; see server/README.md)
+APP_ENV=development ./gradlew :server:run
 ```
 
 ## Tests
@@ -349,13 +349,13 @@ Ktor backend server for API, authentication, and data management.
 - `TokenConfig` — JWT configuration (issuer, audience, secret, expiry)
 - `TokenService` / `JwtTokenService` — JWT generation and validation
 - `UserPrincipal` — Authenticated user context (userId, sessionId, username)
-- `SessionService` — Server-side session management with expiry check
-- `Security.kt` — Ktor JWT authentication with audience validation + session validity check
+- `SessionService` — Refresh-session management with absolute expiry, rotation version, and revocation
+- `Security.kt` — Stateless Ktor JWT authentication (signature, issuer/audience, `type=access`, `sid`); does not query sessions
 
 ### API Endpoints
 - `POST /api/auth/register` — Register
 - `POST /api/auth/login` — Login (returns JWT)
-- `POST /api/auth/refresh` — Refresh JWT token
+- `POST /api/auth/refresh` — Rotate the refresh token and return a new token pair
 - `GET /api/users/me` — Get profile
 - `PUT /api/users/me` — Update profile
 - `POST /api/users/avatar` — Upload avatar (multipart)
@@ -387,6 +387,7 @@ server/
 │   └── util/                   # PasswordUtils
 ├── src/main/resources/
 │   ├── application.conf        # HOCON config (database, jwt, upload)
+│   ├── db/migration/           # Versioned Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (service + route tests with H2)
 ```

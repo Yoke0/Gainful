@@ -20,8 +20,11 @@ class SecureTokenStorage(
         accessToken: String,
         refreshToken: String,
     ) {
-        ksafe.put(KEY_ACCESS_TOKEN, accessToken)
+        // Persist the refresh token first. Refresh tokens rotate on use, so a crash
+        // between writes must not leave a new access token paired with an already
+        // rotated refresh token, which would trigger reuse detection on the next refresh.
         ksafe.put(KEY_REFRESH_TOKEN, refreshToken)
+        ksafe.put(KEY_ACCESS_TOKEN, accessToken)
     }
 
     suspend fun clearTokens() {

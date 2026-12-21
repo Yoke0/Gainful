@@ -44,8 +44,11 @@ components:
 
     RefreshTokenResponse:
       type: "object"
+      required: ["accessToken", "refreshToken"]
       properties:
         accessToken:
+          type: "string"
+        refreshToken:
           type: "string"
 
     AuthResponse:
@@ -253,7 +256,7 @@ paths:
   /api/auth/refresh:
     post:
       tags: ["Auth"]
-      summary: "Refresh access token"
+      summary: "Refresh and rotate tokens"
       requestBody:
         required: true
         content:
@@ -262,7 +265,7 @@ paths:
               $ref: "#/components/schemas/RefreshTokenRequest"
       responses:
         "200":
-          description: "Token refreshed"
+          description: "Access and refresh tokens rotated"
           content:
             application/json:
               schema:
@@ -375,12 +378,12 @@ paths:
                 $ref: "#/components/schemas/ErrorResponse"
     delete:
       tags: ["Users"]
-      summary: "Revoke all other sessions"
+      summary: "Sign out (revoke current session)"
       security:
         - bearerAuth: []
       responses:
         "200":
-          description: "Sessions revoked"
+          description: "Current session revoked"
           content:
             application/json:
               schema:

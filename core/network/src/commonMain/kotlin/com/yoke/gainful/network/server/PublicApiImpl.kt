@@ -54,7 +54,7 @@ internal class PublicApiImpl(
             throw RefreshTokenExpiredException()
         }
         val body: RefreshTokenResponse = resp.body()
-        secureTokenStorage.saveTokens(body.accessToken, refreshToken)
+        secureTokenStorage.saveTokens(body.accessToken, body.refreshToken)
         return body
     }
 

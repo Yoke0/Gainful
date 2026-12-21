@@ -10,11 +10,13 @@ import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.security.token.TokenConfig
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -32,6 +34,8 @@ class SessionService(
     data class SessionInfo(
         val id: Uuid,
         val userId: Uuid,
+        val expiresAt: Instant,
+        val refreshTokenVersion: Int,
     )
 
     fun createSession(
@@ -41,10 +45,7 @@ class SessionService(
         deviceInfo: String?,
         ipAddress: String?,
     ): SessionInfo {
-        val now = Clock.System.now()
-        val expiresAt =
-            Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + expiresInMs)
-                .toLocalDateTime(TimeZone.currentSystemDefault())
+        val expiresAt = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds() + expiresInMs)
 
         transaction {
             UserSessions.insert {
@@ -52,7 +53,8 @@ class SessionService(
                 it[UserSessions.userId] = userId
                 it[UserSessions.deviceInfo] = deviceInfo
                 it[UserSessions.ipAddress] = ipAddress
-                it[UserSessions.expiresAt] = expiresAt
+                it[UserSessions.expiresAt] = expiresAt.toLocalDateTime(TimeZone.UTC)
+                it[UserSessions.refreshTokenVersion] = INITIAL_REFRESH_TOKEN_VERSION
             }
         }
 
@@ -63,13 +65,21 @@ class SessionService(
             deviceInfo,
             ipAddress,
         )
-        return SessionInfo(id = sessionId, userId = userId)
+        return SessionInfo(
+            id = sessionId,
+            userId = userId,
+            expiresAt = expiresAt,
+            refreshTokenVersion = INITIAL_REFRESH_TOKEN_VERSION,
+        )
     }
 
     fun getSessions(userId: Uuid): List<SessionResponse> {
         return transaction {
+            val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
             UserSessions.selectAll().where {
-                UserSessions.userId eq userId and (UserSessions.isRevoked eq false)
+                (UserSessions.userId eq userId) and
+                    (UserSessions.isRevoked eq false) and
+                    (UserSessions.expiresAt greater now)
             }.orderBy(UserSessions.createdAt, SortOrder.DESC).map { row ->
                 SessionResponse(
                     id = row[UserSessions.id].toString(),
@@ -101,7 +111,96 @@ class SessionService(
         log.info("Session revoked (sessionId={}, userId={})", sessionId, userId)
     }
 
-    fun validateRefreshToken(refreshToken: String): SessionInfo {
+    fun <T : Any> rotateRefreshToken(refreshToken: String, onRotated: (SessionInfo) -> T): T {
+        val claims = verifyRefreshToken(refreshToken)
+        var reuseDetected = false
+        val result =
+            transaction {
+                val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                val session =
+                    UserSessions.selectAll().where {
+                        UserSessions.id eq claims.sessionId
+                    }.singleOrNull()
+                if (session == null) {
+                    log.warn("Token refresh rejected: session not found (sessionId={})", claims.sessionId)
+                    return@transaction null
+                }
+                val sessionExpiresAt = session[UserSessions.expiresAt]
+
+                when {
+                    session[UserSessions.userId] != claims.userId -> {
+                        log.warn(
+                            "Token refresh rejected: subject does not match session (sessionId={}, userId={})",
+                            claims.sessionId,
+                            claims.userId,
+                        )
+                        null
+                    }
+
+                    session[UserSessions.isRevoked] -> {
+                        log.warn(
+                            "Token refresh rejected: session revoked (sessionId={}, userId={})",
+                            claims.sessionId,
+                            claims.userId,
+                        )
+                        null
+                    }
+
+                    sessionExpiresAt == null || sessionExpiresAt <= now -> {
+                        log.warn(
+                            "Token refresh rejected: session expired (sessionId={}, userId={})",
+                            claims.sessionId,
+                            claims.userId,
+                        )
+                        null
+                    }
+
+                    session[UserSessions.refreshTokenVersion] != claims.version -> {
+                        revokeForReuse(claims.sessionId)
+                        reuseDetected = true
+                        null
+                    }
+
+                    else -> {
+                        val updated =
+                            UserSessions.update({
+                                (UserSessions.id eq claims.sessionId) and
+                                    (UserSessions.userId eq claims.userId) and
+                                    (UserSessions.refreshTokenVersion eq claims.version) and
+                                    (UserSessions.isRevoked eq false) and
+                                    (UserSessions.expiresAt greater now)
+                            }) {
+                                it[refreshTokenVersion] = claims.version + 1
+                            }
+                        if (updated == 0) {
+                            revokeForReuse(claims.sessionId)
+                            reuseDetected = true
+                            null
+                        } else {
+                            onRotated(
+                                SessionInfo(
+                                    id = claims.sessionId,
+                                    userId = claims.userId,
+                                    expiresAt = sessionExpiresAt.toInstant(TimeZone.UTC),
+                                    refreshTokenVersion = claims.version + 1,
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+        if (reuseDetected) {
+            log.warn(
+                "Refresh token reuse detected; session revoked (sessionId={}, userId={})",
+                claims.sessionId,
+                claims.userId,
+            )
+        }
+        return result ?: throw UnauthorizedException("Invalid refresh token")
+    }
+
+    private fun verifyRefreshToken(refreshToken: String): RefreshClaims {
         val decoded =
             try {
                 // Verify signature, expiry, issuer and audience — a forged/expired token is rejected here.
@@ -119,53 +218,38 @@ class SessionService(
                 throw UnauthorizedException("Invalid refresh token")
             }
 
-        if (decoded.getClaim("type").asString() != "refresh") {
-            log.warn("Token refresh rejected: missing or invalid token type claim")
-            throw UnauthorizedException("Invalid refresh token")
-        }
-
-        val jti = decoded.getClaim("jti").asString()
-        if (jti.isNullOrBlank()) {
-            log.warn("Token refresh rejected: missing jti claim")
-            throw UnauthorizedException("Invalid refresh token")
-        }
-
-        val sessionId =
-            try {
-                Uuid.parse(jti)
-            } catch (_: Exception) {
-                log.warn("Token refresh rejected: jti is not a valid session id (jti={})", jti)
-                throw UnauthorizedException("Invalid refresh token")
+        return try {
+            if (decoded.getClaim("type").asString() != "refresh") {
+                throw IllegalArgumentException("Invalid token type")
             }
-
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-
-        val session: ResultRow? =
-            transaction {
-                UserSessions.selectAll().where {
-                    UserSessions.id eq sessionId
-                }.singleOrNull()
-            }
-
-        if (session == null) {
-            log.warn("Token refresh rejected: session not found (sessionId={})", sessionId)
+            val subject = decoded.subject ?: throw IllegalArgumentException("Missing subject")
+            val sessionIdClaim = decoded.getClaim("sid").asString() ?: throw IllegalArgumentException("Missing sid")
+            val version = decoded.getClaim("ver").asInt() ?: throw IllegalArgumentException("Missing ver")
+            if (version <= 0) throw IllegalArgumentException("Invalid ver")
+            RefreshClaims(
+                sessionId = Uuid.parse(sessionIdClaim),
+                userId = Uuid.parse(subject),
+                version = version,
+            )
+        } catch (e: Exception) {
+            log.warn("Token refresh rejected: missing or invalid claims")
             throw UnauthorizedException("Invalid refresh token")
         }
-        if (session[UserSessions.isRevoked]) {
-            log.warn("Token refresh rejected: session revoked (sessionId={}, userId={})", sessionId, session[UserSessions.userId])
-            throw UnauthorizedException("Refresh token has been revoked")
-        }
+    }
 
-        val sessionExpiresAt = session[UserSessions.expiresAt]
-        if (sessionExpiresAt == null || sessionExpiresAt < now) {
-            log.warn("Token refresh rejected: session expired (sessionId={}, userId={})", sessionId, session[UserSessions.userId])
-            throw UnauthorizedException("Refresh token has expired")
+    private fun revokeForReuse(sessionId: Uuid) {
+        UserSessions.update({ UserSessions.id eq sessionId }) {
+            it[isRevoked] = true
         }
+    }
 
-        log.debug("Token refresh accepted (sessionId={}, userId={})", sessionId, session[UserSessions.userId])
-        return SessionInfo(
-            id = session[UserSessions.id],
-            userId = session[UserSessions.userId],
-        )
+    private data class RefreshClaims(
+        val sessionId: Uuid,
+        val userId: Uuid,
+        val version: Int,
+    )
+
+    companion object {
+        private const val INITIAL_REFRESH_TOKEN_VERSION = 1
     }
 }

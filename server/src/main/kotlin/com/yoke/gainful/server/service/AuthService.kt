@@ -52,13 +52,6 @@ class AuthService(
         }
 
         val sessionId = Uuid.random()
-        val refreshToken =
-            tokenService.generateRefreshToken(
-                config = tokenConfig,
-                TokenClaim("sub", userId.toString()),
-                TokenClaim("type", "refresh"),
-                TokenClaim("jti", sessionId.toString()),
-            )
         val session =
             sessionService.createSession(
                 sessionId = sessionId,
@@ -67,13 +60,8 @@ class AuthService(
                 deviceInfo = deviceInfo,
                 ipAddress = ipAddress,
             )
-        val accessToken =
-            tokenService.generateAccessToken(
-                config = tokenConfig,
-                TokenClaim("sub", userId.toString()),
-                TokenClaim("sessionId", session.id.toString()),
-                TokenClaim("username", username),
-            )
+        val refreshToken = generateRefreshToken(userId, session)
+        val accessToken = generateAccessToken(userId, session.id, username)
 
         log.info(
             "Registration success (userId={}, sessionId={}, username={}, ip={})",
@@ -105,13 +93,6 @@ class AuthService(
         }
 
         val sessionId = Uuid.random()
-        val refreshToken =
-            tokenService.generateRefreshToken(
-                config = tokenConfig,
-                TokenClaim("sub", user[Users.id].toString()),
-                TokenClaim("type", "refresh"),
-                TokenClaim("jti", sessionId.toString()),
-            )
         val session =
             sessionService.createSession(
                 sessionId = sessionId,
@@ -120,14 +101,8 @@ class AuthService(
                 deviceInfo = deviceInfo,
                 ipAddress = ipAddress,
             )
-
-        val accessToken =
-            tokenService.generateAccessToken(
-                config = tokenConfig,
-                TokenClaim("sub", user[Users.id].toString()),
-                TokenClaim("sessionId", session.id.toString()),
-                TokenClaim("username", user[Users.username]),
-            )
+        val refreshToken = generateRefreshToken(user[Users.id], session)
+        val accessToken = generateAccessToken(user[Users.id], session.id, user[Users.username])
 
         log.info(
             "Login success (userId={}, sessionId={}, device={}, ip={})",
@@ -144,25 +119,44 @@ class AuthService(
         )
     }
 
-    fun refreshAccessToken(refreshToken: String): RefreshTokenResponse {
-        val session = sessionService.validateRefreshToken(refreshToken)
+    fun refreshAccessToken(refreshToken: String): RefreshTokenResponse =
+        sessionService.rotateRefreshToken(refreshToken) { session ->
+            val user =
+                transaction {
+                    Users.selectAll().where { Users.id eq session.userId }.singleOrNull()
+                } ?: run {
+                    log.warn("Token refresh failed: user not found (userId={})", session.userId)
+                    throw UnauthorizedException("User not found")
+                }
 
-        val user =
-            transaction {
-                Users.selectAll().where { Users.id eq session.userId }.singleOrNull()
-            } ?: run {
-                log.warn("Token refresh failed: user not found (userId={})", session.userId)
-                throw UnauthorizedException("User not found")
-            }
+            val accessToken = generateAccessToken(session.userId, session.id, user[Users.username])
+            val newRefreshToken = generateRefreshToken(session.userId, session)
 
-        val accessToken =
-            tokenService.generateAccessToken(
-                config = tokenConfig,
-                TokenClaim("sub", session.userId.toString()),
-                TokenClaim("sessionId", session.id.toString()),
-                TokenClaim("username", user[Users.username]),
-            )
+            RefreshTokenResponse(accessToken = accessToken, refreshToken = newRefreshToken)
+        }
 
-        return RefreshTokenResponse(accessToken = accessToken)
-    }
+    private fun generateAccessToken(userId: Uuid, sessionId: Uuid, username: String): String =
+        tokenService.generateAccessToken(
+            config = tokenConfig,
+            claims =
+                listOf(
+                    TokenClaim("sub", userId.toString()),
+                    TokenClaim("sid", sessionId.toString()),
+                    TokenClaim("username", username),
+                    TokenClaim("type", "access"),
+                ),
+        )
+
+    private fun generateRefreshToken(userId: Uuid, session: SessionService.SessionInfo): String =
+        tokenService.generateRefreshToken(
+            config = tokenConfig,
+            claims =
+                listOf(
+                    TokenClaim("sub", userId.toString()),
+                    TokenClaim("type", "refresh"),
+                    TokenClaim("sid", session.id.toString()),
+                    TokenClaim("ver", session.refreshTokenVersion),
+                ),
+            expiresAt = session.expiresAt,
+        )
 }
