@@ -9,6 +9,8 @@ sealed interface StockDetailIntent {
 
     data class SelectPeriod(val period: ChartPeriod) : StockDetailIntent
 
+    data class SelectDailyChart(val view: DailyChartView) : StockDetailIntent
+
     data class SelectTradeFilter(val filter: TradeFilter) : StockDetailIntent
 
     data class ToggleTradeExpanded(val transactionId: String) : StockDetailIntent

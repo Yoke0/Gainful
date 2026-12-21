@@ -97,6 +97,7 @@ private fun StockDetailScreen(
                     StockChartCard(
                         state = uiState,
                         onPeriodSelected = { onIntent(StockDetailIntent.SelectPeriod(it)) },
+                        onDailyChartSelected = { onIntent(StockDetailIntent.SelectDailyChart(it)) },
                         onTradeClick = { onIntent(StockDetailIntent.HighlightTrade(it)) },
                     )
                     QuoteDataCard(uiState)

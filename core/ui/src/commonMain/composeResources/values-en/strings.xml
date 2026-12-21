@@ -48,8 +48,12 @@
     <string name="treemap_other">Other</string>
     <string name="kline_open">Open</string>
     <string name="kline_close">Close</string>
+    <string name="close_price">Close</string>
     <string name="kline_high">High</string>
     <string name="kline_low">Low</string>
+    <string name="range_change">Range %1$s</string>
+    <string name="range_high">High %1$s</string>
+    <string name="range_low">Low %1$s</string>
     <string name="kline_change_amount">Change</string>
     <string name="kline_volume">Volume</string>
     <string name="kline_volume_format">%1$s lots</string>
