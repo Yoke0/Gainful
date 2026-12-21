@@ -90,15 +90,8 @@
     <string name="buy_badge">买</string>
     <string name="sell_badge">卖</string>
     <string name="dividend_badge">息</string>
-    <string name="buy_quantity">买入 %1$d 股</string>
-    <string name="sell_quantity">卖出 %1$d 股</string>
-    <string name="cash_dividend">现金股息</string>
-    <string name="current_price_pnl">现价盈亏</string>
-    <string name="dividend_income">股息收入</string>
-    <string name="execution_price">成交价</string>
+    <string name="cash_dividend">股息入账</string>
     <string name="price_change_percent">涨跌幅</string>
-    <string name="price_difference_per_share">价差 / 股</string>
-    <string name="avoided_loss_per_share">避损 / 股</string>
     <string name="quantity_unit">股</string>
     <string name="closed_positions">已清仓</string>
     <string name="liquidation_price">清仓价</string>
@@ -119,7 +112,6 @@
     <string name="quote_data">行情数据</string>
     <string name="my_position">我的持仓</string>
     <string name="diluted_cost">摊薄成本</string>
-    <string name="current_price">现价</string>
     <string name="cumulative_buys">累计买入</string>
     <string name="cumulative_sells">累计卖出</string>
     <string name="cumulative_dividends">累计分红</string>
@@ -129,12 +121,20 @@
     <string name="filter_all">全部</string>
     <string name="fee">手续费</string>
     <string name="amount">金额</string>
-    <string name="price_vs_trade">现价较成交</string>
+    <string name="price_vs_trade">相对成交价</string>
     <string name="filter_empty">该分类下暂无记录</string>
     <string name="total_market_cap">总市值</string>
     <string name="circulating_market_cap">流通市值</string>
     <string name="pb_ratio">市净率</string>
-    <string name="trade_meta">%1$s × %2$s</string>
+    <string name="quote_trade_group">交易数据</string>
+    <string name="quote_valuation_group">估值数据</string>
+    <string name="pe_dynamic">市盈率(动)</string>
+    <string name="volume_lot_format">%1$s手</string>
+    <string name="holding_days">持有 %1$d 天</string>
+    <string name="distance_to_break_even">距回本</string>
+    <string name="safety_cushion">安全垫</string>
+    <string name="trade_quantity">%1$d 股</string>
+    <string name="trade_price_label">成交价</string>
 
     <!-- Error/Success Messages -->
     <string name="load_failed">加载失败</string>

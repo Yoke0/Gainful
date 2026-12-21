@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,15 +40,18 @@ import gainful.feature.holdings.generated.resources.cumulative_buys
 import gainful.feature.holdings.generated.resources.cumulative_dividends
 import gainful.feature.holdings.generated.resources.cumulative_gain
 import gainful.feature.holdings.generated.resources.cumulative_sells
-import gainful.feature.holdings.generated.resources.current_price
 import gainful.feature.holdings.generated.resources.diluted_cost
+import gainful.feature.holdings.generated.resources.distance_to_break_even
+import gainful.feature.holdings.generated.resources.holding_days
 import gainful.feature.holdings.generated.resources.holding_market_value
 import gainful.feature.holdings.generated.resources.holding_pnl
 import gainful.feature.holdings.generated.resources.holding_quantity
 import gainful.feature.holdings.generated.resources.liquidation_price
 import gainful.feature.holdings.generated.resources.my_position
+import gainful.feature.holdings.generated.resources.safety_cushion
 import gainful.feature.holdings.generated.resources.today_pnl
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 
 @Composable
 internal fun PositionCard(state: StockDetailUiState.Success) {
@@ -65,8 +69,24 @@ internal fun PositionCard(state: StockDetailUiState.Success) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionTitle(stringResource(Res.string.my_position))
-            PositionPill(position)
+            SectionTitle(
+                text = stringResource(Res.string.my_position),
+                modifier = Modifier.weight(1f),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                state.holdingDays?.let { days ->
+                    Text(
+                        text = stringResource(Res.string.holding_days, days),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                PositionPill(position)
+            }
         }
         Spacer(modifier = Modifier.height(16.dp))
         PositionMain(state = state)
@@ -218,8 +238,12 @@ private fun PositionGrid(state: StockDetailUiState.Success) {
                 modifier = Modifier.weight(1f),
             )
             PositionGridCell(
-                label = stringResource(Res.string.current_price),
-                value = if (state.hasQuote) state.price.formatLocalized() else "--",
+                label =
+                    stringResource(
+                        if (state.isAboveBreakEven) Res.string.safety_cushion else Res.string.distance_to_break_even,
+                    ),
+                value =
+                    state.breakEvenPercent?.let { "${abs(it).formatSigned()}%" } ?: "--",
                 modifier = Modifier.weight(1f),
             )
         } else {
@@ -270,40 +294,37 @@ private fun PositionGridCell(
 @Composable
 private fun PositionFlows(position: StockPositionSummary) {
     val isHolding = position.status == StockPositionStatus.HOLDING
-    val shape = MaterialTheme.shapes.medium
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.46f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FlowCell(
-            label = stringResource(Res.string.cumulative_buys),
-            value = position.totalBuys.formatLocalized(),
-            modifier = Modifier.weight(1f),
-        )
-        FlowCell(
-            label =
-                stringResource(
-                    if (isHolding) Res.string.cumulative_sells else Res.string.closed_quantity,
-                ),
-            value =
-                if (isHolding) {
-                    position.totalSells.formatLocalized()
-                } else {
-                    stringResource(Res.string.holding_quantity, position.soldQuantity.toInt())
-                },
-            modifier = Modifier.weight(1f),
-        )
-        FlowCell(
-            label = stringResource(Res.string.cumulative_dividends),
-            value = position.totalDividends.formatLocalized(),
-            modifier = Modifier.weight(1f),
-        )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+        Spacer(modifier = Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FlowCell(
+                label = stringResource(Res.string.cumulative_buys),
+                value = position.totalBuys.formatLocalized(),
+                modifier = Modifier.weight(1f),
+            )
+            FlowCell(
+                label =
+                    stringResource(
+                        if (isHolding) Res.string.cumulative_sells else Res.string.closed_quantity,
+                    ),
+                value =
+                    if (isHolding) {
+                        position.totalSells.formatLocalized()
+                    } else {
+                        stringResource(Res.string.holding_quantity, position.soldQuantity.toInt())
+                    },
+                modifier = Modifier.weight(1f),
+            )
+            FlowCell(
+                label = stringResource(Res.string.cumulative_dividends),
+                value = position.totalDividends.formatLocalized(),
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 

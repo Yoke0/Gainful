@@ -5,11 +5,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
@@ -99,63 +102,80 @@ internal fun PriceHeroCard(state: StockDetailUiState.Success) {
 @Composable
 private fun HeroBadges(state: StockDetailUiState.Success) {
     Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        when (state.position.status) {
-            StockPositionStatus.HOLDING -> {
-                HeroBadge(
-                    text =
-                        "${stringResource(Res.string.holding_badge)} ${
-                            stringResource(Res.string.holding_quantity, state.position.quantity.toInt())
-                        }",
-                    color = MaterialTheme.colorScheme.primary,
-                    background = MaterialTheme.colorScheme.primaryContainer,
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
-                )
-                if (state.hasQuote) {
-                    val isGain = state.totalGain >= 0
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            when (state.position.status) {
+                StockPositionStatus.HOLDING -> {
+                    HeroBadge(
+                        text =
+                            "${stringResource(Res.string.holding_badge)} ${
+                                stringResource(Res.string.holding_quantity, state.position.quantity.toInt())
+                            }",
+                        color = MaterialTheme.colorScheme.primary,
+                        background = MaterialTheme.colorScheme.primaryContainer,
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
+                    )
+                    if (state.hasQuote) {
+                        val isGain = state.totalGain >= 0
+                        HeroBadge(
+                            text =
+                                stringResource(
+                                    if (isGain) Res.string.floating_gain else Res.string.floating_loss,
+                                    "${state.totalGainPercent.formatSigned()}%",
+                                ),
+                            color = if (isGain) gainColor else lossColor,
+                            background = if (isGain) gainDimColor else lossDimColor,
+                            borderColor = (if (isGain) gainColor else lossColor).copy(alpha = 0.26f),
+                        )
+                    }
+                }
+
+                StockPositionStatus.CLOSED -> {
+                    HeroBadge(
+                        text = stringResource(Res.string.closed_positions),
+                        color = MaterialTheme.colorScheme.primary,
+                        background = MaterialTheme.colorScheme.primaryContainer,
+                        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
+                    )
+                    val isGain = state.position.realizedGain >= 0
                     HeroBadge(
                         text =
                             stringResource(
-                                if (isGain) Res.string.floating_gain else Res.string.floating_loss,
-                                "${state.totalGainPercent.formatSigned()}%",
+                                Res.string.realized_return,
+                                "${state.position.realizedGainPercent.formatSigned()}%",
                             ),
                         color = if (isGain) gainColor else lossColor,
                         background = if (isGain) gainDimColor else lossDimColor,
                         borderColor = (if (isGain) gainColor else lossColor).copy(alpha = 0.26f),
                     )
                 }
-            }
 
-            StockPositionStatus.CLOSED -> {
-                HeroBadge(
-                    text = stringResource(Res.string.closed_positions),
-                    color = MaterialTheme.colorScheme.primary,
-                    background = MaterialTheme.colorScheme.primaryContainer,
-                    borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f),
-                )
-                val isGain = state.position.realizedGain >= 0
-                HeroBadge(
-                    text =
-                        stringResource(
-                            Res.string.realized_return,
-                            "${state.position.realizedGainPercent.formatSigned()}%",
-                        ),
-                    color = if (isGain) gainColor else lossColor,
-                    background = if (isGain) gainDimColor else lossDimColor,
-                    borderColor = (if (isGain) gainColor else lossColor).copy(alpha = 0.26f),
-                )
+                StockPositionStatus.NONE -> {
+                    HeroBadge(
+                        text = stringResource(Res.string.unheld),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
             }
-
-            StockPositionStatus.NONE -> {
-                HeroBadge(
-                    text = stringResource(Res.string.unheld),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    background = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    borderColor = MaterialTheme.colorScheme.outlineVariant,
-                )
-            }
+        }
+        if (state.industry.isNotBlank()) {
+            HeroBadge(
+                text = state.industry,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                borderColor = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.widthIn(max = 120.dp),
+            )
         }
     }
 }
@@ -166,6 +186,7 @@ private fun HeroBadge(
     color: Color,
     background: Color,
     borderColor: Color,
+    modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.extraSmall
     Text(
@@ -173,8 +194,9 @@ private fun HeroBadge(
         style = MaterialTheme.typography.labelSmall,
         color = color,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier =
-            Modifier
+            modifier
                 .clip(shape)
                 .background(background)
                 .border(1.dp, borderColor, shape)
@@ -188,13 +210,14 @@ private fun PriceRow(state: StockDetailUiState.Success) {
     val changeColor = if (isGain) gainColor else lossColor
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val priceStyle = MaterialTheme.typography.displayMedium
-    Row(
-        verticalAlignment = Alignment.Bottom,
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.Bottom,
     ) {
         AutoSizeText(
             text = if (state.hasQuote) state.price.formatLocalized() else "--",
-            modifier = Modifier.weight(1f, fill = false),
             maxFontSize = priceStyle.fontSize,
             minFontSize = MaterialTheme.typography.displaySmall.fontSize,
             style = priceStyle,
@@ -334,7 +357,7 @@ private fun HeroGridItem(
             text = value,
             style = MaterialTheme.typography.labelMedium,
             fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
         )
     }

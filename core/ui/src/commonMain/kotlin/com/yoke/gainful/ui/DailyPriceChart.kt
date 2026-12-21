@@ -350,9 +350,6 @@ private fun DailyPriceChartPlot(
                     visible.forEachIndexed { index, candle ->
                         add(Offset(plot.x(plot.pan + index), plot.y(candle.close)))
                     }
-                    visibleMarkers.forEach { marker ->
-                        add(Offset(plot.x(marker.index), plot.y(marker.price)))
-                    }
                 }
             }
         val stats = remember(pan, visibleCount, kLines) { dailyRangeStats(visible) }
@@ -373,7 +370,8 @@ private fun DailyPriceChartPlot(
         fun findMarker(position: Offset): TradeMarker? {
             val current = plotState.value
             return nearestTradeMarker(markersState.value, position, markerHitRadius) { marker ->
-                Offset(current.x(marker.index), current.y(marker.price))
+                val close = kLines.getOrNull(marker.index)?.close ?: marker.price
+                Offset(current.x(marker.index), current.y(close))
             }
         }
 
@@ -583,8 +581,9 @@ private fun DailyPriceChartPlot(
 
             val marker = activeMarker
             if (marker != null) {
+                val close = kLines.getOrNull(marker.index)?.close ?: marker.price
                 ChartTooltipPopup(
-                    anchor = Offset(plot.x(marker.index), plot.y(marker.price)),
+                    anchor = Offset(plot.x(marker.index), plot.y(close)),
                     onDismiss = {
                         selectedIndex = null
                         hoverIndex = null
@@ -636,8 +635,8 @@ private fun DailyLegend(showTrades: Boolean) {
             )
             Text(
                 text = stringResource(Res.string.close_price),
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
+                fontSize = 9.5.sp,
+                lineHeight = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -666,8 +665,8 @@ private fun LegendDot(
         )
         Text(
             text = label,
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            fontSize = 9.5.sp,
+            lineHeight = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -682,10 +681,6 @@ private fun yRange(
     visible.forEach { candle ->
         rawMin = minOf(rawMin, candle.low, candle.close)
         rawMax = maxOf(rawMax, candle.high, candle.close)
-    }
-    markers.forEach { marker ->
-        rawMin = minOf(rawMin, marker.price)
-        rawMax = maxOf(rawMax, marker.price)
     }
     val span = (rawMax - rawMin).coerceAtLeast(0.0001)
     val padding = if (markers.isEmpty()) 0.04 else 0.08
@@ -797,15 +792,8 @@ private fun DrawScope.drawDayChart(
 
     markers.forEach { marker ->
         val x = plot.x(marker.index)
-        val y = plot.y(marker.price)
-        val closeY = plot.y(visible[(marker.index - plot.pan).coerceIn(0, visible.lastIndex)].close)
+        val y = plot.y(visible[(marker.index - plot.pan).coerceIn(0, visible.lastIndex)].close)
         val color = if (marker.type == TransactionType.BUY) gain else loss
-        drawLine(
-            color = color.copy(alpha = 0.42f),
-            start = Offset(x, y),
-            end = Offset(x, closeY),
-            strokeWidth = 1.dp.toPx(),
-        )
         if (activeMarker == marker) {
             drawCircle(Gold.copy(alpha = 0.055f), radius = 14.dp.toPx(), center = Offset(x, y))
         }

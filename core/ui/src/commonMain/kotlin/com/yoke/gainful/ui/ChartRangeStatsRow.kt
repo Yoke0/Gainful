@@ -1,9 +1,9 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,34 +25,35 @@ import org.jetbrains.compose.resources.stringResource
 internal fun ChartRangeStatsRow(stats: ChartRangeStats) {
     val changeColor = if (stats.changePercent >= 0) gainColor else lossColor
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        modifier = Modifier.fillMaxWidth().height(ChartIndicatorRowHeight),
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().heightIn(min = ChartIndicatorRowHeight),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = stringResource(Res.string.range_change, "${stats.changePercent.formatSigned()}%"),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             color = changeColor,
             maxLines = 1,
         )
-        Text(text = "·", fontSize = 9.sp, lineHeight = 11.sp, color = muted)
+        Text(text = "·", fontSize = 10.5.sp, lineHeight = 13.sp, color = muted)
         Text(
             text = stringResource(Res.string.range_high, stats.high.formatLocalized()),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             fontFamily = FontFamily.Monospace,
             color = muted,
             maxLines = 1,
         )
-        Text(text = "·", fontSize = 9.sp, lineHeight = 11.sp, color = muted)
+        Text(text = "·", fontSize = 10.5.sp, lineHeight = 13.sp, color = muted)
         Text(
             text = stringResource(Res.string.range_low, stats.low.formatLocalized()),
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             fontFamily = FontFamily.Monospace,
             color = muted,
             maxLines = 1,

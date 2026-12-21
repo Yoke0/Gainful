@@ -77,6 +77,27 @@ class EastMoneyApiImplTest {
         }
 
     @Test
+    fun getQuote_parsesDynamicPeFromSingleQuoteField() =
+        runTest {
+            val api =
+                createApi(
+                    MockEngine { _ ->
+                        respond(
+                            content = SINGLE_QUOTE_PE_RESPONSE_JSON,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                )
+
+            val quote = api.getQuote("0.300750")
+
+            assertNotNull(quote)
+            assertEquals("宁德时代", quote.resolvedName)
+            assertEquals(11.24, quote.resolvedPeDynamic)
+        }
+
+    @Test
     fun getQuote_returnsNullWhenDataIsNull() =
         runTest {
             val api =
@@ -272,6 +293,17 @@ class EastMoneyApiImplTest {
                 "f7": 2.15, "f8": 0.58, "f9": 45.6, "f12": "600519", "f13": 1,
                 "f14": "贵州茅台", "f15": 1695.00, "f16": 1670.00, "f17": 1675.00,
                 "f18": 1667.20, "f20": 21200000000, "f21": 21200000000, "f23": 12.5, "f100": "白酒"
+              }
+            }
+            """.trimIndent()
+
+        private val SINGLE_QUOTE_PE_RESPONSE_JSON =
+            """
+            {
+              "rc": 0, "rt": 4,
+              "data": {
+                "f43": 209.0, "f57": "300750", "f58": "宁德时代", "f59": 0,
+                "f60": 205.3, "f162": 11.24, "f167": 2.5
               }
             }
             """.trimIndent()

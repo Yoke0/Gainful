@@ -32,3 +32,15 @@ fun Transaction.currentPricePnl(currentPrice: Double): Double =
         TransactionType.SELL -> (price - currentPrice) * quantity - fee
         TransactionType.DIVIDEND -> amount
     }
+
+/**
+ * Per-trade P&L as a percentage of the execution value, matching [currentPricePnl].
+ *
+ * Returns null for dividends and for trades without a positive execution value.
+ */
+fun Transaction.currentPricePnlPercent(currentPrice: Double): Double? {
+    if (type == TransactionType.DIVIDEND) return null
+    val executionValue = price * quantity
+    if (!executionValue.isFinite() || executionValue <= 0.0) return null
+    return currentPricePnl(currentPrice) / executionValue * 100.0
+}

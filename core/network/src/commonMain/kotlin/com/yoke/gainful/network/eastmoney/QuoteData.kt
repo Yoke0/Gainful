@@ -42,7 +42,7 @@ data class QuoteData(
     @SerialName("f116") val totalMarketCapSingle: Double? = null,
     @SerialName("f117") val circulatingMarketCapSingle: Double? = null,
     @SerialName("f127") val industrySingle: String? = null,
-    @SerialName("f162") val peStatic: Double? = null,
+    @SerialName("f162") val peDynamicSingle: Double? = null,
     @SerialName("f167") val pbSingle: Double? = null,
     @SerialName("f168") val turnoverRateSingle: Double? = null,
     @SerialName("f169") val changeAmountSingle: Double? = null,
@@ -57,7 +57,7 @@ data class QuoteData(
     val resolvedTurnover: Double get() = turnoverSingle ?: turnover ?: 0.0
     val resolvedAmplitude: Double get() = amplitudeSingle ?: amplitude ?: 0.0
     val resolvedTurnoverRate: Double get() = turnoverRateSingle ?: turnoverRate ?: 0.0
-    val resolvedPeDynamic: Double get() = peDynamic ?: 0.0
+    val resolvedPeDynamic: Double get() = peDynamicSingle ?: peDynamic ?: 0.0
     val resolvedCode: String get() = codeSingle ?: code ?: ""
     val resolvedMarket: Int get() = marketSingle ?: market ?: 0
     val resolvedName: String get() = nameSingle ?: name ?: ""
