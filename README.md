@@ -2,7 +2,7 @@
 
 > 让每一次增长，都有迹可循。
 
-[English](README.en.md)
+[English](README.en.md) · [更新日志](docs/CHANGELOG.md)
 
 Gainful 是一款面向个人用户的收益追踪与财务分析工具，基于 Kotlin Multiplatform + Compose Multiplatform 构建，支持 Android、iOS 和 Desktop (JVM) 三端，后端采用 Ktor 提供 RESTful API 与 JWT 认证。
 
@@ -51,11 +51,11 @@ Gainful/
 │   ├── widget/                # 小组件数据桥接（iOS/Android 桌面小组件）
 │   └── proto/                 # Protobuf 数据模型（Wire）
 ├── feature/                   # 功能模块（按业务拆分）
-│   ├── dashboard/             # 仪表盘
-│   ├── watchlist/             # 关注列表（搜索、拖拽排序、确认取消关注）
-│   ├── holdings/              # 持仓（overview/ + detail/ + di/）
-│   ├── transactions/          # 交易记录（overview/ + add/ + di/）
-│   ├── settings/              # 设置（偏好、交易导入/导出）
+│   ├── dashboard/             # 仪表盘（资产、盈亏、持仓走势）
+│   ├── watchlist/             # 关注列表（全量搜索、拖拽排序、确认取消关注）
+│   ├── holdings/              # 持仓（概览、详情、日线/日K/周K/月K、持仓占比）
+│   ├── transactions/          # 交易记录（筛选、新增、详情）
+│   ├── settings/              # 设置（偏好、CSV 导入/导出）
 │   └── account/               # 账户（login/ + register/ + avatar/ + di/）
 ├── api/                       # API 契约
 │   └── contract/              # 共享 DTO、API 路径常量
@@ -82,6 +82,7 @@ Gainful/
 
 | 组件 | 版本 |
 |------|------|
+| Gainful | 1.3.5 |
 | Kotlin | 2.4.21 |
 | Compose Multiplatform | 1.13.0 |
 | Material3 | 1.13.0 |
@@ -198,7 +199,8 @@ server/
 - **Compose 资源**: 每个模块独立维护 `src/commonMain/composeResources/values/strings.xml`（中文）和 `values-en/strings.xml`（英文）
 - **生成的资源 ID**: `gainful.<module>.generated.resources.*`（如 `gainful.feature.dashboard.generated.resources.*`）
 - **格式化字符串**: 使用位置参数 `%1$d`、`%2$s`（CMP 要求）
-- **响应式导航**: 紧凑窗口使用 `BottomBar`（仅顶层页面），宽度 ≥ 840dp 时始终显示 `NavigationRail`；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
+- **时区与日期时间**: 界面通过 `LocalTimeZone.current` 使用 `TimeZoneMonitor` 观察到的设备时区；纯格式化/解析放在 `core/common`，本地化显示辅助放在 `core/ui`，不要在功能代码中手工拼接日期时间字符串
+- **响应式导航**: 紧凑窗口使用 `BottomBar`（仅顶层页面），宽度 ≥ 840dp 时始终显示 `NavigationRail`（含二级页面）；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
 - **底部间距**: 页面尾部统一 16dp；`Modifier.pageBottomPadding()` 自动处理 80dp 底栏（仅窄屏顶层页面）和平台底部 inset；键盘页使用 `Modifier.platformImePadding()`
 - **宽屏内容宽度**: 所有页面统一最大 960dp，通过 `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)` 居中
 - **测试命令**: `./gradlew allTests` 运行所有平台测试
@@ -224,7 +226,8 @@ server/
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | 大屏侧边导航栏 |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | 统一底部面板外壳（底部安全区 + 12dp） |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | 内容自适应入口面板，可展开为全屏工作区 |
-| `GainfulFilterChip` | `components/FilterChip.kt` | 带数量的交易与导入筛选标签 |
+| `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | 键盘页底部 IME 与平台安全区间距 |
+| `GainfulFilterChip` | `components/FilterChip.kt` | 紧凑胶囊筛选标签（可选计数），用于交易筛选与股票详情交易记录筛选 |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | 分区标题与分隔线，可附加元信息 |
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | 状态化输入框与带标签输入框 |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | 加载状态指示器 |
@@ -255,6 +258,8 @@ server/
 | `LineChart` | `LineChart.kt` | 可复用折线图组件（支持趋势线、基准线、触摸交互） |
 | `KLineChart` | `KLineChart.kt` | K 线图组件（蜡烛图、MA 均线、成交量柱、十字光标、工具提示） |
 | `DailyPriceChart` | `DailyPriceChart.kt` | 日线收盘价折线图（买卖点、左右平移、双指/滚轮缩放、可视区间统计） |
+| `ChartPlaceholder` | `ChartPlaceholder.kt` | 预留稳定图表头部与绘图区高度的加载/空状态占位 |
+| `ChartRangeStatsRow` | `ChartRangeStatsRow.kt` | 图表可视区间涨跌幅/最高/最低统计行（内部） |
 | `MarketCapTreemap` | `MarketCapTreemap.kt` | 持仓占比热力图（投资权重） |
 | `TransactionCard` | `TransactionCard.kt` | 交易卡片 |
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | 交易类型徽标与展示辅助 |

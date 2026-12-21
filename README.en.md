@@ -2,7 +2,7 @@
 
 > Track every growth, trace every gain.
 
-[中文版](../README.md)
+[中文版](README.md) · [Changelog](docs/CHANGELOG_EN.md)
 
 Gainful is a revenue tracking and financial analysis tool for personal users, built with Kotlin Multiplatform + Compose Multiplatform, targeting Android, iOS, and Desktop (JVM), with a Ktor backend providing RESTful API and JWT authentication.
 
@@ -51,11 +51,11 @@ Gainful/
 │   ├── widget/                # Widget data bridge (iOS/Android home screen widgets)
 │   └── proto/                 # Protobuf data models (Wire)
 ├── feature/                   # Feature modules (per business)
-│   ├── dashboard/             # Dashboard
-│   ├── watchlist/             # Watchlist (search, drag reorder, unfollow confirmation)
-│   ├── holdings/              # Holdings (overview/ + detail/ + di/)
-│   ├── transactions/          # Transactions (overview/ + add/ + di/)
-│   ├── settings/              # Settings (preferences, transaction import/export)
+│   ├── dashboard/             # Dashboard (assets, P&L, holdings trend)
+│   ├── watchlist/             # Watchlist (full search, drag reorder, unfollow confirmation)
+│   ├── holdings/              # Holdings (overview, detail, daily line/Daily K/weekly/monthly charts, allocation)
+│   ├── transactions/          # Transactions (filters, add, detail)
+│   ├── settings/              # Settings (preferences, CSV import/export)
 │   └── account/               # Account (login/ + register/ + avatar/ + di/)
 ├── api/                       # API contracts
 │   └── contract/              # Shared DTOs, API path constants
@@ -82,6 +82,7 @@ Gainful/
 
 | Component | Version |
 |-----------|---------|
+| Gainful | 1.3.5 |
 | Kotlin | 2.4.21 |
 | Compose Multiplatform | 1.13.0 |
 | Material3 | 1.13.0 |
@@ -198,7 +199,8 @@ server/
 - **Compose resources**: Each module maintains its own `src/commonMain/composeResources/values/strings.xml` (Chinese) and `values-en/strings.xml` (English)
 - **Generated resource IDs**: `gainful.<module>.generated.resources.*` (e.g., `gainful.feature.dashboard.generated.resources.*`)
 - **Format strings**: Use positional args: `%1$d`, `%2$s` (CMP requirement)
-- **Responsive navigation**: Compact windows use `BottomBar` (top-level only); widths ≥ 840dp always show `NavigationRail`. Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
+- **Time zones and date/time**: UI reads the device zone observed by `TimeZoneMonitor` through `LocalTimeZone.current`. Pure formatting/parsing lives in `core/common`; localized display helpers live in `core/ui`. Do not assemble date/time strings manually in feature code
+- **Responsive navigation**: Compact windows use `BottomBar` (top-level only); widths ≥ 840dp always show `NavigationRail` (including secondary destinations). Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
 - **Bottom spacing**: Pages use a 16dp bottom tail; `Modifier.pageBottomPadding()` handles the 80dp bottom bar (compact top-level only) and the platform bottom inset; IME pages use `Modifier.platformImePadding()`
 - **Wide content width**: All pages cap at 960dp, centered via `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)`
 - **Network**: `publicHttpClient` includes platform-specific User-Agent (Android/iOS/Desktop), other clients don't
@@ -223,7 +225,8 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell (safe area + 12dp bottom inset) |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
-| `GainfulFilterChip` | `components/FilterChip.kt` | Counted filters shared by transactions and import |
+| `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
+| `GainfulFilterChip` | `components/FilterChip.kt` | Compact pill filter with optional count, used by transaction filters and stock-detail trade filters |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
@@ -254,6 +257,8 @@ See [docs/design-system.html](docs/design-system.html) for the visual reference 
 | `LineChart` | `LineChart.kt` | Reusable line chart (trend lines, baseline, touch interaction) |
 | `KLineChart` | `KLineChart.kt` | K-line candlestick chart (MA lines, volume bars, crosshair, tooltip) |
 | `DailyPriceChart` | `DailyPriceChart.kt` | Daily close line chart (trade markers, pan, pinch/wheel zoom, visible-range stats) |
+| `ChartPlaceholder` | `ChartPlaceholder.kt` | Loading/empty placeholder that reserves the chart header and plot height |
+| `ChartRangeStatsRow` | `ChartRangeStatsRow.kt` | Visible-range change/high/low stats row (internal) |
 | `MarketCapTreemap` | `MarketCapTreemap.kt` | Holdings weight treemap (investment weight) |
 | `TransactionCard` | `TransactionCard.kt` | Transaction card |
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |

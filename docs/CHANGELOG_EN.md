@@ -2,6 +2,55 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.5] - 2026-12-21
+
+### Added
+
+#### Transactions
+- Replaced the page-level transaction search with a filter sheet for type, time range (including custom date ranges), and stock, with removable active-filter chips, a filter-button badge, and a zero-result empty state
+- The summary card and monthly groups now follow the filtered results, with gain/loss colors for monthly net inflow/outflow and the summary net amount
+- Aligned the transaction detail sheet with the holding detail layout: kicker/name/code header, amount hero with a type pill, responsive metric grid, and pinned footer; removed the fabricated dividend status and redundant cash-dividend copy
+
+#### Holdings
+- Added a Daily K candlestick tab to stock detail that shares the daily data with the Daily tab and does not refetch when switching
+- Regrouped quote metrics into trading and valuation sections and added EastMoney f162 dynamic P/E, volume units, and an industry badge
+- Added holding days and break-even/safety-cushion insights to the position card; compacted trade rows with expandable details and P&L percentages, and renamed dividends to Dividend credited
+- Extracted range stats and MA/close legends into shared chart components, keeping the chart header height stable while loading and switching chart types
+- Kept cached K-lines visible during refresh and delayed the first-load placeholder indicator by 200ms to avoid tab-switch flashes
+
+#### Shared UI
+- Unified the date, time, and date-time pickers as `*PickerSheet` and extracted shared sheet, calendar, and control components; added an inclusive date-range picker with quick presets, month/year navigation, and range-band rendering
+- The transaction filter uses the date-range picker, preserves future dates, and removes the old invalid-range path
+- Added IME next/done actions to text fields, with focus chains and submission for login, registration, add-transaction, and search inputs
+- Wide layouts keep `NavigationRail` visible on secondary destinations; all pages use a 960dp content width, `pageBottomPadding()` handles the bottom spacing, and `platformImePadding()` is available for IME pages
+- Added `TimeZoneMonitor` to observe system time-zone changes; UI dates, pickers, and display text follow the device zone through `LocalTimeZone`, with centralized formatting and localized display helpers
+
+#### Settings
+- Reworked the CSV import entry, preview, result, and guide flow: importable and skipped rows are grouped, problem rows are collapsed by default, and only importable rows can be removed with undo
+- Added dedicated error cards for missing columns, invalid files, and failed reads of existing history, plus an in-sheet CSV guide; full-screen preview/result keeps a top grab handle
+- Preserved the parsed CSV column map so invalid-row fallbacks stay correct when columns are reordered
+- Removed filter chips and bulk removal from import preview
+
+#### Watchlist
+- Watchlist search now shows all results in a scrollable panel instead of truncating them, with top/bottom scroll fades, an empty state, disabled followed rows, and a scroll reset for new queries
+
+### UX Improvements
+
+- Quote, price, and chart-stat rows wrap safely on narrow screens, so four-digit prices no longer clip at 320dp
+- Centered bottom sheets apply horizontal safe insets only when they fill the window width; panel input is blocked during the exit animation
+- Picker sheets size to content with a pinned footer, highlight overlapping quick presets correctly, and improve date-range accessibility semantics
+
+### Fixed
+
+- Fixed the dashboard P&L overview not refreshing after adding or deleting transactions: the P&L cache is no longer cleared; it is recomputed from current transactions and `pnl_cache` is replaced atomically (cleared when empty)
+- Formatted investment weights with two decimal places everywhere
+- Aligned stock-detail daily-chart trade/dividend markers with close points and removed the vertical connector line
+
+### Build & Dependencies
+
+- Increased Android versionCode to 12 and app version to 1.3.5
+- Increased iOS MARKETING_VERSION to 1.3.5 and CURRENT_PROJECT_VERSION to 12
+
 ## [1.3.4] - 2026-12-17
 
 ### Added
