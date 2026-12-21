@@ -3,6 +3,7 @@
     <string name="chart_trends">Trends</string>
     <string name="chart_trends_5d">5D</string>
     <string name="chart_daily">Daily</string>
+    <string name="chart_daily_k">Daily K</string>
     <string name="chart_weekly">Weekly</string>
     <string name="chart_monthly">Monthly</string>
     <string name="chart_min_1">1min</string>
@@ -115,10 +116,6 @@
     <string name="floating_gain">Gain %1$s</string>
     <string name="floating_loss">Loss %1$s</string>
     <string name="realized_return">Realized %1$s</string>
-    <string name="range_change">Range %1$s</string>
-    <string name="range_high">High %1$s</string>
-    <string name="range_low">Low %1$s</string>
-    <string name="close_price">Close</string>
     <string name="quote_data">Market data</string>
     <string name="my_position">My position</string>
     <string name="diluted_cost">Diluted cost</string>

@@ -30,6 +30,11 @@ enum class TradeFilter {
     DIVIDEND,
 }
 
+enum class DailyChartView {
+    LINE,
+    CANDLE,
+}
+
 class StockDetailViewModel internal constructor(
     private val getStockDetail: suspend (String) -> StockDetailResult,
     private val fetchKLines: suspend (String, ChartPeriod) -> List<KLine>,
@@ -76,6 +81,7 @@ class StockDetailViewModel internal constructor(
         when (intent) {
             is StockDetailIntent.LoadData -> loadData()
             is StockDetailIntent.SelectPeriod -> selectPeriod(intent.period)
+            is StockDetailIntent.SelectDailyChart -> selectDailyChart(intent.view)
             is StockDetailIntent.Retry -> loadData()
             is StockDetailIntent.SelectTradeFilter -> selectTradeFilter(intent.filter)
             is StockDetailIntent.ToggleTradeExpanded -> toggleTradeExpanded(intent.transactionId)
@@ -177,6 +183,7 @@ class StockDetailViewModel internal constructor(
                 transactions = result.transactions,
                 kLines = kLines,
                 selectedPeriod = selectedPeriod,
+                dailyChartView = base?.dailyChartView ?: DailyChartView.LINE,
                 isChartLoading =
                     if (selectedPeriod == ChartPeriod.DAILY) mainDailyPending else previous?.isChartLoading ?: false,
                 tradeFilter = base?.tradeFilter ?: TradeFilter.ALL,
@@ -188,7 +195,31 @@ class StockDetailViewModel internal constructor(
 
     private fun selectPeriod(period: ChartPeriod) {
         val current = _uiState.value as? StockDetailUiState.Success ?: return
-        if (current.selectedPeriod == period && (current.kLines.isNotEmpty() || current.isChartLoading)) return
+        selectPeriod(period, dailyChartView = current.dailyChartView)
+    }
+
+    private fun selectDailyChart(view: DailyChartView) {
+        val current = _uiState.value as? StockDetailUiState.Success ?: return
+        if (current.selectedPeriod == ChartPeriod.DAILY && (current.kLines.isNotEmpty() || current.isChartLoading)) {
+            if (current.dailyChartView != view) {
+                _uiState.value = current.copy(dailyChartView = view)
+            }
+            return
+        }
+        selectPeriod(ChartPeriod.DAILY, dailyChartView = view)
+    }
+
+    private fun selectPeriod(
+        period: ChartPeriod,
+        dailyChartView: DailyChartView,
+    ) {
+        val current = _uiState.value as? StockDetailUiState.Success ?: return
+        if (current.selectedPeriod == period && (current.kLines.isNotEmpty() || current.isChartLoading)) {
+            if (current.dailyChartView != dailyChartView) {
+                _uiState.value = current.copy(dailyChartView = dailyChartView)
+            }
+            return
+        }
 
         val request = ++chartRequest
         val generation = loadGeneration
@@ -197,17 +228,34 @@ class StockDetailViewModel internal constructor(
         // The detail refresh owns DAILY until it completes; avoid racing a second DAILY fetch.
         if (period == ChartPeriod.DAILY && mainDailyPending) {
             _uiState.value =
-                current.copy(selectedPeriod = period, kLines = cached.orEmpty(), isChartLoading = true)
+                current.copy(
+                    selectedPeriod = period,
+                    dailyChartView = dailyChartView,
+                    kLines = cached.orEmpty(),
+                    isChartLoading = true,
+                )
             return
         }
 
         val qid = quoteId
         if (qid == null) {
-            _uiState.value = current.copy(selectedPeriod = period, kLines = emptyList(), isChartLoading = false)
+            _uiState.value =
+                current.copy(
+                    selectedPeriod = period,
+                    dailyChartView = dailyChartView,
+                    kLines = emptyList(),
+                    isChartLoading = false,
+                )
             return
         }
 
-        _uiState.value = current.copy(selectedPeriod = period, kLines = cached.orEmpty(), isChartLoading = true)
+        _uiState.value =
+            current.copy(
+                selectedPeriod = period,
+                dailyChartView = dailyChartView,
+                kLines = cached.orEmpty(),
+                isChartLoading = true,
+            )
         chartJob =
             viewModelScope.launch {
                 val cachedFromDb = runCatching { getCachedKLines(qid, period) }
@@ -317,6 +365,7 @@ sealed interface StockDetailUiState {
         val transactions: List<Transaction> = emptyList(),
         val kLines: List<KLine> = emptyList(),
         val selectedPeriod: ChartPeriod = ChartPeriod.DAILY,
+        val dailyChartView: DailyChartView = DailyChartView.LINE,
         val isChartLoading: Boolean = false,
         val tradeFilter: TradeFilter = TradeFilter.ALL,
         val expandedTradeId: String? = null,

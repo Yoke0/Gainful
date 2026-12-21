@@ -3,6 +3,7 @@
     <string name="chart_trends">分时</string>
     <string name="chart_trends_5d">五日</string>
     <string name="chart_daily">日线</string>
+    <string name="chart_daily_k">日K</string>
     <string name="chart_weekly">周K</string>
     <string name="chart_monthly">月K</string>
     <string name="chart_min_1">1分钟</string>
@@ -115,10 +116,6 @@
     <string name="floating_gain">浮盈 %1$s</string>
     <string name="floating_loss">浮亏 %1$s</string>
     <string name="realized_return">已实现 %1$s</string>
-    <string name="range_change">区间 %1$s</string>
-    <string name="range_high">最高 %1$s</string>
-    <string name="range_low">最低 %1$s</string>
-    <string name="close_price">收盘价</string>
     <string name="quote_data">行情数据</string>
     <string name="my_position">我的持仓</string>
     <string name="diluted_cost">摊薄成本</string>

@@ -7,13 +7,17 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +55,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatCompact
@@ -62,6 +67,7 @@ import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import gainful.core.ui.generated.resources.Res
+import gainful.core.ui.generated.resources.close_price
 import gainful.core.ui.generated.resources.kline_amount
 import gainful.core.ui.generated.resources.kline_amplitude
 import gainful.core.ui.generated.resources.kline_badge_buy
@@ -239,11 +245,45 @@ fun DailyPriceChart(
     kLines: List<KLine>,
     transactions: List<Transaction>,
     modifier: Modifier = Modifier,
-    onVisibleStatsChanged: (ChartRangeStats) -> Unit = {},
+    plotHeight: Dp = 280.dp,
     onTradeClick: (String) -> Unit = {},
 ) {
     if (kLines.isEmpty()) return
 
+    var stats by remember(kLines) { mutableStateOf<ChartRangeStats?>(null) }
+    val showTrades =
+        remember(transactions) {
+            transactions.any { it.type == TransactionType.BUY || it.type == TransactionType.SELL }
+        }
+
+    Column(modifier = modifier) {
+        val currentStats = stats
+        if (currentStats != null) {
+            ChartRangeStatsRow(currentStats)
+        } else {
+            Spacer(modifier = Modifier.height(ChartIndicatorRowHeight))
+        }
+        Spacer(modifier = Modifier.height(ChartHeaderGap))
+        DailyLegend(showTrades = showTrades)
+        Spacer(modifier = Modifier.height(ChartHeaderGap))
+        DailyPriceChartPlot(
+            kLines = kLines,
+            transactions = transactions,
+            onVisibleStatsChanged = { stats = it },
+            onTradeClick = onTradeClick,
+            modifier = Modifier.fillMaxWidth().height(plotHeight),
+        )
+    }
+}
+
+@Composable
+private fun DailyPriceChartPlot(
+    kLines: List<KLine>,
+    transactions: List<Transaction>,
+    onVisibleStatsChanged: (ChartRangeStats) -> Unit,
+    onTradeClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val surfaceColor = MaterialTheme.colorScheme.surface
@@ -572,6 +612,64 @@ fun DailyPriceChart(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DailyLegend(showTrades: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth().height(ChartIndicatorRowHeight),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(14.dp)
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(Gold),
+            )
+            Text(
+                text = stringResource(Res.string.close_price),
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (showTrades) {
+            LegendDot(color = gainColor, label = stringResource(Res.string.trade_type_buy))
+            LegendDot(color = lossColor, label = stringResource(Res.string.trade_type_sell))
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(
+    color: Color,
+    label: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(color),
+        )
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

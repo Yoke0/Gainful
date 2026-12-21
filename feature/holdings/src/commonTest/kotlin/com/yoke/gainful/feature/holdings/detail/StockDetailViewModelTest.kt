@@ -251,6 +251,110 @@ class StockDetailViewModelTest {
         }
 
     @Test
+    fun dailyChartViewSwitchesWithoutRefetchingAndSurvivesRefresh() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            var requests = 0
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily"))) },
+                getStockDetail = { refresh.await() },
+                fetchKLines = { _, _ ->
+                    requests += 1
+                    listOf(line("fetched"))
+                },
+            ) { vm ->
+                assertEquals(DailyChartView.LINE, success(vm).dailyChartView)
+                assertTrue(success(vm).isChartLoading)
+                vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.CANDLE))
+                runCurrent()
+                assertEquals(DailyChartView.CANDLE, success(vm).dailyChartView)
+                assertEquals(listOf(line("cached-daily")), success(vm).kLines)
+                assertTrue(success(vm).isChartLoading)
+
+                refresh.complete(detail(kLines = listOf(line("fresh-daily"))))
+                runCurrent()
+                assertEquals(DailyChartView.CANDLE, success(vm).dailyChartView)
+                assertEquals(listOf(line("fresh-daily")), success(vm).kLines)
+
+                vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.LINE))
+                runCurrent()
+                assertEquals(DailyChartView.LINE, success(vm).dailyChartView)
+                assertEquals(0, requests)
+            }
+        }
+
+    @Test
+    fun selectingDailyKFromAnotherPeriodReturnsToDailyAndFetchesIt() =
+        runTest {
+            val requests = mutableListOf<ChartPeriod>()
+            withViewModel(
+                fetchKLines = { _, period ->
+                    requests += period
+                    if (period == ChartPeriod.DAILY) listOf(line("daily-fetch")) else listOf(line("week"))
+                },
+            ) { vm ->
+                finishLoad()
+                select(vm, ChartPeriod.WEEKLY)
+                vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.CANDLE))
+                runCurrent()
+
+                val state = success(vm)
+                assertEquals(ChartPeriod.DAILY, state.selectedPeriod)
+                assertEquals(DailyChartView.CANDLE, state.dailyChartView)
+                assertEquals(listOf(line("daily-fetch")), state.kLines)
+                assertEquals(listOf(ChartPeriod.WEEKLY, ChartPeriod.DAILY), requests)
+            }
+        }
+
+    @Test
+    fun refreshPreservesDailyChartView() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            withViewModel(
+                getCachedDetail = { detail(kLines = listOf(line("cached-daily"))) },
+                getStockDetail = { refresh.await() },
+            ) { vm ->
+                vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.CANDLE))
+                runCurrent()
+                refresh.complete(detail(kLines = listOf(line("fresh-daily"))))
+                runCurrent()
+
+                assertEquals(ChartPeriod.DAILY, success(vm).selectedPeriod)
+                assertEquals(DailyChartView.CANDLE, success(vm).dailyChartView)
+            }
+        }
+
+    @Test
+    fun dailyChartViewSwitchesWhileWaitingForDailyDataWithoutRefetching() =
+        runTest {
+            val refresh = CompletableDeferred<StockDetailResult>()
+            var requests = 0
+            withViewModel(
+                getCachedDetail = { detail(quote = quote(), kLines = emptyList()) },
+                getStockDetail = { refresh.await() },
+                fetchKLines = { _, _ ->
+                    requests += 1
+                    listOf(line("fetched"))
+                },
+            ) { vm ->
+                assertTrue(success(vm).isChartLoading)
+                assertTrue(success(vm).kLines.isEmpty())
+
+                vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.CANDLE))
+                runCurrent()
+
+                assertEquals(DailyChartView.CANDLE, success(vm).dailyChartView)
+                assertTrue(success(vm).isChartLoading)
+                assertTrue(success(vm).kLines.isEmpty())
+                assertEquals(0, requests)
+
+                refresh.complete(detail(kLines = listOf(line("fresh-daily"))))
+                runCurrent()
+                assertEquals(DailyChartView.CANDLE, success(vm).dailyChartView)
+            }
+        }
+
+    @Test
     fun pendingPeriodIsNotRequestedTwiceAndMissingQuoteIdDoesNotFetch() =
         runTest {
             val gate = CompletableDeferred<List<KLine>>()
@@ -713,6 +817,7 @@ class StockDetailViewModelTest {
 
     private fun sendSelectionIntents(vm: StockDetailViewModel) {
         vm.onIntent(StockDetailIntent.SelectPeriod(ChartPeriod.WEEKLY))
+        vm.onIntent(StockDetailIntent.SelectDailyChart(DailyChartView.CANDLE))
         vm.onIntent(StockDetailIntent.SelectTradeFilter(TradeFilter.BUY))
         vm.onIntent(StockDetailIntent.ToggleTradeExpanded("buy"))
         vm.onIntent(StockDetailIntent.HighlightTrade("buy"))

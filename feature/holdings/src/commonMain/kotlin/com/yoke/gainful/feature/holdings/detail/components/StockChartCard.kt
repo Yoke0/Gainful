@@ -1,29 +1,28 @@
 package com.yoke.gainful.feature.holdings.detail.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,34 +31,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.yoke.gainful.common.extensions.formatLocalized
-import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.LoadingSpinner
-import com.yoke.gainful.designsystem.theme.Blue
-import com.yoke.gainful.designsystem.theme.Gold
-import com.yoke.gainful.designsystem.theme.Purple
+import com.yoke.gainful.feature.holdings.detail.DailyChartView
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.ChartPeriod
-import com.yoke.gainful.model.TransactionType
-import com.yoke.gainful.ui.ChartRangeStats
+import com.yoke.gainful.ui.ChartPlaceholder
 import com.yoke.gainful.ui.DailyPriceChart
 import com.yoke.gainful.ui.KLineChart
-import com.yoke.gainful.ui.KLineLegend
-import com.yoke.gainful.ui.gainColor
-import com.yoke.gainful.ui.lossColor
 import gainful.core.designsystem.generated.resources.ic_check
+import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.feature.holdings.generated.resources.Res
-import gainful.feature.holdings.generated.resources.buy
 import gainful.feature.holdings.generated.resources.chart_daily
+import gainful.feature.holdings.generated.resources.chart_daily_k
 import gainful.feature.holdings.generated.resources.chart_min_1
 import gainful.feature.holdings.generated.resources.chart_min_15
 import gainful.feature.holdings.generated.resources.chart_min_30
@@ -69,17 +54,15 @@ import gainful.feature.holdings.generated.resources.chart_monthly
 import gainful.feature.holdings.generated.resources.chart_trends
 import gainful.feature.holdings.generated.resources.chart_trends_5d
 import gainful.feature.holdings.generated.resources.chart_weekly
-import gainful.feature.holdings.generated.resources.close_price
 import gainful.feature.holdings.generated.resources.minutes_suffix
 import gainful.feature.holdings.generated.resources.no_data
-import gainful.feature.holdings.generated.resources.range_change
-import gainful.feature.holdings.generated.resources.range_high
-import gainful.feature.holdings.generated.resources.range_low
-import gainful.feature.holdings.generated.resources.sell
 import gainful.feature.holdings.generated.resources.trend
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
+
+private const val CHART_LOADING_DELAY_MS = 200L
 
 @Composable
 internal fun ChartPeriod.localizedLabel(): String =
@@ -100,6 +83,7 @@ internal fun ChartPeriod.localizedLabel(): String =
 internal fun StockChartCard(
     state: StockDetailUiState.Success,
     onPeriodSelected: (ChartPeriod) -> Unit,
+    onDailyChartSelected: (DailyChartView) -> Unit,
     onTradeClick: (String) -> Unit,
 ) {
     BoxWithConstraints(
@@ -109,9 +93,21 @@ internal fun StockChartCard(
                 .padding(16.dp),
     ) {
         val chartHeight = if (maxWidth < 520.dp) 268.dp else 280.dp
-        var stats by remember(state.selectedPeriod, state.kLines) { mutableStateOf<ChartRangeStats?>(null) }
-        var kLineLegend by remember(state.selectedPeriod, state.kLines) { mutableStateOf(KLineLegend()) }
-        val hasBuySell = state.transactions.any { it.type == TransactionType.BUY || it.type == TransactionType.SELL }
+        val showDailyLine = state.selectedPeriod == ChartPeriod.DAILY && state.dailyChartView == DailyChartView.LINE
+        val hasChartData = state.kLines.isNotEmpty()
+        val isWaitingForChart = !hasChartData && state.isChartLoading
+        var showChartLoading by remember { mutableStateOf(false) }
+
+        // Keep cached bars on screen while refreshing. Delay the placeholder so a fast response
+        // never flashes a spinner.
+        LaunchedEffect(isWaitingForChart, state.selectedPeriod) {
+            if (!isWaitingForChart) {
+                showChartLoading = false
+            } else if (!showChartLoading) {
+                delay(CHART_LOADING_DELAY_MS)
+                showChartLoading = true
+            }
+        }
 
         Column {
             Row(
@@ -120,64 +116,54 @@ internal fun StockChartCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionTitle(stringResource(Res.string.trend))
-                PeriodTabs(selectedPeriod = state.selectedPeriod, onPeriodSelected = onPeriodSelected)
-            }
-
-            val currentStats = stats
-            if (currentStats != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                RangeStatsRow(currentStats)
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (state.selectedPeriod == ChartPeriod.DAILY) {
-                    DailyLegend(showTrades = hasBuySell)
-                } else {
-                    KLineLegendRow(legend = kLineLegend)
-                }
+                PeriodTabs(
+                    selectedPeriod = state.selectedPeriod,
+                    dailyChartView = state.dailyChartView,
+                    onPeriodSelected = onPeriodSelected,
+                    onDailyChartSelected = onDailyChartSelected,
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(chartHeight),
-                contentAlignment = Alignment.Center,
-            ) {
-                when {
-                    state.isChartLoading -> {
-                        LoadingSpinner()
+            when {
+                hasChartData -> {
+                    if (showDailyLine) {
+                        DailyPriceChart(
+                            kLines = state.kLines,
+                            transactions = state.transactions,
+                            modifier = Modifier.fillMaxWidth(),
+                            plotHeight = chartHeight,
+                            onTradeClick = onTradeClick,
+                        )
+                    } else {
+                        KLineChart(
+                            kLines = state.kLines,
+                            modifier = Modifier.fillMaxWidth(),
+                            plotHeight = chartHeight,
+                        )
                     }
+                }
 
-                    state.kLines.isEmpty() -> {
+                isWaitingForChart -> {
+                    ChartPlaceholder(
+                        plotHeight = chartHeight,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        if (showChartLoading) {
+                            LoadingSpinner()
+                        }
+                    }
+                }
+
+                else -> {
+                    ChartPlaceholder(
+                        plotHeight = chartHeight,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
                             text = stringResource(Res.string.no_data),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    state.selectedPeriod == ChartPeriod.DAILY -> {
-                        DailyPriceChart(
-                            kLines = state.kLines,
-                            transactions = state.transactions,
-                            modifier = Modifier.fillMaxSize(),
-                            onVisibleStatsChanged = { stats = it },
-                            onTradeClick = onTradeClick,
-                        )
-                    }
-
-                    else -> {
-                        KLineChart(
-                            kLines = state.kLines,
-                            modifier = Modifier.fillMaxSize(),
-                            onVisibleRangeChanged = { stats = it },
-                            onLegendChanged = { kLineLegend = it },
                         )
                     }
                 }
@@ -189,16 +175,36 @@ internal fun StockChartCard(
 @Composable
 private fun PeriodTabs(
     selectedPeriod: ChartPeriod,
+    dailyChartView: DailyChartView,
     onPeriodSelected: (ChartPeriod) -> Unit,
+    onDailyChartSelected: (DailyChartView) -> Unit,
 ) {
     var minutesExpanded by remember { mutableStateOf(false) }
     val isMinuteSelected = selectedPeriod.klt != null && selectedPeriod.klt in 1..60
+    val isDailySelected = selectedPeriod == ChartPeriod.DAILY
 
     Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        listOf(ChartPeriod.DAILY, ChartPeriod.WEEKLY, ChartPeriod.MONTHLY).forEach { period ->
+        PeriodTab(
+            label = stringResource(Res.string.chart_daily),
+            isActive = isDailySelected && dailyChartView == DailyChartView.LINE,
+            onClick = {
+                minutesExpanded = false
+                onDailyChartSelected(DailyChartView.LINE)
+            },
+        )
+        PeriodTab(
+            label = stringResource(Res.string.chart_daily_k),
+            isActive = isDailySelected && dailyChartView == DailyChartView.CANDLE,
+            onClick = {
+                minutesExpanded = false
+                onDailyChartSelected(DailyChartView.CANDLE)
+            },
+        )
+        listOf(ChartPeriod.WEEKLY, ChartPeriod.MONTHLY).forEach { period ->
             val isActive = period == selectedPeriod
             PeriodTab(
                 label = period.localizedLabel(),
@@ -320,150 +326,12 @@ private fun PeriodTab(
             maxLines = 1,
         )
         if (showChevron) {
-            Canvas(modifier = Modifier.size(5.dp).rotate(if (chevronUp) 180f else 0f)) {
-                drawPath(
-                    path =
-                        Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(size.width / 2f, size.height)
-                            lineTo(size.width, 0f)
-                        },
-                    color = contentColor,
-                    style = Stroke(width = 1.2f, cap = StrokeCap.Round, join = StrokeJoin.Round),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun RangeStatsRow(stats: ChartRangeStats) {
-    val changeColor = if (stats.changePercent >= 0) gainColor else lossColor
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(Res.string.range_change, "${stats.changePercent.formatSigned()}%"),
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            color = changeColor,
-            maxLines = 1,
-        )
-        Text(text = "·", fontSize = 9.sp, color = muted)
-        Text(
-            text = stringResource(Res.string.range_high, stats.high.formatLocalized()),
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            color = muted,
-            maxLines = 1,
-        )
-        Text(text = "·", fontSize = 9.sp, color = muted)
-        Text(
-            text = stringResource(Res.string.range_low, stats.low.formatLocalized()),
-            fontSize = 9.sp,
-            fontFamily = FontFamily.Monospace,
-            color = muted,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun DailyLegend(showTrades: Boolean) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Box(modifier = Modifier.width(14.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(Gold))
-            Text(
-                text = stringResource(Res.string.close_price),
-                fontSize = 9.sp,
-                lineHeight = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_chevron_down),
+                contentDescription = null,
+                modifier = Modifier.size(10.dp).rotate(if (chevronUp) 180f else 0f),
+                tint = contentColor,
             )
         }
-        if (showTrades) {
-            LegendDot(color = gainColor, label = stringResource(Res.string.buy))
-            LegendDot(color = lossColor, label = stringResource(Res.string.sell))
-        }
-    }
-}
-
-@Composable
-private fun KLineLegendRow(legend: KLineLegend) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        KLineLegendItem(label = "MA5", value = legend.ma5, color = Gold)
-        KLineLegendItem(label = "MA10", value = legend.ma10, color = Blue)
-        KLineLegendItem(label = "MA20", value = legend.ma20, color = Purple)
-    }
-}
-
-@Composable
-private fun KLineLegendItem(
-    label: String,
-    value: Double?,
-    color: Color,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .width(9.dp)
-                    .height(2.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color),
-        )
-        Text(
-            text = label,
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            color = color,
-        )
-        Text(
-            text = value?.formatLocalized(2) ?: "--",
-            fontSize = 8.5.sp,
-            lineHeight = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun LegendDot(
-    color: Color,
-    label: String,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(color),
-        )
-        Text(
-            text = label,
-            fontSize = 9.sp,
-            lineHeight = 11.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
