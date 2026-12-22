@@ -8,6 +8,7 @@ plugins {
 }
 
 val flywayRuntime = configurations.create("flywayRuntime")
+val flywayMigrationClasspath = configurations.create("flywayMigrationClasspath")
 
 dependencies {
     implementation(projects.api.contract)
@@ -38,6 +39,8 @@ dependencies {
     implementation(libs.ktor.server.swagger)
     implementation(libs.ktor.server.openapi)
 
+    compileOnly(libs.flyway.core)
+
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
@@ -46,6 +49,8 @@ dependencies {
     add(flywayRuntime.name, libs.flyway.database.postgresql)
     add(flywayRuntime.name, libs.postgresql.driver)
     add(flywayRuntime.name, libs.h2.driver)
+    add(flywayMigrationClasspath.name, projects.api.contract)
+    add(flywayMigrationClasspath.name, files(sourceSets.main.get().output.classesDirs))
 }
 
 application {
@@ -73,14 +78,22 @@ exposed {
 }
 
 flyway {
-    configurations = arrayOf(flywayRuntime.name)
+    configurations = arrayOf(flywayRuntime.name, flywayMigrationClasspath.name)
     url = dbUrl.get()
     user = dbUser.get()
     password = dbPassword.get()
-    locations = arrayOf("filesystem:${layout.projectDirectory.dir("src/main/resources/db/migration").asFile.absolutePath}")
+    locations =
+        arrayOf(
+            "filesystem:${layout.projectDirectory.dir("src/main/resources/db/migration").asFile.absolutePath}",
+            "classpath:db/migration",
+        )
     baselineOnMigrate = true
     baselineVersion = "1"
     cleanDisabled = true
+}
+
+tasks.named("flywayMigrate") {
+    dependsOn(tasks.named("classes"))
 }
 
 tasks.processResources {

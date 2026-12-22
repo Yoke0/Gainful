@@ -19,9 +19,9 @@
     <string name="register_title">注册</string>
     <string name="register_hero_title">创建账号</string>
     <string name="register_hero_subtitle">注册后开始记录你的每一笔交易</string>
-    <string name="register_nickname_label">昵称</string>
-    <string name="register_nickname_hint">给自己取个名字</string>
-    <string name="register_nickname_length">2-20 个字符</string>
+    <string name="register_nickname_label">用户名</string>
+    <string name="register_nickname_hint">2-20 位字母、数字、_ 或 -</string>
+    <string name="register_nickname_length">2-20 个字符，仅支持字母、数字、_ 和 -</string>
     <string name="register_email_label">邮箱</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">密码</string>
@@ -65,9 +65,10 @@
     <string name="register_privacy_policy">《隐私政策》</string>
 
     <!-- Validation -->
-    <string name="error_nickname_length">昵称需要2-20个字符</string>
+    <string name="error_username_invalid">用户名需为 2-20 个字符，仅支持字母、数字、_ 和 -</string>
     <string name="error_password_mismatch">两次密码输入不一致</string>
-    <string name="error_password_too_short">密码至少需要6个字符</string>
+    <string name="error_password_too_short">密码至少需要8个字符</string>
+    <string name="error_password_too_long">密码最多支持128个字符</string>
     <string name="error_agreement_required">请同意用户服务协议和隐私政策</string>
 
     <!-- Avatar Errors -->

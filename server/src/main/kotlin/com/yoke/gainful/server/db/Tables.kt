@@ -8,7 +8,9 @@ import org.jetbrains.exposed.v1.datetime.datetime
 object Users : Table("users") {
     val id = uuid("id").autoGenerate()
     val username = varchar("username", 50).uniqueIndex()
-    val email = varchar("email", 100).uniqueIndex()
+    val usernameNormalized = varchar("username_normalized", 200).uniqueIndex("users_username_normalized_unique")
+    val email = varchar("email", 400).uniqueIndex()
+    val emailNormalized = varchar("email_normalized", 400).uniqueIndex("users_email_normalized_unique")
     val passwordHash = varchar("password_hash", 255)
     val nickname = varchar("nickname", 50).nullable()
     val avatarUrl = varchar("avatar_url", 500).nullable()

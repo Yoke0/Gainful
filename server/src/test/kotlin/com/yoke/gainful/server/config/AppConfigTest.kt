@@ -16,6 +16,9 @@ class AppConfigTest {
         allowedOrigins: String = "",
         trustedProxies: String = "",
         registerLimit: Int = 3,
+        passwordMinLength: Int = 8,
+        passwordMaxLength: Int = 128,
+        passwordIterations: Int = 600_000,
     ): MapApplicationConfig {
         val values =
             mutableListOf(
@@ -47,6 +50,9 @@ class AppConfigTest {
                 "rateLimit.api.unauthenticated.limit" to "60",
                 "rateLimit.api.unauthenticated.windowMillis" to "60000",
                 "rateLimit.cleanupIntervalMillis" to "300000",
+                "password.minLength" to passwordMinLength.toString(),
+                "password.maxLength" to passwordMaxLength.toString(),
+                "password.iterations" to passwordIterations.toString(),
             )
         if (secret != null) {
             values += "jwt.secret" to secret
@@ -199,6 +205,44 @@ class AppConfigTest {
         assertFailsWith<IllegalArgumentException> {
             loadConfig(config(registerLimit = 0))
         }
+    }
+
+    @Test
+    fun `password policy defaults match the hardening plan`() {
+        val password = loadConfig(config()).password
+
+        assertEquals(8, password.minLength)
+        assertEquals(128, password.maxLength)
+        assertEquals(600_000, password.iterations)
+    }
+
+    @Test
+    fun `password policy validates bounds`() {
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordMinLength = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordMinLength = 7))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordMaxLength = 129))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordMaxLength = 7))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordIterations = 0))
+        }
+        assertEquals(1_000, loadConfig(config(env = "development", passwordIterations = 1_000)).password.iterations)
+        assertEquals(1_000_000, loadConfig(config(passwordIterations = 1_000_000)).password.iterations)
+    }
+
+    @Test
+    fun `production requires the planned PBKDF2 work factor`() {
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(passwordIterations = 599_999))
+        }
+        assertEquals(600_000, loadConfig(config(passwordIterations = 600_000)).password.iterations)
     }
 
     @Test

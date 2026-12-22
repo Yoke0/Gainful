@@ -1,5 +1,6 @@
 package com.yoke.gainful.server.service
 
+import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.server.config.LoginAttemptLimitConfig
 import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.util.canonicalIpLiteral
@@ -209,7 +210,7 @@ class LoginAttemptService(
         }
 
     private fun accountKey(ipAddress: String?, username: String): String {
-        val normalizedUsername = username.trim().lowercase()
+        val normalizedUsername = AccountRules.normalizeUsername(username)
         return "${normalizeIp(ipAddress)}:${sha256Hex(normalizedUsername)}"
     }
 

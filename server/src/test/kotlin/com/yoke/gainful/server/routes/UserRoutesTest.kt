@@ -3,6 +3,8 @@ package com.yoke.gainful.server.routes
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
+import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
+import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.LoginAttempts
@@ -25,8 +27,8 @@ import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.testPasswordHash
 import com.yoke.gainful.server.testRoutingConfig
-import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.client.request.delete
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
@@ -54,6 +56,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -70,6 +73,7 @@ class UserRoutesTest {
     private lateinit var testUserId: Uuid
     private lateinit var testSessionId: Uuid
     private lateinit var testToken: String
+    private lateinit var uploadDir: File
 
     @BeforeTest
     fun setup() {
@@ -80,6 +84,7 @@ class UserRoutesTest {
 
         tokenConfig = TEST_TOKEN_CONFIG
         tokenService = JwtTokenService()
+        uploadDir = File("test-uploads-${Uuid.random()}")
 
         testUserId = Uuid.random()
         testSessionId = Uuid.random()
@@ -88,8 +93,10 @@ class UserRoutesTest {
             Users.insert {
                 it[id] = testUserId
                 it[username] = "testuser"
+                it[usernameNormalized] = "testuser"
                 it[email] = "test@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "test@test.com"
+                it[passwordHash] = testPasswordHash()
             }
             UserSessions.insert {
                 it[id] = testSessionId
@@ -123,6 +130,7 @@ class UserRoutesTest {
         transaction(database) {
             SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
         }
+        uploadDir.deleteRecursively()
     }
 
     private fun Application.testModule(routingConfig: RoutingConfig = testRoutingConfig()) {
@@ -134,11 +142,13 @@ class UserRoutesTest {
         install(Koin) {
             modules(
                 module {
-                    single { UploadConfig("test-uploads", 2 * 1024 * 1024) }
+                    single { UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024) }
                     single<TokenService> { JwtTokenService() }
                     single { TEST_TOKEN_CONFIG }
+                    single { TEST_PASSWORD_CONFIG }
+                    single { TEST_PASSWORD_UTILS }
                     single { LoginAttemptService(routingConfig.rateLimit.login) }
-                    single { AuthService(get(), get(), get(), get()) }
+                    single { AuthService(get(), get(), get(), get(), get(), get()) }
                     single { UserService() }
                     single { sessionService }
                     single { TransactionService() }
@@ -190,6 +200,81 @@ class UserRoutesTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("New Nickname"))
+        }
+
+    @Test
+    fun `PUT users me normalizes email and validates profile fields`() =
+        testApplication {
+            application { testModule() }
+
+            val normalized =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"  New@Test.COM  "}""")
+                }
+            assertEquals(HttpStatusCode.OK, normalized.status)
+            assertTrue(normalized.bodyAsText().contains("new@test.com"))
+
+            val invalidEmail =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"not-an-email"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, invalidEmail.status)
+            assertTrue(invalidEmail.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+
+            val invalidNickname =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"nickname":" "}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, invalidNickname.status)
+            assertTrue(invalidNickname.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+        }
+
+    @Test
+    fun `PUT users me returns generic conflict for normalized duplicate email`() =
+        testApplication {
+            application { testModule() }
+            transaction(database) {
+                Users.insert {
+                    it[id] = Uuid.random()
+                    it[username] = "other"
+                    it[usernameNormalized] = "other"
+                    it[email] = "other@test.com"
+                    it[emailNormalized] = "other@test.com"
+                    it[passwordHash] = testPasswordHash()
+                }
+            }
+
+            val response =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":" OTHER@TEST.COM "}""")
+                }
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"CONFLICT\""))
+        }
+
+    @Test
+    fun `PUT users me returns 404 when the authenticated user no longer exists`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer ${generateAccessToken(subject = Uuid.random().toString())}")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"nickname":"Missing"}""")
+                }
+
+            assertEquals(HttpStatusCode.NotFound, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"NOT_FOUND\""))
         }
 
     @Test
@@ -365,15 +450,76 @@ class UserRoutesTest {
             assertTrue(response.bodyAsText().contains("\"code\":\"PAYLOAD_TOO_LARGE\""))
         }
 
+    @Test
+    fun `POST avatar accepts PNG and uses the detected extension`() =
+        testApplication {
+            application { testModule() }
+            val png =
+                byteArrayOf(
+                    0x89.toByte(),
+                    0x50,
+                    0x4E,
+                    0x47,
+                    0x0D,
+                    0x0A,
+                    0x1A,
+                    0x0A,
+                ) + ByteArray(8)
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(png, contentType = "image/png", filename = "avatar.jpg"))
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains(".png"))
+            assertEquals(1, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `POST avatar rejects a declared type that does not match the image magic`() =
+        testApplication {
+            application { testModule() }
+            val png =
+                byteArrayOf(
+                    0x89.toByte(),
+                    0x50,
+                    0x4E,
+                    0x47,
+                    0x0D,
+                    0x0A,
+                    0x1A,
+                    0x0A,
+                ) + ByteArray(8)
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(png, contentType = "image/jpeg", filename = "avatar.jpg"))
+                }
+
+            assertEquals(HttpStatusCode.UnsupportedMediaType, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"UNSUPPORTED_MEDIA_TYPE\""))
+        }
+
     private fun avatarMultipart(size: Int): MultiPartFormDataContent =
+        avatarMultipart(ByteArray(size))
+
+    private fun avatarMultipart(
+        bytes: ByteArray,
+        contentType: String = "image/jpeg",
+        filename: String = "avatar.jpg",
+    ): MultiPartFormDataContent =
         MultiPartFormDataContent(
             formData {
                 append(
                     "file",
-                    ByteArray(size),
+                    bytes,
                     Headers.build {
-                        append(HttpHeaders.ContentType, "image/jpeg")
-                        append(HttpHeaders.ContentDisposition, "filename=\"avatar.jpg\"")
+                        append(HttpHeaders.ContentType, contentType)
+                        append(HttpHeaders.ContentDisposition, "filename=\"$filename\"")
                     },
                 )
             },

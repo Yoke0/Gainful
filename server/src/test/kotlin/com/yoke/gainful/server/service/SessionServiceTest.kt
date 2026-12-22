@@ -9,7 +9,7 @@ import com.yoke.gainful.server.plugins.ForbiddenException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.security.token.TokenConfig
-import com.yoke.gainful.server.util.PasswordUtils
+import com.yoke.gainful.server.testPasswordHash
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import org.jetbrains.exposed.v1.core.eq
@@ -63,8 +63,10 @@ class SessionServiceTest {
             Users.insert {
                 it[id] = testUserId
                 it[username] = "testuser"
+                it[usernameNormalized] = "testuser"
                 it[email] = "test@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "test@test.com"
+                it[passwordHash] = testPasswordHash()
             }
         }
     }

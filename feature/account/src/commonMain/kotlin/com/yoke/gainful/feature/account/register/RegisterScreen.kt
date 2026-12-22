@@ -48,9 +48,10 @@ import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_user_add
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.error_agreement_required
-import gainful.feature.account.generated.resources.error_nickname_length
 import gainful.feature.account.generated.resources.error_password_mismatch
+import gainful.feature.account.generated.resources.error_password_too_long
 import gainful.feature.account.generated.resources.error_password_too_short
+import gainful.feature.account.generated.resources.error_username_invalid
 import gainful.feature.account.generated.resources.register_agreement_and
 import gainful.feature.account.generated.resources.register_agreement_prefix
 import gainful.feature.account.generated.resources.register_confirm_password_hint
@@ -348,9 +349,10 @@ private fun RegisterScreen(
                     text =
                         when (uiState.error) {
                             RegisterError.EMPTY_FIELDS -> stringResource(Res.string.register_error_empty)
-                            RegisterError.NICKNAME_LENGTH -> stringResource(Res.string.error_nickname_length)
+                            RegisterError.USERNAME_INVALID -> stringResource(Res.string.error_username_invalid)
                             RegisterError.PASSWORD_MISMATCH -> stringResource(Res.string.error_password_mismatch)
                             RegisterError.PASSWORD_TOO_SHORT -> stringResource(Res.string.error_password_too_short)
+                            RegisterError.PASSWORD_TOO_LONG -> stringResource(Res.string.error_password_too_long)
                             RegisterError.AGREEMENT_REQUIRED -> stringResource(Res.string.error_agreement_required)
                         },
                     style = MaterialTheme.typography.bodySmall,

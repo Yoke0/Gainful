@@ -1,6 +1,7 @@
 package com.yoke.gainful.server.config
 
 import com.typesafe.config.ConfigFactory
+import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.util.canonicalIpLiteral
 import io.ktor.http.URLProtocol
@@ -30,6 +31,7 @@ private const val MIN_JWT_SECRET_BYTES = 32
 private const val ACCESS_TOKEN_MIN_TTL_MS = 5 * 60 * 1000L
 private const val ACCESS_TOKEN_MAX_TTL_MS = 15 * 60 * 1000L
 private const val DEFAULT_MULTIPART_OVERHEAD_BYTES = 64 * 1024L
+private const val PRODUCTION_PBKDF2_MIN_ITERATIONS = 600_000
 private val RESERVED_JWT_SECRETS = setOf(DEFAULT_JWT_SECRET, "test-secret-for-dev")
 
 private val log = LoggerFactory.getLogger("com.yoke.gainful.server.config.AppConfig")
@@ -49,6 +51,12 @@ data class UploadConfig(
 
 data class RequestBodyConfig(
     val jsonMaxBytes: Long,
+)
+
+data class PasswordConfig(
+    val minLength: Int = 8,
+    val maxLength: Int = 128,
+    val iterations: Int = 600_000,
 )
 
 data class RateLimitRule(
@@ -90,6 +98,7 @@ data class AppConfig(
     val cors: CorsConfig,
     val requestBody: RequestBodyConfig,
     val trustedProxies: Set<String>,
+    val password: PasswordConfig,
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -179,6 +188,14 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         "requestBody.jsonMaxBytes must be positive (got ${requestBody.jsonMaxBytes})."
     }
 
+    val password =
+        PasswordConfig(
+            minLength = config.int("password.minLength"),
+            maxLength = config.int("password.maxLength"),
+            iterations = config.int("password.iterations"),
+        )
+    validatePasswordConfig(password, environment)
+
     val cors =
         CorsConfig(
             allowedOrigins = parseAllowedOrigins(config.propertyOrNull("cors.allowedOrigins")?.getString().orEmpty()),
@@ -195,6 +212,7 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         cors = cors,
         requestBody = requestBody,
         trustedProxies = trustedProxies,
+        password = password,
     )
 }
 
@@ -258,6 +276,28 @@ private fun validateRateLimits(config: RateLimitConfig) {
 private fun validateRule(name: String, rule: RateLimitRule) {
     require(rule.limit > 0) { "$name.limit must be positive (got ${rule.limit})." }
     require(rule.windowMillis > 0) { "$name.windowMillis must be positive (got ${rule.windowMillis})." }
+}
+
+private fun validatePasswordConfig(
+    config: PasswordConfig,
+    environment: AppEnv,
+) {
+    require(config.minLength >= AccountRules.PASSWORD_MIN_LENGTH) {
+        "password.minLength must be at least ${AccountRules.PASSWORD_MIN_LENGTH} (got ${config.minLength})."
+    }
+    require(config.maxLength <= AccountRules.PASSWORD_MAX_LENGTH) {
+        "password.maxLength must be at most ${AccountRules.PASSWORD_MAX_LENGTH} (got ${config.maxLength})."
+    }
+    require(config.maxLength >= config.minLength) {
+        "password.maxLength must be at least password.minLength."
+    }
+    require(config.iterations > 0) { "password.iterations must be positive." }
+    if (environment == AppEnv.PRODUCTION) {
+        require(config.iterations >= PRODUCTION_PBKDF2_MIN_ITERATIONS) {
+            "password.iterations must be at least $PRODUCTION_PBKDF2_MIN_ITERATIONS in production " +
+                "(got ${config.iterations})."
+        }
+    }
 }
 
 internal fun canonicalOrigin(origin: String): String? {

@@ -6,7 +6,8 @@ import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
-import com.yoke.gainful.server.util.PasswordUtils
+import com.yoke.gainful.server.plugins.ValidationException
+import com.yoke.gainful.server.testPasswordHash
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -37,8 +38,10 @@ class UserServiceTest {
             Users.insert {
                 it[id] = testUserId
                 it[username] = "testuser"
+                it[usernameNormalized] = "testuser"
                 it[email] = "test@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "test@test.com"
+                it[passwordHash] = testPasswordHash()
             }
         }
     }
@@ -84,13 +87,60 @@ class UserServiceTest {
             Users.insert {
                 it[id] = otherId
                 it[username] = "other"
+                it[usernameNormalized] = "other"
                 it[email] = "other@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "other@test.com"
+                it[passwordHash] = testPasswordHash()
             }
         }
 
         assertFailsWith<ConflictException> {
             userService.updateProfile(testUserId, UpdateProfileRequest(email = "other@test.com"))
+        }
+    }
+
+    @Test
+    fun `updateProfile normalizes email and detects normalized duplicates`() {
+        val otherId = Uuid.random()
+        transaction(database) {
+            Users.insert {
+                it[id] = otherId
+                it[username] = "other"
+                it[usernameNormalized] = "other"
+                it[email] = "other@test.com"
+                it[emailNormalized] = "other@test.com"
+                it[passwordHash] = testPasswordHash()
+            }
+        }
+
+        val updated = userService.updateProfile(testUserId, UpdateProfileRequest(email = "  New@Test.COM  "))
+        assertEquals("new@test.com", updated.email)
+
+        assertFailsWith<ConflictException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(email = " OTHER@TEST.COM "))
+        }
+    }
+
+    @Test
+    fun `updateProfile validates nickname and email`() {
+        assertFailsWith<ValidationException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(nickname = " "))
+        }
+        assertFailsWith<ValidationException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(nickname = "n".repeat(51)))
+        }
+        assertFailsWith<ValidationException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(email = "not-an-email"))
+        }
+        assertFailsWith<ValidationException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(email = "a@b.com".repeat(20)))
+        }
+    }
+
+    @Test
+    fun `updateProfile for non-existent user throws NotFoundException`() {
+        assertFailsWith<NotFoundException> {
+            userService.updateProfile(Uuid.random(), UpdateProfileRequest(nickname = "Missing"))
         }
     }
 }

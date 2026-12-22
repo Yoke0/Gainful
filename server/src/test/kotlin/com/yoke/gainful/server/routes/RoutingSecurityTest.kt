@@ -435,7 +435,7 @@ class RoutingSecurityTest {
                 header("X-Forwarded-For", forwardedFor)
             }
             forwardedForHeaders.forEach { value -> header("X-Forwarded-For", value) }
-            setBody("""{"username":"$username","email":"$username@test.com","password":"123456"}""")
+            setBody("""{"username":"$username","email":"$username@test.com","password":"12345678"}""")
         }
 
     private suspend fun HttpResponse.accessToken(): String =
