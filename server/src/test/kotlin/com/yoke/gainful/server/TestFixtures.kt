@@ -4,6 +4,7 @@ import com.yoke.gainful.server.config.ApiRateLimitConfig
 import com.yoke.gainful.server.config.AppEnv
 import com.yoke.gainful.server.config.CorsConfig
 import com.yoke.gainful.server.config.LoginAttemptLimitConfig
+import com.yoke.gainful.server.config.PasswordConfig
 import com.yoke.gainful.server.config.RateLimitConfig
 import com.yoke.gainful.server.config.RateLimitRule
 import com.yoke.gainful.server.config.RequestBodyConfig
@@ -22,6 +23,7 @@ import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -35,6 +37,11 @@ internal const val TEST_JWT_SECRET = "test-secret"
 internal const val TEST_ISSUER = "test-issuer"
 internal const val TEST_AUDIENCE = "test-audience"
 internal const val TEST_REALM = "test-realm"
+internal const val TEST_PASSWORD_ITERATIONS = 1_000
+internal val TEST_PASSWORD_UTILS = PasswordUtils(TEST_PASSWORD_ITERATIONS)
+internal val TEST_PASSWORD_CONFIG = PasswordConfig(iterations = TEST_PASSWORD_ITERATIONS)
+
+internal fun testPasswordHash(password: String = "12345678"): String = TEST_PASSWORD_UTILS.hashPassword(password)
 
 internal val TEST_TOKEN_CONFIG =
     TokenConfig(
@@ -94,8 +101,10 @@ internal fun Application.installTestServer(
                 single { uploadConfig }
                 single<TokenService> { JwtTokenService() }
                 single { TEST_TOKEN_CONFIG }
+                single { TEST_PASSWORD_CONFIG }
+                single { TEST_PASSWORD_UTILS }
                 single { LoginAttemptService(routingConfig.rateLimit.login, clock) }
-                single { AuthService(get(), get(), get(), get()) }
+                single { AuthService(get(), get(), get(), get(), get(), get()) }
                 single { UserService() }
                 single { SessionService(get()) }
                 single { TransactionService() }

@@ -1,6 +1,8 @@
 package com.yoke.gainful.server.routes
 
 import com.yoke.gainful.api.TRANSACTIONS
+import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
+import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.LoginAttempts
@@ -23,8 +25,8 @@ import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.testPasswordHash
 import com.yoke.gainful.server.testRoutingConfig
-import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -81,8 +83,10 @@ class TransactionRoutesTest {
             Users.insert {
                 it[id] = testUserId
                 it[username] = "testuser"
+                it[usernameNormalized] = "testuser"
                 it[email] = "test@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "test@test.com"
+                it[passwordHash] = testPasswordHash()
             }
             UserSessions.insert {
                 it[id] = testSessionId
@@ -121,8 +125,10 @@ class TransactionRoutesTest {
                     single { UploadConfig("test-uploads", 2 * 1024 * 1024) }
                     single<TokenService> { JwtTokenService() }
                     single { TEST_TOKEN_CONFIG }
+                    single { TEST_PASSWORD_CONFIG }
+                    single { TEST_PASSWORD_UTILS }
                     single { LoginAttemptService(routingConfig.rateLimit.login) }
-                    single { AuthService(get(), get(), get(), get()) }
+                    single { AuthService(get(), get(), get(), get(), get(), get()) }
                     single { UserService() }
                     single { sessionService }
                     single { TransactionService() }

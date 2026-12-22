@@ -3,29 +3,29 @@ package com.yoke.gainful.server.config
 import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.migration.UserNormalizationBackfill
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
 class DatabaseMigrationScriptTest {
+    private var databaseUrl: String = ""
+
     @Test
     fun `migration scripts create schema and add refresh token version`() {
-        val database =
-            Database.connect(
-                "jdbc:h2:mem:migration_${Uuid.random()};DB_CLOSE_DELAY=-1",
-                driver = "org.h2.Driver",
-            )
-
-        executeMigration(database, "V1__baseline.sql")
-        executeMigration(database, "V2__add_refresh_token_version.sql")
-        executeMigration(database, "V3__add_login_attempts.sql")
+        val database = newDatabase()
+        migrateToLatest(database)
 
         val userId = Uuid.random()
         val sessionId = Uuid.random()
@@ -33,7 +33,9 @@ class DatabaseMigrationScriptTest {
             Users.insert {
                 it[id] = userId
                 it[username] = "migration-user"
+                it[usernameNormalized] = "migration-user"
                 it[email] = "migration@test.com"
+                it[emailNormalized] = "migration@test.com"
                 it[passwordHash] = "hash"
             }
             UserSessions.insert {
@@ -53,6 +55,191 @@ class DatabaseMigrationScriptTest {
             assertEquals(sessionId, session[UserSessions.id])
             assertEquals(1, session[UserSessions.refreshTokenVersion])
             assertEquals(1, LoginAttempts.selectAll().single()[LoginAttempts.failureCount])
+        }
+    }
+
+    @Test
+    fun `V5 backfills normalized columns and normalizes existing emails`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+
+        val aliceId = Uuid.random()
+        val bobId = Uuid.random()
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('$aliceId' AS UUID), 'Alice', ' Alice@Example.COM ', 'hash')",
+            )
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('$bobId' AS UUID), '张三', 'bob@example.com', 'hash')",
+            )
+        }
+
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+
+        transaction(database) {
+            val alice = Users.selectAll().where { Users.id eq aliceId }.single()
+            assertEquals("Alice", alice[Users.username])
+            assertEquals("alice", alice[Users.usernameNormalized])
+            assertEquals("alice@example.com", alice[Users.email])
+            assertEquals("alice@example.com", alice[Users.emailNormalized])
+
+            val bob = Users.selectAll().where { Users.id eq bobId }.single()
+            assertEquals("张三", bob[Users.username])
+            assertEquals("张三", bob[Users.usernameNormalized])
+            assertEquals("bob@example.com", bob[Users.email])
+        }
+
+        assertFailsWith<Exception> {
+            transaction(database) {
+                Users.insert {
+                    it[id] = Uuid.random()
+                    it[username] = "alice"
+                    it[usernameNormalized] = "alice"
+                    it[email] = "another@example.com"
+                    it[emailNormalized] = "another@example.com"
+                    it[passwordHash] = "hash"
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `V5 detects normalized username conflicts`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), 'Alice', 'alice1@example.com', 'hash')",
+            )
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), 'alice', 'alice2@example.com', 'hash')",
+            )
+        }
+
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                executeMigration(database, "V4__add_normalized_user_columns.sql")
+                runV5()
+            }
+        assertTrue(failure.message.orEmpty().contains("duplicate normalized usernames"))
+        assertTrue(failure.message.orEmpty().contains("'alice'"))
+    }
+
+    @Test
+    fun `V5 detects normalized email conflicts`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), 'UserOne', 'Test@Example.com', 'hash')",
+            )
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), 'UserTwo', 'test@example.com', 'hash')",
+            )
+        }
+
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                executeMigration(database, "V4__add_normalized_user_columns.sql")
+                runV5()
+            }
+        assertTrue(failure.message.orEmpty().contains("duplicate normalized emails"))
+        assertTrue(failure.message.orEmpty().contains("'test@example.com'"))
+    }
+
+    @Test
+    fun `V5 trims all whitespace when detecting username conflicts`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), ' alice\t ', 'tab1@example.com', 'hash')",
+            )
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('${Uuid.random()}' AS UUID), 'Alice', 'tab2@example.com', 'hash')",
+            )
+        }
+
+        val failure =
+            assertFailsWith<IllegalStateException> {
+                executeMigration(database, "V4__add_normalized_user_columns.sql")
+                runV5()
+            }
+        assertTrue(failure.message.orEmpty().contains("duplicate normalized usernames"))
+        assertTrue(failure.message.orEmpty().contains("'alice'"))
+    }
+
+    @Test
+    fun `V5 uses application Unicode normalization and widened columns`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+
+        val userId = Uuid.random()
+        val username = "\u0130".repeat(50)
+        val email = "\u0130".repeat(50) + "@example.com"
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, email, password_hash) " +
+                    "VALUES (CAST('$userId' AS UUID), '$username', '$email', 'hash')",
+            )
+        }
+
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+
+        transaction(database) {
+            val user = Users.selectAll().where { Users.id eq userId }.single()
+            assertEquals(username, user[Users.username])
+            assertEquals("i\u0307".repeat(50), user[Users.usernameNormalized])
+            assertEquals("i\u0307".repeat(50) + "@example.com", user[Users.email])
+            assertEquals("i\u0307".repeat(50) + "@example.com", user[Users.emailNormalized])
+        }
+    }
+
+    private fun newDatabase(): Database {
+        databaseUrl = "jdbc:h2:mem:migration_${Uuid.random()};DB_CLOSE_DELAY=-1"
+        return Database.connect(databaseUrl, driver = "org.h2.Driver", user = "sa", password = "")
+    }
+
+    private fun executeBaseMigrations(database: Database) {
+        executeMigration(database, "V1__baseline.sql")
+        executeMigration(database, "V2__add_refresh_token_version.sql")
+        executeMigration(database, "V3__add_login_attempts.sql")
+    }
+
+    private fun migrateToLatest(database: Database) {
+        executeBaseMigrations(database)
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+    }
+
+    private fun runV5() {
+        DriverManager.getConnection(databaseUrl, "sa", "").use { connection ->
+            connection.autoCommit = false
+            try {
+                UserNormalizationBackfill.migrate(connection)
+                connection.commit()
+            } catch (cause: Exception) {
+                connection.rollback()
+                throw cause
+            }
         }
     }
 

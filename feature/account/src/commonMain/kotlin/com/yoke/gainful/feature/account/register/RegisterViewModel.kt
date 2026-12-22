@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.account.register
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.data.repository.AuthRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +55,7 @@ class RegisterViewModel(
 
     private fun updatePasswordStrength(password: String) {
         var score = 0
-        if (password.length >= 6) score++
+        if (password.length >= AccountRules.PASSWORD_MIN_LENGTH) score++
         if (password.length >= 10) score++
         if (password.any { it.isUpperCase() } && password.any { it.isLowerCase() }) score++
         if (password.any { it.isDigit() }) score++
@@ -76,16 +77,20 @@ class RegisterViewModel(
             _uiState.update { it.copy(error = RegisterError.EMPTY_FIELDS) }
             return
         }
-        if (state.nickname.length < 2 || state.nickname.length > 20) {
-            _uiState.update { it.copy(error = RegisterError.NICKNAME_LENGTH) }
+        if (!AccountRules.isValidRegistrationUsername(state.nickname)) {
+            _uiState.update { it.copy(error = RegisterError.USERNAME_INVALID) }
             return
         }
         if (state.password != state.confirmPassword) {
             _uiState.update { it.copy(error = RegisterError.PASSWORD_MISMATCH) }
             return
         }
-        if (state.password.length < 6) {
+        if (state.password.length < AccountRules.PASSWORD_MIN_LENGTH) {
             _uiState.update { it.copy(error = RegisterError.PASSWORD_TOO_SHORT) }
+            return
+        }
+        if (state.password.length > AccountRules.PASSWORD_MAX_LENGTH) {
+            _uiState.update { it.copy(error = RegisterError.PASSWORD_TOO_LONG) }
             return
         }
         if (!state.agreedToTerms) {
@@ -136,8 +141,9 @@ enum class PasswordStrength(val level: Int) {
 
 enum class RegisterError {
     EMPTY_FIELDS,
-    NICKNAME_LENGTH,
+    USERNAME_INVALID,
     PASSWORD_MISMATCH,
     PASSWORD_TOO_SHORT,
+    PASSWORD_TOO_LONG,
     AGREEMENT_REQUIRED,
 }

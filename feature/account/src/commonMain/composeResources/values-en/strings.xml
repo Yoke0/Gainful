@@ -19,9 +19,9 @@
     <string name="register_title">Register</string>
     <string name="register_hero_title">Create Account</string>
     <string name="register_hero_subtitle">Start recording every transaction after registration</string>
-    <string name="register_nickname_label">Nickname</string>
-    <string name="register_nickname_hint">Give yourself a name</string>
-    <string name="register_nickname_length">2-20 characters</string>
+    <string name="register_nickname_label">Username</string>
+    <string name="register_nickname_hint">2-20 letters, digits, _ or -</string>
+    <string name="register_nickname_length">2-20 characters: letters, digits, _ and -</string>
     <string name="register_email_label">Email</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">Password</string>
@@ -65,9 +65,10 @@
     <string name="register_privacy_policy">Privacy Policy</string>
 
     <!-- Validation -->
-    <string name="error_nickname_length">Nickname needs 2-20 characters</string>
+    <string name="error_username_invalid">Username must be 2-20 characters using letters, digits, _ and -</string>
     <string name="error_password_mismatch">Passwords do not match</string>
-    <string name="error_password_too_short">Password needs at least 6 characters</string>
+    <string name="error_password_too_short">Password needs at least 8 characters</string>
+    <string name="error_password_too_long">Password can be at most 128 characters</string>
     <string name="error_agreement_required">Please agree to the User Service Agreement and Privacy Policy</string>
 
     <!-- Avatar Errors -->

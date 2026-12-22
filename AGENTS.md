@@ -353,6 +353,8 @@ Ktor backend server for API, authentication, and data management.
 - `Security.kt` — Stateless Ktor JWT authentication (signature, issuer/audience, `type=access`, `sid`); does not query sessions
 - `RateLimit.kt` / `LoginAttemptService` — Route-level in-process rate limits, persistent login failure lockouts, trusted-proxy client IP handling, CORS/security headers, and request body limits
 - `GET /health` — Lightweight liveness endpoint (unauthenticated, not rate limited); Swagger and OpenAPI are disabled in production
+- `PasswordUtils` / `UserValidation` — PBKDF2-HMAC-SHA256 password hashing (configurable iterations, dummy verification, rehash on login), shared username/email normalization and validation
+- `AvatarService` — Validates JPEG/PNG/WebP magic bytes against the declared `Content-Type`, generates UUID filenames/extensions from the detected type, and confines old-avatar cleanup to the upload directory
 
 ### API Endpoints
 - `GET /health` — Liveness check (`ok`)
@@ -387,9 +389,9 @@ server/
 │   ├── routes/                 # Route handlers (AuthRoutes, UserRoutes, TransactionRoutes)
 │   ├── security/token/         # TokenConfig, TokenClaim, TokenService, JwtTokenService
 │   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar, LoginAttempt)
-│   └── util/                   # PasswordUtils, IpAddress
+│   └── util/                   # PasswordUtils, UserValidation, IpAddress
 ├── src/main/resources/
-│   ├── application.conf        # HOCON config (database, jwt, upload, rateLimit, cors, proxy, requestBody)
+│   ├── application.conf        # HOCON config (database, jwt, upload, password, rateLimit, cors, proxy, requestBody)
 │   ├── db/migration/           # Versioned Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (service + route tests with H2)

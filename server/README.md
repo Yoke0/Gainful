@@ -48,6 +48,9 @@ All config lives in `application.conf`, overridable via env vars:
 | `JSON_MAX_BODY_BYTES` | `262144`                  | JSON request body limit in bytes (256KB) |
 | `CORS_ALLOWED_ORIGINS` | `""`                      | Comma-separated browser origins allowed to call the API; empty denies all cross-origin requests |
 | `TRUSTED_PROXIES` | `""`                          | Comma-separated proxy IP addresses trusted for `X-Forwarded-For`; empty ignores forwarded headers. Use IPv4/IPv6 literals (no hostnames, CIDRs, ports, or wildcards) |
+| `PASSWORD_MIN_LENGTH` | `8`                        | Minimum length for new passwords; cannot be lower than 8 |
+| `PASSWORD_MAX_LENGTH` | `128`                      | Maximum password length, including the login input limit; cannot exceed 128 |
+| `PASSWORD_PBKDF2_ITERATIONS` | `600000`             | PBKDF2-HMAC-SHA256 iterations; production requires at least 600000, development may lower for tests |
 
 Rate-limit thresholds are configured under `rateLimit` in `application.conf` and can be overridden with environment variables such as `RATE_LIMIT_REGISTER_LIMIT`, `RATE_LIMIT_REFRESH_LIMIT`, `RATE_LIMIT_API_AUTHENTICATED_LIMIT`, and `RATE_LIMIT_LOGIN_MAX_FAILURES`. See `application.conf` for the complete list. When deploying with Docker Compose, add any additional override to the `server` service environment in `docker-compose.yml`; the provided Compose file forwards the variables listed there.
 
@@ -100,6 +103,14 @@ API endpoints are prefixed with `/api`; `GET /health` is a separate liveness end
 - By default the client IP is `call.request.local.remoteAddress`; `X-Forwarded-For` is ignored. Only configure `TRUSTED_PROXIES` when the application is reachable exclusively through those proxies. Entries must be IPv4/IPv6 literals; IPv6 addresses are normalized, and `X-Forwarded-For` values are validated and canonicalized (ports stripped, invalid chains fail closed to the proxy address). TLS must be terminated at the reverse proxy or gateway; do not expose the application port directly to the public internet.
 - Production responses include `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: no-referrer`. These headers do not affect mobile clients.
 
+## Input Validation, Passwords, and Uploads
+
+- New usernames are 2–20 Unicode letters, digits, `_`, or `-` and cannot contain whitespace or control characters. Existing usernames remain loginable: login matches usernames after trimming and lowercasing, without applying the new registration rules. Usernames keep their original display value.
+- Emails are trimmed and lowercased for storage, matching, and uniqueness; they must be at most 100 characters and match a basic email format. Normalized duplicate usernames or emails return a generic `409 CONFLICT` without revealing which field matched.
+- New passwords must be 8–128 characters. Login only enforces the 128-character maximum so legacy shorter passwords remain accepted. PBKDF2-HMAC-SHA256 uses 600,000 iterations by default; hashes with fewer iterations are upgraded after a successful login. Nonexistent users still run a dummy PBKDF2 verification and receive the same `401 UNAUTHORIZED` message as a wrong password; failed verifications against lower-iteration hashes are padded to the configured work factor to reduce timing differences.
+- Profile updates validate the nickname (trimmed, non-empty, at most 50 characters, no control characters) and email; a missing user returns `404 NOT_FOUND`, and an email conflict returns `409 CONFLICT`.
+- Avatar uploads must be JPEG, PNG, or WebP detected from the file signature, and the declared `Content-Type` must match the detected type. Forged or unknown content returns `415 UNSUPPORTED_MEDIA_TYPE`. The server generates a UUID filename and extension from the detected type; old-avatar cleanup is restricted to files directly inside the configured upload directory.
+
 ## Project Structure
 
 ```
@@ -113,9 +124,9 @@ server/
 │   ├── routes/                 # Route handlers (AuthRoutes, UserRoutes, TransactionRoutes)
 │   ├── security/token/         # TokenConfig, TokenClaim, TokenService, JwtTokenService
 │   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar, LoginAttempt)
-│   └── util/                   # PasswordUtils, IpAddress
+│   └── util/                   # PasswordUtils, UserValidation, IpAddress
 ├── src/main/resources/
-│   ├── application.conf        # HOCON config (database, jwt, upload, rateLimit, cors, proxy, requestBody)
+│   ├── application.conf        # HOCON config (database, jwt, upload, password, rateLimit, cors, proxy, requestBody)
 │   ├── db/migration/           # Versioned Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (service + route tests with H2)
@@ -156,7 +167,7 @@ The server container connects to `postgres:5432` internally. The deploy script d
 
 Local `docker compose` defaults to `APP_ENV=development`. Production must use `scripts/deploy-server-docker.sh` (which sets `APP_ENV=production` and requires `JWT_SECRET`); do not rely on the Compose defaults in production.
 
-`V1__baseline.sql` is the pre-migration baseline; `V2__add_refresh_token_version.sql` adds the refresh token version column; `V3__add_login_attempts.sql` adds the additive login failure counter table. Existing databases without Flyway history are baselined at V1 and then apply pending migrations. The Flyway task is safe to rerun when no migrations are pending. Generation and migration both use `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
+`V1__baseline.sql` is the pre-migration baseline; `V2__add_refresh_token_version.sql` adds the refresh token version column; `V3__add_login_attempts.sql` adds the additive login failure counter table; `V4__add_normalized_user_columns.sql` adds the normalized username/email columns and widens the stored email for lowercase expansion; `V5__backfill_normalized_user_columns` (a Java Flyway migration) backfills them with the same Kotlin normalization rules used by the API and aborts if normalized values conflict; `V6__enforce_normalized_user_constraints.sql` adds `NOT NULL` and the unique indexes. V5 uses the application rules because SQL `LOWER`/`TRIM` is database- and locale-dependent; resolve conflicts manually and rerun—never merge or delete accounts automatically. Existing databases without Flyway history are baselined at V1 and then apply pending migrations. The Flyway task is safe to rerun when no migrations are pending. Generation and migration both use `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
 
 Data migrations, such as time-column conversions, can be added as Flyway migrations and applied manually with the same command after a backup; they are not run at application startup. The current token claim format invalidates old access/refresh tokens without a separate session-revocation data migration; old session rows expire naturally.
 

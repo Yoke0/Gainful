@@ -2,6 +2,7 @@ package com.yoke.gainful.server.service
 
 import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.RefreshTokenResponse
+import com.yoke.gainful.server.config.PasswordConfig
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.RateLimitedException
@@ -11,11 +12,14 @@ import com.yoke.gainful.server.security.token.TokenClaim
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
 import com.yoke.gainful.server.util.PasswordUtils
+import com.yoke.gainful.server.util.UserValidation
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import org.slf4j.LoggerFactory
 import kotlin.uuid.Uuid
 
@@ -24,33 +28,52 @@ class AuthService(
     private val sessionService: SessionService,
     private val tokenService: TokenService,
     private val loginAttemptService: LoginAttemptService,
+    private val passwordUtils: PasswordUtils = PasswordUtils(),
+    private val passwordConfig: PasswordConfig = PasswordConfig(),
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
     fun register(username: String, email: String, password: String, deviceInfo: String? = null, ipAddress: String? = null): AuthResponse {
-        if (password.length < 6) throw ValidationException("Password must be at least 6 characters")
+        UserValidation.validateRegistrationUsername(username)
+        val normalizedUsername = UserValidation.normalizeUsername(username)
+        val normalizedEmail = UserValidation.validateEmail(email)
+        validateRegistrationPassword(password)
 
         val existing =
             transaction {
-                Users.selectAll().where { (Users.username eq username) or (Users.email eq email) }.toList()
+                Users
+                    .selectAll()
+                    .where {
+                        (Users.usernameNormalized eq normalizedUsername) or
+                            (Users.emailNormalized eq normalizedEmail)
+                    }.limit(1)
+                    .any()
             }
 
-        if (existing.any { it[Users.username] == username }) {
-            log.warn("Registration failed: username already exists (username={})", logValue(username))
-            throw ConflictException("Username already exists")
+        if (existing) {
+            log.warn("Registration failed: account already exists")
+            throw ConflictException("Username or email already exists")
         }
-        if (existing.any { it[Users.email] == email }) {
-            log.warn("Registration failed: email already exists (email={})", logValue(email))
-            throw ConflictException("Email already exists")
-        }
+
+        val passwordHash = passwordUtils.hashPassword(password)
         val userId = Uuid.random()
-        transaction {
-            Users.insert {
-                it[Users.id] = userId
-                it[Users.username] = username
-                it[Users.email] = email
-                it[Users.passwordHash] = PasswordUtils.hashPassword(password)
+        try {
+            transaction {
+                Users.insert {
+                    it[Users.id] = userId
+                    it[Users.username] = username
+                    it[Users.usernameNormalized] = normalizedUsername
+                    it[Users.email] = normalizedEmail
+                    it[Users.emailNormalized] = normalizedEmail
+                    it[Users.passwordHash] = passwordHash
+                }
             }
+        } catch (cause: ExposedSQLException) {
+            if (cause.sqlState == UNIQUE_VIOLATION_SQL_STATE) {
+                log.warn("Registration failed: account already exists")
+                throw ConflictException("Username or email already exists")
+            }
+            throw cause
         }
 
         val sessionId = Uuid.random()
@@ -102,19 +125,41 @@ class AuthService(
             throw RateLimitedException("Too many login attempts. Try again later.", decision.retryAfterSeconds)
         }
 
+        if (password.length > passwordConfig.maxLength) {
+            loginAttemptService.recordFailure(ipAddress, username)
+            log.warn("Login failed: password exceeds maximum length (ip={})", ipAddress)
+            throw ValidationException("Password must be at most ${passwordConfig.maxLength} characters")
+        }
+
+        val normalizedUsername = UserValidation.normalizeUsername(username)
         val user =
             transaction {
-                Users.selectAll().where { Users.username eq username }.singleOrNull()
+                Users.selectAll().where { Users.usernameNormalized eq normalizedUsername }.singleOrNull()
             } ?: run {
+                passwordUtils.verifyDummy(password)
                 loginAttemptService.recordFailure(ipAddress, username)
-                log.warn("Login failed: user not found (username={}, ip={})", logValue(username), ipAddress)
-                throw UnauthorizedException("Invalid username or password")
+                log.warn("Login failed: invalid credentials (ip={})", ipAddress)
+                throw UnauthorizedException(INVALID_CREDENTIALS_MESSAGE)
             }
 
-        if (!PasswordUtils.verifyPassword(password, user[Users.passwordHash])) {
+        val storedHash = user[Users.passwordHash]
+        if (!passwordUtils.verifyPassword(password, storedHash)) {
             loginAttemptService.recordFailure(ipAddress, username)
             log.warn("Login failed: wrong password (userId={}, ip={})", user[Users.id], ipAddress)
-            throw UnauthorizedException("Invalid username or password")
+            throw UnauthorizedException(INVALID_CREDENTIALS_MESSAGE)
+        }
+
+        if (passwordUtils.needsRehash(storedHash)) {
+            try {
+                val rehashed = passwordUtils.hashPassword(password)
+                transaction {
+                    Users.update({ Users.id eq user[Users.id] }) {
+                        it[Users.passwordHash] = rehashed
+                    }
+                }
+            } catch (cause: Exception) {
+                log.warn("Password rehash failed (userId={})", user[Users.id], cause)
+            }
         }
 
         val sessionId = Uuid.random()
@@ -186,6 +231,14 @@ class AuthService(
             expiresAt = session.expiresAt,
         )
 
+    private fun validateRegistrationPassword(password: String) {
+        if (password.length !in passwordConfig.minLength..passwordConfig.maxLength) {
+            throw ValidationException(
+                "Password must be ${passwordConfig.minLength}-${passwordConfig.maxLength} characters",
+            )
+        }
+    }
+
     private fun logValue(value: String, maxLength: Int = 80): String {
         val sanitized =
             buildString {
@@ -194,5 +247,10 @@ class AuthService(
                 }
             }
         return if (sanitized.length <= maxLength) sanitized else sanitized.take(maxLength - 3) + "..."
+    }
+
+    private companion object {
+        const val INVALID_CREDENTIALS_MESSAGE = "Invalid username or password"
+        const val UNIQUE_VIOLATION_SQL_STATE = "23505"
     }
 }

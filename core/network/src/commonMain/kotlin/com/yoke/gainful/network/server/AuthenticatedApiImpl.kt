@@ -1,6 +1,7 @@
 package com.yoke.gainful.network.server
 
 import com.yoke.gainful.api.AvatarResponse
+import com.yoke.gainful.api.ImageType
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
@@ -34,6 +35,7 @@ internal class AuthenticatedApiImpl(
         }.body()
 
     override suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): String {
+        val contentType = ImageType.detect(imageBytes)?.mimeType ?: "application/octet-stream"
         val formParts =
             formData {
                 append(
@@ -42,7 +44,7 @@ internal class AuthenticatedApiImpl(
                         value = imageBytes,
                         headers =
                             Headers.build {
-                                append(HttpHeaders.ContentType, "image/jpeg")
+                                append(HttpHeaders.ContentType, contentType)
                                 append(HttpHeaders.ContentDisposition, "filename=\"$fileName\"")
                             },
                     ),

@@ -6,7 +6,7 @@ import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.NotFoundException
-import com.yoke.gainful.server.util.PasswordUtils
+import com.yoke.gainful.server.testPasswordHash
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -41,14 +41,18 @@ class TransactionServiceTest {
             Users.insert {
                 it[id] = testUserId
                 it[username] = "testuser"
+                it[usernameNormalized] = "testuser"
                 it[email] = "test@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "test@test.com"
+                it[passwordHash] = testPasswordHash()
             }
             Users.insert {
                 it[id] = otherUserId
                 it[username] = "otheruser"
+                it[usernameNormalized] = "otheruser"
                 it[email] = "other@test.com"
-                it[passwordHash] = PasswordUtils.hashPassword("123456")
+                it[emailNormalized] = "other@test.com"
+                it[passwordHash] = testPasswordHash()
             }
         }
     }
