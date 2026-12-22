@@ -37,7 +37,7 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
 - `iosApp/` — iOS project (Xcode, Swift). Uses `MainViewController.kt` from `shared/iosMain`
 - `api/` — API contracts (shared DTOs, path constants)
-  - `contract/` — `AuthDto`, `UserDto`, `TransactionDto`, `ApiPaths`, `ApiError`, `ApiResponse`
+  - `contract/` — `AuthDto`, `UserDto`, `TransactionDto`, `ApiPaths`, `Failure`, `FailureResponse`, `ApiResponse`
 - `server/` — Ktor backend server (see [Server](#server) below)
 
 ## Build & Run
@@ -91,6 +91,7 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 - Generated resource IDs: `gainful.<module>.generated.resources.*`
 - **No fully-qualified references** — always import then use directly. E.g. `delay(1000)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
 - **English-only source code and comments** — use English for identifiers, comments, docstrings, and developer-facing text. Keep localized UI copy in `composeResources/`; do not hardcode Chinese text in source files. Preserve Chinese UI translations in `values/strings.xml` and provide English translations in `values-en/strings.xml`.
+- **Shared API failures** — use `Failure` in `api/contract` (`Failure.Http` carries Ktor `HttpStatusCode`; `Failure.Transport` covers client transport failures) and `FailureResponse` on the wire. Feature UI keeps only local validation errors and uses `FailureMessage` from `core/ui`; do not reintroduce `ApiError`/`ApiFailure` or duplicate generic API error enums.
 
 ## Dependency Rules
 
@@ -247,6 +248,7 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **TransactionTypeUi.kt** — `TransactionTypeBadge`, transaction display helpers
 - **Snackbar.kt** — `GainfulSnackbar`, `ObserveSnackbarEvents`
 - **ErrorPage.kt** — `GainfulErrorPage`
+- **FailureMessage.kt** — shared failure text renderer and localized copy for `Failure`
 - **AutoSizeText.kt** — `AutoSizeText`
 - **GainLossColors.kt** — `ProvideGainLossColors`, `GainLossColorScheme`
 

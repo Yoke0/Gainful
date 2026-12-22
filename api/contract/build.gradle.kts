@@ -6,6 +6,7 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
+            api(libs.ktor.http)
             implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {

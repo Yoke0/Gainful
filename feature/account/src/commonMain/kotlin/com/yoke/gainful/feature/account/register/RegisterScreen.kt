@@ -44,6 +44,7 @@ import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.theme.Green
+import com.yoke.gainful.ui.FailureMessage
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_user_add
 import gainful.feature.account.generated.resources.Res
@@ -58,6 +59,7 @@ import gainful.feature.account.generated.resources.register_confirm_password_hin
 import gainful.feature.account.generated.resources.register_confirm_password_label
 import gainful.feature.account.generated.resources.register_email_hint
 import gainful.feature.account.generated.resources.register_email_label
+import gainful.feature.account.generated.resources.register_error_conflict
 import gainful.feature.account.generated.resources.register_error_empty
 import gainful.feature.account.generated.resources.register_has_account
 import gainful.feature.account.generated.resources.register_hero_subtitle
@@ -345,20 +347,77 @@ private fun RegisterScreen(
 
             if (uiState.error != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        when (uiState.error) {
-                            RegisterError.EMPTY_FIELDS -> stringResource(Res.string.register_error_empty)
-                            RegisterError.USERNAME_INVALID -> stringResource(Res.string.error_username_invalid)
-                            RegisterError.PASSWORD_MISMATCH -> stringResource(Res.string.error_password_mismatch)
-                            RegisterError.PASSWORD_TOO_SHORT -> stringResource(Res.string.error_password_too_short)
-                            RegisterError.PASSWORD_TOO_LONG -> stringResource(Res.string.error_password_too_long)
-                            RegisterError.AGREEMENT_REQUIRED -> stringResource(Res.string.error_agreement_required)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                when (val error = uiState.error) {
+                    RegisterError.EmptyFields -> {
+                        Text(
+                            text = stringResource(Res.string.register_error_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.UsernameInvalid -> {
+                        Text(
+                            text = stringResource(Res.string.error_username_invalid),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.PasswordMismatch -> {
+                        Text(
+                            text = stringResource(Res.string.error_password_mismatch),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.PasswordTooShort -> {
+                        Text(
+                            text = stringResource(Res.string.error_password_too_short),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.PasswordTooLong -> {
+                        Text(
+                            text = stringResource(Res.string.error_password_too_long),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.AgreementRequired -> {
+                        Text(
+                            text = stringResource(Res.string.error_agreement_required),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    RegisterError.Conflict -> {
+                        Text(
+                            text = stringResource(Res.string.register_error_conflict),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    is RegisterError.Failed -> {
+                        FailureMessage(
+                            failure = error.failure,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))

@@ -1,5 +1,8 @@
 package com.yoke.gainful.feature.account.avatar
 
+import com.yoke.gainful.api.Failure
+import io.ktor.http.HttpStatusCode
+
 sealed interface AvatarIntent {
     data class SelectPreset(val emoji: String) : AvatarIntent
 
@@ -10,8 +13,21 @@ sealed interface AvatarIntent {
     data object ClearError : AvatarIntent
 }
 
-enum class AvatarError {
-    IMAGE_PROCESS,
-    SAVE,
-    UPLOAD,
+sealed interface AvatarError {
+    data object ImageProcess : AvatarError
+
+    data object Save : AvatarError
+
+    data object TooLarge : AvatarError
+
+    data object UnsupportedType : AvatarError
+
+    data class Failed(val failure: Failure) : AvatarError
 }
+
+internal fun Failure.toAvatarError(): AvatarError =
+    when {
+        this is Failure.Http && status == HttpStatusCode.PayloadTooLarge -> AvatarError.TooLarge
+        this is Failure.Http && status == HttpStatusCode.UnsupportedMediaType -> AvatarError.UnsupportedType
+        else -> AvatarError.Failed(this)
+    }

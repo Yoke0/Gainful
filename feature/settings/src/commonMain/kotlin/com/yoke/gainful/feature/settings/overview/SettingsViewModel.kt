@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.data.repository.AppSettingsRepository
@@ -14,6 +15,7 @@ import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.util.CsvUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
+import com.yoke.gainful.network.exception.RefreshProfileResult
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +51,7 @@ class SettingsViewModel internal constructor(
     )
 
     private var exportJob: Job? = null
+    private var profileRefreshJob: Job? = null
     private var exportedRecordCount = 0
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -97,7 +100,7 @@ class SettingsViewModel internal constructor(
         viewModelScope.launch {
             authRepository.userState.first().let { userState ->
                 if (userState.isLoggedIn) {
-                    authRepository.refreshProfile()
+                    refreshProfile()
                 }
             }
         }
@@ -188,7 +191,38 @@ class SettingsViewModel internal constructor(
             SettingsIntent.Logout -> {
                 logout()
             }
+
+            SettingsIntent.RetryProfile -> {
+                if (_uiState.value.isLoggedIn) {
+                    refreshProfile()
+                }
+            }
         }
+    }
+
+    private fun refreshProfile() {
+        if (profileRefreshJob?.isActive == true) return
+        profileRefreshJob =
+            viewModelScope.launch {
+                _uiState.update {
+                    it.copy(profileRefreshInProgress = true, profileRefreshFailure = null)
+                }
+                val failure =
+                    try {
+                        when (val result = authRepository.refreshProfile()) {
+                            RefreshProfileResult.Success -> null
+                            is RefreshProfileResult.Unauthorized -> result.failure
+                            is RefreshProfileResult.Error -> result.cause
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Failure.Transport.Unknown(e)
+                    }
+                _uiState.update {
+                    it.copy(profileRefreshInProgress = false, profileRefreshFailure = failure)
+                }
+            }
     }
 
     private fun generateFileName(): String {
@@ -335,6 +369,8 @@ data class SettingsUiState(
     val showLogoutConfirm: Boolean = false,
     val logoutInProgress: Boolean = false,
     val logoutError: Boolean = false,
+    val profileRefreshInProgress: Boolean = false,
+    val profileRefreshFailure: Failure? = null,
     val isLoggedIn: Boolean = false,
     val userId: String? = null,
     val userNickname: String? = null,

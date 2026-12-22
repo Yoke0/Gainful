@@ -3,7 +3,9 @@ package com.yoke.gainful.feature.account.register
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.repository.AuthRepository
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,27 +76,27 @@ class RegisterViewModel(
     private fun submit() {
         val state = _uiState.value
         if (state.nickname.isBlank() || state.email.isBlank() || state.password.isBlank()) {
-            _uiState.update { it.copy(error = RegisterError.EMPTY_FIELDS) }
+            _uiState.update { it.copy(error = RegisterError.EmptyFields) }
             return
         }
         if (!AccountRules.isValidRegistrationUsername(state.nickname)) {
-            _uiState.update { it.copy(error = RegisterError.USERNAME_INVALID) }
+            _uiState.update { it.copy(error = RegisterError.UsernameInvalid) }
             return
         }
         if (state.password != state.confirmPassword) {
-            _uiState.update { it.copy(error = RegisterError.PASSWORD_MISMATCH) }
+            _uiState.update { it.copy(error = RegisterError.PasswordMismatch) }
             return
         }
         if (state.password.length < AccountRules.PASSWORD_MIN_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PASSWORD_TOO_SHORT) }
+            _uiState.update { it.copy(error = RegisterError.PasswordTooShort) }
             return
         }
         if (state.password.length > AccountRules.PASSWORD_MAX_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PASSWORD_TOO_LONG) }
+            _uiState.update { it.copy(error = RegisterError.PasswordTooLong) }
             return
         }
         if (!state.agreedToTerms) {
-            _uiState.update { it.copy(error = RegisterError.AGREEMENT_REQUIRED) }
+            _uiState.update { it.copy(error = RegisterError.AgreementRequired) }
             return
         }
 
@@ -104,11 +106,13 @@ class RegisterViewModel(
                 .onSuccess {
                     _uiState.update { it.copy(isLoading = false, registerSuccess = true) }
                 }
-                .onFailure {
+                .onFailure { failure ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = RegisterError.EMPTY_FIELDS,
+                            error =
+                                (failure as? Failure)?.toRegisterError()
+                                    ?: RegisterError.Failed(Failure.Transport.Unknown(failure)),
                         )
                     }
                 }
@@ -139,11 +143,27 @@ enum class PasswordStrength(val level: Int) {
     STRONG(4),
 }
 
-enum class RegisterError {
-    EMPTY_FIELDS,
-    USERNAME_INVALID,
-    PASSWORD_MISMATCH,
-    PASSWORD_TOO_SHORT,
-    PASSWORD_TOO_LONG,
-    AGREEMENT_REQUIRED,
+sealed interface RegisterError {
+    data object EmptyFields : RegisterError
+
+    data object UsernameInvalid : RegisterError
+
+    data object PasswordMismatch : RegisterError
+
+    data object PasswordTooShort : RegisterError
+
+    data object PasswordTooLong : RegisterError
+
+    data object AgreementRequired : RegisterError
+
+    data object Conflict : RegisterError
+
+    data class Failed(val failure: Failure) : RegisterError
 }
+
+internal fun Failure.toRegisterError(): RegisterError =
+    if (this is Failure.Http && status == HttpStatusCode.Conflict) {
+        RegisterError.Conflict
+    } else {
+        RegisterError.Failed(this)
+    }

@@ -1,6 +1,6 @@
 package com.yoke.gainful.server.plugins
 
-import com.yoke.gainful.api.ApiError
+import com.yoke.gainful.api.FailureResponse
 import com.yoke.gainful.server.security.token.TokenConfig
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -59,7 +59,7 @@ class StatusPagesTest {
 
             val missing = client.get("/not-found") { header(REQUEST_ID_HEADER, "client-supplied") }
             val body = missing.bodyAsText()
-            val error = json.decodeFromString<ApiError>(body)
+            val error = json.decodeFromString<FailureResponse>(body)
             val headerId = missing.headers[REQUEST_ID_HEADER]
             assertNotNull(headerId)
             assertNotEquals("client-supplied", headerId)
@@ -76,21 +76,21 @@ class StatusPagesTest {
 
             val cases =
                 listOf(
-                    ErrorCase("/conflict", HttpStatusCode.Conflict, "CONFLICT", "Widget exists"),
-                    ErrorCase("/forbidden", HttpStatusCode.Forbidden, "FORBIDDEN", "Access denied by policy"),
-                    ErrorCase(
+                    FailureCase("/conflict", HttpStatusCode.Conflict, "CONFLICT", "Widget exists"),
+                    FailureCase("/forbidden", HttpStatusCode.Forbidden, "FORBIDDEN", "Access denied by policy"),
+                    FailureCase(
                         "/unsupported",
                         HttpStatusCode.UnsupportedMediaType,
                         "UNSUPPORTED_MEDIA_TYPE",
                         "Only images are allowed",
                     ),
-                    ErrorCase("/too-large", HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "File too large"),
+                    FailureCase("/too-large", HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "File too large"),
                 )
 
             for (case in cases) {
                 val response = client.get(case.path)
                 assertEquals(case.status, response.status, case.path)
-                val error = response.apiError()
+                val error = response.failureResponse()
                 assertEquals(case.code, error.code, case.path)
                 assertEquals(case.message, error.message, case.path)
             }
@@ -106,7 +106,7 @@ class StatusPagesTest {
             val response = client.get("/validation")
             assertEquals(HttpStatusCode.BadRequest, response.status)
             val body = response.bodyAsText()
-            val error = json.decodeFromString<ApiError>(body)
+            val error = json.decodeFromString<FailureResponse>(body)
             assertEquals("VALIDATION_ERROR", error.code)
             assertEquals("Invalid input", error.message)
             assertEquals(response.headers[REQUEST_ID_HEADER], error.requestId)
@@ -122,7 +122,7 @@ class StatusPagesTest {
             val response = client.get("/rate-limited")
             assertEquals(HttpStatusCode.TooManyRequests, response.status)
             assertEquals("42", response.headers[HttpHeaders.RetryAfter])
-            val error = response.apiError()
+            val error = response.failureResponse()
             assertEquals("RATE_LIMITED", error.code)
         }
 
@@ -134,21 +134,21 @@ class StatusPagesTest {
             val protectedResponse = client.get("/protected")
             assertEquals(HttpStatusCode.Unauthorized, protectedResponse.status)
             assertEquals("Bearer realm=\"test-realm\"", protectedResponse.headers[HttpHeaders.WWWAuthenticate])
-            val protectedError = protectedResponse.apiError()
+            val protectedError = protectedResponse.failureResponse()
             assertEquals("UNAUTHORIZED", protectedError.code)
             assertEquals("Invalid or expired token", protectedError.message)
 
             val thrownResponse = client.get("/unauthorized")
             assertEquals(HttpStatusCode.Unauthorized, thrownResponse.status)
             assertEquals("Bearer realm=\"test-realm\"", thrownResponse.headers[HttpHeaders.WWWAuthenticate])
-            val error = thrownResponse.apiError()
+            val error = thrownResponse.failureResponse()
             assertEquals("UNAUTHORIZED", error.code)
             assertEquals("Bad credentials", error.message)
 
             val directResponse = client.get("/direct-401")
             assertEquals(HttpStatusCode.Unauthorized, directResponse.status)
             assertEquals("Bearer realm=\"test-realm\"", directResponse.headers[HttpHeaders.WWWAuthenticate])
-            val directError = directResponse.apiError()
+            val directError = directResponse.failureResponse()
             assertEquals("UNAUTHORIZED", directError.code)
             assertEquals("Authentication required", directError.message)
         }
@@ -160,11 +160,11 @@ class StatusPagesTest {
 
             val missing = client.get("/missing")
             assertEquals(HttpStatusCode.NotFound, missing.status)
-            assertEquals("NOT_FOUND", missing.apiError().code)
+            assertEquals("NOT_FOUND", missing.failureResponse().code)
 
             val wrongMethod = client.post("/ok")
             assertEquals(HttpStatusCode.MethodNotAllowed, wrongMethod.status)
-            val error = wrongMethod.apiError()
+            val error = wrongMethod.failureResponse()
             assertEquals("METHOD_NOT_ALLOWED", error.code)
             assertEquals("Method not allowed", error.message)
         }
@@ -180,7 +180,7 @@ class StatusPagesTest {
                     setBody("{not-json")
                 }
             assertEquals(HttpStatusCode.BadRequest, response.status)
-            val error = response.apiError()
+            val error = response.failureResponse()
             assertEquals("BAD_REQUEST", error.code)
             assertEquals("Malformed request", error.message)
         }
@@ -192,15 +192,15 @@ class StatusPagesTest {
 
             val badRequest = client.get("/ktor-bad-request")
             assertEquals(HttpStatusCode.BadRequest, badRequest.status)
-            assertEquals("BAD_REQUEST", badRequest.apiError().code)
+            assertEquals("BAD_REQUEST", badRequest.failureResponse().code)
 
             val tooLarge = client.get("/ktor-too-large")
             assertEquals(HttpStatusCode.PayloadTooLarge, tooLarge.status)
-            assertEquals("PAYLOAD_TOO_LARGE", tooLarge.apiError().code)
+            assertEquals("PAYLOAD_TOO_LARGE", tooLarge.failureResponse().code)
 
             val unsupported = client.get("/ktor-unsupported")
             assertEquals(HttpStatusCode.UnsupportedMediaType, unsupported.status)
-            assertEquals("UNSUPPORTED_MEDIA_TYPE", unsupported.apiError().code)
+            assertEquals("UNSUPPORTED_MEDIA_TYPE", unsupported.failureResponse().code)
         }
 
     @Test
@@ -210,18 +210,18 @@ class StatusPagesTest {
 
             val cases =
                 listOf(
-                    ErrorCase("/direct-400", HttpStatusCode.BadRequest, "BAD_REQUEST", "Malformed request"),
-                    ErrorCase("/direct-403", HttpStatusCode.Forbidden, "FORBIDDEN", "Access denied"),
-                    ErrorCase("/direct-409", HttpStatusCode.Conflict, "CONFLICT", "Conflict"),
-                    ErrorCase("/direct-413", HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "Request body too large"),
-                    ErrorCase(
+                    FailureCase("/direct-400", HttpStatusCode.BadRequest, "BAD_REQUEST", "Malformed request"),
+                    FailureCase("/direct-403", HttpStatusCode.Forbidden, "FORBIDDEN", "Access denied"),
+                    FailureCase("/direct-409", HttpStatusCode.Conflict, "CONFLICT", "Conflict"),
+                    FailureCase("/direct-413", HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "Request body too large"),
+                    FailureCase(
                         "/direct-415",
                         HttpStatusCode.UnsupportedMediaType,
                         "UNSUPPORTED_MEDIA_TYPE",
                         "Unsupported media type",
                     ),
-                    ErrorCase("/direct-429", HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many requests"),
-                    ErrorCase(
+                    FailureCase("/direct-429", HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many requests"),
+                    FailureCase(
                         "/direct-500",
                         HttpStatusCode.InternalServerError,
                         "INTERNAL_ERROR",
@@ -232,7 +232,7 @@ class StatusPagesTest {
             for (case in cases) {
                 val response = client.get(case.path)
                 assertEquals(case.status, response.status, case.path)
-                val error = response.apiError()
+                val error = response.failureResponse()
                 assertEquals(case.code, error.code, case.path)
                 assertEquals(case.message, error.message, case.path)
                 if (case.path == "/direct-429") {
@@ -252,7 +252,7 @@ class StatusPagesTest {
             assertEquals(HttpStatusCode.InternalServerError, response.status)
             val body = response.bodyAsText()
             assertTrue(!body.contains("secret database password"))
-            val error = json.decodeFromString<ApiError>(body)
+            val error = json.decodeFromString<FailureResponse>(body)
             assertEquals("INTERNAL_ERROR", error.code)
             assertEquals("Internal server error", error.message)
             val requestId = response.headers[REQUEST_ID_HEADER]
@@ -316,15 +316,15 @@ class StatusPagesTest {
         }
     }
 
-    private suspend fun HttpResponse.apiError(): ApiError {
-        val error = json.decodeFromString<ApiError>(bodyAsText())
+    private suspend fun HttpResponse.failureResponse(): FailureResponse {
+        val error = json.decodeFromString<FailureResponse>(bodyAsText())
         val requestId = headers[REQUEST_ID_HEADER]
         assertNotNull(requestId)
         assertEquals(requestId, error.requestId)
         return error
     }
 
-    private data class ErrorCase(
+    private data class FailureCase(
         val path: String,
         val status: HttpStatusCode,
         val code: String,

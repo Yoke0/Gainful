@@ -31,6 +31,8 @@ sealed interface SettingsIntent {
     data object DismissLogoutConfirm : SettingsIntent
 
     data object Logout : SettingsIntent
+
+    data object RetryProfile : SettingsIntent
 }
 
 enum class TimePickerTarget { OPEN, CLOSE }

@@ -7,12 +7,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-class ApiErrorTest {
+class FailureResponseTest {
     private val json = Json { ignoreUnknownKeys = true }
 
     @Test
     fun `serializes required fields`() {
-        val error = ApiError(code = "NOT_FOUND", message = "Resource not found", requestId = "request-1")
+        val error = FailureResponse(code = "NOT_FOUND", message = "Resource not found", requestId = "request-1")
 
         val encoded = json.encodeToString(error)
 
@@ -20,6 +20,6 @@ class ApiErrorTest {
         assertTrue(encoded.contains("\"message\":\"Resource not found\""))
         assertTrue(encoded.contains("\"requestId\":\"request-1\""))
         assertEquals(setOf("code", "message", "requestId"), json.parseToJsonElement(encoded).jsonObject.keys)
-        assertEquals(error, json.decodeFromString<ApiError>(encoded))
+        assertEquals(error, json.decodeFromString<FailureResponse>(encoded))
     }
 }

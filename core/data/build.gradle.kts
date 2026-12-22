@@ -19,6 +19,8 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+            implementation(projects.core.proto)
+            implementation(libs.datastore.preferences)
         }
     }
 }

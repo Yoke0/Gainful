@@ -12,6 +12,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(projects.api.contract)
             implementation(projects.core.data)
             implementation(projects.core.network)
             implementation(projects.core.datastore)

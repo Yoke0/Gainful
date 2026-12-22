@@ -1,13 +1,10 @@
 package com.yoke.gainful.feature.account.register
 
-import com.yoke.gainful.data.repository.AuthRepository
-import com.yoke.gainful.model.UserProfile
-import com.yoke.gainful.model.UserState
-import com.yoke.gainful.network.exception.RefreshProfileResult
+import com.yoke.gainful.api.Failure
+import com.yoke.gainful.feature.account.TestAuthRepository
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -26,7 +23,7 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, password = "1234567")
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.PASSWORD_TOO_SHORT, viewModel.uiState.value.error)
+            assertEquals(RegisterError.PasswordTooShort, viewModel.uiState.value.error)
         }
 
     @Test
@@ -46,7 +43,7 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, password = "a".repeat(129))
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.PASSWORD_TOO_LONG, viewModel.uiState.value.error)
+            assertEquals(RegisterError.PasswordTooLong, viewModel.uiState.value.error)
         }
 
     @Test
@@ -55,7 +52,7 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, username = "bad name")
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.USERNAME_INVALID, viewModel.uiState.value.error)
+            assertEquals(RegisterError.UsernameInvalid, viewModel.uiState.value.error)
         }
 
     @Test
@@ -78,6 +75,48 @@ class RegisterViewModelTest {
             assertEquals(PasswordStrength.MEDIUM, viewModel.uiState.value.passwordStrength)
         }
 
+    @Test
+    fun `conflict maps to CONFLICT instead of empty fields`() =
+        withViewModel(repository = failureRepository(Failure.Http(HttpStatusCode.Conflict, "Conflict"))) { viewModel ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            assertEquals(RegisterError.Conflict, viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `rate limit maps to RATE_LIMITED`() =
+        withViewModel(
+            repository =
+                failureRepository(
+                    Failure.Http(HttpStatusCode.TooManyRequests, "Too many requests", retryAfter = 30),
+                ),
+        ) { viewModel ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val error = viewModel.uiState.value.error
+            val failed = error as RegisterError.Failed
+            assertEquals(HttpStatusCode.TooManyRequests, (failed.failure as Failure.Http).status)
+        }
+
+    @Test
+    fun `timeout maps to TIMEOUT`() =
+        withViewModel(repository = failureRepository(Failure.Transport.Timeout())) { viewModel ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.error is RegisterError.Failed)
+        }
+
+    private fun failureRepository(failure: Failure): TestAuthRepository =
+        TestAuthRepository().apply {
+            registerResult = Result.failure(failure)
+        }
+
     private fun fillValidForm(
         viewModel: RegisterViewModel,
         username: String = "testuser",
@@ -90,44 +129,16 @@ class RegisterViewModelTest {
         viewModel.onIntent(RegisterIntent.ToggleAgreement)
     }
 
-    private fun withViewModel(block: suspend TestScope.(RegisterViewModel) -> Unit) =
+    private fun withViewModel(
+        repository: TestAuthRepository = TestAuthRepository(),
+        block: suspend TestScope.(RegisterViewModel) -> Unit,
+    ) =
         runTest {
             Dispatchers.setMain(StandardTestDispatcher(testScheduler))
             try {
-                block(RegisterViewModel(FakeAuthRepository()))
+                block(RegisterViewModel(repository))
             } finally {
                 Dispatchers.resetMain()
             }
         }
-
-    private class FakeAuthRepository : AuthRepository {
-        override val userState = MutableStateFlow(UserState())
-        override val userProfile = MutableStateFlow<UserProfile?>(null)
-        override val avatarEmoji = MutableStateFlow<String?>(null)
-        override val sessionExpired = MutableSharedFlow<String?>()
-
-        override suspend fun login(
-            username: String,
-            password: String,
-        ): Result<Unit> = Result.success(Unit)
-
-        override suspend fun register(
-            nickname: String,
-            email: String,
-            password: String,
-        ): Result<Unit> = Result.success(Unit)
-
-        override suspend fun logout() = Unit
-
-        override suspend fun refreshProfile(): RefreshProfileResult = RefreshProfileResult.Success
-
-        override suspend fun notifySessionExpired() = Unit
-
-        override suspend fun setAvatarEmoji(emoji: String) = Unit
-
-        override suspend fun uploadAvatar(
-            imageBytes: ByteArray,
-            fileName: String,
-        ): Result<Unit> = Result.success(Unit)
-    }
 }

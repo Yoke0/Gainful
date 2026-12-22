@@ -225,6 +225,7 @@
     <string name="user_sync_minutes_ago">云端同步 · %1$d 分钟前</string>
     <string name="user_sync_hours_ago">云端同步 · %1$d 小时前</string>
     <string name="user_sync_date">云端同步 · %1$s</string>
+    <string name="retry">重试</string>
 
     <!-- Logout -->
     <string name="logout_confirm_title">退出登录？</string>

@@ -1,6 +1,7 @@
 package com.yoke.gainful.server.plugins
 
-import com.yoke.gainful.api.ApiError
+import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.FailureResponse
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -19,80 +20,63 @@ import io.ktor.server.plugins.BadRequestException as KtorBadRequestException
 import io.ktor.server.plugins.PayloadTooLargeException as KtorPayloadTooLargeException
 import io.ktor.server.plugins.UnsupportedMediaTypeException as KtorUnsupportedMediaTypeException
 
-class NotFoundException(message: String) : Exception(message)
+class NotFoundException(message: String) : Failure.Http(HttpStatusCode.NotFound, message)
 
-class ConflictException(message: String) : Exception(message)
+class ConflictException(message: String) : Failure.Http(HttpStatusCode.Conflict, message)
 
-class UnauthorizedException(message: String) : Exception(message)
+class UnauthorizedException(message: String) : Failure.Http(HttpStatusCode.Unauthorized, message)
 
-class ForbiddenException(message: String) : Exception(message)
+class ForbiddenException(message: String) : Failure.Http(HttpStatusCode.Forbidden, message)
 
-class ValidationException(message: String) : Exception(message)
+class ValidationException(message: String) : Failure.Http(HttpStatusCode.BadRequest, message)
 
-class UnsupportedMediaTypeException(message: String) : Exception(message)
+class UnsupportedMediaTypeException(message: String) : Failure.Http(HttpStatusCode.UnsupportedMediaType, message)
 
-class PayloadTooLargeException(message: String) : Exception(message)
+class PayloadTooLargeException(message: String) : Failure.Http(HttpStatusCode.PayloadTooLarge, message)
 
 class RateLimitedException(
     message: String,
-    val retryAfterSeconds: Long,
-) : Exception(message)
+    retryAfterSeconds: Long,
+) : Failure.Http(HttpStatusCode.TooManyRequests, message, retryAfter = retryAfterSeconds)
 
-private val ApiErrorRespondedKey = AttributeKey<Unit>("GainfulApiErrorResponded")
+private val FailureRespondedKey = AttributeKey<Unit>("GainfulFailureResponded")
 
 fun Application.configureStatusPages(realm: String) {
     install(StatusPages) {
-        exception<NotFoundException> { call, cause ->
-            call.respondApiError(HttpStatusCode.NotFound, "NOT_FOUND", cause.message ?: "Resource not found")
-        }
-        exception<ConflictException> { call, cause ->
-            call.respondApiError(HttpStatusCode.Conflict, "CONFLICT", cause.message ?: "Resource already exists")
-        }
-        exception<UnauthorizedException> { call, cause ->
-            call.respondUnauthorized(cause.message ?: "Authentication required", realm)
-        }
-        exception<ForbiddenException> { call, cause ->
-            call.respondApiError(HttpStatusCode.Forbidden, "FORBIDDEN", cause.message ?: "Access denied")
-        }
-        exception<ValidationException> { call, cause ->
-            call.application.environment.log.warn(
-                "Validation failed [requestId=${call.requestId()}]: ${cause.message}",
-            )
-            call.respondApiError(
-                HttpStatusCode.BadRequest,
-                "VALIDATION_ERROR",
-                cause.message ?: "Invalid input",
-            )
-        }
-        exception<UnsupportedMediaTypeException> { call, cause ->
-            call.respondApiError(
-                HttpStatusCode.UnsupportedMediaType,
-                "UNSUPPORTED_MEDIA_TYPE",
-                cause.message ?: "Unsupported file type",
-            )
-        }
-        exception<PayloadTooLargeException> { call, cause ->
-            call.respondApiError(HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", cause.message ?: "File too large")
-        }
-        exception<RateLimitedException> { call, cause ->
-            call.ensureHeader(HttpHeaders.RetryAfter, cause.retryAfterSeconds.coerceAtLeast(0).toString())
-            call.respondApiError(HttpStatusCode.TooManyRequests, "RATE_LIMITED", cause.message ?: "Too many requests")
+        exception<Failure.Http> { call, cause ->
+            when {
+                cause.status == HttpStatusCode.Unauthorized -> {
+                    call.respondUnauthorized(cause.message, realm)
+                }
+
+                cause is ValidationException -> {
+                    call.application.environment.log.warn(
+                        "Validation failed [requestId=${call.requestId()}]: ${cause.message}",
+                    )
+                    call.respondFailure(cause.status, cause.message, validation = true)
+                }
+
+                else -> {
+                    if (cause.status == HttpStatusCode.TooManyRequests) {
+                        cause.retryAfter?.let { retryAfter ->
+                            call.ensureHeader(HttpHeaders.RetryAfter, retryAfter.coerceAtLeast(0).toString())
+                        }
+                    }
+                    call.respondFailure(cause.status, cause.message)
+                }
+            }
         }
         exception<KtorUnsupportedMediaTypeException> { call, _ ->
-            call.respondApiError(
-                HttpStatusCode.UnsupportedMediaType,
-                "UNSUPPORTED_MEDIA_TYPE",
-                "Unsupported media type",
-            )
+            call.respondFailure(HttpStatusCode.UnsupportedMediaType, "Unsupported media type")
         }
         exception<KtorPayloadTooLargeException> { call, _ ->
-            call.respondApiError(HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "Request body too large")
+            call.respondFailure(HttpStatusCode.PayloadTooLarge, "Request body too large")
         }
         exception<KtorBadRequestException> { call, _ ->
-            call.respondApiError(HttpStatusCode.BadRequest, "BAD_REQUEST", "Malformed request")
+            call.respondFailure(HttpStatusCode.BadRequest, "Malformed request")
         }
         exception<ContentTransformationException> { call, _ ->
-            call.respondApiError(HttpStatusCode.BadRequest, "BAD_REQUEST", "Malformed request")
+            call.respondFailure(HttpStatusCode.BadRequest, "Malformed request")
         }
         exception<CancellationException> { call, cause ->
             call.cancel(cause)
@@ -100,33 +84,32 @@ fun Application.configureStatusPages(realm: String) {
         }
         exception<Throwable> { call, cause ->
             call.application.environment.log.error("Unhandled exception [requestId=${call.requestId()}]", cause)
-            call.respondApiError(HttpStatusCode.InternalServerError, "INTERNAL_ERROR", "Internal server error")
+            call.respondFailure(HttpStatusCode.InternalServerError, "Internal server error")
         }
-        apiErrorStatus(HttpStatusCode.BadRequest, "BAD_REQUEST", "Malformed request")
-        apiErrorStatus(HttpStatusCode.Forbidden, "FORBIDDEN", "Access denied")
+        failureStatus(HttpStatusCode.BadRequest, "Malformed request")
+        failureStatus(HttpStatusCode.Forbidden, "Access denied")
         status(HttpStatusCode.Unauthorized) { call, _ ->
-            if (call.attributes.getOrNull(ApiErrorRespondedKey) == null) {
+            if (call.attributes.getOrNull(FailureRespondedKey) == null) {
                 call.respondUnauthorized("Authentication required", realm)
             }
         }
-        apiErrorStatus(HttpStatusCode.NotFound, "NOT_FOUND", "Resource not found")
-        apiErrorStatus(HttpStatusCode.MethodNotAllowed, "METHOD_NOT_ALLOWED", "Method not allowed")
-        apiErrorStatus(HttpStatusCode.Conflict, "CONFLICT", "Conflict")
-        apiErrorStatus(HttpStatusCode.PayloadTooLarge, "PAYLOAD_TOO_LARGE", "Request body too large")
-        apiErrorStatus(HttpStatusCode.UnsupportedMediaType, "UNSUPPORTED_MEDIA_TYPE", "Unsupported media type")
-        apiErrorStatus(HttpStatusCode.TooManyRequests, "RATE_LIMITED", "Too many requests")
-        apiErrorStatus(HttpStatusCode.InternalServerError, "INTERNAL_ERROR", "Internal server error")
+        failureStatus(HttpStatusCode.NotFound, "Resource not found")
+        failureStatus(HttpStatusCode.MethodNotAllowed, "Method not allowed")
+        failureStatus(HttpStatusCode.Conflict, "Conflict")
+        failureStatus(HttpStatusCode.PayloadTooLarge, "Request body too large")
+        failureStatus(HttpStatusCode.UnsupportedMediaType, "Unsupported media type")
+        failureStatus(HttpStatusCode.TooManyRequests, "Too many requests")
+        failureStatus(HttpStatusCode.InternalServerError, "Internal server error")
     }
 }
 
-private fun StatusPagesConfig.apiErrorStatus(
+private fun StatusPagesConfig.failureStatus(
     statusCode: HttpStatusCode,
-    code: String,
     message: String,
 ) {
     status(statusCode) { call, _ ->
-        if (call.attributes.getOrNull(ApiErrorRespondedKey) == null) {
-            call.respondApiError(statusCode, code, message)
+        if (call.attributes.getOrNull(FailureRespondedKey) == null) {
+            call.respondFailure(statusCode, message)
         }
     }
 }
@@ -135,26 +118,41 @@ internal fun bearerChallenge(realm: String): String = "Bearer realm=\"$realm\""
 
 internal suspend fun ApplicationCall.respondUnauthorized(message: String, realm: String) {
     ensureHeader(HttpHeaders.WWWAuthenticate, bearerChallenge(realm))
-    respondApiError(HttpStatusCode.Unauthorized, "UNAUTHORIZED", message)
+    respondFailure(HttpStatusCode.Unauthorized, message)
 }
 
-internal suspend fun ApplicationCall.respondApiError(
+internal suspend fun ApplicationCall.respondFailure(
     status: HttpStatusCode,
-    code: String,
     message: String,
+    validation: Boolean = false,
 ) {
     val requestId = requestId()
-    attributes.put(ApiErrorRespondedKey, Unit)
+    attributes.put(FailureRespondedKey, Unit)
     ensureHeader(REQUEST_ID_HEADER, requestId)
     respond(
         status,
-        ApiError(
-            code = code,
+        FailureResponse(
+            code = status.failureCode(validation),
             message = message,
             requestId = requestId,
         ),
     )
 }
+
+private fun HttpStatusCode.failureCode(validation: Boolean = false): String =
+    when (this) {
+        HttpStatusCode.BadRequest -> if (validation) "VALIDATION_ERROR" else "BAD_REQUEST"
+        HttpStatusCode.Unauthorized -> "UNAUTHORIZED"
+        HttpStatusCode.Forbidden -> "FORBIDDEN"
+        HttpStatusCode.NotFound -> "NOT_FOUND"
+        HttpStatusCode.MethodNotAllowed -> "METHOD_NOT_ALLOWED"
+        HttpStatusCode.Conflict -> "CONFLICT"
+        HttpStatusCode.PayloadTooLarge -> "PAYLOAD_TOO_LARGE"
+        HttpStatusCode.UnsupportedMediaType -> "UNSUPPORTED_MEDIA_TYPE"
+        HttpStatusCode.TooManyRequests -> "RATE_LIMITED"
+        HttpStatusCode.InternalServerError -> "INTERNAL_ERROR"
+        else -> "INTERNAL_ERROR"
+    }
 
 private fun ApplicationCall.ensureHeader(name: String, value: String) {
     if (response.headers[name] == null) {

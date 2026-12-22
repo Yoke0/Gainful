@@ -38,6 +38,7 @@ import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.ui.FailureMessage
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.login_error_empty
@@ -181,17 +182,41 @@ private fun LoginScreen(
 
             if (uiState.error != null) {
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text =
-                        when (uiState.error) {
-                            LoginError.EMPTY_FIELDS -> stringResource(Res.string.login_error_empty)
-                            LoginError.INVALID_CREDENTIALS -> stringResource(Res.string.login_error_invalid)
-                            LoginError.SESSION_EXPIRED -> stringResource(Res.string.login_error_session_expired)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                when (val error = uiState.error) {
+                    LoginError.EmptyFields -> {
+                        Text(
+                            text = stringResource(Res.string.login_error_empty),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    LoginError.InvalidCredentials -> {
+                        Text(
+                            text = stringResource(Res.string.login_error_invalid),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    LoginError.SessionExpired -> {
+                        Text(
+                            text = stringResource(Res.string.login_error_session_expired),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    is LoginError.Failed -> {
+                        FailureMessage(
+                            failure = error.failure,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(32.dp))

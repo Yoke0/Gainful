@@ -4,19 +4,19 @@ import eu.anifantakis.lib.ksafe.KSafe
 
 class SecureTokenStorage(
     private val ksafe: KSafe,
-) {
+) : TokenStorage {
     companion object {
         private const val KEY_ACCESS_TOKEN = "access_token"
         private const val KEY_REFRESH_TOKEN = "refresh_token"
     }
 
-    val accessToken: String?
+    override val accessToken: String?
         get() = ksafe.getDirect(KEY_ACCESS_TOKEN, null as String?)
 
-    val refreshToken: String?
+    override val refreshToken: String?
         get() = ksafe.getDirect(KEY_REFRESH_TOKEN, null as String?)
 
-    suspend fun saveTokens(
+    override suspend fun saveTokens(
         accessToken: String,
         refreshToken: String,
     ) {
@@ -27,7 +27,7 @@ class SecureTokenStorage(
         ksafe.put(KEY_ACCESS_TOKEN, accessToken)
     }
 
-    suspend fun clearTokens() {
+    override suspend fun clearTokens() {
         ksafe.delete(KEY_ACCESS_TOKEN)
         ksafe.delete(KEY_REFRESH_TOKEN)
     }

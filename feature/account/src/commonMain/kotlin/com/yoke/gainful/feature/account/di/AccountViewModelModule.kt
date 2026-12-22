@@ -8,7 +8,12 @@ import org.koin.dsl.module
 
 val accountViewModelModule =
     module {
-        viewModel { LoginViewModel(get(), get()) }
+        viewModel {
+            LoginViewModel(
+                authRepository = get(),
+                transactionSyncService = get(),
+            )
+        }
         viewModel { RegisterViewModel(get()) }
         viewModel { AvatarViewModel(get()) }
     }
