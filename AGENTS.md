@@ -343,7 +343,7 @@ Ktor backend server for API, authentication, and data management.
 - Kotlin + Ktor (Netty engine) + Exposed 1.6.1 (DSL) + PostgreSQL
 - Koin (DI), JWT (auth), `kotlin.uuid.Uuid` (IDs)
 - H2 for testing, PostgreSQL for production
-- Swagger UI at `/swagger`
+- Swagger UI at `/swagger` (development only; disabled in production)
 
 ### Security Architecture
 - `TokenConfig` — JWT configuration (issuer, audience, secret, expiry)
@@ -351,8 +351,11 @@ Ktor backend server for API, authentication, and data management.
 - `UserPrincipal` — Authenticated user context (userId, sessionId, username)
 - `SessionService` — Refresh-session management with absolute expiry, rotation version, and revocation
 - `Security.kt` — Stateless Ktor JWT authentication (signature, issuer/audience, `type=access`, `sid`); does not query sessions
+- `RateLimit.kt` / `LoginAttemptService` — Route-level in-process rate limits, persistent login failure lockouts, trusted-proxy client IP handling, CORS/security headers, and request body limits
+- `GET /health` — Lightweight liveness endpoint (unauthenticated, not rate limited); Swagger and OpenAPI are disabled in production
 
 ### API Endpoints
+- `GET /health` — Liveness check (`ok`)
 - `POST /api/auth/register` — Register
 - `POST /api/auth/login` — Login (returns JWT)
 - `POST /api/auth/refresh` — Rotate the refresh token and return a new token pair
@@ -378,15 +381,15 @@ server/
 ├── src/main/kotlin/com/yoke/gainful/server/
 │   ├── Application.kt          # Entry point (module())
 │   ├── config/                 # AppConfig, DatabaseFactory, KoinModule
-│   ├── db/                     # Exposed table definitions (Users, Transactions, UserSessions)
+│   ├── db/                     # Exposed table definitions (Users, Transactions, UserSessions, LoginAttempts)
 │   ├── model/dto/              # Request/Response DTOs
-│   ├── plugins/                # Ktor plugins (Security, Routing, Serialization, StatusPages)
+│   ├── plugins/                # Ktor plugins (Security, Routing, Serialization, StatusPages, RequestId, RateLimit)
 │   ├── routes/                 # Route handlers (AuthRoutes, UserRoutes, TransactionRoutes)
 │   ├── security/token/         # TokenConfig, TokenClaim, TokenService, JwtTokenService
-│   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar)
-│   └── util/                   # PasswordUtils
+│   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar, LoginAttempt)
+│   └── util/                   # PasswordUtils, IpAddress
 ├── src/main/resources/
-│   ├── application.conf        # HOCON config (database, jwt, upload)
+│   ├── application.conf        # HOCON config (database, jwt, upload, rateLimit, cors, proxy, requestBody)
 │   ├── db/migration/           # Versioned Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (service + route tests with H2)

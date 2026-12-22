@@ -20,12 +20,16 @@ services:
         VERSION: ${APP_VERSION:-latest}
     image: gainful-server:${APP_VERSION:-latest}
     ports:
+      # Local development default. In production expose the app only through a
+      # TLS-terminating reverse proxy or firewall (see server/README.md).
       - "8081:8080"
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/gainful
       DB_USER: yoke
       APP_ENV: ${APP_ENV:-development}
       JWT_SECRET: ${JWT_SECRET:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
     depends_on:
       - postgres
 

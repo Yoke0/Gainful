@@ -11,6 +11,10 @@ PROJECT_DIR="$DIR/.."
 #   docker compose up -d postgres
 #   DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:flywayMigrate
 # The deploy script does not run migrations automatically.
+# Swagger UI and the OpenAPI document are disabled in production. The readiness
+# check uses GET /health, which returns 200 "ok" and is not rate limited.
+# Set CORS_ALLOWED_ORIGINS and TRUSTED_PROXIES in the environment when a browser
+# client or a reverse proxy needs them.
 
 export APP_ENV=production
 
@@ -69,7 +73,7 @@ echo ""
 echo ">>> Waiting for server to be ready..."
 SERVER_PORT=${SERVER_PORT:-8081}
 for i in $(seq 1 30); do
-    if curl -s -o /dev/null "http://localhost:${SERVER_PORT}/swagger"; then
+    if curl -fsS --max-time 5 -o /dev/null "http://localhost:${SERVER_PORT}/health"; then
         echo ">>> Server is up at http://localhost:${SERVER_PORT} (attempt $i)"
         break
     fi
@@ -86,7 +90,8 @@ echo "=== Deploy Complete ==="
 docker compose ps
 echo ""
 echo "Server:    http://localhost:${SERVER_PORT}"
-echo "Swagger:   http://localhost:${SERVER_PORT}/swagger"
+echo "Health:    http://localhost:${SERVER_PORT}/health"
+echo "Swagger:   disabled in production (APP_ENV=production)"
 echo "Postgres:  localhost:5433"
 echo ""
 echo "Logs:      docker compose logs -f server"
