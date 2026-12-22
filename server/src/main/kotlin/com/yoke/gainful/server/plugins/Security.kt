@@ -2,6 +2,7 @@ package com.yoke.gainful.server.plugins
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import com.auth0.jwt.interfaces.Payload
 import com.yoke.gainful.server.security.token.TokenConfig
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
@@ -24,25 +25,7 @@ fun Application.configureSecurity(config: TokenConfig) {
             )
 
             validate { credential ->
-                try {
-                    val payload = credential.payload
-                    if (!payload.audience.contains(config.audience)) {
-                        null
-                    } else if (payload.getClaim("type").asString() != "access") {
-                        null
-                    } else {
-                        val subject = payload.subject
-                        val sessionId = payload.getClaim("sid").asString()
-                        val username = payload.getClaim("username").asString()
-                        if (subject == null || sessionId == null || username.isNullOrBlank()) {
-                            null
-                        } else {
-                            UserPrincipal(Uuid.parse(subject), Uuid.parse(sessionId), username)
-                        }
-                    }
-                } catch (_: Exception) {
-                    null
-                }
+                principalFromPayload(credential.payload, config)
             }
 
             challenge { _, _ ->
@@ -53,3 +36,37 @@ fun Application.configureSecurity(config: TokenConfig) {
         }
     }
 }
+
+internal fun verifyAccessToken(token: String, config: TokenConfig): UserPrincipal? =
+    try {
+        val payload =
+            JWT
+                .require(Algorithm.HMAC256(config.secret))
+                .withAudience(config.audience)
+                .withIssuer(config.issuer)
+                .build()
+                .verify(token)
+        principalFromPayload(payload, config)
+    } catch (_: Exception) {
+        null
+    }
+
+private fun principalFromPayload(payload: Payload, config: TokenConfig): UserPrincipal? =
+    try {
+        if (!payload.audience.contains(config.audience)) {
+            null
+        } else if (payload.getClaim("type").asString() != "access") {
+            null
+        } else {
+            val subject = payload.subject
+            val sessionId = payload.getClaim("sid").asString()
+            val username = payload.getClaim("username").asString()
+            if (subject == null || sessionId == null || username.isNullOrBlank()) {
+                null
+            } else {
+                UserPrincipal(Uuid.parse(subject), Uuid.parse(sessionId), username)
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }

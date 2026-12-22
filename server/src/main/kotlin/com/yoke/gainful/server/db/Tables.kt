@@ -56,3 +56,13 @@ object UserSessions : Table("user_sessions") {
         index(false, userId)
     }
 }
+
+object LoginAttempts : Table("login_attempts") {
+    val scope = varchar("scope", 32)
+    val key = varchar("key", 255)
+    val windowStartedAt = datetime("window_started_at")
+    val failureCount = integer("failure_count")
+    val lockedUntil = datetime("locked_until").nullable()
+
+    override val primaryKey = PrimaryKey(scope, key)
+}

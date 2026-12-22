@@ -4,6 +4,7 @@ import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.ConflictException
+import com.yoke.gainful.server.plugins.RateLimitedException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.security.token.TokenClaim
@@ -22,6 +23,7 @@ class AuthService(
     private val tokenConfig: TokenConfig,
     private val sessionService: SessionService,
     private val tokenService: TokenService,
+    private val loginAttemptService: LoginAttemptService,
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
@@ -34,11 +36,11 @@ class AuthService(
             }
 
         if (existing.any { it[Users.username] == username }) {
-            log.warn("Registration failed: username already exists (username={})", username)
+            log.warn("Registration failed: username already exists (username={})", logValue(username))
             throw ConflictException("Username already exists")
         }
         if (existing.any { it[Users.email] == email }) {
-            log.warn("Registration failed: email already exists (email={})", email)
+            log.warn("Registration failed: email already exists (email={})", logValue(email))
             throw ConflictException("Email already exists")
         }
         val userId = Uuid.random()
@@ -67,7 +69,7 @@ class AuthService(
             "Registration success (userId={}, sessionId={}, username={}, ip={})",
             userId,
             sessionId,
-            username,
+            logValue(username),
             ipAddress,
         )
         return AuthResponse(
@@ -78,16 +80,39 @@ class AuthService(
         )
     }
 
-    fun login(username: String, password: String, deviceInfo: String?, ipAddress: String?): AuthResponse {
+    fun login(username: String, password: String, deviceInfo: String?, ipAddress: String?): AuthResponse =
+        loginAttemptService.withLoginIpLock(ipAddress) {
+            loginWithIpLockHeld(username, password, deviceInfo, ipAddress)
+        }
+
+    private fun loginWithIpLockHeld(
+        username: String,
+        password: String,
+        deviceInfo: String?,
+        ipAddress: String?,
+    ): AuthResponse {
+        val decision = loginAttemptService.checkLoginAllowed(ipAddress, username)
+        if (decision.isLocked) {
+            log.warn(
+                "Login blocked: too many attempts (username={}, ip={}, retryAfterSeconds={})",
+                logValue(username),
+                ipAddress,
+                decision.retryAfterSeconds,
+            )
+            throw RateLimitedException("Too many login attempts. Try again later.", decision.retryAfterSeconds)
+        }
+
         val user =
             transaction {
                 Users.selectAll().where { Users.username eq username }.singleOrNull()
             } ?: run {
-                log.warn("Login failed: user not found (username={}, ip={})", username, ipAddress)
+                loginAttemptService.recordFailure(ipAddress, username)
+                log.warn("Login failed: user not found (username={}, ip={})", logValue(username), ipAddress)
                 throw UnauthorizedException("Invalid username or password")
             }
 
         if (!PasswordUtils.verifyPassword(password, user[Users.passwordHash])) {
+            loginAttemptService.recordFailure(ipAddress, username)
             log.warn("Login failed: wrong password (userId={}, ip={})", user[Users.id], ipAddress)
             throw UnauthorizedException("Invalid username or password")
         }
@@ -103,12 +128,13 @@ class AuthService(
             )
         val refreshToken = generateRefreshToken(user[Users.id], session)
         val accessToken = generateAccessToken(user[Users.id], session.id, user[Users.username])
+        loginAttemptService.recordSuccess(ipAddress, username)
 
         log.info(
             "Login success (userId={}, sessionId={}, device={}, ip={})",
             user[Users.id],
             session.id,
-            deviceInfo,
+            logValue(deviceInfo.orEmpty(), 120),
             ipAddress,
         )
         return AuthResponse(
@@ -159,4 +185,14 @@ class AuthService(
                 ),
             expiresAt = session.expiresAt,
         )
+
+    private fun logValue(value: String, maxLength: Int = 80): String {
+        val sanitized =
+            buildString {
+                value.forEach { character ->
+                    append(if (character.isISOControl()) '?' else character)
+                }
+            }
+        return if (sanitized.length <= maxLength) sanitized else sanitized.take(maxLength - 3) + "..."
+    }
 }

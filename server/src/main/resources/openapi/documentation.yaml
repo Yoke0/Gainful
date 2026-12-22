@@ -207,7 +207,38 @@ components:
           type: "string"
           description: "Server-generated request identifier; matches the X-Request-Id response header"
 
+  responses:
+    TooManyRequests:
+      description: "Rate limit exceeded; Retry-After contains the number of seconds to wait"
+      headers:
+        Retry-After:
+          schema:
+            type: "integer"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+    PayloadTooLarge:
+      description: "Request body too large"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiError"
+
 paths:
+  /health:
+    get:
+      tags: ["Health"]
+      summary: "Liveness check"
+      responses:
+        "200":
+          description: "Service is alive"
+          content:
+            text/plain:
+              schema:
+                type: "string"
+                example: "ok"
+
   /api/auth/register:
     post:
       tags: ["Auth"]
@@ -234,6 +265,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/auth/login:
     post:
@@ -258,6 +293,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/auth/refresh:
     post:
@@ -282,6 +321,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/users/me:
     get:
@@ -302,6 +345,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     put:
       tags: ["Users"]
       summary: "Update current user profile"
@@ -326,6 +371,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/users/avatar:
     post:
@@ -372,6 +421,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/users/sessions:
     get:
@@ -394,6 +445,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: ["Users"]
       summary: "Sign out (revoke current session)"
@@ -415,6 +468,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/users/sessions/{sessionId}:
     delete:
@@ -443,6 +498,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/transactions:
     get:
@@ -473,6 +530,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     post:
       tags: ["Transactions"]
       summary: "Create a transaction"
@@ -503,6 +562,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
 
   /api/transactions/{id}:
     get:
@@ -535,6 +598,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     put:
       tags: ["Transactions"]
       summary: "Update a transaction"
@@ -565,6 +630,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
     delete:
       tags: ["Transactions"]
       summary: "Delete a transaction"
@@ -592,3 +661,5 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"

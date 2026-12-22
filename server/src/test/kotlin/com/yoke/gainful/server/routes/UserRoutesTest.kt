@@ -1,12 +1,16 @@
 package com.yoke.gainful.server.routes
 
+import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
+import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.config.UploadConfig
+import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.REQUEST_ID_HEADER
+import com.yoke.gainful.server.plugins.RoutingConfig
 import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
@@ -17,17 +21,23 @@ import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
 import com.yoke.gainful.server.service.AuthService
 import com.yoke.gainful.server.service.AvatarService
+import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.testRoutingConfig
 import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.client.request.delete
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -65,10 +75,10 @@ class UserRoutesTest {
     fun setup() {
         database = Database.connect("jdbc:h2:mem:test_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions)
+            SchemaUtils.create(Users, Transactions, UserSessions, LoginAttempts)
         }
 
-        tokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
+        tokenConfig = TEST_TOKEN_CONFIG
         tokenService = JwtTokenService()
 
         testUserId = Uuid.random()
@@ -111,24 +121,24 @@ class UserRoutesTest {
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions)
+            SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
         }
     }
 
-    private fun Application.testModule() {
-        val testTokenConfig = TokenConfig("test-issuer", "test-audience", "test-realm", "test-secret", 600_000, 2_592_000_000)
-        val sessionService = SessionService(testTokenConfig)
+    private fun Application.testModule(routingConfig: RoutingConfig = testRoutingConfig()) {
+        val sessionService = SessionService(TEST_TOKEN_CONFIG)
 
         install(ContentNegotiation) { json() }
         configureRequestId()
-        configureStatusPages(testTokenConfig.realm)
+        configureStatusPages(TEST_TOKEN_CONFIG.realm)
         install(Koin) {
             modules(
                 module {
                     single { UploadConfig("test-uploads", 2 * 1024 * 1024) }
                     single<TokenService> { JwtTokenService() }
-                    single { testTokenConfig }
-                    single { AuthService(get(), get(), get()) }
+                    single { TEST_TOKEN_CONFIG }
+                    single { LoginAttemptService(routingConfig.rateLimit.login) }
+                    single { AuthService(get(), get(), get(), get()) }
                     single { UserService() }
                     single { sessionService }
                     single { TransactionService() }
@@ -136,8 +146,8 @@ class UserRoutesTest {
                 },
             )
         }
-        configureSecurity(testTokenConfig)
-        configureRouting()
+        configureSecurity(TEST_TOKEN_CONFIG)
+        configureRouting(routingConfig)
     }
 
     @Test
@@ -324,4 +334,48 @@ class UserRoutesTest {
 
             assertEquals(HttpStatusCode.OK, response.status)
         }
+
+    @Test
+    fun `POST avatar rejects files over the 2MB file limit`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(2 * 1024 * 1024 + 1))
+                }
+
+            assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"PAYLOAD_TOO_LARGE\""))
+        }
+
+    @Test
+    fun `POST avatar rejects multipart bodies over the request body limit`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(2 * 1024 * 1024 + 64 * 1024 + 1))
+                }
+
+            assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"PAYLOAD_TOO_LARGE\""))
+        }
+
+    private fun avatarMultipart(size: Int): MultiPartFormDataContent =
+        MultiPartFormDataContent(
+            formData {
+                append(
+                    "file",
+                    ByteArray(size),
+                    Headers.build {
+                        append(HttpHeaders.ContentType, "image/jpeg")
+                        append(HttpHeaders.ContentDisposition, "filename=\"avatar.jpg\"")
+                    },
+                )
+            },
+        )
 }

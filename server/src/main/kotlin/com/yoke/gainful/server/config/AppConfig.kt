@@ -2,6 +2,9 @@ package com.yoke.gainful.server.config
 
 import com.typesafe.config.ConfigFactory
 import com.yoke.gainful.server.security.token.TokenConfig
+import com.yoke.gainful.server.util.canonicalIpLiteral
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.server.config.ApplicationConfig
 import io.ktor.server.config.HoconApplicationConfig
 import org.slf4j.LoggerFactory
@@ -26,6 +29,7 @@ const val DEFAULT_JWT_SECRET = "gainful-dev-secret-key-change-in-production"
 private const val MIN_JWT_SECRET_BYTES = 32
 private const val ACCESS_TOKEN_MIN_TTL_MS = 5 * 60 * 1000L
 private const val ACCESS_TOKEN_MAX_TTL_MS = 15 * 60 * 1000L
+private const val DEFAULT_MULTIPART_OVERHEAD_BYTES = 64 * 1024L
 private val RESERVED_JWT_SECRETS = setOf(DEFAULT_JWT_SECRET, "test-secret-for-dev")
 
 private val log = LoggerFactory.getLogger("com.yoke.gainful.server.config.AppConfig")
@@ -40,6 +44,41 @@ data class DatabaseConfig(
 data class UploadConfig(
     val dir: String,
     val maxFileSizeBytes: Long,
+    val maxRequestSizeBytes: Long = maxFileSizeBytes + DEFAULT_MULTIPART_OVERHEAD_BYTES,
+)
+
+data class RequestBodyConfig(
+    val jsonMaxBytes: Long,
+)
+
+data class RateLimitRule(
+    val limit: Int,
+    val windowMillis: Long,
+)
+
+data class LoginAttemptLimitConfig(
+    val windowMillis: Long,
+    val maxFailures: Int,
+    val lockMillis: Long,
+    val ipWindowMillis: Long,
+    val ipMaxFailures: Int,
+)
+
+data class ApiRateLimitConfig(
+    val authenticated: RateLimitRule,
+    val unauthenticated: RateLimitRule,
+)
+
+data class RateLimitConfig(
+    val login: LoginAttemptLimitConfig,
+    val register: RateLimitRule,
+    val refresh: RateLimitRule,
+    val api: ApiRateLimitConfig,
+    val cleanupIntervalMillis: Long,
+)
+
+data class CorsConfig(
+    val allowedOrigins: List<String>,
 )
 
 data class AppConfig(
@@ -47,6 +86,10 @@ data class AppConfig(
     val jwt: TokenConfig,
     val upload: UploadConfig,
     val environment: AppEnv,
+    val rateLimit: RateLimitConfig,
+    val cors: CorsConfig,
+    val requestBody: RequestBodyConfig,
+    val trustedProxies: Set<String>,
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -74,13 +117,85 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         )
     validateTokenLifetimes(jwt)
 
+    val maxFileSizeBytes = config.property("upload.maxFileSizeBytes").getString().toLong()
+    require(maxFileSizeBytes > 0) {
+        "upload.maxFileSizeBytes must be positive (got $maxFileSizeBytes)."
+    }
+    val maxRequestSizeBytes =
+        config.propertyOrNull("upload.maxRequestSizeBytes")?.getString()?.toLong()
+            ?: (maxFileSizeBytes + DEFAULT_MULTIPART_OVERHEAD_BYTES)
+    require(maxRequestSizeBytes > maxFileSizeBytes) {
+        "upload.maxRequestSizeBytes must be greater than upload.maxFileSizeBytes."
+    }
     val upload =
         UploadConfig(
             dir = config.property("upload.dir").getString(),
-            maxFileSizeBytes = config.property("upload.maxFileSizeBytes").getString().toLong(),
+            maxFileSizeBytes = maxFileSizeBytes,
+            maxRequestSizeBytes = maxRequestSizeBytes,
         )
 
-    return AppConfig(database, jwt, upload, environment)
+    val rateLimit =
+        RateLimitConfig(
+            login =
+                LoginAttemptLimitConfig(
+                    windowMillis = config.long("rateLimit.login.windowMillis"),
+                    maxFailures = config.int("rateLimit.login.maxFailures"),
+                    lockMillis = config.long("rateLimit.login.lockMillis"),
+                    ipWindowMillis = config.long("rateLimit.login.ipWindowMillis"),
+                    ipMaxFailures = config.int("rateLimit.login.ipMaxFailures"),
+                ),
+            register =
+                RateLimitRule(
+                    limit = config.int("rateLimit.register.limit"),
+                    windowMillis = config.long("rateLimit.register.windowMillis"),
+                ),
+            refresh =
+                RateLimitRule(
+                    limit = config.int("rateLimit.refresh.limit"),
+                    windowMillis = config.long("rateLimit.refresh.windowMillis"),
+                ),
+            api =
+                ApiRateLimitConfig(
+                    authenticated =
+                        RateLimitRule(
+                            limit = config.int("rateLimit.api.authenticated.limit"),
+                            windowMillis = config.long("rateLimit.api.authenticated.windowMillis"),
+                        ),
+                    unauthenticated =
+                        RateLimitRule(
+                            limit = config.int("rateLimit.api.unauthenticated.limit"),
+                            windowMillis = config.long("rateLimit.api.unauthenticated.windowMillis"),
+                        ),
+                ),
+            cleanupIntervalMillis = config.long("rateLimit.cleanupIntervalMillis"),
+        )
+    validateRateLimits(rateLimit)
+
+    val requestBody =
+        RequestBodyConfig(
+            jsonMaxBytes = config.long("requestBody.jsonMaxBytes"),
+        )
+    require(requestBody.jsonMaxBytes > 0) {
+        "requestBody.jsonMaxBytes must be positive (got ${requestBody.jsonMaxBytes})."
+    }
+
+    val cors =
+        CorsConfig(
+            allowedOrigins = parseAllowedOrigins(config.propertyOrNull("cors.allowedOrigins")?.getString().orEmpty()),
+        )
+    val trustedProxies =
+        parseTrustedProxies(config.propertyOrNull("proxy.trustedProxies")?.getString().orEmpty())
+
+    return AppConfig(
+        database = database,
+        jwt = jwt,
+        upload = upload,
+        environment = environment,
+        rateLimit = rateLimit,
+        cors = cors,
+        requestBody = requestBody,
+        trustedProxies = trustedProxies,
+    )
 }
 
 private fun resolveJwtSecret(environment: AppEnv, rawSecret: String): String {
@@ -126,3 +241,93 @@ private fun validateTokenLifetimes(jwt: TokenConfig) {
         "jwt.refreshExpiresIn must be at least jwt.expiresIn."
     }
 }
+
+private fun validateRateLimits(config: RateLimitConfig) {
+    require(config.login.windowMillis > 0) { "rateLimit.login.windowMillis must be positive." }
+    require(config.login.maxFailures > 0) { "rateLimit.login.maxFailures must be positive." }
+    require(config.login.lockMillis > 0) { "rateLimit.login.lockMillis must be positive." }
+    require(config.login.ipWindowMillis > 0) { "rateLimit.login.ipWindowMillis must be positive." }
+    require(config.login.ipMaxFailures > 0) { "rateLimit.login.ipMaxFailures must be positive." }
+    validateRule("rateLimit.register", config.register)
+    validateRule("rateLimit.refresh", config.refresh)
+    validateRule("rateLimit.api.authenticated", config.api.authenticated)
+    validateRule("rateLimit.api.unauthenticated", config.api.unauthenticated)
+    require(config.cleanupIntervalMillis > 0) { "rateLimit.cleanupIntervalMillis must be positive." }
+}
+
+private fun validateRule(name: String, rule: RateLimitRule) {
+    require(rule.limit > 0) { "$name.limit must be positive (got ${rule.limit})." }
+    require(rule.windowMillis > 0) { "$name.windowMillis must be positive (got ${rule.windowMillis})." }
+}
+
+internal fun canonicalOrigin(origin: String): String? {
+    val trimmed = origin.trim()
+    if (!trimmed.contains("://")) return null
+    return try {
+        val url = Url(trimmed)
+        if (url.protocol != URLProtocol.HTTP && url.protocol != URLProtocol.HTTPS) return null
+        val rawHost = url.host
+        if (rawHost.isBlank() || rawHost.contains('*')) return null
+        if (url.encodedPath.isNotEmpty() && url.encodedPath != "/") return null
+        if (!url.parameters.isEmpty() || url.fragment.isNotEmpty()) return null
+        if (url.user != null || url.password != null) return null
+        val host =
+            if (rawHost.startsWith('[') || rawHost.contains(':')) {
+                val literal =
+                    canonicalIpLiteral(rawHost.removeSurrounding("[", "]"))
+                        ?: return null
+                if (literal.contains(':')) "[$literal]" else literal
+            } else {
+                canonicalIpLiteral(rawHost) ?: rawHost.lowercase()
+            }
+        val port =
+            if (url.specifiedPort != 0 && url.specifiedPort != url.protocol.defaultPort) {
+                ":${url.specifiedPort}"
+            } else {
+                ""
+            }
+        "${url.protocol.name}://$host$port"
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun parseAllowedOrigins(raw: String): List<String> =
+    raw.split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { origin ->
+            canonicalOrigin(origin)
+                ?: throw IllegalArgumentException("Invalid CORS origin '$origin'. Use an http(s) origin without a path.")
+        }
+        .distinct()
+
+private fun parseTrustedProxies(raw: String): Set<String> =
+    raw.split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { proxy ->
+            require(!proxy.contains("://")) {
+                "Invalid trusted proxy '$proxy'. Use an IPv4 or IPv6 address."
+            }
+            require(!proxy.contains('*')) {
+                "Invalid trusted proxy '$proxy'. Wildcards are not allowed."
+            }
+            require(!proxy.contains('/')) {
+                "Invalid trusted proxy '$proxy'. CIDR ranges are not supported."
+            }
+            require(!hasExplicitPort(proxy)) {
+                "Invalid trusted proxy '$proxy'. Use an IP address without a port."
+            }
+            canonicalIpLiteral(proxy)
+                ?: throw IllegalArgumentException("Invalid trusted proxy '$proxy'. Use an IPv4 or IPv6 address.")
+        }
+        .toSet()
+
+private fun hasExplicitPort(proxy: String): Boolean =
+    (proxy.startsWith('[') && proxy.contains("]:")) ||
+        (!proxy.startsWith('[') && proxy.count { it == ':' } == 1)
+
+private fun ApplicationConfig.long(path: String): Long = property(path).getString().toLong()
+
+private fun ApplicationConfig.int(path: String): Int = property(path).getString().toInt()

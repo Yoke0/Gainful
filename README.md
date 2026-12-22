@@ -148,12 +148,13 @@ APP_ENV=development ./gradlew :server:run
 | ORM | Exposed 1.6.1 (DSL) |
 | 数据库 | PostgreSQL（生产）/ H2（测试） |
 | 认证 | JWT + 服务端 Session 管理 |
-| 文档 | Swagger UI (`/swagger`) |
+| 文档 | Swagger UI (`/swagger`，仅开发环境；生产环境关闭) |
 
 **API 端点**:
 
 | 端点 | 说明 |
 |------|------|
+| `GET /health` | 存活检查（返回 `ok`，无需认证，不限流） |
 | `POST /api/auth/register` | 注册 |
 | `POST /api/auth/login` | 登录（返回 JWT） |
 | `POST /api/auth/refresh` | 刷新并轮换 Token |
@@ -168,6 +169,8 @@ APP_ENV=development ./gradlew :server:run
 | `POST /api/transactions` | 创建交易 |
 | `PUT /api/transactions/{id}` | 更新交易 |
 | `DELETE /api/transactions/{id}` | 删除交易 |
+
+> 生产环境关闭 Swagger UI 与 OpenAPI 文档，部署就绪检查请使用 `GET /health`。
 
 > **时间字段**: 交易时间字段（`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`）使用 **Long（epoch 毫秒）**，客户端负责转换显示格式。
 

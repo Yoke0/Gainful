@@ -148,12 +148,13 @@ APP_ENV=development ./gradlew :server:run
 | ORM | Exposed 1.6.1 (DSL) |
 | Database | PostgreSQL (production) / H2 (testing) |
 | Auth | JWT + server-side session management |
-| Docs | Swagger UI (`/swagger`) |
+| Docs | Swagger UI (`/swagger`, development only; disabled in production) |
 
 **API Endpoints**:
 
 | Endpoint | Description |
 |----------|-------------|
+| `GET /health` | Liveness check (`ok`, unauthenticated, not rate limited) |
 | `POST /api/auth/register` | Register |
 | `POST /api/auth/login` | Login (returns JWT) |
 | `POST /api/auth/refresh` | Refresh and rotate tokens |
@@ -168,6 +169,8 @@ APP_ENV=development ./gradlew :server:run
 | `POST /api/transactions` | Create transaction |
 | `PUT /api/transactions/{id}` | Update transaction |
 | `DELETE /api/transactions/{id}` | Delete transaction |
+
+> Swagger UI and the OpenAPI document are disabled in production; use `GET /health` for readiness checks.
 
 > **Time Fields**: Transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`) use **Long (epoch millis)**. Client handles display format conversion.
 

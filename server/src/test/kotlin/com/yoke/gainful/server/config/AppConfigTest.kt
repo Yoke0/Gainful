@@ -11,6 +11,11 @@ class AppConfigTest {
         secret: String? = "a".repeat(32),
         expiresIn: Long = 600_000,
         refreshExpiresIn: Long = 2_592_000_000,
+        jsonMaxBytes: Long = 262_144,
+        uploadMaxRequestSizeBytes: Long? = null,
+        allowedOrigins: String = "",
+        trustedProxies: String = "",
+        registerLimit: Int = 3,
     ): MapApplicationConfig {
         val values =
             mutableListOf(
@@ -25,12 +30,32 @@ class AppConfigTest {
                 "database.password" to "",
                 "upload.dir" to "test-uploads",
                 "upload.maxFileSizeBytes" to "2097152",
+                "requestBody.jsonMaxBytes" to jsonMaxBytes.toString(),
+                "cors.allowedOrigins" to allowedOrigins,
+                "proxy.trustedProxies" to trustedProxies,
+                "rateLimit.login.windowMillis" to "900000",
+                "rateLimit.login.maxFailures" to "5",
+                "rateLimit.login.lockMillis" to "900000",
+                "rateLimit.login.ipWindowMillis" to "900000",
+                "rateLimit.login.ipMaxFailures" to "30",
+                "rateLimit.register.limit" to registerLimit.toString(),
+                "rateLimit.register.windowMillis" to "3600000",
+                "rateLimit.refresh.limit" to "30",
+                "rateLimit.refresh.windowMillis" to "60000",
+                "rateLimit.api.authenticated.limit" to "120",
+                "rateLimit.api.authenticated.windowMillis" to "60000",
+                "rateLimit.api.unauthenticated.limit" to "60",
+                "rateLimit.api.unauthenticated.windowMillis" to "60000",
+                "rateLimit.cleanupIntervalMillis" to "300000",
             )
         if (secret != null) {
             values += "jwt.secret" to secret
         }
         if (env != null) {
             values += "app.env" to env
+        }
+        if (uploadMaxRequestSizeBytes != null) {
+            values += "upload.maxRequestSizeBytes" to uploadMaxRequestSizeBytes.toString()
         }
         return MapApplicationConfig(values)
     }
@@ -147,5 +172,101 @@ class AppConfigTest {
             loadConfig(config(refreshExpiresIn = 599_999))
         }
         assertEquals(600_000, loadConfig(config(refreshExpiresIn = 600_000)).jwt.refreshExpiresIn)
+    }
+
+    @Test
+    fun `rate limit defaults match the hardening plan`() {
+        val rateLimit = loadConfig(config()).rateLimit
+
+        assertEquals(900_000, rateLimit.login.windowMillis)
+        assertEquals(5, rateLimit.login.maxFailures)
+        assertEquals(900_000, rateLimit.login.lockMillis)
+        assertEquals(900_000, rateLimit.login.ipWindowMillis)
+        assertEquals(30, rateLimit.login.ipMaxFailures)
+        assertEquals(3, rateLimit.register.limit)
+        assertEquals(3_600_000, rateLimit.register.windowMillis)
+        assertEquals(30, rateLimit.refresh.limit)
+        assertEquals(60_000, rateLimit.refresh.windowMillis)
+        assertEquals(120, rateLimit.api.authenticated.limit)
+        assertEquals(60_000, rateLimit.api.authenticated.windowMillis)
+        assertEquals(60, rateLimit.api.unauthenticated.limit)
+        assertEquals(60_000, rateLimit.api.unauthenticated.windowMillis)
+        assertEquals(300_000, rateLimit.cleanupIntervalMillis)
+    }
+
+    @Test
+    fun `rate limit thresholds must be positive`() {
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(registerLimit = 0))
+        }
+    }
+
+    @Test
+    fun `JSON body limit must be positive`() {
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(jsonMaxBytes = 0))
+        }
+        assertEquals(262_144, loadConfig(config()).requestBody.jsonMaxBytes)
+    }
+
+    @Test
+    fun `upload request limit defaults above the file limit and is configurable`() {
+        val defaults = loadConfig(config())
+        assertEquals(2 * 1024 * 1024 + 64 * 1024, defaults.upload.maxRequestSizeBytes)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(uploadMaxRequestSizeBytes = 2 * 1024 * 1024))
+        }
+        assertEquals(
+            3 * 1024 * 1024,
+            loadConfig(config(uploadMaxRequestSizeBytes = 3 * 1024 * 1024)).upload.maxRequestSizeBytes,
+        )
+    }
+
+    @Test
+    fun `CORS allowlist is parsed and canonicalized`() {
+        val cors =
+            loadConfig(
+                config(
+                    allowedOrigins =
+                        "https://app.example.com/, HTTPS://APP.EXAMPLE.COM, http://localhost:8080",
+                ),
+            ).cors
+
+        assertEquals(listOf("https://app.example.com", "http://localhost:8080"), cors.allowedOrigins)
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(allowedOrigins = "https://*.example.com"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(allowedOrigins = "https://app.example.com/path"))
+        }
+
+        val ipv6 =
+            loadConfig(
+                config(allowedOrigins = "http://[::1]:8080, http://[0:0:0:0:0:0:0:1]:8080"),
+            ).cors
+        assertEquals(listOf("http://[0:0:0:0:0:0:0:1]:8080"), ipv6.allowedOrigins)
+    }
+
+    @Test
+    fun `trusted proxies are parsed and normalized`() {
+        val loaded = loadConfig(config(trustedProxies = " 10.0.0.1, 2001:db8::1 "))
+
+        assertEquals(setOf("10.0.0.1", "2001:db8:0:0:0:0:0:1"), loaded.trustedProxies)
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(trustedProxies = "http://proxy"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(trustedProxies = "localhost"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(trustedProxies = "10.0.0.1:8080"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(trustedProxies = "10.0.0.0/8"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(trustedProxies = "*"))
+        }
     }
 }
