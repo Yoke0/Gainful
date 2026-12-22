@@ -35,6 +35,7 @@
     <string name="register_password_mismatch">Passwords do not match</string>
     <string name="register_error_empty">Please fill in all required fields</string>
     <string name="register_error_weak_password">Password strength is too weak</string>
+    <string name="register_error_conflict">Username or email is already registered</string>
 
     <!-- Password Strength -->
     <string name="strength_label">Password strength: </string>
@@ -49,7 +50,7 @@
     <string name="avatar_preset_label">Choose Avatar</string>
     <string name="avatar_upload_label">Upload Custom Avatar</string>
     <string name="avatar_upload_hint">Click to upload image</string>
-    <string name="avatar_upload_format">Supports JPG, PNG, recommended 200x200px</string>
+    <string name="avatar_upload_format">Supports JPG, PNG, WebP, recommended 200x200px</string>
     <string name="avatar_confirm">Confirm Change</string>
 
     <!-- User Card -->
@@ -74,5 +75,6 @@
     <!-- Avatar Errors -->
     <string name="avatar_error_image_process">Image processing failed</string>
     <string name="avatar_error_save">Save failed</string>
-    <string name="avatar_error_upload">Upload failed</string>
+    <string name="avatar_error_too_large">Image is too large. Choose an image under 2 MB.</string>
+    <string name="avatar_error_unsupported_type">Unsupported image format. Use JPG, PNG, or WebP.</string>
 </resources>

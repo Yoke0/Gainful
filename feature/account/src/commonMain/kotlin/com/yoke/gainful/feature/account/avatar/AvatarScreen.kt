@@ -42,13 +42,15 @@ import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.file.decodeImageBitmap
 import com.yoke.gainful.file.rememberImagePickerLauncher
+import com.yoke.gainful.ui.FailureMessage
 import gainful.core.designsystem.generated.resources.ic_upload
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.avatar_confirm
 import gainful.feature.account.generated.resources.avatar_current_label
 import gainful.feature.account.generated.resources.avatar_error_image_process
 import gainful.feature.account.generated.resources.avatar_error_save
-import gainful.feature.account.generated.resources.avatar_error_upload
+import gainful.feature.account.generated.resources.avatar_error_too_large
+import gainful.feature.account.generated.resources.avatar_error_unsupported_type
 import gainful.feature.account.generated.resources.avatar_preset_label
 import gainful.feature.account.generated.resources.avatar_title
 import gainful.feature.account.generated.resources.avatar_upload_format
@@ -270,18 +272,55 @@ fun AvatarScreen(
 
             // Error message
             uiState.error?.let { error ->
-                Text(
-                    text =
-                        when (error) {
-                            AvatarError.IMAGE_PROCESS -> stringResource(Res.string.avatar_error_image_process)
-                            AvatarError.SAVE -> stringResource(Res.string.avatar_error_save)
-                            AvatarError.UPLOAD -> stringResource(Res.string.avatar_error_upload)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                when (error) {
+                    AvatarError.ImageProcess -> {
+                        Text(
+                            text = stringResource(Res.string.avatar_error_image_process),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    AvatarError.Save -> {
+                        Text(
+                            text = stringResource(Res.string.avatar_error_save),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    AvatarError.TooLarge -> {
+                        Text(
+                            text = stringResource(Res.string.avatar_error_too_large),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    AvatarError.UnsupportedType -> {
+                        Text(
+                            text = stringResource(Res.string.avatar_error_unsupported_type),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
+                    is AvatarError.Failed -> {
+                        FailureMessage(
+                            failure = error.failure,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
             }
 

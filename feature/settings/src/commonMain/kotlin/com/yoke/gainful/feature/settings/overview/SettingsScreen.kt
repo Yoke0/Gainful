@@ -1,9 +1,14 @@
 package com.yoke.gainful.feature.settings.overview
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,8 +21,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.canRetry
 import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -32,6 +40,7 @@ import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
+import com.yoke.gainful.ui.FailureMessage
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.TimePickerSheet
 import com.yoke.gainful.ui.formatMonthDayText
@@ -62,6 +71,7 @@ import gainful.feature.settings.generated.resources.open_time
 import gainful.feature.settings.generated.resources.open_time_desc
 import gainful.feature.settings.generated.resources.refresh_frequency
 import gainful.feature.settings.generated.resources.refresh_frequency_desc
+import gainful.feature.settings.generated.resources.retry
 import gainful.feature.settings.generated.resources.save
 import gainful.feature.settings.generated.resources.set_close_time_title
 import gainful.feature.settings.generated.resources.set_open_time_title
@@ -246,6 +256,14 @@ private fun SettingsScreen(
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
             )
 
+            uiState.profileRefreshFailure?.let { failure ->
+                ProfileRefreshFailureBanner(
+                    failure = failure,
+                    isRefreshing = uiState.profileRefreshInProgress,
+                    onRetry = { onIntent(SettingsIntent.RetryProfile) },
+                )
+            }
+
             SettingsSection(
                 title = stringResource(Res.string.trading_hours_group),
                 first = true,
@@ -375,6 +393,38 @@ private fun SettingsScreen(
             }
 
             Spacer(modifier = Modifier.pageBottomPadding())
+        }
+    }
+}
+
+@Composable
+private fun ProfileRefreshFailureBanner(
+    failure: Failure,
+    isRefreshing: Boolean,
+    onRetry: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FailureMessage(
+            failure = failure,
+            modifier = Modifier.weight(1f),
+        )
+        if (failure.canRetry) {
+            Text(
+                text = stringResource(Res.string.retry),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier
+                        .clickable(enabled = !isRefreshing, onClick = onRetry)
+                        .padding(4.dp),
+            )
         }
     }
 }

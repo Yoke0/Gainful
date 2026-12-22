@@ -222,6 +222,7 @@
     <string name="user_sync_minutes_ago">Cloud sync · %1$d min ago</string>
     <string name="user_sync_hours_ago">Cloud sync · %1$d hr ago</string>
     <string name="user_sync_date">Cloud sync · %1$s</string>
+    <string name="retry">Retry</string>
 
     <!-- Logout -->
     <string name="logout_confirm_title">Sign out?</string>

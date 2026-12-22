@@ -13,6 +13,7 @@ class GainfulKmpAndroidLibraryPlugin : Plugin<Project> {
             pluginManager.apply("com.android.kotlin.multiplatform.library")
 
             extensions.configure<KotlinMultiplatformExtension> {
+                jvmToolchain(11)
                 iosArm64()
                 iosSimulatorArm64()
                 jvm()

@@ -3,7 +3,7 @@ package com.yoke.gainful.api
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class ApiError(
+data class FailureResponse(
     val code: String,
     val message: String,
     val requestId: String,

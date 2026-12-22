@@ -1,7 +1,7 @@
 openapi: "3.0.3"
 info:
   title: "Gainful Server API"
-  description: "Ktor backend for Gainful stock tracking app. All responses include X-Request-Id; non-2xx responses use the ApiError schema. 401 responses include WWW-Authenticate; 429 responses include Retry-After. Endpoints may return 400, 405, 413, 415, 429, or 500 as applicable."
+  description: "Ktor backend for Gainful stock tracking app. All responses include X-Request-Id; non-2xx responses use the FailureResponse schema. 401 responses include WWW-Authenticate; 429 responses include Retry-After. Endpoints may return 400, 405, 413, 415, 429, or 500 as applicable."
   version: "@VERSION_NAME@"
 
 components:
@@ -209,7 +209,7 @@ components:
           type: "string"
           nullable: true
 
-    ApiError:
+    FailureResponse:
       type: "object"
       required: ["code", "message", "requestId"]
       properties:
@@ -233,13 +233,13 @@ components:
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ApiError"
+            $ref: "#/components/schemas/FailureResponse"
     PayloadTooLarge:
       description: "Request body too large"
       content:
         application/json:
           schema:
-            $ref: "#/components/schemas/ApiError"
+            $ref: "#/components/schemas/FailureResponse"
 
 paths:
   /health:
@@ -280,13 +280,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "409":
           description: "Username or email already exists"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -314,13 +314,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Invalid credentials"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -348,7 +348,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -372,7 +372,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -398,25 +398,25 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "404":
           description: "User not found"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "409":
           description: "Email already in use"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -454,19 +454,19 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           description: "Avatar file too large"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "415":
           description: "Unsupported avatar media type"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -490,7 +490,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     delete:
@@ -513,7 +513,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -537,13 +537,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "403":
           description: "Cannot revoke another user's session"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
@@ -575,7 +575,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     post:
@@ -601,13 +601,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "400":
           description: "Validation error"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -637,13 +637,13 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "404":
           description: "Not found"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -675,7 +675,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -706,6 +706,6 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiError"
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"

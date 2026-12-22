@@ -104,4 +104,18 @@
     <string name="date_range_last_30_days">Last 30 days</string>
     <string name="date_range_this_month">This month</string>
     <string name="date_range_last_month">Last month</string>
+    <string name="failure_bad_request">Invalid request. Check your input and try again.</string>
+    <string name="failure_unauthorized">Session expired, please login again</string>
+    <string name="failure_forbidden">You don\'t have permission to do this</string>
+    <string name="failure_not_found">Resource not found</string>
+    <string name="failure_method_not_allowed">Method not allowed</string>
+    <string name="failure_conflict">This action conflicts with existing data. Refresh and try again.</string>
+    <string name="failure_payload_too_large">The request is too large</string>
+    <string name="failure_unsupported_media_type">This content type is not supported</string>
+    <string name="failure_rate_limited">Too many attempts. Please try again later.</string>
+    <string name="failure_server">Server error. Please try again later.</string>
+    <string name="failure_network">Network connection failed. Check your connection and try again.</string>
+    <string name="failure_timeout">Request timed out. Check your connection and try again.</string>
+    <string name="failure_serialization">Could not read the server response. Please try again later.</string>
+    <string name="failure_unknown">Something went wrong. Please try again.</string>
 </resources>

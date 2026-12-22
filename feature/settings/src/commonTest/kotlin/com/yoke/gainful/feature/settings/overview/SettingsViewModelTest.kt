@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
@@ -240,6 +241,24 @@ class SettingsViewModelTest {
             }
         }
 
+    @Test
+    fun `profile refresh failure is exposed and can be retried`() =
+        runTest {
+            val auth = FakeAuthRepository(loggedIn = true)
+            auth.refreshResult = RefreshProfileResult.Error(Failure.Transport.Network())
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                assertTrue(vm.uiState.value.profileRefreshFailure is Failure.Transport.Network)
+
+                auth.refreshResult = RefreshProfileResult.Success
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+
+                assertNull(vm.uiState.value.profileRefreshFailure)
+                assertEquals(2, auth.refreshCalls)
+            }
+        }
+
     private suspend fun TestScope.withViewModel(
         repository: FakeSettingsRepository = FakeSettingsRepository(),
         auth: FakeAuthRepository = FakeAuthRepository(),
@@ -301,12 +320,25 @@ class SettingsViewModelTest {
         }
     }
 
-    private class FakeAuthRepository(private val logoutAction: suspend () -> Unit = {}) : AuthRepository {
-        override val userState = MutableStateFlow(UserState())
+    private class FakeAuthRepository(
+        private val logoutAction: suspend () -> Unit = {},
+        loggedIn: Boolean = false,
+    ) : AuthRepository {
+        override val userState =
+            MutableStateFlow(
+                UserState(
+                    isLoggedIn = loggedIn,
+                    userId = if (loggedIn) "user-1" else null,
+                    username = if (loggedIn) "alice" else null,
+                ),
+            )
         override val userProfile = MutableStateFlow<UserProfile?>(null)
         override val avatarEmoji = MutableStateFlow<String?>(null)
         override val sessionExpired = MutableSharedFlow<String?>()
         var logoutCalls = 0
+        var refreshCalls = 0
+            private set
+        var refreshResult: RefreshProfileResult = RefreshProfileResult.Success
 
         override suspend fun login(username: String, password: String) = Result.success(Unit)
 
@@ -317,7 +349,10 @@ class SettingsViewModelTest {
             logoutAction()
         }
 
-        override suspend fun refreshProfile() = RefreshProfileResult.Success
+        override suspend fun refreshProfile(): RefreshProfileResult {
+            refreshCalls++
+            return refreshResult
+        }
 
         override suspend fun notifySessionExpired() = Unit
 

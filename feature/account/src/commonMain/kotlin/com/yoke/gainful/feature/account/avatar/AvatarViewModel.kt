@@ -2,8 +2,10 @@ package com.yoke.gainful.feature.account.avatar
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.file.cropImageToSquare
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +17,7 @@ private const val AVATAR_SIZE = 296
 
 class AvatarViewModel(
     private val authRepository: AuthRepository,
+    private val cropImage: (ByteArray, Int) -> ByteArray = ::cropImageToSquare,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AvatarUiState())
     val uiState: StateFlow<AvatarUiState> = _uiState.asStateFlow()
@@ -59,25 +62,26 @@ class AvatarViewModel(
     private fun selectImage(imageBytes: ByteArray, fileName: String) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching { cropImageToSquare(imageBytes, AVATAR_SIZE) }
-                .onSuccess { cropped ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            previewImageBytes = cropped,
-                            previewFileName = fileName,
-                            selectedEmoji = null,
-                        )
-                    }
+            try {
+                val cropped = cropImage(imageBytes, AVATAR_SIZE)
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        previewImageBytes = cropped,
+                        previewFileName = fileName,
+                        selectedEmoji = null,
+                    )
                 }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = AvatarError.IMAGE_PROCESS,
-                        )
-                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = AvatarError.ImageProcess,
+                    )
                 }
+            }
         }
     }
 
@@ -97,18 +101,19 @@ class AvatarViewModel(
         val emoji = _uiState.value.selectedEmoji ?: return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
-            runCatching { authRepository.setAvatarEmoji(emoji) }
-                .onSuccess {
-                    _uiState.update { it.copy(isLoading = false, saveSuccess = true) }
+            try {
+                authRepository.setAvatarEmoji(emoji)
+                _uiState.update { it.copy(isLoading = false, saveSuccess = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = AvatarError.Save,
+                    )
                 }
-                .onFailure {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = AvatarError.SAVE,
-                        )
-                    }
-                }
+            }
         }
     }
 
@@ -126,11 +131,13 @@ class AvatarViewModel(
                         )
                     }
                 }
-                .onFailure {
+                .onFailure { failure ->
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = AvatarError.UPLOAD,
+                            error =
+                                (failure as? Failure)?.toAvatarError()
+                                    ?: AvatarError.Failed(Failure.Transport.Unknown(failure)),
                         )
                     }
                 }

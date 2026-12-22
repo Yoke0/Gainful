@@ -10,15 +10,12 @@ import com.yoke.gainful.network.server.AuthenticatedApi
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
 import com.yoke.gainful.network.server.PublicApi
 import com.yoke.gainful.network.server.PublicApiImpl
+import com.yoke.gainful.network.server.ServerClientTimeouts
 import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.network.server.TransactionApiImpl
-import io.ktor.client.plugins.UserAgent
-import io.ktor.client.plugins.auth.Auth
-import io.ktor.client.plugins.auth.providers.BearerTokens
-import io.ktor.client.plugins.auth.providers.bearer
+import com.yoke.gainful.network.server.configureServerClient
+import com.yoke.gainful.network.server.installBearerAuth
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.http.takeFrom
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
@@ -43,15 +40,12 @@ val networkModule =
         // Public client — no auth, for login/register/refresh
         single(named("publicHttpClient")) {
             createPlatformHttpClient().config {
-                install(UserAgent) {
-                    agent = platformUserAgent()
-                }
-                install(ContentNegotiation) {
-                    json(get<Json>())
-                }
-                defaultRequest {
-                    url.takeFrom(BuildConfig.SERVER_BASE_URL)
-                }
+                configureServerClient(
+                    json = get<Json>(),
+                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    timeouts = serverTimeouts(),
+                    userAgent = platformUserAgent(),
+                )
             }
         }
 
@@ -60,38 +54,23 @@ val networkModule =
             val secureTokenStorage = get<SecureTokenStorage>()
             val publicApi = get<PublicApi>()
             createPlatformHttpClient().config {
-                install(ContentNegotiation) {
-                    json(get<Json>())
-                }
-                install(Auth) {
-                    bearer {
-                        loadTokens {
-                            val accessToken = secureTokenStorage.accessToken ?: return@loadTokens null
-                            BearerTokens(accessToken, secureTokenStorage.refreshToken ?: "")
-                        }
-                        refreshTokens {
-                            // Never bail out silently: even when the stored refresh token is
-                            // missing (defaults to ""), keep flowing so the refresh call fails
-                            // server-side and RefreshTokenExpiredException propagates to the
-                            // caller, which can then surface an explicit session-expired state
-                            // (e.g. login screen). Returning null here would pass the bare 401
-                            // back and the app would silently keep retrying instead of telling
-                            // the user to log in again.
-                            val refreshToken = oldTokens?.refreshToken ?: secureTokenStorage.refreshToken ?: ""
-                            val newAuth = publicApi.refreshToken(refreshToken)
-                            BearerTokens(newAuth.accessToken, newAuth.refreshToken)
-                        }
-                        sendWithoutRequest { true }
-                        nonCancellableRefresh = true
-                    }
-                }
-                defaultRequest {
-                    url.takeFrom(BuildConfig.SERVER_BASE_URL)
-                }
+                configureServerClient(
+                    json = get<Json>(),
+                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    timeouts = serverTimeouts(),
+                )
+                installBearerAuth(secureTokenStorage, publicApi)
             }
         }
 
-        single<PublicApi> { PublicApiImpl(get(named("publicHttpClient")), get()) }
+        single<PublicApi> { PublicApiImpl(get(named("publicHttpClient")), get<SecureTokenStorage>()) }
         single<AuthenticatedApi> { AuthenticatedApiImpl(get(named("authHttpClient"))) }
         single<TransactionApi> { TransactionApiImpl(get(named("authHttpClient"))) }
     }
+
+private fun serverTimeouts(): ServerClientTimeouts =
+    ServerClientTimeouts(
+        connectTimeoutMillis = BuildConfig.HTTP_CONNECT_TIMEOUT_MS,
+        requestTimeoutMillis = BuildConfig.HTTP_REQUEST_TIMEOUT_MS,
+        socketTimeoutMillis = BuildConfig.HTTP_SOCKET_TIMEOUT_MS,
+    )

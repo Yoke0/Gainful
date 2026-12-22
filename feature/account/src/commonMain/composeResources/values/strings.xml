@@ -35,6 +35,7 @@
     <string name="register_password_mismatch">两次密码不一致</string>
     <string name="register_error_empty">请填写所有必填项</string>
     <string name="register_error_weak_password">密码强度不足</string>
+    <string name="register_error_conflict">用户名或邮箱已被注册</string>
 
     <!-- Password Strength -->
     <string name="strength_label">密码强度：</string>
@@ -49,7 +50,7 @@
     <string name="avatar_preset_label">选择头像</string>
     <string name="avatar_upload_label">上传自定义头像</string>
     <string name="avatar_upload_hint">点击上传图片</string>
-    <string name="avatar_upload_format">支持 JPG、PNG，建议 200x200px</string>
+    <string name="avatar_upload_format">支持 JPG、PNG、WebP，建议 200x200px</string>
     <string name="avatar_confirm">确认更换</string>
 
     <!-- User Card -->
@@ -74,5 +75,6 @@
     <!-- Avatar Errors -->
     <string name="avatar_error_image_process">图片处理失败</string>
     <string name="avatar_error_save">保存失败</string>
-    <string name="avatar_error_upload">上传失败</string>
+    <string name="avatar_error_too_large">图片过大，请选择不超过 2MB 的图片</string>
+    <string name="avatar_error_unsupported_type">不支持的图片格式，仅支持 JPG、PNG、WebP</string>
 </resources>
