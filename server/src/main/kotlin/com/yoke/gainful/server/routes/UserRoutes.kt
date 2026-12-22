@@ -6,7 +6,6 @@ import com.yoke.gainful.api.USERS_SESSIONS
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.UserPrincipal
-import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.service.AvatarService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.UserService
@@ -21,7 +20,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import org.koin.ktor.ext.inject
-import kotlin.uuid.Uuid
 
 fun Route.userRoutes() {
     val userService by inject<UserService>()
@@ -57,7 +55,7 @@ fun Route.userRoutes() {
 
         delete("$USERS_SESSIONS/{sessionId}") {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val sessionId = Uuid.parse(call.parameters["sessionId"] ?: throw ValidationException("Missing session id"))
+            val sessionId = call.pathUuid("sessionId", "session id")
             sessionService.revokeSession(principal.userId, sessionId)
             call.respond(mapOf("message" to "Session revoked"))
         }

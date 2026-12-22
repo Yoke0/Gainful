@@ -6,6 +6,8 @@ import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.plugins.REQUEST_ID_HEADER
+import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
 import com.yoke.gainful.server.plugins.configureStatusPages
@@ -118,7 +120,8 @@ class UserRoutesTest {
         val sessionService = SessionService(testTokenConfig)
 
         install(ContentNegotiation) { json() }
-        configureStatusPages()
+        configureRequestId()
+        configureStatusPages(testTokenConfig.realm)
         install(Koin) {
             modules(
                 module {
@@ -205,6 +208,23 @@ class UserRoutesTest {
                 }
 
             assertEquals(HttpStatusCode.OK, response.status)
+        }
+
+    @Test
+    fun `DELETE session with invalid id returns validation error`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.delete("$USERS_SESSIONS/not-a-uuid") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains("\"code\":\"VALIDATION_ERROR\""))
+            assertTrue(body.contains("\"message\":\"Invalid session id\""))
+            assertTrue(body.contains("\"requestId\":\"${response.headers[REQUEST_ID_HEADER]}\""))
         }
 
     @Test

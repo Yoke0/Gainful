@@ -3,6 +3,7 @@ package com.yoke.gainful.server.routes
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.api.TRANSACTIONS
 import com.yoke.gainful.api.UpdateTransactionRequest
+import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.UserPrincipal
 import com.yoke.gainful.server.plugins.ValidationException
@@ -18,7 +19,6 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import org.koin.ktor.ext.inject
-import kotlin.uuid.Uuid
 
 fun Route.transactionRoutes() {
     val transactionService by inject<TransactionService>()
@@ -38,13 +38,11 @@ fun Route.transactionRoutes() {
 
         get("$TRANSACTIONS/{id}") {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val id = Uuid.parse(call.parameters["id"] ?: throw ValidationException("Missing transaction id"))
-            val transaction = transactionService.getTransactionById(principal.userId, id)
-            if (transaction != null) {
-                call.respond(transaction)
-            } else {
-                call.respond(HttpStatusCode.NotFound, mapOf("error" to "Transaction not found"))
-            }
+            val id = call.pathUuid("id", "transaction id")
+            val transaction =
+                transactionService.getTransactionById(principal.userId, id)
+                    ?: throw NotFoundException("Transaction not found")
+            call.respond(transaction)
         }
 
         post(TRANSACTIONS) {
@@ -60,7 +58,7 @@ fun Route.transactionRoutes() {
 
         put("$TRANSACTIONS/{id}") {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val id = Uuid.parse(call.parameters["id"] ?: throw ValidationException("Missing transaction id"))
+            val id = call.pathUuid("id", "transaction id")
             val request = call.receive<UpdateTransactionRequest>()
             val transaction = transactionService.updateTransaction(principal.userId, id, request)
             call.respond(transaction)
@@ -68,7 +66,7 @@ fun Route.transactionRoutes() {
 
         delete("$TRANSACTIONS/{id}") {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val id = Uuid.parse(call.parameters["id"] ?: throw ValidationException("Missing transaction id"))
+            val id = call.pathUuid("id", "transaction id")
             transactionService.deleteTransaction(principal.userId, id)
             call.respond(mapOf("message" to "Transaction deleted"))
         }
