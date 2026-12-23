@@ -97,6 +97,12 @@ class OpenApiContractTest {
     }
 
     @Test
+    fun `session schema marks the current device`() {
+        val properties = schema("SessionResponse")["properties"] as Map<*, *>
+        assertTrue(properties.containsKey("isCurrent"))
+    }
+
+    @Test
     fun `transaction schemas expose the server validation constraints`() {
         val create = schema("CreateTransactionRequest")
         val createProperties = create["properties"] as Map<*, *>

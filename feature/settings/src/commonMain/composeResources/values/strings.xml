@@ -1,6 +1,5 @@
 <resources>
     <string name="settings_title">设置</string>
-    <string name="settings_account_group">账号</string>
     <string name="settings_data_group">数据</string>
     <string name="settings_preferences_group">偏好</string>
     <string name="refresh_frequency">行情刷新</string>
@@ -216,29 +215,12 @@
     </string-array>
 
     <!-- Account -->
-    <string name="nickname_label">昵称</string>
-    <string name="nickname_desc">显示在应用中的名称</string>
-    <string name="nickname_edit_title">修改昵称</string>
-    <string name="nickname_edit_hint">输入新的昵称</string>
-    <string name="nickname_saving">保存中…</string>
-    <string name="nickname_error_empty">昵称不能为空</string>
-    <string name="nickname_error_too_long">昵称最多 50 个字符</string>
-    <string name="nickname_error_invalid">昵称包含无效字符</string>
-
-    <!-- User Card -->
+    <string name="settings_profile_entry">个人资料</string>
+    <string name="settings_login_title">登录%1$s</string>
+    <string name="settings_login_action">登录</string>
+    <string name="settings_user_logout">退出登录</string>
+    <string name="settings_user_offline">离线</string>
     <string name="user_card_default_name">用户</string>
-    <string name="user_card_login_prompt">登录%1$s</string>
-    <string name="user_card_login_subtitle">同步交易记录\n换设备也能接着看</string>
-    <string name="user_card_login_action">登录</string>
-    <string name="user_card_logout">登出</string>
-    <string name="user_card_avatar">修改头像</string>
-    <string name="user_sync_idle">云端同步</string>
-    <string name="user_sync_just_now">云端同步 · 刚刚</string>
-    <string name="user_sync_minutes_ago">云端同步 · %1$d 分钟前</string>
-    <string name="user_sync_hours_ago">云端同步 · %1$d 小时前</string>
-    <string name="user_sync_date">云端同步 · %1$s</string>
-    <string name="retry">重试</string>
-    <string name="profile_refreshing">正在同步账号信息…</string>
 
     <!-- Logout -->
     <string name="logout_confirm_title">退出登录？</string>

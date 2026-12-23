@@ -18,7 +18,6 @@ import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -214,16 +213,52 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun authenticatedState_mapsProfileFieldsAndProfileSync() =
+    fun settingsValues_flowIntoUiStateAndIntentsPersistToRepository() =
         runTest {
-            val failure = Failure.Transport.Network()
+            val repository =
+                FakeSettingsRepository(
+                    initialSettings =
+                        AppSettings(
+                            refreshMinutes = 7,
+                            openHour = 8,
+                            openMinute = 5,
+                            closeHour = 16,
+                            closeMinute = 20,
+                            gainLossColorScheme = GainLossColorScheme.GREEN_UP,
+                        ),
+                )
+            withViewModel(repository = repository) { vm ->
+                runCurrent()
+                assertEquals(7, vm.uiState.value.refreshMinutes)
+                assertEquals("08:05", vm.uiState.value.openTimeDisplay)
+                assertEquals("16:20", vm.uiState.value.closeTimeDisplay)
+                assertEquals(GainLossColorScheme.GREEN_UP, vm.uiState.value.gainLossColorScheme)
+
+                vm.onIntent(SettingsIntent.SetRefreshMinutes(15))
+                vm.onIntent(SettingsIntent.SetOpenTime(9, 45))
+                vm.onIntent(SettingsIntent.SetCloseTime(14, 30))
+                vm.onIntent(SettingsIntent.SetGainLossColorScheme(GainLossColorScheme.RED_UP))
+                runCurrent()
+
+                assertEquals(15, repository.appSettings.value.refreshMinutes)
+                assertEquals(9, repository.appSettings.value.openHour)
+                assertEquals(45, repository.appSettings.value.openMinute)
+                assertEquals(14, repository.appSettings.value.closeHour)
+                assertEquals(30, repository.appSettings.value.closeMinute)
+                assertEquals(GainLossColorScheme.RED_UP, repository.appSettings.value.gainLossColorScheme)
+                assertEquals(15, vm.uiState.value.refreshMinutes)
+                assertEquals("09:45", vm.uiState.value.openTimeDisplay)
+                assertEquals("14:30", vm.uiState.value.closeTimeDisplay)
+                assertEquals(GainLossColorScheme.RED_UP, vm.uiState.value.gainLossColorScheme)
+            }
+        }
+
+    @Test
+    fun authenticatedState_mapsAccountEntryState() =
+        runTest {
             val auth =
                 FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Offline(failure),
-                        ),
+                    initialAuthState = AuthState.Authenticated(profile = profile),
                 )
             withViewModel(auth = auth) { vm ->
                 runCurrent()
@@ -231,157 +266,30 @@ class SettingsViewModelTest {
                 assertTrue(state.isLoggedIn)
                 assertEquals("Alice", state.userNickname)
                 assertEquals("/avatars/alice.png", state.avatarUrl)
-                assertEquals(ProfileSyncState.Offline(failure), state.profileSync)
-                assertEquals(failure, state.profileFailure)
+                assertFalse(state.isOffline)
 
                 auth.authStateFlow.value =
-                    AuthState.Authenticated(
-                        profile = profile.copy(nickname = null),
-                        profileSync = ProfileSyncState.Synced,
-                    )
+                    AuthState.Authenticated(profile = profile.copy(nickname = null))
                 runCurrent()
+                assertTrue(vm.uiState.value.isLoggedIn)
                 assertEquals("alice", vm.uiState.value.userNickname)
-                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
-                assertNull(vm.uiState.value.profileFailure)
-            }
-        }
-
-    @Test
-    fun lastSyncAtFlow_updatesDisplayTimestamp() =
-        runTest {
-            val lastSyncAt = MutableStateFlow(0L)
-            withViewModel(lastSyncAt = lastSyncAt) { vm ->
-                runCurrent()
-                assertEquals(0L, vm.uiState.value.lastSyncAt)
-
-                lastSyncAt.value = 1_700_000_000_000L
-                runCurrent()
-                assertEquals(1_700_000_000_000L, vm.uiState.value.lastSyncAt)
-            }
-        }
-
-    @Test
-    fun loggedOutAndExpired_clearProfileFieldsAndAvatarEmoji() =
-        runTest {
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Synced,
-                        ),
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                auth.avatarEmojiFlow.value = "\uD83D\uDE0E"
-                runCurrent()
-                assertEquals("\uD83D\uDE0E", vm.uiState.value.avatarEmoji)
-
-                auth.authStateFlow.value = AuthState.Expired(lastUsername = "alice")
-                // Production clears the profile, so the avatar emoji flow emits null.
-                auth.avatarEmojiFlow.value = null
-                runCurrent()
-                val expired = vm.uiState.value
-                assertFalse(expired.isLoggedIn)
-                assertNull(expired.userNickname)
-                assertNull(expired.avatarUrl)
-                assertEquals(ProfileSyncState.Synced, expired.profileSync)
-                assertNull(expired.avatarEmoji)
-
-                auth.authStateFlow.value = AuthState.LoggedOut
-                runCurrent()
-                assertFalse(vm.uiState.value.isLoggedIn)
-                assertNull(vm.uiState.value.avatarEmoji)
-            }
-        }
-
-    @Test
-    fun profileSyncOfflineAndError_areExposedAndRetryRefreshesProfile() =
-        runTest {
-            val offline = Failure.Transport.Network()
-            val serverError = Failure.Http(HttpStatusCode.InternalServerError, "boom")
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Offline(offline),
-                        ),
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                assertEquals(ProfileSyncState.Offline(offline), vm.uiState.value.profileSync)
-                assertEquals(offline, vm.uiState.value.profileFailure)
 
                 auth.authStateFlow.value =
-                    AuthState.Authenticated(
-                        profile = profile,
-                        profileSync = ProfileSyncState.Error(serverError),
-                    )
+                    AuthState.Authenticated(profile = profile.copy(nickname = "   "))
                 runCurrent()
-                assertEquals(ProfileSyncState.Error(serverError), vm.uiState.value.profileSync)
-                assertEquals(serverError, vm.uiState.value.profileFailure)
+                assertTrue(vm.uiState.value.isLoggedIn)
+                assertEquals("alice", vm.uiState.value.userNickname)
 
-                vm.onIntent(SettingsIntent.RetryProfile)
+                auth.authStateFlow.value = AuthState.Authenticated(profile = null)
                 runCurrent()
-                assertEquals(1, auth.refreshCalls)
+                assertTrue(vm.uiState.value.isLoggedIn)
+                assertNull(vm.uiState.value.userNickname)
             }
         }
 
     @Test
-    fun retryProfile_refreshesAndStateDrivesResult() =
+    fun authenticatedState_marksOfflineFromProfileSync() =
         runTest {
-            val offline = Failure.Transport.Network()
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Offline(offline),
-                        ),
-                    refreshProfileAction = {
-                        authStateFlow.value =
-                            AuthState.Authenticated(
-                                profile = profile,
-                                profileSync = ProfileSyncState.Synced,
-                            )
-                    },
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.RetryProfile)
-                runCurrent()
-                assertEquals(1, auth.refreshCalls)
-                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
-                assertNull(vm.uiState.value.profileFailure)
-            }
-        }
-
-    @Test
-    fun profileSyncRefreshing_blocksDuplicateRefresh() =
-        runTest {
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Refreshing,
-                        ),
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                assertEquals(ProfileSyncState.Refreshing, vm.uiState.value.profileSync)
-                vm.onIntent(SettingsIntent.RetryProfile)
-                runCurrent()
-                assertEquals(0, auth.refreshCalls)
-            }
-        }
-
-    @Test
-    fun inFlightProfileRefresh_blocksDuplicateRetry() =
-        runTest {
-            val started = CompletableDeferred<Unit>()
-            val finish = CompletableDeferred<Unit>()
             val auth =
                 FakeAuthRepository(
                     initialAuthState =
@@ -389,56 +297,44 @@ class SettingsViewModelTest {
                             profile = profile,
                             profileSync = ProfileSyncState.Offline(Failure.Transport.Network()),
                         ),
-                    refreshProfileAction = {
-                        started.complete(Unit)
-                        finish.await()
-                        authStateFlow.value =
-                            AuthState.Authenticated(
-                                profile = profile,
-                                profileSync = ProfileSyncState.Synced,
-                            )
-                    },
                 )
             withViewModel(auth = auth) { vm ->
                 runCurrent()
-                vm.onIntent(SettingsIntent.RetryProfile)
-                vm.onIntent(SettingsIntent.RetryProfile)
+                assertTrue(vm.uiState.value.isOffline)
+
+                auth.authStateFlow.value =
+                    AuthState.Authenticated(profile = profile, profileSync = ProfileSyncState.Synced)
                 runCurrent()
-                started.await()
-                assertEquals(1, auth.refreshCalls)
-                finish.complete(Unit)
-                runCurrent()
-                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
+                assertFalse(vm.uiState.value.isOffline)
             }
         }
 
     @Test
-    fun retryProfileCancellation_isNotReportedAsFailure() =
+    fun loggedOutAndExpired_clearAccountEntryState() =
         runTest {
-            val offline = Failure.Transport.Network()
-            var calls = 0
             val auth =
                 FakeAuthRepository(
-                    initialAuthState =
-                        AuthState.Authenticated(
-                            profile = profile,
-                            profileSync = ProfileSyncState.Offline(offline),
-                        ),
-                    refreshProfileAction = {
-                        calls++
-                        if (calls == 1) throw CancellationException("cancelled")
-                    },
+                    initialAuthState = AuthState.Authenticated(profile = profile),
                 )
             withViewModel(auth = auth) { vm ->
                 runCurrent()
-                vm.onIntent(SettingsIntent.RetryProfile)
-                runCurrent()
-                assertEquals(1, auth.refreshCalls)
-                assertEquals(ProfileSyncState.Offline(offline), vm.uiState.value.profileSync)
+                assertTrue(vm.uiState.value.isLoggedIn)
+                assertEquals("Alice", vm.uiState.value.userNickname)
 
-                vm.onIntent(SettingsIntent.RetryProfile)
+                auth.authStateFlow.value = AuthState.Expired(lastUsername = "alice")
                 runCurrent()
-                assertEquals(2, auth.refreshCalls)
+                assertFalse(vm.uiState.value.isLoggedIn)
+                assertNull(vm.uiState.value.userNickname)
+
+                auth.authStateFlow.value = AuthState.Authenticated(profile = profile)
+                runCurrent()
+                assertTrue(vm.uiState.value.isLoggedIn)
+                assertEquals("Alice", vm.uiState.value.userNickname)
+
+                auth.authStateFlow.value = AuthState.LoggedOut
+                runCurrent()
+                assertFalse(vm.uiState.value.isLoggedIn)
+                assertNull(vm.uiState.value.userNickname)
             }
         }
 
@@ -657,150 +553,12 @@ class SettingsViewModelTest {
             }
         }
 
-    @Test
-    fun nicknameEditor_prefillsCurrentNameAndSavesTrimmedValue() =
-        runTest {
-            var savedNickname: String? = null
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState = AuthState.Authenticated(profile = profile),
-                    updateProfileAction = { nickname ->
-                        savedNickname = nickname
-                        val currentState = authStateFlow.value
-                        if (currentState is AuthState.Authenticated) {
-                            val currentProfile = currentState.profile
-                            if (currentProfile != null) {
-                                authStateFlow.value =
-                                    currentState.copy(profile = currentProfile.copy(nickname = nickname))
-                            }
-                        }
-                        Result.success(Unit)
-                    },
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowNicknameEditor)
-                assertTrue(vm.uiState.value.showNicknameEditor)
-                assertEquals("Alice", vm.uiState.value.nicknameDraft)
-
-                vm.onIntent(SettingsIntent.SetNicknameDraft("  New Alice  "))
-                vm.onIntent(SettingsIntent.SaveNickname)
-                runCurrent()
-
-                assertEquals("New Alice", savedNickname)
-                assertEquals(1, auth.updateProfileCalls)
-                assertFalse(vm.uiState.value.showNicknameEditor)
-                assertEquals("New Alice", vm.uiState.value.userNickname)
-            }
-        }
-
-    @Test
-    fun nicknameEditor_rejectsEmptyAndTooLongDrafts() =
-        runTest {
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState = AuthState.Authenticated(profile = profile),
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowNicknameEditor)
-                vm.onIntent(SettingsIntent.SetNicknameDraft("   "))
-                vm.onIntent(SettingsIntent.SaveNickname)
-                assertEquals(NicknameEditError.Empty, vm.uiState.value.nicknameError)
-
-                vm.onIntent(SettingsIntent.SetNicknameDraft("a".repeat(51)))
-                vm.onIntent(SettingsIntent.SaveNickname)
-                assertEquals(NicknameEditError.TooLong, vm.uiState.value.nicknameError)
-                assertEquals(0, auth.updateProfileCalls)
-            }
-        }
-
-    @Test
-    fun nicknameEditor_keepsDialogOpenOnFailure() =
-        runTest {
-            val failure = Failure.Transport.Network()
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState = AuthState.Authenticated(profile = profile),
-                    updateProfileAction = { Result.failure(failure) },
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowNicknameEditor)
-                vm.onIntent(SettingsIntent.SetNicknameDraft("New Alice"))
-                vm.onIntent(SettingsIntent.SaveNickname)
-                runCurrent()
-
-                val state = vm.uiState.value
-                assertTrue(state.showNicknameEditor)
-                assertFalse(state.nicknameSaving)
-                assertEquals(NicknameEditError.Failed(failure), state.nicknameError)
-                assertEquals("Alice", state.userNickname)
-            }
-        }
-
-    @Test
-    fun nicknameEditor_ignoresEditsAndDismissWhileSaving() =
-        runTest {
-            val gate = CompletableDeferred<Unit>()
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState = AuthState.Authenticated(profile = profile),
-                    updateProfileAction = {
-                        gate.await()
-                        Result.success(Unit)
-                    },
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowNicknameEditor)
-                vm.onIntent(SettingsIntent.SetNicknameDraft("New Alice"))
-                vm.onIntent(SettingsIntent.SaveNickname)
-                runCurrent()
-                assertTrue(vm.uiState.value.nicknameSaving)
-
-                vm.onIntent(SettingsIntent.SetNicknameDraft("Ignored"))
-                vm.onIntent(SettingsIntent.DismissNicknameEditor)
-                vm.onIntent(SettingsIntent.SaveNickname)
-                assertEquals("New Alice", vm.uiState.value.nicknameDraft)
-                assertTrue(vm.uiState.value.showNicknameEditor)
-                assertEquals(1, auth.updateProfileCalls)
-
-                gate.complete(Unit)
-                runCurrent()
-                assertFalse(vm.uiState.value.showNicknameEditor)
-                assertFalse(vm.uiState.value.nicknameSaving)
-            }
-        }
-
-    @Test
-    fun nicknameEditor_closesWhenSessionEnds() =
-        runTest {
-            val auth =
-                FakeAuthRepository(
-                    initialAuthState = AuthState.Authenticated(profile = profile),
-                )
-            withViewModel(auth = auth) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowNicknameEditor)
-                assertTrue(vm.uiState.value.showNicknameEditor)
-
-                auth.authStateFlow.value = AuthState.Expired(lastUsername = "alice")
-                runCurrent()
-
-                assertFalse(vm.uiState.value.showNicknameEditor)
-                assertFalse(vm.uiState.value.nicknameSaving)
-                assertNull(vm.uiState.value.nicknameError)
-            }
-        }
-
     private suspend fun TestScope.withViewModel(
         repository: FakeSettingsRepository = FakeSettingsRepository(),
         auth: FakeAuthRepository = FakeAuthRepository(),
         accountDataChecker: FakeAccountDataChecker = FakeAccountDataChecker(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
-        lastSyncAt: MutableStateFlow<Long> = MutableStateFlow(0L),
         block: suspend TestScope.(SettingsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -811,7 +569,6 @@ class SettingsViewModelTest {
                 accountDataSnapshot = { accountDataChecker.snapshot() },
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
-                lastSyncAt = lastSyncAt,
             )
         try {
             block(vm)
@@ -839,17 +596,28 @@ class SettingsViewModelTest {
             pinYin = id,
         )
 
-    private class FakeSettingsRepository(private val failExportWrite: Boolean = false) : AppSettingsRepository {
-        override val appSettings = MutableStateFlow(AppSettings())
+    private class FakeSettingsRepository(
+        initialSettings: AppSettings = AppSettings(),
+        private val failExportWrite: Boolean = false,
+    ) : AppSettingsRepository {
+        override val appSettings = MutableStateFlow(initialSettings)
         var exportWrites = 0
 
-        override suspend fun setRefreshMinutes(minutes: Int) = Unit
+        override suspend fun setRefreshMinutes(minutes: Int) {
+            appSettings.value = appSettings.value.copy(refreshMinutes = minutes)
+        }
 
-        override suspend fun setOpenTime(hour: Int, minute: Int) = Unit
+        override suspend fun setOpenTime(hour: Int, minute: Int) {
+            appSettings.value = appSettings.value.copy(openHour = hour, openMinute = minute)
+        }
 
-        override suspend fun setCloseTime(hour: Int, minute: Int) = Unit
+        override suspend fun setCloseTime(hour: Int, minute: Int) {
+            appSettings.value = appSettings.value.copy(closeHour = hour, closeMinute = minute)
+        }
 
-        override suspend fun setGainLossColorScheme(scheme: GainLossColorScheme) = Unit
+        override suspend fun setGainLossColorScheme(scheme: GainLossColorScheme) {
+            appSettings.value = appSettings.value.copy(gainLossColorScheme = scheme)
+        }
 
         override suspend fun setLastExportAt(epochMillis: Long) {
             exportWrites++

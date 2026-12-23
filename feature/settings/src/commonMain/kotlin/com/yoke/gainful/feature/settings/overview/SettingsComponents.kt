@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,24 +34,20 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
-import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.designsystem.components.GainfulBottomSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
-import com.yoke.gainful.designsystem.theme.Green
+import com.yoke.gainful.ui.AutoSizeText
+import com.yoke.gainful.ui.ProfileAvatar
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.designsystem.generated.resources.ic_logout
@@ -61,12 +56,12 @@ import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.cancel
 import gainful.feature.settings.generated.resources.save
-import gainful.feature.settings.generated.resources.user_card_avatar
+import gainful.feature.settings.generated.resources.settings_login_action
+import gainful.feature.settings.generated.resources.settings_login_title
+import gainful.feature.settings.generated.resources.settings_profile_entry
+import gainful.feature.settings.generated.resources.settings_user_logout
+import gainful.feature.settings.generated.resources.settings_user_offline
 import gainful.feature.settings.generated.resources.user_card_default_name
-import gainful.feature.settings.generated.resources.user_card_login_action
-import gainful.feature.settings.generated.resources.user_card_login_prompt
-import gainful.feature.settings.generated.resources.user_card_login_subtitle
-import gainful.feature.settings.generated.resources.user_card_logout
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -130,10 +125,11 @@ internal fun SettingsDivider() {
 internal fun SettingsRow(
     leading: @Composable () -> Unit,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     value: String? = null,
     meta: String? = null,
     monoValue: Boolean = false,
+    danger: Boolean = false,
     showChevron: Boolean = true,
     showDivider: Boolean = true,
     onClick: (() -> Unit)? = null,
@@ -171,7 +167,12 @@ internal fun SettingsRow(
                     painter = painterResource(DsRes.drawable.ic_chevron_right),
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint =
+                        if (danger) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                 )
             }
         }
@@ -201,18 +202,25 @@ internal fun SettingsRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color =
+                        if (danger) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                     maxLines = if (stacked) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (stacked) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (subtitle != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (stacked) Int.MAX_VALUE else 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (stacked && hasTrailing) {
                     Spacer(modifier = Modifier.height(4.dp))
                     trailing()
@@ -225,86 +233,66 @@ internal fun SettingsRow(
 }
 
 @Composable
-internal fun UserCard(
+internal fun SettingsUserCard(
     isLoggedIn: Boolean,
     nickname: String?,
-    avatarEmoji: String?,
     avatarUrl: String?,
-    lastSyncAt: Long,
-    nowMillis: State<Long>,
+    isOffline: Boolean,
     onClickLogin: () -> Unit,
-    onClickAvatar: () -> Unit,
+    onClickProfile: () -> Unit,
     onClickLogout: () -> Unit,
 ) {
+    val shape = MaterialTheme.shapes.large
     if (isLoggedIn) {
         Row(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
+                    .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.shapes.large,
-                    )
-                    .padding(12.dp),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .clickable(
+                        onClickLabel = stringResource(Res.string.settings_profile_entry),
+                        role = Role.Button,
+                        onClick = onClickProfile,
+                    ).padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .clickable(
-                            onClickLabel = stringResource(Res.string.user_card_avatar),
-                            role = Role.Button,
-                            onClick = onClickAvatar,
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (avatarUrl != null) {
-                    AsyncImage(
-                        model = "${BuildConfig.SERVER_BASE_URL}$avatarUrl",
-                        contentDescription = null,
-                        modifier = Modifier.size(46.dp).clip(CircleShape),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else {
-                    Text(
-                        text = avatarEmoji ?: "\uD83D\uDE0E",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-            }
-
+            ProfileAvatar(
+                avatarUrl = avatarUrl,
+                size = 48.dp,
+            )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
+                AutoSizeText(
                     text = nickname ?: stringResource(Res.string.user_card_default_name),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxFontSize = 16.sp,
+                    minFontSize = 12.sp,
+                    textAlign = TextAlign.Start,
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(Green),
-                    )
-                    SyncStatusLabel(lastSyncAt = lastSyncAt, nowMillis = nowMillis)
+                if (isOffline) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Box(
+                            modifier =
+                                Modifier
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurfaceVariant),
+                        )
+                        Text(
+                            text = stringResource(Res.string.settings_user_offline),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
-
             Box(
                 modifier =
                     Modifier
@@ -322,7 +310,7 @@ internal fun UserCard(
                 ) {
                     Icon(
                         painter = painterResource(DsRes.drawable.ic_logout),
-                        contentDescription = stringResource(Res.string.user_card_logout),
+                        contentDescription = stringResource(Res.string.settings_user_logout),
                         modifier = Modifier.size(14.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -334,14 +322,10 @@ internal fun UserCard(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
+                    .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.shapes.large,
-                    )
-                    .clickable(onClick = onClickLogin)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+                    .clickable(role = Role.Button, onClick = onClickLogin)
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -351,8 +335,7 @@ internal fun UserCard(
                     Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .dashedCircleBorder(MaterialTheme.colorScheme.outlineVariant),
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -362,38 +345,25 @@ internal fun UserCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.user_card_login_prompt, stringResource(Res.string.about_app_name)),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(Res.string.user_card_login_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            GoldPill(text = stringResource(Res.string.user_card_login_action))
+            Text(
+                text =
+                    stringResource(
+                        Res.string.settings_login_title,
+                        stringResource(Res.string.about_app_name),
+                    ),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            PrimaryButton(
+                label = stringResource(Res.string.settings_login_action),
+                height = 32.dp,
+                onClick = onClickLogin,
+            )
         }
     }
-}
-
-/** Reads the minute ticker in its own scope so only this label recomposes every minute. */
-@Composable
-private fun SyncStatusLabel(
-    lastSyncAt: Long,
-    nowMillis: State<Long>,
-) {
-    Text(
-        text = syncStatusText(lastSyncAt, nowMillis.value),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-    )
 }
 
 @Composable
@@ -630,25 +600,6 @@ internal fun <T> OptionSheet(
 }
 
 @Composable
-private fun GoldPill(text: String) {
-    Box(
-        modifier =
-            Modifier
-                .heightIn(min = 32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimary,
-        )
-    }
-}
-
-@Composable
 internal fun DangerButton(
     label: String,
     modifier: Modifier = Modifier,
@@ -666,22 +617,3 @@ internal fun DangerButton(
         onClick = onClick,
     )
 }
-
-private fun Modifier.dashedCircleBorder(
-    color: Color,
-    width: Dp = 1.dp,
-): Modifier =
-    drawBehind {
-        drawCircle(
-            color = color,
-            radius = size.minDimension / 2f - width.toPx() / 2f,
-            style =
-                Stroke(
-                    width = width.toPx(),
-                    pathEffect =
-                        PathEffect.dashPathEffect(
-                            floatArrayOf(3.dp.toPx(), 3.dp.toPx()),
-                        ),
-                ),
-        )
-    }

@@ -29,6 +29,23 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription" : {
+      "comment" : "Camera permission for taking a profile picture",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo for your profile picture."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于拍摄头像照片。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

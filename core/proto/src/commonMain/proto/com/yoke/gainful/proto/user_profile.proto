@@ -7,8 +7,9 @@ option java_package = "com.yoke.gainful.proto";
 message UserProfileProto {
   string id = 1;
   string username = 2;
-  string avatar_emoji = 3;
+  string avatar_emoji = 3 [deprecated = true];
   string email = 4;
   string nickname = 5;
   string avatar_url = 6;
+  int64 created_at = 7;
 }

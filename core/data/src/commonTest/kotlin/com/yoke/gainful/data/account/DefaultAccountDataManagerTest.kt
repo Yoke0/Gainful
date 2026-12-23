@@ -161,10 +161,10 @@ class DefaultAccountDataManagerTest {
                                 UserProfileProto(
                                     id = "user-1",
                                     username = "alice",
-                                    avatar_emoji = "cat",
                                     email = "alice@example.com",
                                     nickname = "Alice",
                                     avatar_url = "/avatars/alice.png",
+                                    created_at = 1_700_000_000_000L,
                                 ),
                             app_settings =
                                 AppSettingsProto(
@@ -237,10 +237,10 @@ class DefaultAccountDataManagerTest {
                     email = "alice@example.com",
                     nickname = "Alice",
                     avatarUrl = "/avatars/alice.png",
+                    createdAt = 1_700_000_000_000L,
                 ),
                 fixture.userDataSource.getProfile(),
             )
-            assertEquals("cat", fixture.userDataSource.avatarEmoji.first())
         }
 
     @Test

@@ -84,8 +84,10 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
 - `DELETE /api/users/sessions` revokes the current session and signs the user out.
 - Revoking a session invalidates refresh immediately. Access tokens remain valid until their
   short TTL expires (known trade-off of stateless access tokens).
-- `GET /api/users/sessions` returns active sessions; `DELETE /api/users/sessions/{sessionId}`
-  revokes one of the caller's sessions.
+- `GET /api/users/sessions` returns active sessions, including the current device marked by
+  `isCurrent`; `DELETE /api/users/sessions/{sessionId}` revokes one of the caller's other
+  sessions. Revoking the current session through this endpoint returns `400 VALIDATION_ERROR`;
+  clients must use `DELETE /api/users/sessions` to sign out.
 - `SessionResponse.isRevoked` is always `false` in v1 because the list only contains active
   sessions. A malformed session id returns `400`; a missing session returns `404`; revoking
   another user's session returns `403`.

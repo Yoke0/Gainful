@@ -180,6 +180,10 @@ components:
           type: "boolean"
           default: false
           description: "Always false in v1: the endpoint returns active sessions only."
+        isCurrent:
+          type: "boolean"
+          default: false
+          description: "True for the session that issued the current access token."
 
     CreateTransactionRequest:
       type: "object"
@@ -595,7 +599,7 @@ paths:
   /api/users/sessions:
     get:
       tags: ["Users"]
-      summary: "List active sessions"
+      summary: "List active sessions, including the current device"
       security:
         - bearerAuth: []
       responses:
@@ -642,7 +646,7 @@ paths:
   /api/users/sessions/{sessionId}:
     delete:
       tags: ["Users"]
-      summary: "Revoke a specific session"
+      summary: "Revoke another session"
       security:
         - bearerAuth: []
       parameters:
@@ -655,7 +659,7 @@ paths:
         "200":
           description: "Session revoked"
         "400":
-          description: "Invalid session id"
+          description: "Invalid session id, or the session is the current session"
           content:
             application/json:
               schema:

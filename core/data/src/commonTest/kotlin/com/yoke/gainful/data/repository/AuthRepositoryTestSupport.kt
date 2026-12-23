@@ -6,6 +6,7 @@ import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
 import com.yoke.gainful.data.account.AccountDataChecker
@@ -339,7 +340,11 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var updateProfileFailure: Throwable? = null
     var logoutFailure: Throwable? = null
     var logoutResponder: (suspend () -> Unit)? = null
+    var sessionsResponse: List<SessionResponse> = emptyList()
+    var getSessionsFailure: Throwable? = null
     var revokeSessionFailure: Throwable? = null
+    var revokeStagedSessionFailure: Throwable? = null
+    val revokedSessionIds = mutableListOf<String>()
     val revokedAccessTokens = mutableListOf<String>()
     var avatarFailure: Throwable? = null
     var avatarResponder: (suspend () -> String)? = null
@@ -351,6 +356,10 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var lastUpdateProfileRequest: UpdateProfileRequest? = null
         private set
     var logoutCalls = 0
+        private set
+    var getSessionsCalls = 0
+        private set
+    var revokeSessionCalls = 0
         private set
     var clearCachedCalls = 0
         private set
@@ -384,9 +393,21 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
         logoutFailure?.let { throw it }
     }
 
-    override suspend fun revokeSession(accessToken: String) {
-        revokedAccessTokens += accessToken
+    override suspend fun getSessions(): List<SessionResponse> {
+        getSessionsCalls++
+        getSessionsFailure?.let { throw it }
+        return sessionsResponse
+    }
+
+    override suspend fun revokeSession(sessionId: String) {
+        revokeSessionCalls++
+        revokedSessionIds += sessionId
         revokeSessionFailure?.let { throw it }
+    }
+
+    override suspend fun revokeStagedSession(accessToken: String) {
+        revokedAccessTokens += accessToken
+        revokeStagedSessionFailure?.let { throw it }
     }
 
     override suspend fun clearCachedTokens() {

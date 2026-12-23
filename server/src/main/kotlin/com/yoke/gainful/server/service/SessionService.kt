@@ -82,7 +82,10 @@ class SessionService(
         )
     }
 
-    fun getSessions(userId: Uuid): List<SessionResponse> {
+    fun getSessions(
+        userId: Uuid,
+        currentSessionId: Uuid,
+    ): List<SessionResponse> {
         return transaction {
             val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
             UserSessions.selectAll().where {
@@ -100,6 +103,7 @@ class SessionService(
                     ipAddress = row[UserSessions.ipAddress],
                     createdAt = row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
                     isRevoked = row[UserSessions.isRevoked],
+                    isCurrent = row[UserSessions.id] == currentSessionId,
                 )
             }
         }

@@ -17,6 +17,8 @@ kotlin {
             implementation(projects.core.designsystem)
             implementation(projects.core.common)
             implementation(projects.core.model)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.network.ktor)
             implementation(libs.compose.material3)
             implementation(libs.kotlinx.datetime)
             implementation(libs.compose.uiToolingPreview)

@@ -16,12 +16,6 @@ class UserDataSource(
             data.user_profile?.toUserProfile()
         }
 
-    val avatarEmoji: Flow<String?> =
-        dataStore.data.map { data ->
-            val profile = data.user_profile ?: UserProfileProto()
-            profile.avatar_emoji.ifEmpty { null }
-        }
-
     suspend fun getProfile(): UserProfile? = profile.first()
 
     suspend fun saveProfile(profile: UserProfile) {
@@ -35,15 +29,15 @@ class UserDataSource(
                         email = profile.email,
                         nickname = profile.nickname.orEmpty(),
                         avatar_url = profile.avatarUrl.orEmpty(),
+                        created_at = profile.createdAt,
                     ),
             )
         }
     }
 
     /**
-     * Writes the identity for a freshly authenticated session and drops any avatar emoji left
-     * behind by a previous account or an interrupted write. Profile refreshes keep using
-     * [saveProfile] so the current account's emoji is preserved.
+     * Writes the identity for a freshly authenticated session. Profile refreshes keep using
+     * [saveProfile] so the current account's profile fields are preserved.
      */
     suspend fun replaceProfile(profile: UserProfile) {
         dataStore.updateData { data ->
@@ -55,6 +49,7 @@ class UserDataSource(
                         email = profile.email,
                         nickname = profile.nickname.orEmpty(),
                         avatar_url = profile.avatarUrl.orEmpty(),
+                        created_at = profile.createdAt,
                     ),
             )
         }
@@ -66,13 +61,6 @@ class UserDataSource(
         }
     }
 
-    suspend fun setAvatarEmoji(emoji: String) {
-        dataStore.updateData { data ->
-            val profile = data.user_profile ?: UserProfileProto()
-            data.copy(user_profile = profile.copy(avatar_emoji = emoji))
-        }
-    }
-
     private fun UserProfileProto.toUserProfile(): UserProfile? {
         if (id.isEmpty()) return null
         return UserProfile(
@@ -81,6 +69,7 @@ class UserDataSource(
             email = email,
             nickname = nickname.ifEmpty { null },
             avatarUrl = avatar_url.ifEmpty { null },
+            createdAt = created_at,
         )
     }
 }

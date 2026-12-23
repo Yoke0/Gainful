@@ -14,7 +14,6 @@ val settingsViewModelModule =
                 getTransactionsWithAssetsOnceUseCase = get(),
                 authRepository = get(),
                 getTransactionsUseCase = get(),
-                syncDataSource = get(),
                 accountDataChecker = get(),
             )
         }

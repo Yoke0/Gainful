@@ -1,6 +1,5 @@
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_account_group">Account</string>
     <string name="settings_data_group">Data</string>
     <string name="settings_preferences_group">Preferences</string>
     <string name="refresh_frequency">Market Refresh</string>
@@ -213,29 +212,12 @@
     </string-array>
 
     <!-- Account -->
-    <string name="nickname_label">Nickname</string>
-    <string name="nickname_desc">Name shown in the app</string>
-    <string name="nickname_edit_title">Edit nickname</string>
-    <string name="nickname_edit_hint">Enter a new nickname</string>
-    <string name="nickname_saving">Saving…</string>
-    <string name="nickname_error_empty">Nickname cannot be empty</string>
-    <string name="nickname_error_too_long">Nickname must be at most 50 characters</string>
-    <string name="nickname_error_invalid">Nickname contains invalid characters</string>
-
-    <!-- User Card -->
+    <string name="settings_profile_entry">Profile</string>
+    <string name="settings_login_title">Sign in to %1$s</string>
+    <string name="settings_login_action">Sign in</string>
+    <string name="settings_user_logout">Sign out</string>
+    <string name="settings_user_offline">Offline</string>
     <string name="user_card_default_name">User</string>
-    <string name="user_card_login_prompt">Sign in to %1$s</string>
-    <string name="user_card_login_subtitle">Sync transactions\nPick up on any device</string>
-    <string name="user_card_login_action">Sign in</string>
-    <string name="user_card_logout">Logout</string>
-    <string name="user_card_avatar">Change avatar</string>
-    <string name="user_sync_idle">Cloud sync</string>
-    <string name="user_sync_just_now">Cloud sync · Just now</string>
-    <string name="user_sync_minutes_ago">Cloud sync · %1$d min ago</string>
-    <string name="user_sync_hours_ago">Cloud sync · %1$d hr ago</string>
-    <string name="user_sync_date">Cloud sync · %1$s</string>
-    <string name="retry">Retry</string>
-    <string name="profile_refreshing">Syncing account info…</string>
 
     <!-- Logout -->
     <string name="logout_confirm_title">Sign out?</string>

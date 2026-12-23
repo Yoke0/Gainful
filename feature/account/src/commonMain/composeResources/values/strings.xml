@@ -57,19 +57,55 @@
     <string name="strength_medium">中等</string>
     <string name="strength_strong">强</string>
 
-    <!-- Avatar -->
-    <string name="avatar_title">更换头像</string>
-    <string name="avatar_current_label">当前头像</string>
-    <string name="avatar_preset_label">选择头像</string>
-    <string name="avatar_upload_label">上传自定义头像</string>
-    <string name="avatar_upload_hint">点击上传图片</string>
-    <string name="avatar_upload_format">支持 JPG、PNG、WebP，建议 200x200px</string>
-    <string name="avatar_confirm">确认更换</string>
+    <!-- Profile -->
+    <string name="profile_title">个人资料</string>
+    <string name="profile_back">返回</string>
+    <string name="profile_basic_info">基本资料</string>
+    <string name="profile_account_info">账号信息</string>
+    <string name="profile_read_only">仅查看</string>
+    <string name="profile_username">用户名</string>
+    <string name="profile_email">邮箱</string>
+    <string name="profile_registered_at">注册时间</string>
+    <string name="profile_sessions">登录设备</string>
+    <string name="profile_sessions_count">%1$d 台设备</string>
+    <string name="profile_current_device">当前设备</string>
+    <string name="profile_session_unknown_device">未知设备</string>
+    <string name="profile_session_meta">登录于 %1$s</string>
+    <string name="profile_session_logout">退出</string>
+    <string name="profile_session_revoked">已退出该设备</string>
+    <string name="profile_sessions_empty">暂无登录设备</string>
+    <string name="profile_retry">重试</string>
+    <string name="profile_avatar_set">设置头像</string>
+    <string name="profile_avatar_change">更换头像</string>
+    <string name="profile_avatar_updated">头像已更新</string>
+    <string name="profile_nickname_label">昵称</string>
+    <string name="profile_nickname_edit">编辑</string>
+    <string name="profile_nickname_placeholder">输入新的昵称</string>
+    <string name="profile_nickname_count">%1$d / %2$d</string>
+    <string name="profile_nickname_saving">保存中…</string>
+    <string name="profile_nickname_save">保存</string>
+    <string name="profile_nickname_cancel">取消</string>
+    <string name="profile_nickname_updated">昵称已更新</string>
+    <string name="profile_nickname_error_empty">昵称不能为空</string>
+    <string name="profile_nickname_error_too_long">昵称最多 %1$d 个字符</string>
+    <string name="profile_nickname_error_invalid">昵称包含无效字符</string>
 
-    <!-- User Card -->
-    <string name="user_card_login">点击登录</string>
-    <string name="user_card_login_subtitle">登录后同步你的交易数据</string>
-    <string name="user_card_logout">登出</string>
+    <!-- Avatar -->
+    <string name="avatar_source_title_change">更换头像</string>
+    <string name="avatar_source_title_set">设置头像</string>
+    <string name="avatar_source_camera">拍照</string>
+    <string name="avatar_source_gallery">选择图片</string>
+    <string name="avatar_source_cancel">取消</string>
+    <string name="avatar_crop_title">裁剪头像</string>
+    <string name="avatar_crop_close">关闭</string>
+    <string name="avatar_crop_zoom">缩放头像</string>
+    <string name="avatar_crop_zoom_in">放大</string>
+    <string name="avatar_crop_zoom_out">缩小</string>
+    <string name="avatar_crop_reset">重置</string>
+    <string name="avatar_crop_cancel">取消</string>
+    <string name="avatar_crop_confirm">确认</string>
+    <string name="avatar_crop_processing">处理中…</string>
+    <string name="avatar_crop_uploading">上传中…</string>
     <!-- Agreement -->
     <string name="register_agreement_prefix">我已阅读并同意 </string>
     <string name="register_terms_of_service">《用户服务协议》</string>
@@ -88,4 +124,6 @@
     <string name="avatar_error_save">保存失败</string>
     <string name="avatar_error_too_large">图片过大，请选择不超过 2MB 的图片</string>
     <string name="avatar_error_unsupported_type">不支持的图片格式，仅支持 JPG、PNG、WebP</string>
+    <string name="avatar_error_source_too_large">图片过大，请选择较小的图片</string>
+    <string name="avatar_error_image_load">图片无法显示</string>
 </resources>

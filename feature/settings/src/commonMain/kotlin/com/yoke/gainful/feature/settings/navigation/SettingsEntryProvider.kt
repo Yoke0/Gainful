@@ -10,7 +10,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun EntryProviderScope<NavKey>.settingsEntry(
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
-    onNavigateToAvatar: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
 ) {
     entry<SettingsNavKey> {
         val viewModel = koinViewModel<SettingsViewModel>()
@@ -20,7 +20,7 @@ fun EntryProviderScope<NavKey>.settingsEntry(
             importViewModel = importViewModel,
             onNavigateToTransactions = onNavigateToTransactions,
             onNavigateToLogin = onNavigateToLogin,
-            onNavigateToAvatar = onNavigateToAvatar,
+            onNavigateToProfile = onNavigateToProfile,
         )
     }
 }

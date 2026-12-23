@@ -16,6 +16,7 @@ import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,6 @@ internal class FakeAuthRepository(
     override val authState = MutableStateFlow(initial)
     override val userState = MutableStateFlow(UserState())
     override val userProfile = MutableStateFlow<UserProfile?>(null)
-    override val avatarEmoji = MutableStateFlow<String?>(null)
     override val notice = MutableStateFlow<AuthNotice?>(null)
     override var accountDataGeneration: Long = 0L
     override val isSessionRestored = true
@@ -86,14 +86,14 @@ internal class FakeAuthRepository(
         notifySessionExpiredCalls++
     }
 
-    override suspend fun setAvatarEmoji(emoji: String) {
-        avatarEmoji.value = emoji
-    }
-
     override suspend fun uploadAvatar(
         imageBytes: ByteArray,
         fileName: String,
     ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
+
+    override suspend fun revokeSession(sessionId: String): Result<Unit> = Result.success(Unit)
 
     override fun consumeNotice(noticeId: Long?) = Unit
 }

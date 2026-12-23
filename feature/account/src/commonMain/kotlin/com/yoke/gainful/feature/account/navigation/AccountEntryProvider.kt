@@ -3,10 +3,11 @@ package com.yoke.gainful.feature.account.navigation
 import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavKey
-import com.yoke.gainful.feature.account.avatar.AvatarScreen
-import com.yoke.gainful.feature.account.avatar.AvatarViewModel
 import com.yoke.gainful.feature.account.login.LoginScreen
 import com.yoke.gainful.feature.account.login.LoginViewModel
+import com.yoke.gainful.feature.account.profile.AvatarEditorViewModel
+import com.yoke.gainful.feature.account.profile.ProfileScreen
+import com.yoke.gainful.feature.account.profile.ProfileViewModel
 import com.yoke.gainful.feature.account.register.RegisterScreen
 import com.yoke.gainful.feature.account.register.RegisterViewModel
 import com.yoke.gainful.navigation.Navigator
@@ -49,10 +50,12 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             },
         )
     }
-    entry<AvatarNavKey> {
-        val viewModel = koinViewModel<AvatarViewModel>()
-        AvatarScreen(
-            viewModel = viewModel,
+    entry<ProfileNavKey> {
+        val profileViewModel = koinViewModel<ProfileViewModel>()
+        val avatarEditorViewModel = koinViewModel<AvatarEditorViewModel>()
+        ProfileScreen(
+            profileViewModel = profileViewModel,
+            avatarEditorViewModel = avatarEditorViewModel,
             onBack = { navigator.goBack() },
         )
     }

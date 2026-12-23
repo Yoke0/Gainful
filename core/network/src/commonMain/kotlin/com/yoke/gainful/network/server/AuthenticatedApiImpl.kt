@@ -1,7 +1,9 @@
 package com.yoke.gainful.network.server
 
+import com.yoke.gainful.api.ApiPaths
 import com.yoke.gainful.api.AvatarResponse
 import com.yoke.gainful.api.ImageType
+import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
@@ -66,7 +68,14 @@ internal class AuthenticatedApiImpl(
         client.delete(USERS_SESSIONS)
     }
 
-    override suspend fun revokeSession(accessToken: String) {
+    override suspend fun getSessions(): List<SessionResponse> =
+        client.get(USERS_SESSIONS).body()
+
+    override suspend fun revokeSession(sessionId: String) {
+        client.delete(ApiPaths.session(sessionId))
+    }
+
+    override suspend fun revokeStagedSession(accessToken: String) {
         // Use the non-auth client with an explicit bearer token so a staged login can be
         // revoked without exposing its tokens to the authenticated client's cache.
         rawClient.delete(USERS_SESSIONS) {

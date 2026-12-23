@@ -31,11 +31,10 @@ class UserDataSourceTest {
         }
 
     @Test
-    fun saveProfile_persistsAllFieldsAndPreservesAvatarEmoji() =
+    fun saveProfile_persistsAllFieldsIncludingCreatedAt() =
         runTest {
             val store = MemoryDataStore(GainfulDataProto())
             val source = UserDataSource(store)
-            source.setAvatarEmoji("cat")
 
             source.saveProfile(
                 UserProfile(
@@ -44,6 +43,7 @@ class UserDataSourceTest {
                     email = "alice@example.com",
                     nickname = "Alice",
                     avatarUrl = "/avatars/alice.png",
+                    createdAt = 1_700_000_000_000L,
                 ),
             )
 
@@ -54,14 +54,14 @@ class UserDataSourceTest {
                     email = "alice@example.com",
                     nickname = "Alice",
                     avatarUrl = "/avatars/alice.png",
+                    createdAt = 1_700_000_000_000L,
                 )
             assertEquals(expected, source.profile.first())
             assertEquals(expected, source.getProfile())
-            assertEquals("cat", source.avatarEmoji.first())
+            assertEquals(1_700_000_000_000L, store.data.first().user_profile?.created_at)
 
             val reloaded = UserDataSource(MemoryDataStore(store.data.first()))
             assertEquals(expected, reloaded.getProfile())
-            assertEquals("cat", reloaded.avatarEmoji.first())
         }
 
     @Test
@@ -93,7 +93,7 @@ class UserDataSourceTest {
         }
 
     @Test
-    fun replaceProfile_clearsPreviousAvatarEmoji() =
+    fun replaceProfile_overwritesPreviousProfile() =
         runTest {
             val source = UserDataSource(MemoryDataStore(GainfulDataProto()))
             source.saveProfile(
@@ -101,23 +101,29 @@ class UserDataSourceTest {
                     id = "user-1",
                     username = "alice",
                     email = "alice@example.com",
+                    nickname = "Alice",
+                    createdAt = 100L,
                 ),
             )
-            source.setAvatarEmoji("cat")
 
             source.replaceProfile(
                 UserProfile(
                     id = "user-2",
                     username = "bob",
                     email = "bob@example.com",
+                    createdAt = 200L,
                 ),
             )
 
             assertEquals(
-                UserProfile(id = "user-2", username = "bob", email = "bob@example.com"),
+                UserProfile(
+                    id = "user-2",
+                    username = "bob",
+                    email = "bob@example.com",
+                    createdAt = 200L,
+                ),
                 source.getProfile(),
             )
-            assertNull(source.avatarEmoji.first())
         }
 
     @Test
@@ -126,20 +132,48 @@ class UserDataSourceTest {
             val legacy =
                 UserProfileProto.ADAPTER.decode(
                     UserProfileProto.ADAPTER.encode(
-                        UserProfileProto(id = "user-1", username = "alice", avatar_emoji = "cat"),
+                        UserProfileProto(id = "user-1", username = "alice"),
                     ),
                 )
             val source = UserDataSource(MemoryDataStore(GainfulDataProto(user_profile = legacy)))
 
             assertEquals(
-                UserProfile(id = "user-1", username = "alice", email = "", nickname = null, avatarUrl = null),
+                UserProfile(
+                    id = "user-1",
+                    username = "alice",
+                    email = "",
+                    nickname = null,
+                    avatarUrl = null,
+                    createdAt = 0L,
+                ),
                 source.getProfile(),
             )
-            assertEquals("cat", source.avatarEmoji.first())
         }
 
     @Test
-    fun clearProfile_resetsProfileIncludingAvatarEmojiAndPreservesOtherState() =
+    fun profileReadsCreatedAtFromProto() =
+        runTest {
+            val source =
+                UserDataSource(
+                    MemoryDataStore(
+                        GainfulDataProto(
+                            user_profile =
+                                UserProfileProto(
+                                    id = "user-1",
+                                    username = "alice",
+                                    email = "alice@example.com",
+                                    created_at = 1_700_000_000_000L,
+                                ),
+                        ),
+                    ),
+                )
+
+            assertEquals(1_700_000_000_000L, source.profile.first()?.createdAt)
+            assertEquals(1_700_000_000_000L, source.getProfile()?.createdAt)
+        }
+
+    @Test
+    fun clearProfile_resetsProfileIncludingCreatedAtAndPreservesOtherState() =
         runTest {
             val store =
                 MemoryDataStore(
@@ -156,15 +190,15 @@ class UserDataSourceTest {
                     email = "alice@example.com",
                     nickname = "Alice",
                     avatarUrl = "/avatars/alice.png",
+                    createdAt = 1_700_000_000_000L,
                 ),
             )
-            source.setAvatarEmoji("cat")
 
             source.clearProfile()
 
             assertNull(source.profile.first())
             assertNull(source.getProfile())
-            assertNull(source.avatarEmoji.first())
+            assertEquals(0L, store.data.first().user_profile?.created_at)
             assertEquals(10, SettingsDataSource(store).appSettings.first().refreshMinutes)
             assertEquals(listOf("600000"), WatchlistDataSource(store).quoteIds.first())
         }

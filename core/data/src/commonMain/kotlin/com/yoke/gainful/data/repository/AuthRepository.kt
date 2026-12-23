@@ -1,15 +1,14 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
     val authState: StateFlow<AuthState>
     val userState: StateFlow<UserState>
     val userProfile: StateFlow<UserProfile?>
-    val avatarEmoji: Flow<String?>
     val notice: StateFlow<AuthNotice?>
 
     /**
@@ -60,9 +59,13 @@ interface AuthRepository {
         expectedSessionEpoch: Long? = null,
     )
 
-    suspend fun setAvatarEmoji(emoji: String)
-
     suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): Result<Unit>
+
+    /** Returns active sessions for the current account, including the current device. */
+    suspend fun getSessions(): Result<List<UserSession>>
+
+    /** Revokes another session. The current session must use [logout] instead. */
+    suspend fun revokeSession(sessionId: String): Result<Unit>
 
     /** Consumes the current notice, or only [noticeId] when provided. */
     fun consumeNotice(noticeId: Long? = null)
