@@ -138,6 +138,123 @@ class AuthRoutesTest {
         }
 
     @Test
+    fun `register stores structured device metadata and returns it in session list`() =
+        testApplication {
+            application { testModule() }
+
+            val installationId = Uuid.random()
+            val registerResponse =
+                client.post(AUTH_REGISTER) {
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """
+                        {
+                          "username": "deviceuser",
+                          "email": "device@test.com",
+                          "password": "12345678",
+                          "device": {
+                            "installationId": "$installationId",
+                            "platform": "android",
+                            "model": " Pixel   8 ",
+                            "osVersion": "15",
+                            "appVersion": "1.3.5"
+                          }
+                        }
+                        """.trimIndent(),
+                    )
+                }
+            assertEquals(HttpStatusCode.OK, registerResponse.status)
+            val token =
+                Json.parseToJsonElement(registerResponse.bodyAsText())
+                    .jsonObject["accessToken"]
+                    ?.jsonPrimitive
+                    ?.content
+            assertNotNull(token)
+
+            val sessionsResponse =
+                client.get(USERS_SESSIONS) {
+                    header(HttpHeaders.Authorization, "Bearer $token")
+                }
+
+            assertEquals(HttpStatusCode.OK, sessionsResponse.status)
+            val body = sessionsResponse.bodyAsText()
+            assertTrue(body.contains("\"installationId\":\"$installationId\""))
+            assertTrue(body.contains("\"platform\":\"android\""))
+            assertTrue(body.contains("\"model\":\"Pixel 8\""))
+            transaction(database) {
+                val row = UserSessions.selectAll().single()
+                assertEquals(installationId, row[UserSessions.deviceInstallationId])
+                assertEquals("android", row[UserSessions.devicePlatform])
+                assertEquals("Pixel 8", row[UserSessions.deviceModel])
+                assertEquals("15", row[UserSessions.deviceOsVersion])
+                assertEquals("1.3.5", row[UserSessions.deviceAppVersion])
+            }
+        }
+
+    @Test
+    fun `login stores structured device metadata`() =
+        testApplication {
+            application { testModule() }
+            assertEquals(HttpStatusCode.OK, client.registerUser("deviceuser").status)
+
+            val installationId = Uuid.random()
+            val response =
+                client.post(AUTH_LOGIN) {
+                    contentType(ContentType.Application.Json)
+                    setBody(
+                        """
+                        {
+                          "username": "deviceuser",
+                          "password": "12345678",
+                          "device": {
+                            "installationId": "$installationId",
+                            "platform": "ios",
+                            "model": "iPhone",
+                            "osVersion": "18.1",
+                            "appVersion": "1.3.5"
+                          }
+                        }
+                        """.trimIndent(),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            transaction(database) {
+                val row =
+                    UserSessions.selectAll()
+                        .where { UserSessions.deviceInstallationId eq installationId }
+                        .single()
+                assertEquals("ios", row[UserSessions.devicePlatform])
+                assertEquals("iPhone", row[UserSessions.deviceModel])
+                assertEquals("18.1", row[UserSessions.deviceOsVersion])
+                assertEquals("1.3.5", row[UserSessions.deviceAppVersion])
+            }
+        }
+
+    @Test
+    fun `login accepts an overlong user agent`() =
+        testApplication {
+            application { testModule() }
+            assertEquals(HttpStatusCode.OK, client.registerUser("deviceuser").status)
+
+            val response =
+                client.post(AUTH_LOGIN) {
+                    header(HttpHeaders.UserAgent, "a".repeat(600))
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"deviceuser","password":"12345678"}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            transaction(database) {
+                val storedLengths =
+                    UserSessions.selectAll().toList().mapNotNull { row ->
+                        row[UserSessions.deviceInfo]?.length
+                    }
+                assertTrue(500 in storedLengths)
+            }
+        }
+
+    @Test
     fun `registered profile defaults nickname to username`() =
         testApplication {
             application { testModule() }

@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.repository
 
+import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.model.UserProfile
@@ -37,6 +38,26 @@ class AuthRepositoryLoginTest {
             assertEquals(ProfileSyncState.Synced, state.profileSync)
             assertTrue(env.repository.userState.value.isLoggedIn)
             assertEquals("user-1", env.repository.userState.value.userId)
+        }
+
+    @Test
+    fun `login reports current device`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            val device =
+                DeviceInfo(
+                    installationId = "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c41",
+                    platform = "android",
+                    model = "Google Pixel 8",
+                    osVersion = "15",
+                    appVersion = "1.3.5",
+                )
+            env.deviceInfoProvider.device = device
+
+            env.repository.login("alice", "password1")
+
+            assertEquals(device, env.publicApi.lastLoginRequest?.device)
+            assertEquals(1, env.deviceInfoProvider.calls)
         }
 
     @Test
@@ -107,6 +128,26 @@ class AuthRepositoryLoginTest {
             assertEquals("bob", state.profile?.username)
             assertEquals(ProfileSyncState.Synced, state.profileSync)
             assertEquals("access", env.sessionTokens.access)
+        }
+
+    @Test
+    fun `register reports current device`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            val device =
+                DeviceInfo(
+                    installationId = "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c42",
+                    platform = "ios",
+                    model = "iPhone",
+                    osVersion = "18.1",
+                    appVersion = "1.3.5",
+                )
+            env.deviceInfoProvider.device = device
+
+            env.repository.register("bob", "bob@example.com", "password1")
+
+            assertEquals(device, env.publicApi.lastRegisterRequest?.device)
+            assertEquals(1, env.deviceInfoProvider.calls)
         }
 
     @Test

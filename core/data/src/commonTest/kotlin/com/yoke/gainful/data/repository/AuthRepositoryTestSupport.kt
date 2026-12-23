@@ -2,6 +2,7 @@ package com.yoke.gainful.data.repository
 
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.api.RegisterRequest
@@ -10,6 +11,7 @@ import com.yoke.gainful.api.UserResponse
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.AccountDataSnapshot
+import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.model.UserProfile
@@ -36,6 +38,7 @@ internal class TestEnv(
     val syncLifecycle: FakeSyncLifecycle,
     val registry: SyncLifecycleRegistry,
     val notifier: SessionExpiryNotifier,
+    val deviceInfoProvider: FakeDeviceInfoProvider,
     val repository: AuthRepositoryImpl,
 )
 
@@ -53,6 +56,7 @@ internal fun createTestEnv(
     val syncLifecycle = FakeSyncLifecycle()
     val registry = SyncLifecycleRegistry().apply { lifecycle = syncLifecycle }
     val notifier = SessionExpiryNotifier()
+    val deviceInfoProvider = FakeDeviceInfoProvider()
     val repository =
         AuthRepositoryImpl(
             publicApi = publicApi,
@@ -64,6 +68,7 @@ internal fun createTestEnv(
             accountDataChecker = checker,
             accountDataCleaner = cleaner,
             syncLifecycleRegistry = registry,
+            deviceInfoProvider = deviceInfoProvider,
             backgroundScope = backgroundScope,
         )
     return TestEnv(
@@ -78,6 +83,7 @@ internal fun createTestEnv(
         syncLifecycle = syncLifecycle,
         registry = registry,
         notifier = notifier,
+        deviceInfoProvider = deviceInfoProvider,
         repository = repository,
     )
 }
@@ -264,9 +270,14 @@ internal class FakePublicApi(
         private set
     var logoutCalls = 0
         private set
+    var lastLoginRequest: LoginRequest? = null
+        private set
+    var lastRegisterRequest: RegisterRequest? = null
+        private set
 
     override suspend fun register(request: RegisterRequest): AuthResponse {
         registerCalls++
+        lastRegisterRequest = request
         registerFailure?.let { throw it }
         val response = checkNotNull(registerResponse)
         sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
@@ -275,6 +286,7 @@ internal class FakePublicApi(
 
     override suspend fun login(request: LoginRequest): AuthResponse {
         loginCalls++
+        lastLoginRequest = request
         loginFailure?.let { throw it }
         val response = checkNotNull(loginResponse)
         sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
@@ -287,6 +299,27 @@ internal class FakePublicApi(
     override suspend fun logout() {
         logoutCalls++
         sessionTokens.clearTokens()
+    }
+}
+
+internal class FakeDeviceInfoProvider(
+    var device: DeviceInfo =
+        DeviceInfo(
+            installationId = "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40",
+            platform = "android",
+            model = "Test Device",
+            osVersion = "15",
+            appVersion = "1.3.5",
+        ),
+    var failure: Throwable? = null,
+) : DeviceInfoProvider {
+    var calls = 0
+        private set
+
+    override suspend fun current(): DeviceInfo {
+        calls++
+        failure?.let { throw it }
+        return device
     }
 }
 

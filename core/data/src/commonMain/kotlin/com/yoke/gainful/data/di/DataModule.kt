@@ -6,6 +6,8 @@ import com.yoke.gainful.data.account.DefaultAccountDataManager
 import com.yoke.gainful.data.account.DefaultTransactionMigrationStore
 import com.yoke.gainful.data.account.MigrationDataHandler
 import com.yoke.gainful.data.account.TransactionMigrationStore
+import com.yoke.gainful.data.device.DefaultDeviceInfoProvider
+import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthRepository
@@ -72,6 +74,7 @@ val dataModule =
         single<AccountDataChecker> { get<DefaultAccountDataManager>() }
         single<AccountDataCleaner> { get<DefaultAccountDataManager>() }
         single { SyncLifecycleRegistry() }
+        single<DeviceInfoProvider> { DefaultDeviceInfoProvider(get(), get()) }
         single<AuthRepository> {
             AuthRepositoryImpl(
                 publicApi = get(),
@@ -83,6 +86,7 @@ val dataModule =
                 accountDataChecker = get<AccountDataChecker>(),
                 accountDataCleaner = get<AccountDataCleaner>(),
                 syncLifecycleRegistry = get<SyncLifecycleRegistry>(),
+                deviceInfoProvider = get(),
             )
         }
     }

@@ -90,6 +90,34 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
   sessions. A malformed session id returns `400`; a missing session returns `404`; revoking
   another user's session returns `403`.
 
+### Device metadata
+
+`POST /api/auth/login` and `POST /api/auth/register` accept an optional `device` object:
+
+```json
+{
+  "installationId": "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40",
+  "platform": "android",
+  "model": "Google Pixel 8",
+  "osVersion": "15",
+  "appVersion": "1.3.5"
+}
+```
+
+- All fields are optional. `installationId` is an app-scoped random UUID, not a hardware
+  identifier; it resets when the app data is cleared. `platform` is one of `android`, `ios`,
+  `macos`, `windows`, `linux`, or `other`.
+- The server trims and length-limits the values, normalizes `platform`, validates
+  `installationId` as a UUID, and ignores invalid values. Device metadata never blocks login.
+- A malformed request body or a field with the wrong JSON type still returns the normal `400`
+  response; only field values are treated leniently.
+- Device metadata is display-only. It is not used for authentication, rate limiting, risk
+  control, or trusted-device decisions. The client IP remains server-derived.
+- `appVersion` is a login-time snapshot; token refresh does not update it.
+- `GET /api/users/sessions` returns normalized `device` metadata when present. The legacy
+  `deviceInfo` field remains available for older clients and pre-existing sessions, which have
+  no structured `device` data. Clients should fall back to `deviceInfo` when `device` is absent.
+
 ## Time fields
 
 All API timestamps are **epoch milliseconds** (`Long` / JSON integer). This includes

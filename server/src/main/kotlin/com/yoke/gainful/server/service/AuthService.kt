@@ -1,6 +1,7 @@
 package com.yoke.gainful.server.service
 
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.server.config.PasswordConfig
 import com.yoke.gainful.server.db.Users
@@ -11,6 +12,7 @@ import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.security.token.TokenClaim
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
+import com.yoke.gainful.server.util.DeviceInfoNormalizer
 import com.yoke.gainful.server.util.PasswordUtils
 import com.yoke.gainful.server.util.UserValidation
 import org.jetbrains.exposed.v1.core.eq
@@ -33,7 +35,14 @@ class AuthService(
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
-    fun register(username: String, email: String, password: String, deviceInfo: String? = null, ipAddress: String? = null): AuthResponse {
+    fun register(
+        username: String,
+        email: String,
+        password: String,
+        device: DeviceInfo? = null,
+        userAgent: String? = null,
+        ipAddress: String? = null,
+    ): AuthResponse {
         UserValidation.validateRegistrationUsername(username)
         val normalizedUsername = UserValidation.normalizeUsername(username)
         val normalizedEmail = UserValidation.validateEmail(email)
@@ -77,13 +86,16 @@ class AuthService(
             throw cause
         }
 
+        val normalizedDevice = DeviceInfoNormalizer.normalize(device)
+        val normalizedUserAgent = DeviceInfoNormalizer.normalizeUserAgent(userAgent)
         val sessionId = Uuid.random()
         val session =
             sessionService.createSession(
                 sessionId = sessionId,
                 userId = userId,
                 expiresInMs = tokenConfig.refreshExpiresIn,
-                deviceInfo = deviceInfo,
+                device = normalizedDevice,
+                userAgent = normalizedUserAgent,
                 ipAddress = ipAddress,
             )
         val refreshToken = generateRefreshToken(userId, session)
@@ -104,15 +116,22 @@ class AuthService(
         )
     }
 
-    fun login(username: String, password: String, deviceInfo: String?, ipAddress: String?): AuthResponse =
+    fun login(
+        username: String,
+        password: String,
+        device: DeviceInfo?,
+        userAgent: String?,
+        ipAddress: String?,
+    ): AuthResponse =
         loginAttemptService.withLoginIpLock(ipAddress) {
-            loginWithIpLockHeld(username, password, deviceInfo, ipAddress)
+            loginWithIpLockHeld(username, password, device, userAgent, ipAddress)
         }
 
     private fun loginWithIpLockHeld(
         username: String,
         password: String,
-        deviceInfo: String?,
+        device: DeviceInfo?,
+        userAgent: String?,
         ipAddress: String?,
     ): AuthResponse {
         val decision = loginAttemptService.checkLoginAllowed(ipAddress, username)
@@ -163,13 +182,16 @@ class AuthService(
             }
         }
 
+        val normalizedDevice = DeviceInfoNormalizer.normalize(device)
+        val normalizedUserAgent = DeviceInfoNormalizer.normalizeUserAgent(userAgent)
         val sessionId = Uuid.random()
         val session =
             sessionService.createSession(
                 sessionId = sessionId,
                 userId = user[Users.id],
                 expiresInMs = tokenConfig.refreshExpiresIn,
-                deviceInfo = deviceInfo,
+                device = normalizedDevice,
+                userAgent = normalizedUserAgent,
                 ipAddress = ipAddress,
             )
         val refreshToken = generateRefreshToken(user[Users.id], session)
@@ -180,7 +202,7 @@ class AuthService(
             "Login success (userId={}, sessionId={}, device={}, ip={})",
             user[Users.id],
             session.id,
-            logValue(deviceInfo.orEmpty(), 120),
+            logValue(normalizedUserAgent.orEmpty(), 120),
             ipAddress,
         )
         return AuthResponse(

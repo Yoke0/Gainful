@@ -8,6 +8,7 @@ import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
+import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.model.UserProfile
@@ -44,6 +45,7 @@ internal class AuthRepositoryImpl(
     private val accountDataChecker: AccountDataChecker,
     private val accountDataCleaner: AccountDataCleaner,
     private val syncLifecycleRegistry: SyncLifecycleRegistry,
+    private val deviceInfoProvider: DeviceInfoProvider,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : AuthRepository {
     private val authOperationMutex = Mutex()
@@ -177,7 +179,7 @@ internal class AuthRepositoryImpl(
         password: String,
     ): AuthActionResult =
         authenticate {
-            publicApi.login(LoginRequest(username, password))
+            publicApi.login(LoginRequest(username, password, deviceInfoProvider.current()))
         }
 
     override suspend fun register(
@@ -186,7 +188,14 @@ internal class AuthRepositoryImpl(
         password: String,
     ): AuthActionResult =
         authenticate {
-            publicApi.register(RegisterRequest(username = username, email = email, password = password))
+            publicApi.register(
+                RegisterRequest(
+                    username = username,
+                    email = email,
+                    password = password,
+                    device = deviceInfoProvider.current(),
+                ),
+            )
         }
 
     override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =

@@ -2,6 +2,7 @@ package com.yoke.gainful.server.service
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
@@ -79,7 +80,14 @@ class SessionServiceTest {
     }
 
     private fun createSession(expiresInMs: Long = tokenConfig.refreshExpiresIn): SessionService.SessionInfo =
-        sessionService.createSession(Uuid.random(), testUserId, expiresInMs, "Device", "127.0.0.1")
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            expiresInMs,
+            device = null,
+            userAgent = "Device",
+            ipAddress = "127.0.0.1",
+        )
 
     private fun generateRefreshToken(
         sessionId: Uuid,
@@ -116,7 +124,15 @@ class SessionServiceTest {
     fun `createSession creates session record with initial version and UTC expiry`() {
         val sessionId = Uuid.random()
         val before = Clock.System.now()
-        val session = sessionService.createSession(sessionId, testUserId, 60_000, "TestDevice", "127.0.0.1")
+        val session =
+            sessionService.createSession(
+                sessionId,
+                testUserId,
+                60_000,
+                device = null,
+                userAgent = "TestDevice",
+                ipAddress = "127.0.0.1",
+            )
         val after = Clock.System.now()
 
         assertEquals(sessionId, session.id)
@@ -132,9 +148,58 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `createSession stores and returns structured device metadata`() {
+        val sessionId = Uuid.random()
+        val installationId = Uuid.random()
+        val device =
+            DeviceInfo(
+                installationId = installationId.toString(),
+                platform = "android",
+                model = "Google Pixel 8",
+                osVersion = "15",
+                appVersion = "1.3.5",
+            )
+
+        sessionService.createSession(
+            sessionId,
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = device,
+            userAgent = "Test UA",
+            ipAddress = "127.0.0.1",
+        )
+
+        val row = sessionRow(sessionId)
+        assertEquals("Test UA", row[UserSessions.deviceInfo])
+        assertEquals("android", row[UserSessions.devicePlatform])
+        assertEquals("Google Pixel 8", row[UserSessions.deviceModel])
+        assertEquals("15", row[UserSessions.deviceOsVersion])
+        assertEquals("1.3.5", row[UserSessions.deviceAppVersion])
+        assertEquals(installationId, row[UserSessions.deviceInstallationId])
+
+        val response = sessionService.getSessions(testUserId).single()
+        assertEquals(device, response.device)
+        assertEquals("Test UA", response.deviceInfo)
+    }
+
+    @Test
     fun `getSessions returns user sessions`() {
-        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device1", "127.0.0.1")
-        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device2", "192.168.1.1")
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = null,
+            userAgent = "Device1",
+            ipAddress = "127.0.0.1",
+        )
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = null,
+            userAgent = "Device2",
+            ipAddress = "192.168.1.1",
+        )
 
         val sessions = sessionService.getSessions(testUserId)
         assertEquals(2, sessions.size)
@@ -143,7 +208,14 @@ class SessionServiceTest {
     @Test
     fun `getSessions returns createdAt as epoch millis`() {
         val before = Clock.System.now().toEpochMilliseconds()
-        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device", "127.0.0.1")
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = null,
+            userAgent = "Device",
+            ipAddress = "127.0.0.1",
+        )
         val after = Clock.System.now().toEpochMilliseconds()
 
         val session = sessionService.getSessions(testUserId).single()
@@ -158,8 +230,23 @@ class SessionServiceTest {
 
     @Test
     fun `getSessions excludes expired sessions`() {
-        val active = sessionService.createSession(Uuid.random(), testUserId, 60_000, "Active", "127.0.0.1")
-        sessionService.createSession(Uuid.random(), testUserId, -1_000, "Expired", "127.0.0.1")
+        val active =
+            sessionService.createSession(
+                Uuid.random(),
+                testUserId,
+                60_000,
+                device = null,
+                userAgent = "Active",
+                ipAddress = "127.0.0.1",
+            )
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            -1_000,
+            device = null,
+            userAgent = "Expired",
+            ipAddress = "127.0.0.1",
+        )
 
         val sessions = sessionService.getSessions(testUserId)
 

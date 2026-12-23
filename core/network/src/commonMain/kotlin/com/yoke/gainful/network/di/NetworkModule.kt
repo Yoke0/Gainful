@@ -3,6 +3,8 @@ package com.yoke.gainful.network.di
 import com.yoke.gainful.common.BuildConfig
 import com.yoke.gainful.ksafe.SecureTokenStorage
 import com.yoke.gainful.network.createPlatformHttpClient
+import com.yoke.gainful.network.device.PlatformDeviceInfoProvider
+import com.yoke.gainful.network.device.PlatformDeviceInfoProviderImpl
 import com.yoke.gainful.network.eastmoney.EastMoneyApi
 import com.yoke.gainful.network.eastmoney.EastMoneyApiImpl
 import com.yoke.gainful.network.platformUserAgent
@@ -41,6 +43,7 @@ val networkModule =
         single<EastMoneyApi> { EastMoneyApiImpl(get(), get()) }
         single { SessionExpiryNotifier() }
         single<SessionTokens> { DefaultSessionTokens(get<SecureTokenStorage>()) }
+        single<PlatformDeviceInfoProvider> { PlatformDeviceInfoProviderImpl() }
 
         // Public client — no auth, for login/register/refresh
         single(named("publicHttpClient")) {
