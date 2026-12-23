@@ -22,7 +22,6 @@
     <string name="profit_loss_rate">盈亏率</string>
     <string name="holding_badge">持仓</string>
     <string name="today_pnl">今日盈亏</string>
-    <string name="cumulative_pnl">累计盈亏</string>
     <string name="count_unit">只</string>
     <string name="holdings_count">%1$d 只</string>
     <string name="closed_count">%1$d 只</string>

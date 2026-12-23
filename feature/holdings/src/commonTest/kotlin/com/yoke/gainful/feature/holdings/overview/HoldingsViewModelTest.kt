@@ -14,7 +14,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -43,8 +42,8 @@ class HoldingsViewModelTest {
             withViewModel(holdings = holdings) { vm ->
                 assertEquals(listOf("A", "B"), vm.uiState.value.holdings.map { it.name })
                 assertEquals(300.0, vm.uiState.value.totalValue, 1e-9)
-                assertEquals(150.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(100.0, vm.uiState.value.totalPnlPct, 1e-9)
+                assertEquals(150.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(100.0, vm.uiState.value.holdingPnlPct, 1e-9)
                 assertEquals(30.0, vm.uiState.value.totalDayPnl, 1e-9)
                 assertEquals(30.0 / 270.0 * 100.0, vm.uiState.value.totalDayPnlPct, 1e-9)
 
@@ -55,76 +54,73 @@ class HoldingsViewModelTest {
         }
 
     @Test
-    fun cumulativePnlIncludesRealizedGainsFromClosedPositions() =
+    fun holdingPnlExcludesRealizedGainsFromClosedPositions() =
         runTest {
             val holdings =
                 MutableStateFlow(
-                    listOf(holding(name = "A", price = 10.0, quantity = 10.0, totalBuys = 100.0)),
+                    listOf(holding(name = "A", price = 10.0, quantity = 10.0, totalBuys = 50.0)),
                 )
             val closed = MutableStateFlow(listOf(closed(name = "B", date = 1L)))
             withViewModel(holdings = holdings, closed = closed) { vm ->
-                // A: market value 100, buys 100 -> 0 open gain.
+                // A: market value 100, buys 50 -> 50 open gain.
                 // B: bought 100, sold 110 -> 10 realised gain.
-                assertEquals(10.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(5.0, vm.uiState.value.totalPnlPct, 1e-9)
+                assertEquals(50.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(100.0, vm.uiState.value.holdingPnlPct, 1e-9)
             }
         }
 
     @Test
-    fun fullyClosedPortfolioPreservesHistoricalPnlAndExcludesItFromDailyPnl() =
+    fun fullyClosedPortfolioHasNoHoldingPnlAndExcludesItFromDailyPnl() =
         runTest {
             val holdings = MutableStateFlow(emptyList<HoldingDisplay>())
             val closed = MutableStateFlow(listOf(closed(name = "B", date = 1L).copy(totalDividends = 5.0)))
             withViewModel(holdings = holdings, closed = closed) { vm ->
                 assertEquals(0.0, vm.uiState.value.totalValue, 1e-9)
-                assertEquals(15.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(15.0, vm.uiState.value.totalPnlPct, 1e-9)
+                assertEquals(0.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(0.0, vm.uiState.value.holdingPnlPct, 1e-9)
                 assertEquals(0.0, vm.uiState.value.totalDayPnl, 1e-9)
                 assertEquals(0.0, vm.uiState.value.totalDayPnlPct, 1e-9)
             }
         }
 
     @Test
-    fun dividendOnlyPortfolioPreservesCashFlowGainWithoutDisplayPositions() =
+    fun dividendOnlyPortfolioHasNoHoldingPnlWithoutDisplayPositions() =
         runTest {
-            val portfolioTransactions = MutableStateFlow(cashFlows("dividend-only", 0.0, 0.0, 25.0))
-            withViewModel(holdings = MutableStateFlow(emptyList()), portfolioTransactions = portfolioTransactions) { vm ->
+            withViewModel(holdings = MutableStateFlow(emptyList())) { vm ->
                 assertTrue(vm.uiState.value.holdings.isEmpty())
                 assertTrue(vm.uiState.value.closedPositions.isEmpty())
-                assertEquals(25.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(0.0, vm.uiState.value.totalPnlPct, 1e-9)
+                assertEquals(0.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(0.0, vm.uiState.value.holdingPnlPct, 1e-9)
                 assertEquals(0.0, vm.uiState.value.totalDayPnl, 1e-9)
             }
         }
 
     @Test
-    fun dividendOnlyCashFlowsUpdateCumulativeGainIndependentlyOfDisplayLists() =
+    fun holdingPnlIncludesDividendsFromOpenHoldings() =
         runTest {
-            val holdings = MutableStateFlow(listOf(holding("A", 10.0, 10.0, totalBuys = 100.0)))
-            val portfolioTransactions = MutableStateFlow(cashFlows("A", 100.0, 0.0, 0.0))
-            withViewModel(holdings = holdings, portfolioTransactions = portfolioTransactions) { vm ->
-                assertEquals(0.0, vm.uiState.value.totalPnl, 1e-9)
-                portfolioTransactions.value = portfolioTransactions.value + cashFlows("dividend-only", 0.0, 0.0, 25.0)
-                runCurrent()
-                assertEquals(25.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(25.0, vm.uiState.value.totalPnlPct, 1e-9)
+            val holdings =
+                MutableStateFlow(
+                    listOf(holding("A", 10.0, 10.0, totalBuys = 100.0).copy(totalDividends = 25.0)),
+                )
+            withViewModel(holdings = holdings) { vm ->
+                assertEquals(25.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(25.0, vm.uiState.value.holdingPnlPct, 1e-9)
             }
         }
 
     @Test
-    fun staleClosedDisplayRowsDoNotDuplicateReopenedAssetCashFlows() =
+    fun staleClosedDisplayRowsDoNotChangeHoldingPnl() =
         runTest {
             val holdings =
                 MutableStateFlow(listOf(holding("A", 10.0, 10.0, totalBuys = 200.0).copy(totalSells = 110.0)))
             val closed = MutableStateFlow(listOf(closed("A", 1L)))
-            val portfolioTransactions = MutableStateFlow(cashFlows("A", 200.0, 110.0, 0.0))
-            withViewModel(holdings = holdings, closed = closed, portfolioTransactions = portfolioTransactions) { vm ->
-                assertEquals(10.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(5.0, vm.uiState.value.totalPnlPct, 1e-9)
+            withViewModel(holdings = holdings, closed = closed) { vm ->
+                assertEquals(10.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(5.0, vm.uiState.value.holdingPnlPct, 1e-9)
                 closed.value = emptyList()
                 runCurrent()
-                assertEquals(10.0, vm.uiState.value.totalPnl, 1e-9)
-                assertEquals(5.0, vm.uiState.value.totalPnlPct, 1e-9)
+                assertEquals(10.0, vm.uiState.value.holdingPnl, 1e-9)
+                assertEquals(5.0, vm.uiState.value.holdingPnlPct, 1e-9)
             }
         }
 
@@ -302,11 +298,6 @@ class HoldingsViewModelTest {
         closed: MutableStateFlow<List<ClosedPosition>> = MutableStateFlow(emptyList()),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         transactionsByAsset: (String) -> Flow<List<Transaction>> = { transactions },
-        portfolioTransactions: Flow<List<Transaction>> =
-            combine(holdings, closed) { open, historical ->
-                open.flatMap { cashFlows(it.assetId, it.totalBuys, it.totalSells, it.totalDividends) } +
-                    historical.flatMap { cashFlows(it.assetId, it.totalBuys, it.totalSells, it.totalDividends) }
-            },
         refresh: suspend (List<String>) -> Int = { 1 },
         events: MutableList<HoldingsEvent> = mutableListOf(),
         block: suspend TestScope.(HoldingsViewModel) -> Unit,
@@ -316,7 +307,6 @@ class HoldingsViewModelTest {
             HoldingsViewModel(
                 getHoldings = { holdings },
                 getClosed = { closed },
-                getTransactions = { portfolioTransactions },
                 getTransactionsByAsset = transactionsByAsset,
                 refreshQuotes = refresh,
             )
@@ -368,14 +358,6 @@ class HoldingsViewModelTest {
         totalDividends = 0.0,
         quantity = 10.0,
     )
-
-    private fun cashFlows(assetId: String, buys: Double, sells: Double, dividends: Double): List<Transaction> =
-        listOf(
-            TransactionType.BUY to buys,
-            TransactionType.SELL to sells,
-            TransactionType.DIVIDEND to dividends,
-        ).filter { (_, amount) -> amount != 0.0 }
-            .map { (type, amount) -> trade(id = "$assetId-$type", assetId = assetId).copy(type = type, amount = amount) }
 
     private fun trade(
         id: String,

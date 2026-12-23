@@ -6,11 +6,9 @@ import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsByAssetUseCase
-import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
-import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.EventChannel
 import com.yoke.gainful.ui.SnackbarEvent
 import kotlinx.coroutines.CancellationException
@@ -32,20 +30,17 @@ import kotlinx.coroutines.launch
 class HoldingsViewModel internal constructor(
     private val getHoldings: () -> Flow<List<HoldingDisplay>>,
     private val getClosed: () -> Flow<List<ClosedPosition>>,
-    private val getTransactions: () -> Flow<List<Transaction>>,
     private val getTransactionsByAsset: (String) -> Flow<List<Transaction>>,
     private val refreshQuotes: suspend (List<String>) -> Int,
 ) : ViewModel() {
     constructor(
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
         getClosedPositionsUseCase: GetClosedPositionsUseCase,
-        getTransactionsUseCase: GetTransactionsUseCase,
         getTransactionsByAssetUseCase: GetTransactionsByAssetUseCase,
         ensureQuotesUseCase: EnsureQuotesUseCase,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getClosed = { getClosedPositionsUseCase() },
-        getTransactions = { getTransactionsUseCase() },
         getTransactionsByAsset = { assetId -> getTransactionsByAssetUseCase(assetId) },
         refreshQuotes = { quoteIds -> ensureQuotesUseCase(quoteIds, force = true) },
     )
@@ -73,21 +68,9 @@ class HoldingsViewModel internal constructor(
             emit(emptyList())
         }
 
-    private val transactionsFlow =
-        getTransactions().catch { error ->
-            _events.send(SnackbarEvent.Error(error.message))
-            emit(emptyList())
-        }
-
     private val portfolioFlow =
-        combine(holdingsFlow, closedFlow, transactionsFlow) { holdings, closed, transactions ->
-            Portfolio(
-                holdings = holdings,
-                closed = closed,
-                totalBuys = transactions.filter { it.type == TransactionType.BUY }.sumOf { it.amount },
-                totalSells = transactions.filter { it.type == TransactionType.SELL }.sumOf { it.amount },
-                totalDividends = transactions.filter { it.type == TransactionType.DIVIDEND }.sumOf { it.amount },
-            )
+        combine(holdingsFlow, closedFlow) { holdings, closed ->
+            Portfolio(holdings = holdings, closed = closed)
         }
 
     private val modalFlow =
@@ -117,10 +100,8 @@ class HoldingsViewModel internal constructor(
     val uiState: StateFlow<HoldingsUiState> =
         combine(portfolioFlow, preferencesFlow, modalFlow) { portfolio, preferences, modal ->
             val totalValue = portfolio.holdings.sumOf { it.totalMarketValue }
-            // Use every transaction, including dividend-only assets and fully closed positions.
-            // Closed display rows can update independently and must not duplicate cash flows.
-            val totalPnl = totalValue - portfolio.totalBuys + portfolio.totalSells + portfolio.totalDividends
-            val totalBuys = portfolio.totalBuys
+            val holdingPnl = portfolio.holdings.sumOf { it.totalGain }
+            val totalBuys = portfolio.holdings.sumOf { it.totalBuys }
             val totalDayPnl = portfolio.holdings.sumOf { it.dayPnl }
             val previousValue = totalValue - totalDayPnl
 
@@ -128,8 +109,8 @@ class HoldingsViewModel internal constructor(
                 holdings = portfolio.holdings.sortedBySort(preferences.sort),
                 closedPositions = portfolio.closed.sortedByDescending { it.lastSellDate },
                 totalValue = totalValue,
-                totalPnl = totalPnl,
-                totalPnlPct = if (totalBuys > 0) (totalPnl / totalBuys) * 100 else 0.0,
+                holdingPnl = holdingPnl,
+                holdingPnlPct = if (totalBuys > 0) (holdingPnl / totalBuys) * 100 else 0.0,
                 totalDayPnl = totalDayPnl,
                 totalDayPnlPct = if (previousValue > 0) (totalDayPnl / previousValue) * 100 else 0.0,
                 sort = preferences.sort,
@@ -187,9 +168,6 @@ class HoldingsViewModel internal constructor(
     private data class Portfolio(
         val holdings: List<HoldingDisplay>,
         val closed: List<ClosedPosition>,
-        val totalBuys: Double,
-        val totalSells: Double,
-        val totalDividends: Double,
     )
 
     private data class Preferences(
