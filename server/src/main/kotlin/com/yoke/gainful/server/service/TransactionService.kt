@@ -1,10 +1,15 @@
 package com.yoke.gainful.server.service
 
 import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.TransactionPageResponse
 import com.yoke.gainful.api.TransactionResponse
 import com.yoke.gainful.api.UpdateTransactionRequest
+import com.yoke.gainful.server.config.TransactionPaginationConfig
 import com.yoke.gainful.server.db.Transactions
+import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
+import com.yoke.gainful.server.plugins.ValidationException
+import com.yoke.gainful.server.util.TransactionTimeValidation
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -12,81 +17,116 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.greaterEq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
+import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import java.lang.IllegalStateException
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
-class TransactionService {
-    fun createTransaction(userId: Uuid, request: CreateTransactionRequest): TransactionResponse {
+class TransactionService(
+    private val paginationConfig: TransactionPaginationConfig = TransactionPaginationConfig(),
+) {
+    data class CreateTransactionResult(
+        val transaction: TransactionResponse,
+        val created: Boolean,
+    )
+
+    fun createTransaction(userId: Uuid, request: CreateTransactionRequest): CreateTransactionResult {
+        val id = parseTransactionId(request.id)
+        TransactionTimeValidation.validateTradeDate(request.tradeDate)
         val tz = TimeZone.currentSystemDefault()
-        val tradeDate = Instant.fromEpochMilliseconds(request.tradeDate).toLocalDateTime(tz)
 
-        // Check for duplicate by business key
-        val existing =
-            transaction {
-                Transactions.selectAll().where {
-                    (Transactions.userId eq userId) and
-                        (Transactions.assetCode eq request.assetCode) and
-                        (Transactions.type eq request.type) and
-                        (Transactions.quantity eq request.quantity) and
-                        (Transactions.price eq request.price) and
-                        (Transactions.amount eq request.amount) and
-                        (Transactions.tradeDate eq tradeDate)
-                }.firstOrNull()
-            }
+        val existing = transaction { selectById(id) }
         if (existing != null) {
-            return getTransactionById(userId, existing[Transactions.id])
-                ?: throw IllegalStateException("Duplicate transaction found but cannot be retrieved")
+            return resolveExisting(userId, existing, request)
         }
 
-        val id = Uuid.random()
-        transaction {
-            Transactions.insert {
-                it[Transactions.id] = id
-                it[Transactions.userId] = userId
-                it[Transactions.assetCode] = request.assetCode
-                it[Transactions.assetName] = request.assetName
-                it[Transactions.type] = request.type
-                it[Transactions.quantity] = request.quantity
-                it[Transactions.price] = request.price
-                it[Transactions.amount] = request.amount
-                it[Transactions.tradeDate] = tradeDate
+        val now = Clock.System.now()
+        val created: ResultRow
+        try {
+            created =
+                transaction {
+                    Transactions.insert {
+                        it[Transactions.id] = id
+                        it[Transactions.userId] = userId
+                        it[Transactions.assetCode] = request.assetCode
+                        it[Transactions.assetName] = request.assetName
+                        it[Transactions.type] = request.type
+                        it[Transactions.quantity] = request.quantity
+                        it[Transactions.price] = request.price
+                        it[Transactions.amount] = request.amount
+                        it[Transactions.tradeDate] =
+                            Instant.fromEpochMilliseconds(request.tradeDate).toLocalDateTime(tz)
+                        it[Transactions.createdAt] = now.toLocalDateTime(tz)
+                        it[Transactions.updatedAt] = now.toLocalDateTime(tz)
+                        it[Transactions.deletedAt] = null
+                    }
+                    selectById(id) ?: error("Transaction not found after insert: id=$id")
+                }
+        } catch (cause: ExposedSQLException) {
+            if (cause.sqlState == UNIQUE_VIOLATION_SQL_STATE) {
+                // A concurrent request inserted the same ID first; resolve idempotency or conflict
+                // against the committed row.
+                val concurrent = transaction { selectById(id) } ?: throw cause
+                return resolveExisting(userId, concurrent, request)
             }
+            throw cause
         }
 
-        return getTransactionById(userId, id)
-            ?: throw IllegalStateException("Transaction not found after insert: id=$id")
+        return CreateTransactionResult(transaction = created.toResponse(), created = true)
     }
 
-    fun getTransactions(userId: Uuid): List<TransactionResponse> {
-        return transaction {
-            Transactions.selectAll().where {
-                (Transactions.userId eq userId) and Transactions.deletedAt.isNull()
-            }
-                .orderBy(Transactions.tradeDate, SortOrder.DESC)
-                .map { it.toResponse() }
-        }
-    }
+    fun getTransactions(userId: Uuid, cursor: String?, limit: Int?): TransactionPageResponse {
+        val pageSize = resolveLimit(limit)
+        val position = cursor?.takeIf { it.isNotBlank() }?.let(TransactionCursor::decode)
+        val tz = TimeZone.currentSystemDefault()
+        val cursorUpdatedAt = position?.updatedAt?.toLocalDateTime(tz)
 
-    fun getTransactionsSince(userId: Uuid, sinceMillis: Long): List<TransactionResponse> {
-        val sinceDateTime =
-            Instant.fromEpochMilliseconds(sinceMillis)
-                .toLocalDateTime(TimeZone.currentSystemDefault())
-        return transaction {
-            Transactions.selectAll().where {
-                (Transactions.userId eq userId) and
-                    (Transactions.updatedAt greaterEq sinceDateTime) and
-                    Transactions.deletedAt.isNull()
-            }.orderBy(Transactions.tradeDate, SortOrder.DESC)
-                .map { it.toResponse() }
-        }
+        val (items, nextCursor) =
+            transaction {
+                val rows =
+                    Transactions
+                        .selectAll()
+                        .where {
+                            var condition = Transactions.userId eq userId
+                            if (position != null && cursorUpdatedAt != null) {
+                                condition =
+                                    condition and (
+                                        (Transactions.updatedAt greater cursorUpdatedAt) or
+                                            (
+                                                (Transactions.updatedAt eq cursorUpdatedAt) and
+                                                    (Transactions.id greater position.id)
+                                            )
+                                    )
+                            }
+                            condition
+                        }.orderBy(
+                            Transactions.updatedAt to SortOrder.ASC,
+                            Transactions.id to SortOrder.ASC,
+                        ).limit(pageSize)
+                        .toList()
+                val last = rows.lastOrNull()
+                val next =
+                    last?.let {
+                        TransactionCursor.encode(
+                            TransactionCursor.Position(
+                                updatedAt = it[Transactions.updatedAt].toInstant(tz),
+                                id = it[Transactions.id],
+                            ),
+                        )
+                    }
+                rows.map { it.toResponse() } to next
+            }
+
+        return TransactionPageResponse(items = items, nextCursor = nextCursor)
     }
 
     fun getTransactionById(userId: Uuid, transactionId: Uuid): TransactionResponse? {
@@ -98,57 +138,140 @@ class TransactionService {
     }
 
     fun updateTransaction(userId: Uuid, transactionId: Uuid, request: UpdateTransactionRequest): TransactionResponse {
-        val existing: ResultRow? =
+        request.tradeDate?.let(TransactionTimeValidation::validateTradeDate)
+        val now = Clock.System.now()
+        val tz = TimeZone.currentSystemDefault()
+        val updated: ResultRow? =
             transaction {
+                val existing =
+                    Transactions
+                        .selectAll()
+                        .where {
+                            (Transactions.id eq transactionId) and (Transactions.userId eq userId)
+                        }.forUpdate(ForUpdateOption.ForUpdate)
+                        .singleOrNull()
+                if (existing == null || existing[Transactions.deletedAt] != null) {
+                    return@transaction null
+                }
+
+                val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz), now)
+                val updatedCount =
+                    Transactions.update({
+                        (Transactions.id eq transactionId) and
+                            (Transactions.userId eq userId) and
+                            Transactions.deletedAt.isNull()
+                    }) {
+                        val assetCode = request.assetCode
+                        val assetName = request.assetName
+                        val type = request.type
+                        val quantity = request.quantity
+                        val price = request.price
+                        val amount = request.amount
+                        val tradeDate = request.tradeDate
+                        if (assetCode != null) it[this.assetCode] = assetCode
+                        if (assetName != null) it[this.assetName] = assetName
+                        if (type != null) it[this.type] = type
+                        if (quantity != null) it[this.quantity] = quantity
+                        if (price != null) it[this.price] = price
+                        if (amount != null) it[this.amount] = amount
+                        if (tradeDate != null) {
+                            it[this.tradeDate] = Instant.fromEpochMilliseconds(tradeDate).toLocalDateTime(tz)
+                        }
+                        it[this.updatedAt] = updatedAt.toLocalDateTime(tz)
+                    }
+                if (updatedCount == 0) {
+                    return@transaction null
+                }
+
                 Transactions.selectAll().where {
-                    (Transactions.id eq transactionId) and (Transactions.userId eq userId)
+                    (Transactions.id eq transactionId) and
+                        (Transactions.userId eq userId) and
+                        Transactions.deletedAt.isNull()
                 }.singleOrNull()
             }
-        if (existing == null) throw NotFoundException("Transaction not found")
-
-        transaction {
-            Transactions.update({ Transactions.id eq transactionId }) {
-                val assetCode = request.assetCode
-                val assetName = request.assetName
-                val type = request.type
-                val quantity = request.quantity
-                val price = request.price
-                val amount = request.amount
-                val tradeDate = request.tradeDate
-                if (assetCode != null) it[this.assetCode] = assetCode
-                if (assetName != null) it[this.assetName] = assetName
-                if (type != null) it[this.type] = type
-                if (quantity != null) it[this.quantity] = quantity
-                if (price != null) it[this.price] = price
-                if (amount != null) it[this.amount] = amount
-                if (tradeDate != null) {
-                    val tz = TimeZone.currentSystemDefault()
-                    it[this.tradeDate] = Instant.fromEpochMilliseconds(tradeDate).toLocalDateTime(tz)
-                }
-                it[updatedAt] = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-            }
-        }
-
-        return getTransactionById(userId, transactionId)
-            ?: throw IllegalStateException("Transaction not found after update: id=$transactionId")
+        return updated?.toResponse() ?: throw NotFoundException("Transaction not found")
     }
 
     fun deleteTransaction(userId: Uuid, transactionId: Uuid) {
-        val existing: ResultRow? =
-            transaction {
-                Transactions.selectAll().where {
-                    (Transactions.id eq transactionId) and (Transactions.userId eq userId)
-                }.singleOrNull()
-            }
-        if (existing == null) throw NotFoundException("Transaction not found")
-
+        val now = Clock.System.now()
+        val tz = TimeZone.currentSystemDefault()
         transaction {
-            Transactions.update({ Transactions.id eq transactionId }) {
-                it[deletedAt] = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-                it[updatedAt] = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+            val existing =
+                Transactions
+                    .selectAll()
+                    .where {
+                        (Transactions.id eq transactionId) and (Transactions.userId eq userId)
+                    }.forUpdate(ForUpdateOption.ForUpdate)
+                    .singleOrNull() ?: throw NotFoundException("Transaction not found")
+            if (existing[Transactions.deletedAt] != null) {
+                // Repeated deletes are idempotent and keep the original tombstone timestamp.
+                return@transaction
+            }
+
+            val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz), now)
+            val updatedCount =
+                Transactions.update({
+                    (Transactions.id eq transactionId) and
+                        (Transactions.userId eq userId) and
+                        Transactions.deletedAt.isNull()
+                }) {
+                    it[deletedAt] = now.toLocalDateTime(tz)
+                    it[this.updatedAt] = updatedAt.toLocalDateTime(tz)
+                }
+            if (updatedCount == 0) {
+                throw NotFoundException("Transaction not found")
             }
         }
     }
+
+    private fun resolveExisting(
+        userId: Uuid,
+        existing: ResultRow,
+        request: CreateTransactionRequest,
+    ): CreateTransactionResult {
+        val matches =
+            existing[Transactions.userId] == userId &&
+                existing[Transactions.deletedAt] == null &&
+                matchesRequest(existing, request)
+        if (!matches) {
+            throw ConflictException(TRANSACTION_ID_CONFLICT_MESSAGE)
+        }
+        return CreateTransactionResult(transaction = existing.toResponse(), created = false)
+    }
+
+    private fun matchesRequest(row: ResultRow, request: CreateTransactionRequest): Boolean =
+        row[Transactions.assetCode] == request.assetCode &&
+            row[Transactions.assetName] == request.assetName &&
+            row[Transactions.type] == request.type &&
+            row[Transactions.quantity] == request.quantity &&
+            row[Transactions.price] == request.price &&
+            row[Transactions.amount] == request.amount &&
+            row[Transactions.tradeDate].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() ==
+            request.tradeDate
+
+    private fun selectById(id: Uuid): ResultRow? =
+        Transactions.selectAll().where { Transactions.id eq id }.singleOrNull()
+
+    private fun parseTransactionId(raw: String): Uuid =
+        try {
+            Uuid.parse(raw)
+        } catch (_: IllegalArgumentException) {
+            throw ValidationException("Invalid transaction id")
+        }
+
+    private fun resolveLimit(limit: Int?): Int {
+        val resolved = limit ?: paginationConfig.defaultPageSize
+        if (resolved !in 1..paginationConfig.maxPageSize) {
+            throw ValidationException("Limit must be between 1 and ${paginationConfig.maxPageSize}")
+        }
+        return resolved
+    }
+
+    /**
+     * Keeps `updatedAt` strictly increasing per record so a sync client positioned at the old
+     * cursor always observes the change, even when the clock repeats a value or moves backwards.
+     */
+    private fun nextUpdatedAt(previous: Instant, now: Instant): Instant = maxOf(now, previous + 1.milliseconds)
 
     private fun ResultRow.toResponse(): TransactionResponse {
         val tz = TimeZone.currentSystemDefault()
@@ -165,5 +288,10 @@ class TransactionService {
             updatedAt = this[Transactions.updatedAt].toInstant(tz).toEpochMilliseconds(),
             deletedAt = this[Transactions.deletedAt]?.toInstant(tz)?.toEpochMilliseconds(),
         )
+    }
+
+    private companion object {
+        const val TRANSACTION_ID_CONFLICT_MESSAGE = "Transaction ID conflict"
+        const val UNIQUE_VIOLATION_SQL_STATE = "23505"
     }
 }

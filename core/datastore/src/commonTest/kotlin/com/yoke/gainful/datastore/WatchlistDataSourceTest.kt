@@ -61,7 +61,7 @@ class WatchlistDataSourceTest {
                 MemoryDataStore(
                     GainfulDataProto(
                         watchlist = WatchlistProto(quote_ids = listOf("a", "b")),
-                        sync_state = SyncStateProto(last_transaction_sync_time = 42L),
+                        sync_state = SyncStateProto(last_sync_at = 42L),
                     ),
                 )
             val source = WatchlistDataSource(store)
@@ -69,7 +69,7 @@ class WatchlistDataSourceTest {
             source.clear()
 
             assertEquals(emptyList(), source.quoteIds.first())
-            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(42L, SyncDataSource(store).lastSyncAt.first())
             source.add("c")
             assertEquals(listOf("c"), source.quoteIds.first())
         }

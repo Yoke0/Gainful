@@ -23,6 +23,35 @@ class DeleteTransactionUseCaseTest {
             assertEquals(listOf("tx-1"), fixture.transactionRepository.deleted)
             assertEquals(listOf("tx-1"), fixture.transactionSyncRepository.deleted)
             assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
+            assertEquals(listOf("transaction" to "tx-1"), fixture.syncQueueRepository.removedEntities)
+            assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
+        }
+
+    @Test
+    fun `successful delete clears queued create and delete work for the id`() =
+        runTest {
+            val fixture = Fixture()
+            fixture.syncQueueRepository.enqueued += EnqueuedOperation("transaction", "tx-1", "CREATE")
+            fixture.syncQueueRepository.enqueued += EnqueuedOperation("transaction", "tx-1", "DELETE")
+
+            fixture.useCase("tx-1")
+
+            assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
+            assertEquals(listOf("transaction" to "tx-1"), fixture.syncQueueRepository.removedEntities)
+        }
+
+    @Test
+    fun `missing server record is treated as already deleted and clears queued work`() =
+        runTest {
+            val fixture = Fixture()
+            fixture.transactionSyncRepository.deleteFailure =
+                Failure.Http(HttpStatusCode.NotFound, "Transaction not found")
+            fixture.syncQueueRepository.enqueued += EnqueuedOperation("transaction", "tx-1", "DELETE")
+
+            fixture.useCase("tx-1")
+
+            assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
+            assertEquals(listOf("transaction" to "tx-1"), fixture.syncQueueRepository.removedEntities)
             assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
         }
 

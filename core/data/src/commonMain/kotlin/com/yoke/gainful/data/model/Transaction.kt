@@ -1,8 +1,22 @@
 package com.yoke.gainful.data.model
 
 import com.yoke.gainful.database.model.TransactionEntity
+import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+
+fun TransactionMigrationBackupEntity.toDomain(): Transaction =
+    Transaction(
+        id = id,
+        assetId = assetId,
+        type = TransactionType.fromCode(type),
+        quantity = quantity,
+        price = price,
+        amount = amount,
+        tradeDate = tradeDate,
+        timestamp = timestamp,
+        updatedAt = updatedAt,
+    )
 
 fun TransactionEntity.toDomain(): Transaction =
     Transaction(

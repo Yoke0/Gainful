@@ -268,6 +268,9 @@ class AddTransactionViewModel internal constructor(
                         amount = amount,
                         tradeDate = tradeDateMs,
                         timestamp = Clock.System.now().toEpochMilliseconds(),
+                        // Device time must not drive the incremental sync boundary; the server
+                        // returns the authoritative updatedAt after a successful upload.
+                        updatedAt = 0L,
                     )
                 addTransaction(transaction)
                 _uiState.update { it.copy(saveSuccess = true) }

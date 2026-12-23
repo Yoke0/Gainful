@@ -8,15 +8,21 @@ import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.testPasswordHash
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class UserServiceTest {
@@ -34,6 +40,7 @@ class UserServiceTest {
         userService = UserService()
 
         testUserId = Uuid.random()
+        val seededAt = Instant.parse("2026-01-01T00:00:00.123Z").toLocalDateTime(TimeZone.currentSystemDefault())
         transaction(database) {
             Users.insert {
                 it[id] = testUserId
@@ -42,6 +49,8 @@ class UserServiceTest {
                 it[email] = "test@test.com"
                 it[emailNormalized] = "test@test.com"
                 it[passwordHash] = testPasswordHash()
+                it[createdAt] = seededAt
+                it[updatedAt] = seededAt
             }
         }
     }
@@ -58,6 +67,7 @@ class UserServiceTest {
         val profile = userService.getProfile(testUserId)
         assertEquals("testuser", profile.username)
         assertEquals("test@test.com", profile.email)
+        assertEquals(1767225600123L, profile.createdAt)
     }
 
     @Test
@@ -71,6 +81,10 @@ class UserServiceTest {
     fun `updateProfile updates nickname`() {
         val updated = userService.updateProfile(testUserId, UpdateProfileRequest(nickname = "New Nickname"))
         assertEquals("New Nickname", updated.nickname)
+        val storedUpdatedAt = transaction { Users.selectAll().single()[Users.updatedAt] }
+        assertTrue(
+            storedUpdatedAt.toInstant(TimeZone.currentSystemDefault()) >= Instant.parse("2026-01-01T00:00:00.123Z"),
+        )
     }
 
     @Test

@@ -18,7 +18,14 @@ data class TransactionResponse(
 )
 
 @Serializable
+data class TransactionPageResponse(
+    val items: List<TransactionResponse>,
+    val nextCursor: String? = null,
+)
+
+@Serializable
 data class CreateTransactionRequest(
+    val id: String,
     val assetCode: String,
     val assetName: String? = null,
     val type: Int,

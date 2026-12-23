@@ -164,7 +164,7 @@ APP_ENV=development ./gradlew :server:run
 | `GET /api/users/sessions` | 列出会话 |
 | `DELETE /api/users/sessions/{sessionId}` | 撤销指定会话 |
 | `DELETE /api/users/sessions` | 撤销当前会话（退出登录） |
-| `GET /api/transactions` | 列出交易记录（支持 `?since=` 增量查询） |
+| `GET /api/transactions` | 分页/增量列出交易记录（`?cursor=&limit=`，含软删除 tombstone） |
 | `GET /api/transactions/{id}` | 获取单笔交易 |
 | `POST /api/transactions` | 创建交易 |
 | `PUT /api/transactions/{id}` | 更新交易 |
@@ -172,7 +172,7 @@ APP_ENV=development ./gradlew :server:run
 
 > 生产环境关闭 Swagger UI 与 OpenAPI 文档，部署就绪检查请使用 `GET /health`。
 
-> **时间字段**: 交易时间字段（`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`）使用 **Long（epoch 毫秒）**，客户端负责转换显示格式。
+> **时间字段**: API 时间字段（交易的 `tradeDate`/`createdAt`/`updatedAt`/`deletedAt`，以及用户/会话的 `createdAt`）统一使用 **Long（epoch 毫秒）**，服务端以数据库时间戳存储；客户端仅用设备时区展示。完整契约见 [`docs/api-contract.md`](docs/api-contract.md)。
 
 **项目结构**:
 

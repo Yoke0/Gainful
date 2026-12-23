@@ -164,7 +164,7 @@ APP_ENV=development ./gradlew :server:run
 | `GET /api/users/sessions` | List sessions |
 | `DELETE /api/users/sessions/{sessionId}` | Revoke a specific session |
 | `DELETE /api/users/sessions` | Revoke the current session (sign out) |
-| `GET /api/transactions` | List transactions (supports `?since=` incremental queries) |
+| `GET /api/transactions` | List transactions by cursor page (`?cursor=&limit=`, includes soft-delete tombstones) |
 | `GET /api/transactions/{id}` | Get a single transaction |
 | `POST /api/transactions` | Create transaction |
 | `PUT /api/transactions/{id}` | Update transaction |
@@ -172,7 +172,7 @@ APP_ENV=development ./gradlew :server:run
 
 > Swagger UI and the OpenAPI document are disabled in production; use `GET /health` for readiness checks.
 
-> **Time Fields**: Transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`) use **Long (epoch millis)**. Client handles display format conversion.
+> **Time Fields**: API timestamps (transaction `tradeDate`/`createdAt`/`updatedAt`/`deletedAt` and user/session `createdAt`) use **Long (epoch millis)**. The server stores them as database timestamps; clients only use the device zone for display. See [`docs/api-contract.md`](docs/api-contract.md) for the full contract.
 
 **Project Structure**:
 

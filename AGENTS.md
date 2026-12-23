@@ -117,6 +117,7 @@ Key calculation formulas are documented in [`docs/stock-calculation-rules.md`](d
 ## Documentation
 
 - `docs/stock-calculation-rules.md` — Stock calculation rules and formulas (PnL, holdings, fees, aggregation)
+- `docs/api-contract.md` — Stable server/client API contract (errors, auth/refresh, epoch-millis time, cursor/tombstone sync, idempotent IDs)
 - `docs/CHANGELOG.md` / `docs/CHANGELOG_EN.md` — Release changelogs
 - `docs/design-system.html` — Bilingual design system reference (English default; Chinese toggle)
 - `README.md` / `README.en.md` — Project overview, architecture, and UI component index
@@ -369,7 +370,7 @@ Ktor backend server for API, authentication, and data management.
 - `GET /api/users/sessions` — List sessions
 - `DELETE /api/users/sessions/{sessionId}` — Revoke a specific session
 - `DELETE /api/users/sessions` — Revoke the current session (sign out)
-- `GET /api/transactions` — List transactions (supports `?since=` epoch-millis filter)
+- `GET /api/transactions` — Cursor-paginated list (`?cursor=&limit=`), includes soft-delete tombstones
 - `GET /api/transactions/{id}` — Get a single transaction
 - `POST /api/transactions` — Create transaction
 - `PUT /api/transactions/{id}` — Update transaction
@@ -377,7 +378,12 @@ Ktor backend server for API, authentication, and data management.
 - `GET /avatars/{filename}` — Static file serving for avatars
 
 ### Transaction Time Fields
-All transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`) use **Long (epoch millis)** instead of ISO datetime strings. The client handles conversion to/from display format.
+All API time fields use **Long (epoch millis)**: transaction `tradeDate`, `createdAt`, `updatedAt`, and `deletedAt`, plus user/session `createdAt`. The server stores timestamps as `timestamp without time zone` and converts them to epoch milliseconds using its configured time zone; clients use the device time zone only for display and use server cursors (not device clocks) for sync boundaries.
+
+### Transaction Sync and IDs
+- `GET /api/transactions` returns `{ items, nextCursor }` ordered by `(updatedAt, id)` ascending; soft-deleted records are tombstones (`deletedAt` non-null). A non-empty page returns a continuation `nextCursor`; an empty page returns `null`. Invalid cursors return `400 VALIDATION_ERROR`.
+- Clients generate the transaction UUID and send it as `CreateTransactionRequest.id`; the server uses it as the primary key. Replaying the same ID with identical content is idempotent; mismatched content, a soft-deleted record, or another user's ID returns `409`. The client writes the server-returned `updatedAt` back to local storage.
+- See [`docs/api-contract.md`](docs/api-contract.md) for the stable API contract, and [`server/README.md`](server/README.md) for backup/migration (`flywayMigrate`) instructions.
 
 ### Project Structure
 ```
@@ -393,7 +399,7 @@ server/
 │   ├── service/                # Business logic (Auth, User, Session, Transaction, Avatar, LoginAttempt)
 │   └── util/                   # PasswordUtils, UserValidation, IpAddress
 ├── src/main/resources/
-│   ├── application.conf        # HOCON config (database, jwt, upload, password, rateLimit, cors, proxy, requestBody)
+│   ├── application.conf        # HOCON config (database, jwt, upload, password, rateLimit, cors, proxy, requestBody, transactions)
 │   ├── db/migration/           # Versioned Flyway migrations
 │   └── openapi/documentation.yaml
 └── src/test/                   # Unit tests (service + route tests with H2)
@@ -401,7 +407,7 @@ server/
 
 ### Exposed 1.x Migration Notes
 - Package: `org.jetbrains.exposed.v1.core` / `org.jetbrains.exposed.v1.jdbc`
-- DateTime: `exposed-kotlin-datetime` (kotlinx.datetime.LocalDateTime)
+- Time columns: Exposed `datetime` (`kotlinx.datetime.LocalDateTime`) with `CurrentDateTime` defaults; convert to/from `kotlin.time.Instant` at database boundaries
 - UUID columns: `kotlin.uuid.Uuid` (not `java.util.UUID`)
 - `eq`/`and`/`or`/`neq` are member functions of `SqlExpressionBuilder` — import from `org.jetbrains.exposed.v1.core.eq` etc.
 - `Clock.System` is in `kotlin.time.Clock` (not `kotlinx.datetime.Clock` in 0.8.0)

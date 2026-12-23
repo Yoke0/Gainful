@@ -21,8 +21,12 @@ class AddTransactionUseCaseTest {
 
             fixture.useCase(transaction)
 
-            assertEquals(listOf(transaction), fixture.transactionRepository.inserted)
+            assertEquals(1, fixture.transactionRepository.inserted.size)
+            assertEquals(transaction.id, fixture.transactionRepository.inserted.single().id)
+            assertEquals(transaction.assetId, fixture.transactionRepository.inserted.single().assetId)
+            assertEquals(5_000L, fixture.transactionRepository.inserted.single().updatedAt)
             val request = fixture.transactionSyncRepository.created.single()
+            assertEquals("tx-1", request.id)
             assertEquals("600519", request.assetCode)
             assertEquals(0, request.type)
             assertEquals(1.0, request.quantity)
@@ -31,6 +35,43 @@ class AddTransactionUseCaseTest {
             assertEquals(1_000L, request.tradeDate)
             assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
             assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
+        }
+
+    @Test
+    fun `successful upload writes back server updatedAt and clears queued work for the id`() =
+        runTest {
+            val fixture = Fixture()
+            fixture.transactionSyncRepository.serverUpdatedAt = 7_777L
+            fixture.syncQueueRepository.enqueued += EnqueuedOperation("transaction", "tx-1", "CREATE")
+
+            fixture.useCase(sampleTransaction())
+
+            assertEquals(listOf("tx-1" to 7_777L), fixture.transactionRepository.updatedAtWrites)
+            assertEquals(7_777L, fixture.transactionRepository.inserted.single().updatedAt)
+            assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
+            assertEquals(listOf("transaction" to "tx-1"), fixture.syncQueueRepository.removedEntities)
+        }
+
+    @Test
+    fun `completed upload does not clear queue work when the local row was deleted mid-flight`() =
+        runTest {
+            val fixture = Fixture()
+            fixture.transactionSyncRepository.onCreate = {
+                fixture.transactionRepository.inserted.clear()
+                fixture.syncQueueRepository.enqueued += EnqueuedOperation("transaction", "tx-1", "DELETE")
+            }
+
+            fixture.useCase(sampleTransaction())
+
+            assertTrue(fixture.transactionRepository.updatedAtWrites.isEmpty())
+            assertTrue(fixture.syncQueueRepository.removedEntities.isEmpty())
+            assertEquals(
+                listOf(
+                    EnqueuedOperation("transaction", "tx-1", "CREATE"),
+                    EnqueuedOperation("transaction", "tx-1", "DELETE"),
+                ),
+                fixture.syncQueueRepository.enqueued,
+            )
         }
 
     @Test
@@ -48,6 +89,18 @@ class AddTransactionUseCaseTest {
                 fixture.syncQueueRepository.enqueued,
             )
             assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
+        }
+
+    @Test
+    fun `local insert never carries a device-clock updatedAt`() =
+        runTest {
+            val fixture = Fixture(authState = AuthState.LoggedOut)
+            val transaction = sampleTransaction().copy(updatedAt = 9_999L)
+
+            fixture.useCase(transaction)
+
+            assertEquals(0L, fixture.transactionRepository.inserted.single().updatedAt)
+            assertEquals(transaction.id, fixture.transactionRepository.inserted.single().id)
         }
 
     @Test
@@ -172,6 +225,22 @@ class AddTransactionUseCaseTest {
 
             assertTrue(fixture.transactionRepository.inserted.isEmpty())
             assertTrue(fixture.transactionSyncRepository.created.isEmpty())
+            assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
+        }
+
+    @Test
+    fun `successful upload after account clear removes the row without writeback`() =
+        runTest {
+            val fixture = Fixture()
+            fixture.transactionSyncRepository.onCreate = {
+                fixture.authRepository.accountDataGeneration = 1L
+            }
+
+            fixture.useCase(sampleTransaction())
+
+            assertTrue(fixture.transactionRepository.inserted.isEmpty())
+            assertTrue(fixture.transactionRepository.updatedAtWrites.isEmpty())
+            assertEquals(listOf("transaction" to "tx-1"), fixture.syncQueueRepository.removedEntities)
             assertTrue(fixture.syncQueueRepository.enqueued.isEmpty())
         }
 

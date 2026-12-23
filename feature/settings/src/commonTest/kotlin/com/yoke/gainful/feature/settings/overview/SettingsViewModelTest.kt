@@ -248,6 +248,20 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun lastSyncAtFlow_updatesDisplayTimestamp() =
+        runTest {
+            val lastSyncAt = MutableStateFlow(0L)
+            withViewModel(lastSyncAt = lastSyncAt) { vm ->
+                runCurrent()
+                assertEquals(0L, vm.uiState.value.lastSyncAt)
+
+                lastSyncAt.value = 1_700_000_000_000L
+                runCurrent()
+                assertEquals(1_700_000_000_000L, vm.uiState.value.lastSyncAt)
+            }
+        }
+
+    @Test
     fun loggedOutAndExpired_clearProfileFieldsAndAvatarEmoji() =
         runTest {
             val auth =
@@ -652,6 +666,7 @@ class SettingsViewModelTest {
         accountDataChecker: FakeAccountDataChecker = FakeAccountDataChecker(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
+        lastSyncAt: MutableStateFlow<Long> = MutableStateFlow(0L),
         block: suspend TestScope.(SettingsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -662,7 +677,7 @@ class SettingsViewModelTest {
                 accountDataSnapshot = { accountDataChecker.snapshot() },
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
-                lastTransactionSyncTime = MutableStateFlow(0L),
+                lastSyncAt = lastSyncAt,
             )
         try {
             block(vm)

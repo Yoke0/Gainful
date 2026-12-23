@@ -1,6 +1,7 @@
 package com.yoke.gainful.domain.usecase.transaction
 
 import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.TransactionResponse
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
@@ -36,6 +37,7 @@ internal fun sampleTransaction(id: String = "tx-1"): Transaction =
         amount = 10.0,
         tradeDate = 1_000L,
         timestamp = 2_000L,
+        updatedAt = 0L,
     )
 
 internal class FakeAuthRepository(
@@ -97,6 +99,7 @@ internal class FakeAuthRepository(
 internal class FakeTransactionRepository : TransactionRepository {
     val inserted = mutableListOf<Transaction>()
     val deleted = mutableListOf<String>()
+    val updatedAtWrites = mutableListOf<Pair<String, Long>>()
     var onInsert: (suspend () -> Unit)? = null
     var onDelete: (suspend () -> Unit)? = null
 
@@ -135,16 +138,18 @@ internal class FakeTransactionRepository : TransactionRepository {
         inserted += transactions
     }
 
-    override suspend fun updateId(oldId: String, newId: String) {
-        val index = inserted.indexOfFirst { it.id == oldId }
+    override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) {
+        updatedAtWrites += id to updatedAt
+        val index = inserted.indexOfFirst { it.id == id }
         if (index >= 0) {
-            inserted[index] = inserted[index].copy(id = newId)
+            inserted[index] = inserted[index].copy(updatedAt = updatedAt)
         }
     }
 }
 
 internal class FakeSyncQueueRepository : SyncQueueRepository {
     val enqueued = mutableListOf<EnqueuedOperation>()
+    val removedEntities = mutableListOf<Pair<String, String>>()
 
     override suspend fun getAll(): List<SyncQueueItem> = emptyList()
 
@@ -154,9 +159,16 @@ internal class FakeSyncQueueRepository : SyncQueueRepository {
 
     override suspend fun remove(id: Int) = Unit
 
-    override suspend fun removeByEntityId(entityType: String, entityId: String) = Unit
+    override suspend fun removeByEntityId(entityType: String, entityId: String) {
+        removedEntities += entityType to entityId
+        enqueued.removeAll { it.entityType == entityType && it.entityId == entityId }
+    }
 
     override suspend fun deleteAll() = Unit
+
+    override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
+
+    override suspend fun resetRetries() = Unit
 }
 
 internal class FakeTransactionSyncRepository : TransactionSyncRepository {
@@ -164,13 +176,26 @@ internal class FakeTransactionSyncRepository : TransactionSyncRepository {
     var deleteFailure: Throwable? = null
     var onCreate: (suspend () -> Unit)? = null
     var onDelete: (suspend () -> Unit)? = null
+    var serverUpdatedAt: Long = 5_000L
     val created = mutableListOf<CreateTransactionRequest>()
     val deleted = mutableListOf<String>()
 
-    override suspend fun createTransaction(request: CreateTransactionRequest) {
+    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
         created += request
         onCreate?.invoke()
         createFailure?.let { throw it }
+        return TransactionResponse(
+            id = request.id,
+            assetCode = request.assetCode,
+            assetName = request.assetName,
+            type = request.type,
+            quantity = request.quantity,
+            price = request.price,
+            amount = request.amount,
+            tradeDate = request.tradeDate,
+            createdAt = 1_000L,
+            updatedAt = serverUpdatedAt,
+        )
     }
 
     override suspend fun deleteTransaction(id: String) {

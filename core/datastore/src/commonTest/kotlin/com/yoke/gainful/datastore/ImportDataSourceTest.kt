@@ -36,7 +36,7 @@ class ImportDataSourceTest {
                                 last_import_skipped = 2,
                             ),
                         app_settings = AppSettingsProto(refresh_minutes = 10),
-                        sync_state = SyncStateProto(last_transaction_sync_time = 42L),
+                        sync_state = SyncStateProto(last_sync_at = 42L),
                     ),
                 )
             val source = ImportDataSource(store)
@@ -46,7 +46,7 @@ class ImportDataSourceTest {
 
             assertEquals(LastImportSummary(), source.lastImport.first())
             assertEquals(10, SettingsDataSource(store).appSettings.first().refreshMinutes)
-            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(42L, SyncDataSource(store).lastSyncAt.first())
         }
 
     @Test

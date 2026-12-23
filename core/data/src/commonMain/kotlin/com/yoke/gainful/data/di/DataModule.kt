@@ -3,8 +3,9 @@ package com.yoke.gainful.data.di
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.DefaultAccountDataManager
+import com.yoke.gainful.data.account.DefaultTransactionMigrationStore
 import com.yoke.gainful.data.account.MigrationDataHandler
-import com.yoke.gainful.data.account.NoOpMigrationDataHandler
+import com.yoke.gainful.data.account.TransactionMigrationStore
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthRepository
@@ -29,6 +30,7 @@ import com.yoke.gainful.data.repository.SyncLifecycleRegistry
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
+import com.yoke.gainful.data.repository.TransactionWriteCoordinator
 import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.ImportDataSource
@@ -52,7 +54,9 @@ val dataModule =
         single<PnlCacheRepository> { OfflinePnlCacheRepository(get()) }
         single<WatchlistRepository> { OfflineWatchlistRepository(get<WatchlistDataSource>()) }
         single<TransactionSyncRepository> { ServerTransactionRepository(get()) }
-        single<MigrationDataHandler> { NoOpMigrationDataHandler }
+        single { TransactionWriteCoordinator() }
+        single<TransactionMigrationStore> { DefaultTransactionMigrationStore(get(), get()) }
+        single<MigrationDataHandler> { get<TransactionMigrationStore>() }
         single {
             DefaultAccountDataManager(
                 transactionDao = get(),

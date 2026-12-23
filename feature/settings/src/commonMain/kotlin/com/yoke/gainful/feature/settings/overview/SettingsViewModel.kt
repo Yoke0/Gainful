@@ -39,7 +39,7 @@ class SettingsViewModel internal constructor(
     private val accountDataSnapshot: suspend () -> AccountDataSnapshot,
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
-    private val lastTransactionSyncTime: Flow<Long>,
+    private val lastSyncAt: Flow<Long>,
 ) : ViewModel() {
     constructor(
         repository: AppSettingsRepository,
@@ -54,7 +54,7 @@ class SettingsViewModel internal constructor(
         accountDataSnapshot = { accountDataChecker.snapshot() },
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
-        lastTransactionSyncTime = syncDataSource.lastTransactionSyncTime,
+        lastSyncAt = syncDataSource.lastSyncAt,
     )
 
     private var exportJob: Job? = null
@@ -122,7 +122,7 @@ class SettingsViewModel internal constructor(
         }
 
         viewModelScope.launch {
-            lastTransactionSyncTime.collect { timestamp ->
+            lastSyncAt.collect { timestamp ->
                 _uiState.update { it.copy(lastSyncAt = timestamp) }
             }
         }

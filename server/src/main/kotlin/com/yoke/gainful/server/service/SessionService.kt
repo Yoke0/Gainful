@@ -45,7 +45,8 @@ class SessionService(
         deviceInfo: String?,
         ipAddress: String?,
     ): SessionInfo {
-        val expiresAt = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds() + expiresInMs)
+        val now = Clock.System.now()
+        val expiresAt = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + expiresInMs)
 
         transaction {
             UserSessions.insert {
@@ -80,12 +81,15 @@ class SessionService(
                 (UserSessions.userId eq userId) and
                     (UserSessions.isRevoked eq false) and
                     (UserSessions.expiresAt greater now)
-            }.orderBy(UserSessions.createdAt, SortOrder.DESC).map { row ->
+            }.orderBy(
+                UserSessions.createdAt to SortOrder.DESC,
+                UserSessions.id to SortOrder.DESC,
+            ).map { row ->
                 SessionResponse(
                     id = row[UserSessions.id].toString(),
                     deviceInfo = row[UserSessions.deviceInfo],
                     ipAddress = row[UserSessions.ipAddress],
-                    createdAt = row[UserSessions.createdAt].toString(),
+                    createdAt = row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
                     isRevoked = row[UserSessions.isRevoked],
                 )
             }

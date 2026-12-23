@@ -6,6 +6,7 @@ import com.yoke.gainful.database.dao.TransactionDao
 import com.yoke.gainful.model.Transaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.time.Clock
 
 class OfflineTransactionRepository(
     private val dao: TransactionDao,
@@ -38,6 +39,21 @@ class OfflineTransactionRepository(
         dao.insertAll(transactions.map { it.toEntity() })
     }
 
+    override suspend fun insertTransactionWithCreateQueue(transaction: Transaction) {
+        dao.insertWithCreateQueue(
+            transaction = transaction.toEntity(),
+            createdAt = Clock.System.now().toEpochMilliseconds(),
+        )
+    }
+
+    override suspend fun insertTransactionsWithCreateQueue(transactions: List<Transaction>) {
+        if (transactions.isEmpty()) return
+        dao.insertAllWithCreateQueue(
+            transactions = transactions.map { it.toEntity() },
+            createdAt = Clock.System.now().toEpochMilliseconds(),
+        )
+    }
+
     override suspend fun deleteTransaction(id: String) {
         dao.deleteById(id)
     }
@@ -47,17 +63,14 @@ class OfflineTransactionRepository(
     }
 
     override suspend fun mergeServerTransactions(transactions: List<Transaction>) {
-        for (tx in transactions) {
-            val local = dao.getById(tx.id)
-            if (local == null) {
-                dao.insert(tx.toEntity())
-            } else if (tx.updatedAt >= local.updatedAt) {
-                dao.insert(tx.toEntity())
-            }
+        // Server records are authoritative: the pull is ordered by (updatedAt, id) and tombstones
+        // are deleted separately, so every received row replaces the local copy.
+        if (transactions.isNotEmpty()) {
+            dao.insertAll(transactions.map { it.toEntity() })
         }
     }
 
-    override suspend fun updateId(oldId: String, newId: String) {
-        dao.updateId(oldId, newId)
+    override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) {
+        dao.updateServerUpdatedAt(id, updatedAt)
     }
 }

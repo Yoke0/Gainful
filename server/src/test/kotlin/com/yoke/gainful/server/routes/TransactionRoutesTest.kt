@@ -1,9 +1,12 @@
 package com.yoke.gainful.server.routes
 
 import com.yoke.gainful.api.TRANSACTIONS
+import com.yoke.gainful.api.TransactionPageResponse
+import com.yoke.gainful.api.TransactionResponse
 import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
+import com.yoke.gainful.server.config.TransactionPaginationConfig
 import com.yoke.gainful.server.config.UploadConfig
 import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.db.Transactions
@@ -27,11 +30,14 @@ import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
 import com.yoke.gainful.server.testPasswordHash
 import com.yoke.gainful.server.testRoutingConfig
+import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -42,12 +48,14 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.testing.testApplication
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.koin.dsl.module
 import org.koin.ktor.plugin.Koin
@@ -55,6 +63,8 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -63,8 +73,11 @@ class TransactionRoutesTest {
     private lateinit var tokenService: TokenService
     private lateinit var tokenConfig: TokenConfig
     private lateinit var testUserId: Uuid
-    private lateinit var testSessionId: Uuid
+    private lateinit var otherUserId: Uuid
     private lateinit var testToken: String
+    private lateinit var otherToken: String
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     @BeforeTest
     fun setup() {
@@ -77,7 +90,9 @@ class TransactionRoutesTest {
         tokenService = JwtTokenService()
 
         testUserId = Uuid.random()
-        testSessionId = Uuid.random()
+        otherUserId = Uuid.random()
+        val testSessionId = Uuid.random()
+        val otherSessionId = Uuid.random()
 
         transaction(database) {
             Users.insert {
@@ -88,22 +103,26 @@ class TransactionRoutesTest {
                 it[emailNormalized] = "test@test.com"
                 it[passwordHash] = testPasswordHash()
             }
+            Users.insert {
+                it[id] = otherUserId
+                it[username] = "otheruser"
+                it[usernameNormalized] = "otheruser"
+                it[email] = "other@test.com"
+                it[emailNormalized] = "other@test.com"
+                it[passwordHash] = testPasswordHash()
+            }
             UserSessions.insert {
                 it[id] = testSessionId
                 it[userId] = testUserId
             }
+            UserSessions.insert {
+                it[id] = otherSessionId
+                it[userId] = otherUserId
+            }
         }
 
-        testToken =
-            tokenService.generateAccessToken(
-                tokenConfig,
-                listOf(
-                    TokenClaim("sub", testUserId.toString()),
-                    TokenClaim("sid", testSessionId.toString()),
-                    TokenClaim("username", "testuser"),
-                    TokenClaim("type", "access"),
-                ),
-            )
+        testToken = accessToken(testUserId, testSessionId, "testuser")
+        otherToken = accessToken(otherUserId, otherSessionId, "otheruser")
     }
 
     @AfterTest
@@ -113,7 +132,21 @@ class TransactionRoutesTest {
         }
     }
 
-    private fun Application.testModule(routingConfig: RoutingConfig = testRoutingConfig()) {
+    private fun accessToken(userId: Uuid, sessionId: Uuid, username: String): String =
+        tokenService.generateAccessToken(
+            tokenConfig,
+            listOf(
+                TokenClaim("sub", userId.toString()),
+                TokenClaim("sid", sessionId.toString()),
+                TokenClaim("username", username),
+                TokenClaim("type", "access"),
+            ),
+        )
+
+    private fun Application.testModule(
+        pagination: TransactionPaginationConfig = TransactionPaginationConfig(),
+        routingConfig: RoutingConfig = testRoutingConfig(),
+    ) {
         val sessionService = SessionService(TEST_TOKEN_CONFIG)
 
         install(ContentNegotiation) { json() }
@@ -131,7 +164,7 @@ class TransactionRoutesTest {
                     single { AuthService(get(), get(), get(), get(), get(), get()) }
                     single { UserService() }
                     single { sessionService }
-                    single { TransactionService() }
+                    single { TransactionService(pagination) }
                     single { AvatarService(get()) }
                 },
             )
@@ -140,46 +173,282 @@ class TransactionRoutesTest {
         configureRouting(routingConfig)
     }
 
+    private fun transactionJson(
+        id: String = Uuid.random().toString(),
+        assetCode: String = "600519",
+        assetName: String = "贵州茅台",
+        type: Int = 0,
+        quantity: Double = 100.0,
+        price: Double = 1800.0,
+        amount: Double = 180000.0,
+        tradeDate: Long = 1736955000000L,
+    ): String =
+        """{"id":"$id","assetCode":"$assetCode","assetName":"$assetName","type":$type,"quantity":$quantity,"price":$price,"amount":$amount,"tradeDate":$tradeDate}"""
+
+    private suspend fun HttpClient.createTransaction(
+        body: String = transactionJson(),
+        token: String = testToken,
+    ): HttpResponse =
+        post(TRANSACTIONS) {
+            header(HttpHeaders.Authorization, "Bearer $token")
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
+    private suspend fun HttpClient.listTransactions(
+        query: String = "",
+        token: String = testToken,
+    ): HttpResponse =
+        get("$TRANSACTIONS$query") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+
+    private suspend fun page(response: HttpResponse): TransactionPageResponse =
+        json.decodeFromString(response.bodyAsText())
+
+    private suspend fun transaction(response: HttpResponse): TransactionResponse =
+        json.decodeFromString(response.bodyAsText())
+
+    private suspend fun failure(response: HttpResponse) = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+
+    private fun countTransactions(): Long = transaction { Transactions.selectAll().count() }
+
     @Test
-    fun `POST transactions creates record`() =
+    fun `POST transactions creates record with client supplied id`() =
         testApplication {
             application { testModule() }
+            val id = Uuid.random().toString()
+            val tradeDate = 1736955000000L
 
-            val response =
-                client.post(TRANSACTIONS) {
-                    header(HttpHeaders.Authorization, "Bearer $testToken")
-                    contentType(ContentType.Application.Json)
-                    setBody(
-                        """{"assetCode":"600519","assetName":"贵州茅台","type":0,"quantity":100,"price":1800.0,"amount":180000.0,"tradeDate":1736955000000}""",
-                    )
-                }
+            val response = client.createTransaction(transactionJson(id = id, tradeDate = tradeDate))
 
             assertEquals(HttpStatusCode.Created, response.status)
-            val body = response.bodyAsText()
-            assertTrue(body.contains("600519"))
+            val body = transaction(response)
+            assertEquals(id, body.id)
+            assertEquals("600519", body.assetCode)
+            assertEquals(tradeDate, body.tradeDate)
+            assertNull(body.deletedAt)
+            assertEquals(1, countTransactions())
         }
 
     @Test
-    fun `GET transactions returns list`() =
+    fun `POST transactions replays idempotently with 200`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            val body = transactionJson(id = id)
+
+            val first = client.createTransaction(body)
+            val second = client.createTransaction(body)
+
+            assertEquals(HttpStatusCode.Created, first.status)
+            assertEquals(HttpStatusCode.OK, second.status)
+            assertEquals(transaction(first), transaction(second))
+            assertEquals(1, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions rejects same id with different content`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+
+            val response = client.createTransaction(transactionJson(id = id, quantity = 200.0))
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            val body = failure(response)
+            assertEquals("CONFLICT", body["code"]?.jsonPrimitive?.content)
+            assertEquals("Transaction ID conflict", body["message"]?.jsonPrimitive?.content)
+            assertEquals(response.headers[REQUEST_ID_HEADER], body["requestId"]?.jsonPrimitive?.content)
+            assertEquals(1, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions rejects an id owned by another user with generic conflict`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            val body = transactionJson(id = id)
+            client.createTransaction(body, token = testToken)
+
+            val response = client.createTransaction(body, token = otherToken)
+
+            assertEquals(HttpStatusCode.Conflict, response.status)
+            assertEquals("Transaction ID conflict", failure(response)["message"]?.jsonPrimitive?.content)
+            assertEquals(1, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions rejects invalid or missing id`() =
         testApplication {
             application { testModule() }
 
-            client.post(TRANSACTIONS) {
-                header(HttpHeaders.Authorization, "Bearer $testToken")
-                contentType(ContentType.Application.Json)
-                setBody(
-                    """{"assetCode":"600519","type":0,"quantity":100,"price":1800.0,"amount":180000.0,"tradeDate":1736955000000}""",
+            val invalid =
+                client.createTransaction(
+                    """{"id":"not-a-uuid","assetCode":"600519","type":0,"quantity":100,"price":1800,"amount":180000,"tradeDate":1736955000000}""",
                 )
-            }
+            assertEquals(HttpStatusCode.BadRequest, invalid.status)
+            val body = failure(invalid)
+            assertEquals("VALIDATION_ERROR", body["code"]?.jsonPrimitive?.content)
+            assertEquals("Invalid transaction id", body["message"]?.jsonPrimitive?.content)
 
-            val response =
-                client.get(TRANSACTIONS) {
-                    header(HttpHeaders.Authorization, "Bearer $testToken")
-                }
+            val missing =
+                client.createTransaction(
+                    """{"assetCode":"600519","type":0,"quantity":100,"price":1800,"amount":180000,"tradeDate":1736955000000}""",
+                )
+            assertEquals(HttpStatusCode.BadRequest, missing.status)
+            assertEquals("BAD_REQUEST", failure(missing)["code"]?.jsonPrimitive?.content)
+            assertEquals(0, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions validates asset code and amount`() =
+        testApplication {
+            application { testModule() }
+
+            val blankAsset = client.createTransaction(transactionJson(assetCode = " "))
+            assertEquals(HttpStatusCode.BadRequest, blankAsset.status)
+            assertEquals("VALIDATION_ERROR", failure(blankAsset)["code"]?.jsonPrimitive?.content)
+
+            val nonPositive = client.createTransaction(transactionJson(amount = 0.0))
+            assertEquals(HttpStatusCode.BadRequest, nonPositive.status)
+            assertEquals("VALIDATION_ERROR", failure(nonPositive)["code"]?.jsonPrimitive?.content)
+            assertEquals(0, countTransactions())
+        }
+
+    @Test
+    fun `GET transactions returns page with continuation cursor`() =
+        testApplication {
+            application { testModule() }
+            client.createTransaction(transactionJson(id = Uuid.random().toString()))
+            client.createTransaction(transactionJson(id = Uuid.random().toString()))
+
+            val response = client.listTransactions()
 
             assertEquals(HttpStatusCode.OK, response.status)
-            val body = response.bodyAsText()
-            assertTrue(body.contains("600519"))
+            val page = page(response)
+            assertEquals(2, page.items.size)
+            assertNotNull(page.nextCursor)
+        }
+
+    @Test
+    fun `GET transactions paginates with cursor until empty page`() =
+        testApplication {
+            application { testModule() }
+            val ids = (1..3).map { Uuid.random().toString() }
+            ids.forEach { client.createTransaction(transactionJson(id = it)) }
+
+            val first = page(client.listTransactions("?limit=2"))
+            assertEquals(2, first.items.size)
+            assertNotNull(first.nextCursor)
+
+            val second = page(client.listTransactions("?limit=2&cursor=${first.nextCursor}"))
+            assertEquals(1, second.items.size)
+            assertNotNull(second.nextCursor)
+
+            val third = page(client.listTransactions("?limit=2&cursor=${second.nextCursor}"))
+            assertTrue(third.items.isEmpty())
+            assertNull(third.nextCursor)
+
+            assertEquals(ids.toSet(), (first.items + second.items).map { it.id }.toSet())
+        }
+
+    @Test
+    fun `GET transactions includes soft deleted tombstones`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+            val deleteResponse =
+                client.delete("$TRANSACTIONS/$id") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.OK, deleteResponse.status)
+
+            val page = page(client.listTransactions())
+
+            assertEquals(1, page.items.size)
+            assertEquals(id, page.items.single().id)
+            assertNotNull(page.items.single().deletedAt)
+            assertNotNull(page.nextCursor)
+        }
+
+    @Test
+    fun `GET transactions rejects invalid cursor and limits`() =
+        testApplication {
+            application { testModule() }
+
+            val badCursor = client.listTransactions("?cursor=not-a-cursor")
+            assertEquals(HttpStatusCode.BadRequest, badCursor.status)
+            val badCursorBody = failure(badCursor)
+            assertEquals("VALIDATION_ERROR", badCursorBody["code"]?.jsonPrimitive?.content)
+            assertEquals("Invalid cursor", badCursorBody["message"]?.jsonPrimitive?.content)
+
+            val nonNumericLimit = client.listTransactions("?limit=abc")
+            assertEquals(HttpStatusCode.BadRequest, nonNumericLimit.status)
+            assertEquals("VALIDATION_ERROR", failure(nonNumericLimit)["code"]?.jsonPrimitive?.content)
+
+            val zeroLimit = client.listTransactions("?limit=0")
+            assertEquals(HttpStatusCode.BadRequest, zeroLimit.status)
+            assertEquals("VALIDATION_ERROR", failure(zeroLimit)["code"]?.jsonPrimitive?.content)
+
+            val tooLargeLimit = client.listTransactions("?limit=501")
+            assertEquals(HttpStatusCode.BadRequest, tooLargeLimit.status)
+            assertEquals(
+                "Limit must be between 1 and 500",
+                failure(tooLargeLimit)["message"]?.jsonPrimitive?.content,
+            )
+        }
+
+    @Test
+    fun `GET transactions accepts blank cursor and limit as defaults`() =
+        testApplication {
+            application { testModule() }
+            client.createTransaction(transactionJson(id = Uuid.random().toString()))
+
+            val response = client.listTransactions("?cursor=&limit=")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals(1, page(response).items.size)
+        }
+
+    @Test
+    fun `GET transactions uses configured pagination limits`() =
+        testApplication {
+            application {
+                testModule(pagination = TransactionPaginationConfig(defaultPageSize = 2, maxPageSize = 5))
+            }
+            repeat(3) { client.createTransaction(transactionJson(id = Uuid.random().toString())) }
+
+            val defaultPage = page(client.listTransactions())
+            assertEquals(2, defaultPage.items.size)
+            assertNotNull(defaultPage.nextCursor)
+
+            val maxPage = page(client.listTransactions("?limit=5"))
+            assertEquals(3, maxPage.items.size)
+            assertNotNull(maxPage.nextCursor)
+
+            val overMax = client.listTransactions("?limit=6")
+            assertEquals(HttpStatusCode.BadRequest, overMax.status)
+            assertEquals(
+                "Limit must be between 1 and 5",
+                failure(overMax)["message"]?.jsonPrimitive?.content,
+            )
+        }
+
+    @Test
+    fun `GET transactions ignores the removed since parameter`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+
+            val response = client.listTransactions("?since=9999999999999")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val page = page(response)
+            assertEquals(listOf(id), page.items.map { it.id })
         }
 
     @Test
@@ -202,7 +471,7 @@ class TransactionRoutesTest {
                 }
 
             assertEquals(HttpStatusCode.NotFound, response.status)
-            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            val body = failure(response)
             assertEquals("NOT_FOUND", body["code"]?.jsonPrimitive?.content)
             assertEquals("Transaction not found", body["message"]?.jsonPrimitive?.content)
             assertEquals(response.headers[REQUEST_ID_HEADER], body["requestId"]?.jsonPrimitive?.content)
@@ -219,35 +488,112 @@ class TransactionRoutesTest {
                 }
 
             assertEquals(HttpStatusCode.BadRequest, response.status)
-            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            val body = failure(response)
             assertEquals("VALIDATION_ERROR", body["code"]?.jsonPrimitive?.content)
             assertEquals("Invalid transaction id", body["message"]?.jsonPrimitive?.content)
             assertEquals(response.headers[REQUEST_ID_HEADER], body["requestId"]?.jsonPrimitive?.content)
         }
 
     @Test
-    fun `DELETE transactions removes record`() =
+    fun `GET transaction by id returns 404 after soft delete`() =
         testApplication {
             application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+            client.delete("$TRANSACTIONS/$id") {
+                header(HttpHeaders.Authorization, "Bearer $testToken")
+            }
 
-            val createResponse =
-                client.post(TRANSACTIONS) {
+            val response =
+                client.get("$TRANSACTIONS/$id") {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
-                    contentType(ContentType.Application.Json)
-                    setBody(
-                        """{"assetCode":"600519","type":0,"quantity":100,"price":1800.0,"amount":180000.0,"tradeDate":1736955000000}""",
-                    )
                 }
 
-            val id =
-                Json.parseToJsonElement(createResponse.bodyAsText())
-                    .jsonObject["id"]!!.jsonPrimitive.content
+            assertEquals(HttpStatusCode.NotFound, response.status)
+        }
 
-            val deleteResponse =
+    @Test
+    fun `PUT transaction updates fields and advances updatedAt`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            val created = transaction(client.createTransaction(transactionJson(id = id)))
+
+            val response =
+                client.put("$TRANSACTIONS/$id") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"assetName":"New Name","quantity":200.0,"amount":360000.0,"tradeDate":1737041400000}""")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val updated = transaction(response)
+            assertEquals("New Name", updated.assetName)
+            assertEquals(200.0, updated.quantity)
+            assertEquals(1737041400000L, updated.tradeDate)
+            assertTrue(updated.updatedAt > created.updatedAt)
+            assertEquals(created.createdAt, updated.createdAt)
+        }
+
+    @Test
+    fun `PUT transaction rejects missing foreign and deleted records`() =
+        testApplication {
+            application { testModule() }
+            val deletedId = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = deletedId))
+            client.delete("$TRANSACTIONS/$deletedId") {
+                header(HttpHeaders.Authorization, "Bearer $testToken")
+            }
+
+            val foreignId = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = foreignId), token = otherToken)
+
+            listOf(Uuid.random().toString(), deletedId, foreignId).forEach { id ->
+                val response =
+                    client.put("$TRANSACTIONS/$id") {
+                        header(HttpHeaders.Authorization, "Bearer $testToken")
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"quantity":1.0}""")
+                    }
+                assertEquals(HttpStatusCode.NotFound, response.status, "id=$id")
+                assertEquals("NOT_FOUND", failure(response)["code"]?.jsonPrimitive?.content)
+            }
+        }
+
+    @Test
+    fun `DELETE transactions is idempotent and rejects missing or foreign records`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+
+            val firstDelete =
+                client.delete("$TRANSACTIONS/$id") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            val secondDelete =
                 client.delete("$TRANSACTIONS/$id") {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
                 }
 
-            assertEquals(HttpStatusCode.OK, deleteResponse.status)
+            assertEquals(HttpStatusCode.OK, firstDelete.status)
+            assertEquals(HttpStatusCode.OK, secondDelete.status)
+
+            val missing =
+                client.delete("$TRANSACTIONS/${Uuid.random()}") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.NotFound, missing.status)
+
+            val foreignId = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = foreignId), token = otherToken)
+            val foreign =
+                client.delete("$TRANSACTIONS/$foreignId") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.NotFound, foreign.status)
+            val foreignPage = page(client.listTransactions(token = otherToken))
+            assertEquals(listOf(foreignId), foreignPage.items.map { it.id })
+            assertNull(foreignPage.items.single().deletedAt)
         }
 }

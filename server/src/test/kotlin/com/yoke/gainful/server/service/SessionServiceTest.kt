@@ -141,6 +141,22 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `getSessions returns createdAt as epoch millis`() {
+        val before = Clock.System.now().toEpochMilliseconds()
+        sessionService.createSession(Uuid.random(), testUserId, tokenConfig.refreshExpiresIn, "Device", "127.0.0.1")
+        val after = Clock.System.now().toEpochMilliseconds()
+
+        val session = sessionService.getSessions(testUserId).single()
+
+        assertTrue(session.createdAt in before..after)
+        val row = sessionRow(Uuid.parse(session.id))
+        assertEquals(
+            row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+            session.createdAt,
+        )
+    }
+
+    @Test
     fun `getSessions excludes expired sessions`() {
         val active = sessionService.createSession(Uuid.random(), testUserId, 60_000, "Active", "127.0.0.1")
         sessionService.createSession(Uuid.random(), testUserId, -1_000, "Expired", "127.0.0.1")

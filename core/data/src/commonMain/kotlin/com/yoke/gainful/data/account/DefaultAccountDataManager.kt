@@ -32,21 +32,25 @@ internal class DefaultAccountDataManager(
             hasWatchlist = watchlistDataSource.quoteIds.first().isNotEmpty(),
             hasPnlCache = pnlCacheDao.hasAny(),
             hasImportSummary = importDataSource.lastImport.first().at > 0,
-            hasSyncCursor = syncDataSource.lastTransactionSyncTime.first() > 0,
+            // A cursor or legacy boundary marks resumable account data. lastSyncAt is display-only
+            // metadata and must not make an empty synced account look like it owns local data.
+            hasSyncCursor =
+                syncDataSource.getTransactionCursor() != null ||
+                    syncDataSource.getLegacyLastTransactionSyncTime() > 0,
             hasMigrationData = migrationDataHandler.hasMigrationData(),
         )
 
     override suspend fun clearAccountData() {
-        // Clear ownership and the sync cursor first: if a later delete fails, the remaining rows
-        // are treated as unowned and a full sync can still rebuild them instead of resuming from
-        // a stale cursor under the next account.
+        // Clear ownership, sync state, and the migration backup first: if a later delete fails,
+        // the remaining rows are treated as unowned and a full sync can still rebuild them, and
+        // an interrupted cleanup cannot leave an old migration backup that would be restored.
         accountStateDataSource.clearLastUserId()
         syncDataSource.clearSyncState()
+        migrationDataHandler.clearMigrationData()
         syncQueueDao.deleteAll()
         transactionDao.deleteAll()
         pnlCacheDao.deleteAll()
         watchlistDataSource.clear()
         importDataSource.clear()
-        migrationDataHandler.clearMigrationData()
     }
 }

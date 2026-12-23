@@ -5,5 +5,13 @@ package com.yoke.gainful.proto;
 option java_package = "com.yoke.gainful.proto";
 
 message SyncStateProto {
+  // Legacy device-clock sync boundary from older app versions. Read once for migration detection only.
   int64 last_transaction_sync_time = 1;
+
+  // Opaque server cursor for incremental transaction pulls, paired with the owning user id.
+  string transaction_cursor = 2;
+  string transaction_cursor_user_id = 3;
+
+  // Display-only timestamp of the last successful transaction sync (server cursor drives sync).
+  int64 last_sync_at = 4;
 }

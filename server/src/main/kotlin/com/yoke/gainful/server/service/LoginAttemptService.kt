@@ -44,7 +44,7 @@ class LoginAttemptService(
      * Serializes login attempts from the same client IP. Both the account lock
      * (IP + username) and the IP total are keyed by IP, so this ensures concurrent
      * bursts cannot verify more passwords or record more failures than the thresholds.
-     * The in-process lock matches the single-instance rate-limit deployment (D5).
+     * The in-process lock matches the single-instance rate-limit deployment.
      */
     fun <T> withLoginIpLock(ipAddress: String?, block: () -> T): T {
         val lock = loginIpLocks[Math.floorMod(normalizeIp(ipAddress).hashCode(), loginIpLocks.size)]

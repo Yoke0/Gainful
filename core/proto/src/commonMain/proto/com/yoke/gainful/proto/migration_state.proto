@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+message MigrationStateProto {
+  // 0 = UNINITIALIZED, 1 = PENDING, 2 = MIGRATING, 3 = COMPLETED.
+  int32 status = 1;
+
+  // Account that owns the local data being migrated.
+  string owner_user_id = 2;
+}

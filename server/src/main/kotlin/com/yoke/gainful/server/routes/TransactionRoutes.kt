@@ -26,14 +26,14 @@ fun Route.transactionRoutes() {
     authenticate("auth-jwt") {
         get(TRANSACTIONS) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val since = call.request.queryParameters["since"]?.toLongOrNull()
-            val transactions =
-                if (since != null) {
-                    transactionService.getTransactionsSince(principal.userId, since)
-                } else {
-                    transactionService.getTransactions(principal.userId)
+            val cursor = call.request.queryParameters["cursor"]?.trim()?.takeIf { it.isNotEmpty() }
+            val rawLimit = call.request.queryParameters["limit"]?.trim()?.takeIf { it.isNotEmpty() }
+            val limit =
+                rawLimit?.let { raw ->
+                    raw.toIntOrNull() ?: throw ValidationException("Limit must be an integer")
                 }
-            call.respond(transactions)
+            val page = transactionService.getTransactions(principal.userId, cursor, limit)
+            call.respond(page)
         }
 
         get("$TRANSACTIONS/{id}") {
@@ -52,8 +52,11 @@ fun Route.transactionRoutes() {
             if (request.assetCode.isBlank()) throw ValidationException("Asset code is required")
             if (request.amount <= 0) throw ValidationException("Amount must be positive")
 
-            val transaction = transactionService.createTransaction(principal.userId, request)
-            call.respond(HttpStatusCode.Created, transaction)
+            val result = transactionService.createTransaction(principal.userId, request)
+            call.respond(
+                if (result.created) HttpStatusCode.Created else HttpStatusCode.OK,
+                result.transaction,
+            )
         }
 
         put("$TRANSACTIONS/{id}") {

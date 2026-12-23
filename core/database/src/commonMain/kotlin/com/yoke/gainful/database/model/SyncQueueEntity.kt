@@ -11,4 +11,7 @@ data class SyncQueueEntity(
     @ColumnInfo(name = "entity_id") val entityId: String,
     val operation: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "retry_count", defaultValue = "0") val retryCount: Int = 0,
+    @ColumnInfo(name = "next_attempt_at", defaultValue = "0") val nextAttemptAt: Long = 0L,
+    @ColumnInfo(name = "failed_at") val failedAt: Long? = null,
 )

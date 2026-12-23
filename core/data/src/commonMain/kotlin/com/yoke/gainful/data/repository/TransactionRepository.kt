@@ -18,11 +18,25 @@ interface TransactionRepository {
 
     suspend fun insertTransactions(transactions: List<Transaction>)
 
+    /**
+     * Inserts a local transaction and its CREATE outbox row atomically when supported. The
+     * default keeps lightweight test doubles working; production overrides it with a Room
+     * transaction.
+     */
+    suspend fun insertTransactionWithCreateQueue(transaction: Transaction) {
+        insertTransaction(transaction)
+    }
+
+    suspend fun insertTransactionsWithCreateQueue(transactions: List<Transaction>) {
+        insertTransactions(transactions)
+    }
+
     suspend fun deleteTransaction(id: String)
 
     suspend fun deleteByIds(ids: List<String>)
 
     suspend fun mergeServerTransactions(transactions: List<Transaction>)
 
-    suspend fun updateId(oldId: String, newId: String)
+    /** Writes back the server-authoritative updatedAt after an online create. */
+    suspend fun updateServerUpdatedAt(id: String, updatedAt: Long)
 }

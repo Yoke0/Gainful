@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.yoke.gainful.database.model.TransactionEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -42,6 +43,31 @@ interface TransactionDao {
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 
-    @Query("UPDATE transactions SET id = :newId WHERE id = :oldId")
-    suspend fun updateId(oldId: String, newId: String)
+    @Query("UPDATE transactions SET updated_at = :updatedAt WHERE id = :id")
+    suspend fun updateServerUpdatedAt(id: String, updatedAt: Long)
+
+    @Query(
+        "INSERT INTO sync_queue (entity_type, entity_id, operation, created_at, retry_count, next_attempt_at, failed_at) " +
+            "SELECT 'transaction', :id, 'CREATE', :createdAt, 0, 0, NULL " +
+            "WHERE NOT EXISTS (" +
+            "SELECT 1 FROM sync_queue WHERE entity_type = 'transaction' AND entity_id = :id AND operation = 'CREATE')",
+    )
+    suspend fun enqueueCreate(id: String, createdAt: Long)
+
+    /**
+     * Local transaction + CREATE outbox row in one database transaction, so a crash cannot leave
+     * an unqueued local-only row.
+     */
+    @Transaction
+    suspend fun insertWithCreateQueue(transaction: TransactionEntity, createdAt: Long) {
+        insert(transaction)
+        enqueueCreate(transaction.id, createdAt)
+    }
+
+    @Transaction
+    suspend fun insertAllWithCreateQueue(transactions: List<TransactionEntity>, createdAt: Long) {
+        if (transactions.isEmpty()) return
+        insertAll(transactions)
+        transactions.forEach { enqueueCreate(it.id, createdAt) }
+    }
 }

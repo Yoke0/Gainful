@@ -13,4 +13,23 @@
     <string name="profile_retry_description">请稍后重试，或检查网络连接。</string>
     <string name="profile_retry_action">重试</string>
     <string name="profile_loading">正在加载账号信息…</string>
+    <string name="sync_retry_action">重试</string>
+    <string name="sync_cancel_action">取消</string>
+    <string name="sync_migration_confirm_title">迁移本地交易数据</string>
+    <string name="sync_migration_confirm_body">检测到旧版本的本地交易数据。未同步的队列会先上传；迁移会先创建临时备份，再清空本机已同步的交易记录并重新从服务器拉取；成功后删除备份，失败时自动恢复。取消将保留本地数据，并暂停本次登录期间的同步。</string>
+    <string name="sync_migration_confirm_count">本机共有 %1$d 笔交易记录。</string>
+    <string name="sync_migration_confirm_action">迁移并同步</string>
+    <string name="sync_migration_unmatched_delete_warning">另有 %1$d 条旧删除操作无法在服务端匹配；继续迁移后将按服务端数据为准，相关记录可能重新出现。</string>
+    <string name="sync_migration_progress_title">正在迁移本地数据</string>
+    <string name="sync_migration_progress_body">正在备份并重新同步交易，请保持应用打开。</string>
+    <string name="sync_migration_failed_title">迁移未完成</string>
+    <string name="sync_migration_failed_body">本地数据已保留，没有丢失记录。请重试，或取消并稍后处理。</string>
+    <string name="sync_migration_pending_queue_body">迁移前仍有待上传或重试的队列项，本地数据已保留。请重试，或取消并稍后处理。</string>
+    <string name="sync_cursor_confirm_title">需要重新同步</string>
+    <string name="sync_cursor_confirm_body">同步位置已失效或不属于当前账号。重新同步会从服务器重新拉取全部交易，不会自动删除本地数据；取消将保留本地数据，并暂停本次登录期间的同步。</string>
+    <string name="sync_cursor_confirm_action">重新同步</string>
+    <string name="sync_cursor_progress_title">正在重新同步</string>
+    <string name="sync_cursor_progress_body">正在从服务器重新拉取交易，请保持应用打开。</string>
+    <string name="sync_cursor_failed_title">重新同步失败</string>
+    <string name="sync_cursor_failed_body">本地数据已保留。请重试，或取消并稍后处理。</string>
 </resources>

@@ -15,6 +15,7 @@ import com.yoke.gainful.data.repository.OfflineImportRepository
 import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
@@ -33,7 +34,6 @@ import com.yoke.gainful.model.StockTrend
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
-import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.proto.GainfulDataProto
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
@@ -555,25 +555,23 @@ class ImportViewModelTest {
                     initialAuthState = AuthState.Authenticated(profile = null),
                     notifySessionExpiredAction = { notified.complete(Unit) },
                 )
+            val transactions = FakeTransactions()
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-                        throw Failure.Http(HttpStatusCode.Unauthorized, "Session expired")
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = { throw Failure.Http(HttpStatusCode.Unauthorized, "Session expired") },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
                 assertNotNull(vm.uiState.value.result)
                 runCurrent()
+                val imported = transactions.state.value.single()
                 assertTrue(notified.isCompleted)
                 assertEquals(1, auth.notifySessionExpiredCalls)
-                assertEquals(1, queue.enqueued.value.size)
+                assertEquals(imported.id, sync.created.single().id)
+                assertEquals(listOf(imported.id to "CREATE"), queue.enqueued.value)
             }
         }
 
@@ -581,39 +579,33 @@ class ImportViewModelTest {
     fun directUpload_networkFailure_enqueuesWithoutNotifyingSessionExpiry() =
         runTest {
             val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-                        throw Failure.Transport.Network()
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+            val sync = FakeTransactionSyncRepository(create = { throw Failure.Transport.Network() })
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
                 assertNotNull(vm.uiState.value.result)
                 runCurrent()
-                assertEquals(1, queue.enqueued.value.size)
+                val imported = transactions.state.value.single()
+                assertEquals(imported.id, sync.created.single().id)
+                assertEquals(listOf(imported.id to "CREATE"), queue.enqueued.value)
                 assertEquals(0, auth.notifySessionExpiredCalls)
             }
         }
 
     @Test
-    fun directUpload_success_doesNotEnqueueOrNotify() =
+    fun directUpload_success_usesLocalIdWritesBackServerUpdatedAtAndDoesNotEnqueueOrNotify() =
         runTest {
             val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = { request ->
                         TransactionResponse(
-                            id = "tx-1",
+                            id = request.id,
                             assetCode = request.assetCode,
                             type = request.type,
                             quantity = request.quantity,
@@ -623,17 +615,114 @@ class ImportViewModelTest {
                             createdAt = 1L,
                             updatedAt = 2L,
                         )
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+                    },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
                 assertNotNull(vm.uiState.value.result)
                 runCurrent()
+                val imported = transactions.state.value.single()
+                assertEquals(imported.id, sync.created.single().id)
+                assertEquals(2L, imported.updatedAt)
+                assertEquals(listOf(imported.id to 2L), transactions.updatedAtWrites)
                 assertTrue(queue.enqueued.value.isEmpty())
                 assertEquals(0, auth.notifySessionExpiredCalls)
+            }
+        }
+
+    @Test
+    fun directUpload_success_clearsExistingQueuedUploadForTheSameId() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val queue = RecordingSyncQueue()
+            val transactions =
+                FakeTransactions(onInserted = { rows -> rows.forEach { queue.seed(it.id, "CREATE") } })
+            val sync = FakeTransactionSyncRepository()
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                runCurrent()
+
+                val imported = transactions.state.value.single()
+                assertTrue(queue.enqueued.value.isEmpty())
+                assertTrue(imported.id in queue.removed.value)
+                assertEquals(listOf(imported.id to 2L), transactions.updatedAtWrites)
+            }
+        }
+
+    @Test
+    fun directUpload_success_afterLocalRowRemoved_doesNotWriteBackOrClearQueue() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
+            val queue = RecordingSyncQueue()
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = { request ->
+                        transactions.state.value = emptyList()
+                        queue.seed(request.id, "DELETE")
+                        TransactionResponse(
+                            id = request.id,
+                            assetCode = request.assetCode,
+                            type = request.type,
+                            quantity = request.quantity,
+                            price = request.price,
+                            amount = request.amount,
+                            tradeDate = request.tradeDate,
+                            createdAt = 1L,
+                            updatedAt = 2L,
+                        )
+                    },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                runCurrent()
+
+                assertTrue(transactions.updatedAtWrites.isEmpty())
+                assertTrue(queue.removed.value.isEmpty())
+                // The pre-upload CREATE stays alongside the DELETE queued while the row vanished.
+                assertEquals(2, queue.enqueued.value.size)
+            }
+        }
+
+    @Test
+    fun directUpload_success_afterAccountClear_removesRemainingRowsWithoutWriteBack() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
+            val queue = RecordingSyncQueue()
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = { request ->
+                        auth.accountDataGeneration = 1L
+                        TransactionResponse(
+                            id = request.id,
+                            assetCode = request.assetCode,
+                            type = request.type,
+                            quantity = request.quantity,
+                            price = request.price,
+                            amount = request.amount,
+                            tradeDate = request.tradeDate,
+                            createdAt = 1L,
+                            updatedAt = 2L,
+                        )
+                    },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                runCurrent()
+
+                assertTrue(transactions.state.value.isEmpty())
+                assertTrue(transactions.updatedAtWrites.isEmpty())
+                assertTrue(queue.enqueued.value.isEmpty())
+                assertEquals(1, queue.removed.value.size)
             }
         }
 
@@ -642,16 +731,8 @@ class ImportViewModelTest {
         runTest {
             val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-                        throw StaleSessionRefreshException("old-refresh")
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+            val sync = FakeTransactionSyncRepository(create = { throw StaleSessionRefreshException("old-refresh") })
+            withViewModel(auth = auth, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
@@ -669,19 +750,15 @@ class ImportViewModelTest {
             val queue = RecordingSyncQueue()
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = {
                         started.complete(Unit)
                         release.await()
                         throw Failure.Transport.Network()
-                    }
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                    },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
@@ -698,29 +775,22 @@ class ImportViewModelTest {
         }
 
     @Test
-    fun directUpload_loggedOut_enqueuesWithoutCallingApi() =
+    fun directUpload_loggedOut_enqueuesWithoutCallingRepository() =
         runTest {
             val auth = FakeAuthRepository(initialAuthState = AuthState.LoggedOut)
             val transactions = FakeTransactions()
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-                        error("Logged-out imports must not call the API")
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+            val sync = FakeTransactionSyncRepository(create = { error("Logged-out imports must not upload") })
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
                 runCurrent()
 
                 assertNotNull(vm.uiState.value.result)
-                assertEquals(1, transactions.state.value.size)
-                assertEquals(1, queue.enqueued.value.size)
+                val imported = transactions.state.value.single()
+                assertEquals(listOf(imported.id to "CREATE"), queue.enqueued.value)
+                assertTrue(sync.created.isEmpty())
                 assertEquals(0, auth.notifySessionExpiredCalls)
             }
         }
@@ -731,22 +801,15 @@ class ImportViewModelTest {
             val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
             val transactions = FakeTransactions(write = { auth.accountDataGeneration = 1L })
             val queue = RecordingSyncQueue()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-                        error("Rolled-back imports must not be uploaded")
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+            val sync = FakeTransactionSyncRepository(create = { error("Rolled-back imports must not be uploaded") })
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
 
                 assertTrue(transactions.state.value.isEmpty())
                 assertTrue(queue.enqueued.value.isEmpty())
+                assertTrue(sync.created.isEmpty())
                 assertTrue(vm.uiState.value.writeError)
             }
         }
@@ -759,19 +822,15 @@ class ImportViewModelTest {
             val queue = RecordingSyncQueue()
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
-            val api =
-                object : TransactionApi {
-                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
-
-                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+            val sync =
+                FakeTransactionSyncRepository(
+                    create = {
                         started.complete(Unit)
                         release.await()
                         throw Failure.Transport.Network()
-                    }
-
-                    override suspend fun deleteTransaction(id: String) = Unit
-                }
-            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                    },
+                )
+            withViewModel(auth = auth, transactions = transactions, queue = queue, syncRepository = sync) { vm ->
                 select(vm)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 runCurrent()
@@ -803,7 +862,7 @@ class ImportViewModelTest {
         history: ImportRepository = OfflineImportRepository(ImportDataSource(store)),
         auth: FakeAuthRepository = FakeAuthRepository(),
         queue: SyncQueueRepository = NoOpSyncQueue,
-        api: TransactionApi = UnusedTransactionApi,
+        syncRepository: TransactionSyncRepository = FakeTransactionSyncRepository(),
         block: suspend TestScope.(ImportViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -811,7 +870,7 @@ class ImportViewModelTest {
             ImportViewModel(
                 transactionRepository = transactions,
                 syncQueueRepository = queue,
-                transactionApi = api,
+                transactionSyncRepository = syncRepository,
                 authRepository = auth,
                 getTransactionsWithAssetsOnceUseCase = GetTransactionsWithAssetsOnceUseCase(transactions, assets),
                 assetRepository = assets,
@@ -848,8 +907,10 @@ class ImportViewModelTest {
     private class FakeTransactions(
         private val read: suspend () -> Unit = {},
         private val write: suspend FakeTransactions.() -> Unit = {},
+        private val onInserted: suspend (List<Transaction>) -> Unit = {},
     ) : TransactionRepository {
         val state = MutableStateFlow<List<Transaction>>(emptyList())
+        val updatedAtWrites = mutableListOf<Pair<String, Long>>()
         var writeCalls = 0
 
         override fun getTransactions(): Flow<List<Transaction>> = state
@@ -871,6 +932,7 @@ class ImportViewModelTest {
             writeCalls++
             write()
             state.value += transactions
+            onInserted(transactions)
         }
 
         override suspend fun deleteTransaction(id: String) = deleteByIds(listOf(id))
@@ -881,7 +943,10 @@ class ImportViewModelTest {
 
         override suspend fun mergeServerTransactions(transactions: List<Transaction>) = Unit
 
-        override suspend fun updateId(oldId: String, newId: String) = Unit
+        override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) {
+            updatedAtWrites += id to updatedAt
+            state.value = state.value.map { if (it.id == id) it.copy(updatedAt = updatedAt) else it }
+        }
     }
 
     private class FakeAssets(
@@ -938,11 +1003,21 @@ class ImportViewModelTest {
         override suspend fun removeByEntityId(entityType: String, entityId: String) = Unit
 
         override suspend fun deleteAll() = Unit
+
+        override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
+
+        override suspend fun resetRetries() = Unit
     }
 
     private class RecordingSyncQueue : SyncQueueRepository {
         private val _enqueued = MutableStateFlow<List<Pair<String, String>>>(emptyList())
         val enqueued: StateFlow<List<Pair<String, String>>> = _enqueued
+        private val _removed = MutableStateFlow<List<String>>(emptyList())
+        val removed: StateFlow<List<String>> = _removed
+
+        suspend fun seed(entityId: String, operation: String) {
+            _enqueued.update { it + (entityId to operation) }
+        }
 
         override suspend fun getAll(): List<SyncQueueItem> = emptyList()
 
@@ -952,17 +1027,44 @@ class ImportViewModelTest {
 
         override suspend fun remove(id: Int) = Unit
 
-        override suspend fun removeByEntityId(entityType: String, entityId: String) = Unit
+        override suspend fun removeByEntityId(entityType: String, entityId: String) {
+            _removed.update { it + entityId }
+            _enqueued.update { rows -> rows.filterNot { it.first == entityId } }
+        }
 
         override suspend fun deleteAll() = Unit
+
+        override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
+
+        override suspend fun resetRetries() = Unit
     }
 
-    private object UnusedTransactionApi : TransactionApi {
-        override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+    private class FakeTransactionSyncRepository(
+        private val create: suspend (CreateTransactionRequest) -> TransactionResponse = { request ->
+            TransactionResponse(
+                id = request.id,
+                assetCode = request.assetCode,
+                assetName = request.assetName,
+                type = request.type,
+                quantity = request.quantity,
+                price = request.price,
+                amount = request.amount,
+                tradeDate = request.tradeDate,
+                createdAt = 1L,
+                updatedAt = 2L,
+            )
+        },
+    ) : TransactionSyncRepository {
+        val created = mutableListOf<CreateTransactionRequest>()
+        val deleted = mutableListOf<String>()
 
-        override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
-            error("Logged-out imports should only enqueue uploads")
+        override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+            created += request
+            return create(request)
+        }
 
-        override suspend fun deleteTransaction(id: String) = Unit
+        override suspend fun deleteTransaction(id: String) {
+            deleted += id
+        }
     }
 }
