@@ -22,6 +22,7 @@ data class UpdateProfileRequest(
 data class SessionResponse(
     val id: String,
     val deviceInfo: String? = null,
+    val device: DeviceInfo? = null,
     val ipAddress: String? = null,
     val createdAt: Long,
     val isRevoked: Boolean = false,

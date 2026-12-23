@@ -8,6 +8,7 @@ import com.yoke.gainful.database.model.PnlCacheEntity
 import com.yoke.gainful.database.model.SyncQueueEntity
 import com.yoke.gainful.database.model.TransactionEntity
 import com.yoke.gainful.datastore.AccountStateDataSource
+import com.yoke.gainful.datastore.DeviceDataSource
 import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.SyncDataSource
@@ -19,6 +20,7 @@ import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.proto.AccountStateProto
 import com.yoke.gainful.proto.AppSettingsProto
+import com.yoke.gainful.proto.DeviceStateProto
 import com.yoke.gainful.proto.GainfulDataProto
 import com.yoke.gainful.proto.ImportStateProto
 import com.yoke.gainful.proto.SyncStateProto
@@ -188,6 +190,10 @@ class DefaultAccountDataManagerTest {
                                     last_import_skipped = 1,
                                 ),
                             account_state = AccountStateProto(last_user_id = "user-1"),
+                            device_state =
+                                DeviceStateProto(
+                                    installation_id = "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40",
+                                ),
                         ),
                     transactionDao = FakeTransactionDao(hasTransactions = true),
                     syncQueueDao = FakeSyncQueueDao(pendingCount = 2),
@@ -209,6 +215,7 @@ class DefaultAccountDataManagerTest {
             assertEquals(0L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
             assertNull(fixture.accountStateDataSource.getLastUserId())
             assertFalse(fixture.manager.snapshot().hasAccountData)
+            assertEquals("3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40", fixture.deviceDataSource.getOrCreateInstallationId())
 
             // Device-level app settings and the auth profile are not touched by the cleaner.
             assertEquals(
@@ -266,6 +273,7 @@ class DefaultAccountDataManagerTest {
         val accountStateDataSource = AccountStateDataSource(store)
         val settingsDataSource = SettingsDataSource(store)
         val userDataSource = UserDataSource(store)
+        val deviceDataSource = DeviceDataSource(store)
 
         val manager =
             DefaultAccountDataManager(

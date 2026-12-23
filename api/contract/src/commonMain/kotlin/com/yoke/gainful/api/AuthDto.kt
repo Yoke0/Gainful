@@ -7,12 +7,14 @@ data class RegisterRequest(
     val username: String,
     val email: String,
     val password: String,
+    val device: DeviceInfo? = null,
 )
 
 @Serializable
 data class LoginRequest(
     val username: String,
     val password: String,
+    val device: DeviceInfo? = null,
 )
 
 @Serializable

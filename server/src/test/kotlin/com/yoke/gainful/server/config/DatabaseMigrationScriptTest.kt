@@ -15,6 +15,7 @@ import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
@@ -132,6 +133,46 @@ class DatabaseMigrationScriptTest {
             }
         assertTrue(failure.message.orEmpty().contains("duplicate normalized usernames"))
         assertTrue(failure.message.orEmpty().contains("'alice'"))
+    }
+
+    @Test
+    fun `V8 adds nullable session device columns without backfilling`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V7__backfill_nickname.sql")
+
+        val userId = Uuid.random()
+        val sessionId = Uuid.random()
+        transaction(database) {
+            Users.insert {
+                it[id] = userId
+                it[username] = "device-migration-user"
+                it[usernameNormalized] = "device-migration-user"
+                it[email] = "device-migration@test.com"
+                it[emailNormalized] = "device-migration@test.com"
+                it[passwordHash] = "hash"
+            }
+            UserSessions.insert {
+                it[id] = sessionId
+                it[UserSessions.userId] = userId
+                it[UserSessions.deviceInfo] = "Legacy UA"
+            }
+        }
+
+        executeMigration(database, "V8__add_session_device_columns.sql")
+
+        transaction(database) {
+            val session = UserSessions.selectAll().single()
+            assertEquals("Legacy UA", session[UserSessions.deviceInfo])
+            assertNull(session[UserSessions.devicePlatform])
+            assertNull(session[UserSessions.deviceModel])
+            assertNull(session[UserSessions.deviceOsVersion])
+            assertNull(session[UserSessions.deviceAppVersion])
+            assertNull(session[UserSessions.deviceInstallationId])
+        }
     }
 
     @Test
@@ -293,6 +334,7 @@ class DatabaseMigrationScriptTest {
         runV5()
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
         executeMigration(database, "V7__backfill_nickname.sql")
+        executeMigration(database, "V8__add_session_device_columns.sql")
     }
 
     private fun runV5() {

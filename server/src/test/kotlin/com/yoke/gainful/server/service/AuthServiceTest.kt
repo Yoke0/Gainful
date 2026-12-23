@@ -258,7 +258,7 @@ class AuthServiceTest {
     @Test
     fun `login with valid credentials returns token`() {
         authService.register("testuser", "test@test.com", "12345678")
-        val response = authService.login("testuser", "12345678", "TestDevice", "127.0.0.1")
+        val response = authService.login("testuser", "12345678", device = null, userAgent = "TestDevice", ipAddress = "127.0.0.1")
         assertTrue(response.accessToken.isNotEmpty())
         assertEquals("testuser", response.username)
     }
@@ -267,14 +267,14 @@ class AuthServiceTest {
     fun `login with wrong password throws UnauthorizedException`() {
         authService.register("testuser", "test@test.com", "12345678")
         assertFailsWith<UnauthorizedException> {
-            authService.login("testuser", "wrong", null, null)
+            authService.login("testuser", "wrong", device = null, userAgent = null, ipAddress = null)
         }
     }
 
     @Test
     fun `login with non-existent user throws UnauthorizedException`() {
         assertFailsWith<UnauthorizedException> {
-            authService.login("nonexistent", "12345678", null, null)
+            authService.login("nonexistent", "12345678", device = null, userAgent = null, ipAddress = null)
         }
     }
 
@@ -293,7 +293,7 @@ class AuthServiceTest {
             )
 
         assertFailsWith<UnauthorizedException> {
-            service.login("missing", "wrong", null, "127.0.0.1")
+            service.login("missing", "wrong", device = null, userAgent = null, ipAddress = "127.0.0.1")
         }
 
         verify(exactly = 1) { passwordUtils.verifyDummy("wrong") }
@@ -305,11 +305,11 @@ class AuthServiceTest {
 
         val wrongPassword =
             assertFailsWith<UnauthorizedException> {
-                authService.login("testuser", "wrong", null, null)
+                authService.login("testuser", "wrong", device = null, userAgent = null, ipAddress = null)
             }
         val missingUser =
             assertFailsWith<UnauthorizedException> {
-                authService.login("missing", "wrong", null, null)
+                authService.login("missing", "wrong", device = null, userAgent = null, ipAddress = null)
             }
 
         assertEquals("Invalid username or password", wrongPassword.message)
@@ -320,7 +320,7 @@ class AuthServiceTest {
     fun `login matches normalized username and preserves display name`() {
         authService.register("TestUser", "test@test.com", "12345678")
 
-        val response = authService.login("  testuser  ", "12345678", null, "127.0.0.1")
+        val response = authService.login("  testuser  ", "12345678", device = null, userAgent = null, ipAddress = "127.0.0.1")
 
         assertEquals("TestUser", response.username)
     }
@@ -339,7 +339,7 @@ class AuthServiceTest {
             }
         }
 
-        val response = authService.login("  legacy.name  ", "123456", null, "127.0.0.1")
+        val response = authService.login("  legacy.name  ", "123456", device = null, userAgent = null, ipAddress = "127.0.0.1")
 
         assertEquals("Legacy.Name", response.username)
     }
@@ -349,7 +349,7 @@ class AuthServiceTest {
         authService.register("testuser", "test@test.com", "12345678")
 
         assertFailsWith<ValidationException> {
-            authService.login("testuser", "a".repeat(129), null, "127.0.0.1")
+            authService.login("testuser", "a".repeat(129), device = null, userAgent = null, ipAddress = "127.0.0.1")
         }
     }
 
@@ -378,7 +378,7 @@ class AuthServiceTest {
             }
         }
 
-        val response = service.login("legacy", "123456", null, "127.0.0.1")
+        val response = service.login("legacy", "123456", device = null, userAgent = null, ipAddress = "127.0.0.1")
 
         assertTrue(response.accessToken.isNotEmpty())
         val storedHash =
@@ -406,7 +406,7 @@ class AuthServiceTest {
                         ready.countDown()
                         start.await()
                         try {
-                            authService.login("testuser", "wrong", null, "127.0.0.1")
+                            authService.login("testuser", "wrong", device = null, userAgent = null, ipAddress = "127.0.0.1")
                         } catch (_: UnauthorizedException) {
                             unauthorized.incrementAndGet()
                         } catch (_: RateLimitedException) {

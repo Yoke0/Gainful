@@ -3,6 +3,7 @@ package com.yoke.gainful.server.service
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.exceptions.TokenExpiredException
+import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.plugins.ForbiddenException
@@ -42,7 +43,8 @@ class SessionService(
         sessionId: Uuid,
         userId: Uuid,
         expiresInMs: Long,
-        deviceInfo: String?,
+        device: DeviceInfo?,
+        userAgent: String?,
         ipAddress: String?,
     ): SessionInfo {
         val now = Clock.System.now()
@@ -52,7 +54,13 @@ class SessionService(
             UserSessions.insert {
                 it[UserSessions.id] = sessionId
                 it[UserSessions.userId] = userId
-                it[UserSessions.deviceInfo] = deviceInfo
+                it[UserSessions.deviceInfo] = userAgent
+                it[UserSessions.devicePlatform] = device?.platform
+                it[UserSessions.deviceModel] = device?.model
+                it[UserSessions.deviceOsVersion] = device?.osVersion
+                it[UserSessions.deviceAppVersion] = device?.appVersion
+                it[UserSessions.deviceInstallationId] =
+                    device?.installationId?.let { value -> runCatching { Uuid.parse(value) }.getOrNull() }
                 it[UserSessions.ipAddress] = ipAddress
                 it[UserSessions.expiresAt] = expiresAt.toLocalDateTime(TimeZone.UTC)
                 it[UserSessions.refreshTokenVersion] = INITIAL_REFRESH_TOKEN_VERSION
@@ -63,7 +71,7 @@ class SessionService(
             "Session created (sessionId={}, userId={}, device={}, ip={})",
             sessionId,
             userId,
-            deviceInfo,
+            userAgent,
             ipAddress,
         )
         return SessionInfo(
@@ -88,11 +96,31 @@ class SessionService(
                 SessionResponse(
                     id = row[UserSessions.id].toString(),
                     deviceInfo = row[UserSessions.deviceInfo],
+                    device = row.toDeviceInfo(),
                     ipAddress = row[UserSessions.ipAddress],
                     createdAt = row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
                     isRevoked = row[UserSessions.isRevoked],
                 )
             }
+        }
+    }
+
+    private fun ResultRow.toDeviceInfo(): DeviceInfo? {
+        val installationId = this[UserSessions.deviceInstallationId]?.toString()
+        val platform = this[UserSessions.devicePlatform]
+        val model = this[UserSessions.deviceModel]
+        val osVersion = this[UserSessions.deviceOsVersion]
+        val appVersion = this[UserSessions.deviceAppVersion]
+        return if (installationId == null && platform == null && model == null && osVersion == null && appVersion == null) {
+            null
+        } else {
+            DeviceInfo(
+                installationId = installationId,
+                platform = platform,
+                model = model,
+                osVersion = osVersion,
+                appVersion = appVersion,
+            )
         }
     }
 

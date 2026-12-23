@@ -30,19 +30,34 @@ fun Route.authRoutes() {
             if (request.email.isBlank()) throw ValidationException("Email is required")
             if (request.password.isBlank()) throw ValidationException("Password is required")
 
-            val deviceInfo = call.request.userAgent()
+            val userAgent = call.request.userAgent()
             val ipAddress = call.clientIp()
-            val response = authService.register(request.username, request.email, request.password, deviceInfo, ipAddress)
+            val response =
+                authService.register(
+                    username = request.username,
+                    email = request.email,
+                    password = request.password,
+                    device = request.device,
+                    userAgent = userAgent,
+                    ipAddress = ipAddress,
+                )
             call.respond(response)
         }
     }
 
     post(AUTH_LOGIN) {
         val request = call.receive<LoginRequest>()
-        val deviceInfo = call.request.userAgent()
+        val userAgent = call.request.userAgent()
         val ipAddress = call.clientIp()
 
-        val response = authService.login(request.username, request.password, deviceInfo, ipAddress)
+        val response =
+            authService.login(
+                username = request.username,
+                password = request.password,
+                device = request.device,
+                userAgent = userAgent,
+                ipAddress = ipAddress,
+            )
         call.respond(response)
     }
 

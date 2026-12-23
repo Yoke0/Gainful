@@ -12,6 +12,33 @@ components:
       bearerFormat: "JWT"
 
   schemas:
+    DeviceInfo:
+      type: "object"
+      description: "Optional client-reported device metadata. Fields are normalized by the server; invalid values are ignored rather than rejecting login."
+      properties:
+        installationId:
+          type: "string"
+          format: "uuid"
+          nullable: true
+          description: "App-scoped random UUID. Not a hardware identifier; resets when the app data is cleared."
+        platform:
+          type: "string"
+          nullable: true
+          enum: ["android", "ios", "macos", "windows", "linux", "other"]
+        model:
+          type: "string"
+          nullable: true
+          maxLength: 64
+        osVersion:
+          type: "string"
+          nullable: true
+          maxLength: 32
+        appVersion:
+          type: "string"
+          nullable: true
+          maxLength: 32
+          description: "App version captured at login; not updated by token refresh."
+
     RegisterRequest:
       type: "object"
       required: ["username", "email", "password"]
@@ -33,6 +60,10 @@ components:
           minLength: 8
           maxLength: 128
           example: "12345678"
+        device:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceInfo"
 
     LoginRequest:
       type: "object"
@@ -45,6 +76,10 @@ components:
           type: "string"
           maxLength: 128
           description: "Maximum length is validated before hashing; legacy shorter passwords remain accepted."
+        device:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceInfo"
 
     RefreshTokenRequest:
       type: "object"
@@ -128,6 +163,12 @@ components:
         deviceInfo:
           type: "string"
           nullable: true
+          deprecated: true
+          description: "Legacy User-Agent string kept for old clients and pre-existing sessions."
+        device:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceInfo"
         ipAddress:
           type: "string"
           nullable: true
