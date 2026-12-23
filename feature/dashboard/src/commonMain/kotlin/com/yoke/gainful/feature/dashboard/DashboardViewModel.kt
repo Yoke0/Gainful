@@ -13,6 +13,7 @@ import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.ui.EventChannel
 import com.yoke.gainful.ui.SnackbarEvent
@@ -57,6 +58,7 @@ class DashboardViewModel internal constructor(
     private val refreshMinutes: Flow<Int>,
     private val syncWidget: suspend () -> Unit,
     private val computePnl: suspend () -> Unit,
+    private val warmupKLines: suspend () -> Boolean = { false },
     private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date },
 ) : ViewModel() {
     constructor(
@@ -68,6 +70,7 @@ class DashboardViewModel internal constructor(
         stockPriceFetchService: StockPriceFetchService,
         appSettingsRepository: AppSettingsRepository,
         computePnlUseCase: ComputePnlUseCase,
+        kLineFetchService: KLineFetchService,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getTransactions = { getTransactionsUseCase() },
@@ -80,6 +83,7 @@ class DashboardViewModel internal constructor(
             syncWidgetData(pnl)
         },
         computePnl = { computePnlUseCase() },
+        warmupKLines = { kLineFetchService.fetchAll() },
     )
 
     private val _uiState =
@@ -104,10 +108,11 @@ class DashboardViewModel internal constructor(
     private var detailJob: Job? = null
     private var widgetJob: Job? = null
     private var lastTransactions: List<Transaction>? = null
+    private var kLineWarmupStarted = false
 
     init {
         observePortfolio()
-        startPolling()
+        refresh()
         viewModelScope.launch {
             refreshMinutes.distinctUntilChanged().drop(1).collect { startPolling() }
         }
@@ -173,6 +178,7 @@ class DashboardViewModel internal constructor(
                                 }
                                 loadPnlData()
                                 syncWidgetDataIfNeeded()
+                                maybeWarmupKLines()
                             }
                         return@launch
                     } catch (error: CancellationException) {
@@ -262,6 +268,29 @@ class DashboardViewModel internal constructor(
                     fetchQuotes()
                 }
             }
+    }
+
+    private fun maybeWarmupKLines() {
+        if (kLineWarmupStarted || allTransactions.isEmpty()) return
+        kLineWarmupStarted = true
+        viewModelScope.launch {
+            try {
+                if (!warmupKLines()) return@launch
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
+            computeJob?.cancel()
+            try {
+                computePnl()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                return@launch
+            }
+            loadPnlData(showLoading = false)
+        }
     }
 
     /** Stop the old timer before a manual refresh so it cannot race the new interval. */

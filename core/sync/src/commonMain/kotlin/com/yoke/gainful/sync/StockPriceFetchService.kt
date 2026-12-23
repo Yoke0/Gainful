@@ -12,6 +12,8 @@ import com.yoke.gainful.widget.syncWidgetData
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
 class StockPriceFetchService(
@@ -20,7 +22,22 @@ class StockPriceFetchService(
     private val quoteCacheRepository: QuoteCacheRepository,
     private val transactionRepository: TransactionRepository,
 ) {
+    private val refreshMutex = Mutex()
+
     suspend fun fetchAllHoldings() {
+        if (!refreshMutex.tryLock()) {
+            // Join the refresh that is already running instead of issuing a duplicate batch.
+            refreshMutex.withLock { }
+            return
+        }
+        try {
+            fetchAllHoldingsInternal()
+        } finally {
+            refreshMutex.unlock()
+        }
+    }
+
+    private suspend fun fetchAllHoldingsInternal() {
         val assets = runCatching { assetRepository.getAssets().first() }.getOrNull() ?: return
         val holdings = assets.filter { it.quoteId.isNotBlank() }
 

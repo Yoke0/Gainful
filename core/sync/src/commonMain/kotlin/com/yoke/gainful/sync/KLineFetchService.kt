@@ -3,7 +3,6 @@ package com.yoke.gainful.sync
 import com.yoke.gainful.common.extensions.formatCompactDate
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.TransactionRepository
-import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureKLinesUseCase
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLinePeriod
@@ -22,7 +21,6 @@ class KLineFetchService(
     private val assetRepository: AssetRepository,
     private val transactionRepository: TransactionRepository,
     private val ensureKLines: EnsureKLinesUseCase,
-    private val computePnlUseCase: ComputePnlUseCase,
 ) {
     private fun today(): LocalDate =
         Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
@@ -107,7 +105,6 @@ class KLineFetchService(
                 }.forEach { it.await() }
             }
 
-            computePnlUseCase()
             true
         }.getOrDefault(false)
 }
