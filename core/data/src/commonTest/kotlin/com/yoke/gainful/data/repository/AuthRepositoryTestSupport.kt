@@ -298,7 +298,7 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
             email = "alice@example.com",
             nickname = "Alice",
             avatarUrl = "/avatars/alice.png",
-            createdAt = "0",
+            createdAt = 0L,
         )
     var profileFailure: Throwable? = null
     var profileResponder: (suspend () -> UserResponse)? = null

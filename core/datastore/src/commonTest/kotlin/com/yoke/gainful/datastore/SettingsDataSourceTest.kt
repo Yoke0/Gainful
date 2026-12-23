@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 class SettingsDataSourceTest {
     @Test
@@ -52,7 +53,7 @@ class SettingsDataSourceTest {
     @Test
     fun exportTimestamp_preservesPreferencesAndSyncState() =
         runTest {
-            val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_transaction_sync_time = 42L)))
+            val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_sync_at = 42L)))
             val source = SettingsDataSource(store)
             source.setOpenTime(12, 0)
             source.setGainLossColorScheme(GainLossColorScheme.GREEN_UP)
@@ -60,7 +61,7 @@ class SettingsDataSourceTest {
             assertEquals(123_456L, source.appSettings.first().lastExportAt)
             assertEquals(0, source.appSettings.first().openMinute)
             assertEquals(GainLossColorScheme.GREEN_UP, source.appSettings.first().gainLossColorScheme)
-            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(42L, SyncDataSource(store).lastSyncAt.first())
             source.setRefreshMinutes(10)
             assertEquals(123_456L, SettingsDataSource(store).appSettings.first().lastExportAt)
         }
@@ -68,7 +69,7 @@ class SettingsDataSourceTest {
     @Test
     fun lastImport_persistsInItsOwnState() =
         runTest {
-            val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_transaction_sync_time = 42L)))
+            val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_sync_at = 42L)))
             val settings = SettingsDataSource(store)
             settings.setRefreshMinutes(10)
             settings.setLastExportAt(456L)
@@ -86,7 +87,7 @@ class SettingsDataSourceTest {
             val lastImport = ImportDataSource(MemoryDataStore(store.data.first())).lastImport.first()
             assertEquals(10, settings.appSettings.first().refreshMinutes)
             assertEquals(456L, settings.appSettings.first().lastExportAt)
-            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(42L, SyncDataSource(store).lastSyncAt.first())
             assertEquals(123_456L, lastImport.at)
             assertEquals("trades.csv", lastImport.fileName)
             assertEquals(12, lastImport.imported)
@@ -97,18 +98,121 @@ class SettingsDataSourceTest {
     fun syncTimestamp_tracksUpdatesAndClears() =
         runTest {
             val source = SyncDataSource(MemoryDataStore(GainfulDataProto()))
-            assertEquals(0L, source.lastTransactionSyncTime.first())
-            source.setLastTransactionSyncTime(42L)
-            assertEquals(42L, source.lastTransactionSyncTime.first())
+            assertEquals(0L, source.lastSyncAt.first())
+            source.setLastSyncAt(42L)
+            assertEquals(42L, source.lastSyncAt.first())
             source.clearSyncState()
-            assertEquals(0L, source.lastTransactionSyncTime.first())
+            assertEquals(0L, source.lastSyncAt.first())
+        }
+
+    @Test
+    fun transactionCursor_storesCursorAndOwnerTogetherAndClears() =
+        runTest {
+            val store = MemoryDataStore(GainfulDataProto())
+            val source = SyncDataSource(store)
+
+            assertNull(source.getTransactionCursor())
+            source.setTransactionCursor(userId = "user-1", cursor = "cursor-1")
+            // Cursor and owner are persisted by a single DataStore update so they cannot diverge.
+            assertEquals(1, store.updateCalls)
+            assertEquals(StoredTransactionCursor("cursor-1", "user-1"), source.getTransactionCursor())
+            assertEquals(StoredTransactionCursor("cursor-1", "user-1"), source.transactionCursor.first())
+
+            source.setTransactionCursor(userId = "user-2", cursor = "cursor-2")
+            assertEquals(2, store.updateCalls)
+            assertEquals(StoredTransactionCursor("cursor-2", "user-2"), source.getTransactionCursor())
+
+            // Survives a protobuf round-trip and keeps unrelated state intact.
+            val reloaded = SyncDataSource(MemoryDataStore(store.data.first()))
+            assertEquals(StoredTransactionCursor("cursor-2", "user-2"), reloaded.getTransactionCursor())
+
+            source.clearTransactionCursor()
+            assertNull(source.getTransactionCursor())
+        }
+
+    @Test
+    fun transactionCursor_surfacesHalfWrittenPairsAsInvalidInsteadOfDroppingThem() =
+        runTest {
+            val cursorOnly =
+                SyncDataSource(
+                    MemoryDataStore(
+                        GainfulDataProto(
+                            sync_state = SyncStateProto(transaction_cursor = "cursor-1"),
+                        ),
+                    ),
+                )
+            val ownerOnly =
+                SyncDataSource(
+                    MemoryDataStore(
+                        GainfulDataProto(
+                            sync_state = SyncStateProto(transaction_cursor_user_id = "user-1"),
+                        ),
+                    ),
+                )
+
+            assertEquals(StoredTransactionCursor("cursor-1", ""), cursorOnly.getTransactionCursor())
+            assertEquals(StoredTransactionCursor("", "user-1"), ownerOnly.getTransactionCursor())
+        }
+
+    @Test
+    fun legacySyncBoundary_isReadAndClearedIndependentlyOfCursor() =
+        runTest {
+            val store =
+                MemoryDataStore(
+                    GainfulDataProto(
+                        sync_state =
+                            SyncStateProto(
+                                last_transaction_sync_time = 99L,
+                                transaction_cursor = "cursor-1",
+                                transaction_cursor_user_id = "user-1",
+                                last_sync_at = 42L,
+                            ),
+                    ),
+                )
+            val source = SyncDataSource(store)
+
+            assertEquals(99L, source.getLegacyLastTransactionSyncTime())
+            source.clearLegacyLastTransactionSyncTime()
+            assertEquals(0L, source.getLegacyLastTransactionSyncTime())
+            assertEquals(StoredTransactionCursor("cursor-1", "user-1"), source.getTransactionCursor())
+            assertEquals(42L, source.getLastSyncAt())
+
+            source.clearSyncState()
+            assertEquals(0L, source.getLegacyLastTransactionSyncTime())
+            assertNull(source.getTransactionCursor())
+            assertEquals(0L, source.getLastSyncAt())
+        }
+
+    @Test
+    fun clearSyncState_preservesUnrelatedState() =
+        runTest {
+            val store =
+                MemoryDataStore(
+                    GainfulDataProto(
+                        app_settings = AppSettingsProto(refresh_minutes = 10),
+                        sync_state =
+                            SyncStateProto(
+                                last_transaction_sync_time = 99L,
+                                transaction_cursor = "cursor-1",
+                                transaction_cursor_user_id = "user-1",
+                                last_sync_at = 42L,
+                            ),
+                    ),
+                )
+            SyncDataSource(store).clearSyncState()
+
+            assertEquals(10, SettingsDataSource(store).appSettings.first().refreshMinutes)
+            assertNull(SyncDataSource(store).getTransactionCursor())
         }
 
     private class MemoryDataStore(initial: GainfulDataProto) : DataStore<GainfulDataProto> {
         private val state = MutableStateFlow(initial)
+        var updateCalls = 0
+            private set
         override val data: Flow<GainfulDataProto> = state
 
         override suspend fun updateData(transform: suspend (GainfulDataProto) -> GainfulDataProto): GainfulDataProto {
+            updateCalls++
             val updated = transform(state.value)
             // Exercise on-disk protobuf encoding rather than only copying in-memory values.
             state.value = GainfulDataProto.ADAPTER.decode(GainfulDataProto.ADAPTER.encode(updated))

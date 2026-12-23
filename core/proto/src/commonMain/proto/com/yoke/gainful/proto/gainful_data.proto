@@ -10,6 +10,7 @@ import "com/yoke/gainful/proto/sync_state.proto";
 import "com/yoke/gainful/proto/watchlist.proto";
 import "com/yoke/gainful/proto/import_state.proto";
 import "com/yoke/gainful/proto/account_state.proto";
+import "com/yoke/gainful/proto/migration_state.proto";
 
 message GainfulDataProto {
   UserProfileProto user_profile = 1;
@@ -18,4 +19,5 @@ message GainfulDataProto {
   WatchlistProto watchlist = 4;
   ImportStateProto import_state = 5;
   AccountStateProto account_state = 6;
+  MigrationStateProto migration_state = 7;
 }

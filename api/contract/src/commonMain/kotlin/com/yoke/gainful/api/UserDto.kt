@@ -9,7 +9,7 @@ data class UserResponse(
     val email: String,
     val nickname: String? = null,
     val avatarUrl: String? = null,
-    val createdAt: String,
+    val createdAt: Long,
 )
 
 @Serializable
@@ -23,6 +23,6 @@ data class SessionResponse(
     val id: String,
     val deviceInfo: String? = null,
     val ipAddress: String? = null,
-    val createdAt: String,
+    val createdAt: Long,
     val isRevoked: Boolean = false,
 )

@@ -46,7 +46,7 @@ class ServerHttpClientTest {
     }
 
     @Test
-    fun `maps D1 responses to Failure with HttpStatusCode`() =
+    fun `maps API error responses to Failure with HttpStatusCode`() =
         runTest {
             val cases =
                 listOf(

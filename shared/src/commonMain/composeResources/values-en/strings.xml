@@ -13,4 +13,23 @@
     <string name="profile_retry_description">Please try again, or check your connection.</string>
     <string name="profile_retry_action">Retry</string>
     <string name="profile_loading">Loading your profile…</string>
+    <string name="sync_retry_action">Retry</string>
+    <string name="sync_cancel_action">Cancel</string>
+    <string name="sync_migration_confirm_title">Migrate local transactions</string>
+    <string name="sync_migration_confirm_body">Legacy local transaction data was found. Pending queue items are uploaded first; migration then creates a temporary backup, clears synced local transactions, and pulls everything again from the server. The backup is deleted on success and restored on failure. Canceling keeps your local data and pauses sync for this sign-in.</string>
+    <string name="sync_migration_confirm_count">%1$d local transactions found.</string>
+    <string name="sync_migration_confirm_action">Migrate &amp; sync</string>
+    <string name="sync_migration_unmatched_delete_warning">%1$d legacy delete operation(s) could not be matched on the server; continuing will follow server data, so those records may reappear.</string>
+    <string name="sync_migration_progress_title">Migrating local data</string>
+    <string name="sync_migration_progress_body">Backing up and resyncing transactions. Keep the app open.</string>
+    <string name="sync_migration_failed_title">Migration incomplete</string>
+    <string name="sync_migration_failed_body">Your local data was preserved and nothing was lost. Retry, or cancel and try again later.</string>
+    <string name="sync_migration_pending_queue_body">Some queued uploads are still pending before migration; your local data has been preserved. Retry, or cancel and try again later.</string>
+    <string name="sync_cursor_confirm_title">Resync required</string>
+    <string name="sync_cursor_confirm_body">The sync position is invalid or belongs to another account. Resyncing pulls all transactions from the server again without clearing local data; canceling keeps your local data and pauses sync for this sign-in.</string>
+    <string name="sync_cursor_confirm_action">Resync</string>
+    <string name="sync_cursor_progress_title">Resyncing</string>
+    <string name="sync_cursor_progress_body">Fetching transactions again from the server. Keep the app open.</string>
+    <string name="sync_cursor_failed_title">Resync failed</string>
+    <string name="sync_cursor_failed_body">Your local data is intact. Retry, or cancel and try again later.</string>
 </resources>

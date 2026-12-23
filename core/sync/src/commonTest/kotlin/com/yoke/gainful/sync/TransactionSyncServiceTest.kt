@@ -3,7 +3,11 @@ package com.yoke.gainful.sync
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.TransactionPageResponse
 import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.data.account.TransactionMigrationState
+import com.yoke.gainful.data.account.TransactionMigrationStatus
+import com.yoke.gainful.data.account.TransactionMigrationStore
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AssetRepository
@@ -16,6 +20,7 @@ import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.datastore.StoredTransactionCursor
 import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.model.Asset
@@ -32,6 +37,7 @@ import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.proto.GainfulDataProto
+import com.yoke.gainful.proto.SyncStateProto
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -49,6 +55,10 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -260,28 +270,8 @@ class TransactionSyncServiceTest {
                 assertEquals(1, fixture.authRepository.notifySessionExpiredCalls)
                 assertTrue(errors.isEmpty())
                 assertEquals(listOf(item), fixture.syncQueueRepository.items)
-                assertTrue(fixture.transactionRepository.idUpdates.isEmpty())
+                assertTrue(fixture.transactionRepository.serverUpdatedAtUpdates.isEmpty())
             }
-        }
-
-    @Test
-    fun `queue push transient failure emits a sync error and keeps the item and continues`() =
-        runTest {
-            val fixture = Fixture(scope = backgroundScope)
-            val errors = collectSyncErrors(fixture.service)
-            val createItem = fixture.syncQueueRepository.seed(entityId = "tx-create", operation = "CREATE")
-            val deleteItem = fixture.syncQueueRepository.seed(entityId = "tx-delete", operation = "DELETE")
-            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-create"))
-            fixture.transactionApi.createFailure = Failure.Transport.Network()
-
-            fixture.service.sync()
-            runCurrent()
-
-            assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
-            assertEquals(listOf("Network request failed"), errors)
-            assertEquals(listOf(createItem), fixture.syncQueueRepository.items)
-            assertEquals(listOf("tx-delete"), fixture.transactionApi.deletedIds)
-            assertEquals(listOf(deleteItem.id), fixture.syncQueueRepository.removedIds)
         }
 
     @Test
@@ -297,9 +287,13 @@ class TransactionSyncServiceTest {
             runCurrent()
 
             assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
-            assertEquals(listOf("Internal server error"), errors)
+            assertEquals(1, errors.size)
+            val failure = assertIs<Failure.Http>(errors.single())
+            assertEquals(HttpStatusCode.InternalServerError, failure.status)
             assertEquals(listOf(item), fixture.syncQueueRepository.items)
             assertTrue(fixture.transactionApi.deletedIds.isEmpty())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(0L, fixture.syncDataSource.getLastSyncAt())
         }
 
     @Test
@@ -373,7 +367,7 @@ class TransactionSyncServiceTest {
         runTest {
             val fixture = Fixture(scope = backgroundScope)
             fixture.authRepository.accountDataGeneration = 0L
-            fixture.transactionApi.serverTransactions = listOf(serverTransaction(id = "s-1", deletedAt = null))
+            fixture.transactionApi.pageResponses[null] = page(listOf(serverTransaction("s-1")), "c1")
             fixture.transactionApi.onGetTransactions = {
                 fixture.authRepository.accountDataGeneration = 1L
             }
@@ -382,7 +376,8 @@ class TransactionSyncServiceTest {
             runCurrent()
 
             assertTrue(fixture.transactionRepository.merged.isEmpty())
-            assertEquals(0L, fixture.syncDataSource.getLastTransactionSyncTime())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(0L, fixture.syncDataSource.getLastSyncAt())
         }
 
     @Test
@@ -401,7 +396,7 @@ class TransactionSyncServiceTest {
 
             assertEquals(1, fixture.transactionApi.createRequests.size)
             assertEquals(1, fixture.syncQueueRepository.items.size)
-            assertTrue(fixture.transactionRepository.idUpdates.isEmpty())
+            assertTrue(fixture.transactionRepository.serverUpdatedAtUpdates.isEmpty())
         }
 
     @Test
@@ -452,49 +447,6 @@ class TransactionSyncServiceTest {
         }
 
     @Test
-    fun `sync merges server transactions and deletes tombstones and passes the last sync time`() =
-        runTest {
-            val fixture = Fixture(scope = backgroundScope)
-            fixture.transactionApi.serverTransactions =
-                listOf(
-                    serverTransaction(id = "s-1", deletedAt = null),
-                    serverTransaction(id = "s-2", deletedAt = 10L),
-                )
-
-            fixture.service.sync()
-            runCurrent()
-
-            assertEquals(listOf("s-1"), fixture.transactionRepository.merged.map { it.id })
-            assertEquals(listOf("s-2"), fixture.transactionRepository.deletedIds)
-            val lastSync = fixture.syncDataSource.getLastTransactionSyncTime()
-            assertTrue(lastSync > 0)
-            assertEquals(listOf<Long?>(null), fixture.transactionApi.sinceValues)
-
-            fixture.service.sync()
-            runCurrent()
-
-            assertEquals(listOf(null, lastSync), fixture.transactionApi.sinceValues)
-        }
-
-    @Test
-    fun `queue push uploads create and delete then removes the items`() =
-        runTest {
-            val fixture = Fixture(scope = backgroundScope)
-            val createItem = fixture.syncQueueRepository.seed(entityId = "tx-1", operation = "CREATE")
-            val deleteItem = fixture.syncQueueRepository.seed(entityId = "tx-2", operation = "DELETE")
-            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
-
-            fixture.service.sync()
-            runCurrent()
-
-            assertEquals(1, fixture.transactionApi.createRequests.size)
-            assertEquals(listOf("tx-2"), fixture.transactionApi.deletedIds)
-            assertEquals(listOf("tx-1" to "server-600519"), fixture.transactionRepository.idUpdates)
-            assertEquals(listOf(createItem.id, deleteItem.id), fixture.syncQueueRepository.removedIds)
-            assertTrue(fixture.syncQueueRepository.items.isEmpty())
-        }
-
-    @Test
     fun `sync rethrows cancellation`() =
         runTest {
             val fixture = Fixture(scope = backgroundScope)
@@ -507,8 +459,1351 @@ class TransactionSyncServiceTest {
             assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
         }
 
-    private fun TestScope.collectSyncErrors(service: TransactionSyncService): MutableList<String> {
-        val errors = mutableListOf<String>()
+    // ---- Cursor pagination and tombstones ----
+
+    @Test
+    fun `sync paginates with the server cursor and stores the continuation cursor for the account`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1"), serverTransaction("s-2")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] =
+                page(listOf(serverTransaction("s-3")), nextCursor = "c2")
+            fixture.transactionApi.pageResponses["c2"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(listOf(null, "c1", "c2"), fixture.transactionApi.cursorRequests)
+            assertEquals(listOf("s-1", "s-2", "s-3"), fixture.transactionRepository.merged.map { it.id })
+            assertEquals(
+                StoredTransactionCursor(cursor = "c2", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(fixture.now, fixture.syncDataSource.getLastSyncAt())
+
+            // The next incremental sync starts from the stored cursor and preserves it on an empty page.
+            fixture.transactionApi.cursorRequests.clear()
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(listOf<String?>("c2"), fixture.transactionApi.cursorRequests)
+            assertEquals(
+                StoredTransactionCursor(cursor = "c2", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `tombstones delete local rows and drop queued work for the deleted entity`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("s-2"))
+            fixture.syncQueueRepository.seed("s-2", "CREATE")
+            fixture.syncQueueRepository.seed("s-2", "DELETE")
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-2", deletedAt = 10L)), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(listOf("s-2"), fixture.transactionRepository.deletedIds)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+            assertTrue(fixture.transactionApi.deletedIds.isEmpty())
+            assertTrue(errors.isEmpty())
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `repeated server cursor fails the sync instead of ending pagination silently`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] =
+                page(listOf(serverTransaction("s-2")), nextCursor = "c1")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val failure = assertIs<Failure.Transport.Unknown>(errors.single())
+            assertNotNull(failure.message)
+            assertEquals(listOf("s-1", "s-2"), fixture.transactionRepository.merged.map { it.id })
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(0L, fixture.syncDataSource.getLastSyncAt())
+        }
+
+    @Test
+    fun `empty page with a continuation cursor fails the sync`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.pageResponses[null] = page(emptyList(), nextCursor = "c1")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertIs<Failure.Transport.Unknown>(errors.single())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+        }
+
+    // ---- Invalid cursor prompts ----
+
+    @Test
+    fun `cursor owned by another account prompts invalid cursor and keeps data and cursor`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-1"))
+            fixture.syncDataSource.setTransactionCursor(userId = "user-2", cursor = "c-old")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(InvalidCursorReason.ACCOUNT_MISMATCH, prompt.reason)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertEquals(
+                StoredTransactionCursor(cursor = "c-old", userId = "user-2"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(listOf("local-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertEquals(0L, fixture.syncDataSource.getLastSyncAt())
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `server 400 on a cursor pull prompts invalid cursor without clearing data or cursor`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-1"))
+            fixture.syncDataSource.setTransactionCursor(userId = "user-1", cursor = "bad")
+            fixture.transactionApi.getFailureByCursor = { cursor ->
+                if (cursor == "bad") Failure.Http(HttpStatusCode.BadRequest, "Invalid cursor") else null
+            }
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(InvalidCursorReason.REJECTED_BY_SERVER, prompt.reason)
+            assertEquals(listOf<String?>("bad"), fixture.transactionApi.cursorRequests)
+            assertEquals(
+                StoredTransactionCursor(cursor = "bad", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(listOf("local-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `confirming invalid cursor resets the cursor and full pulls without clearing local data`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-1"))
+            fixture.syncDataSource.setTransactionCursor(userId = "user-1", cursor = "bad")
+            fixture.transactionApi.getFailureByCursor = { cursor ->
+                if (cursor == "bad") Failure.Http(HttpStatusCode.BadRequest, "Invalid cursor") else null
+            }
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+            fixture.transactionApi.cursorRequests.clear()
+
+            fixture.service.confirmCursorResync()
+            assertEquals(TransactionSyncPrompt.InvalidCursorInProgress, fixture.service.syncPrompt.value)
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(listOf(null, "c1"), fixture.transactionApi.cursorRequests)
+            assertEquals(listOf("s-1"), fixture.transactionRepository.merged.map { it.id })
+            assertEquals(
+                setOf("local-1", "s-1"),
+                fixture.transactionRepository.getAllTransactions().map { it.id }.toSet(),
+            )
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(fixture.now, fixture.syncDataSource.getLastSyncAt())
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `canceling invalid cursor keeps data and cursor and pauses sync for the session`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-1"))
+            fixture.syncDataSource.setTransactionCursor(userId = "user-1", cursor = "bad")
+            fixture.transactionApi.getFailureByCursor = { cursor ->
+                if (cursor == "bad") Failure.Http(HttpStatusCode.BadRequest, "Invalid cursor") else null
+            }
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.cancelCursorResync()
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                StoredTransactionCursor(cursor = "bad", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(listOf("local-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+
+            fixture.transactionApi.cursorRequests.clear()
+            val callsBeforePausedSync = fixture.transactionApi.getTransactionsCalls
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(callsBeforePausedSync, fixture.transactionApi.getTransactionsCalls)
+
+            // A new session is not paused and prompts again.
+            fixture.authRepository.authState.value =
+                AuthState.Authenticated(profile = sampleProfile(), sessionEpoch = 1L)
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(listOf<String?>("bad"), fixture.transactionApi.cursorRequests)
+            fixture.service.stopPeriodicSync()
+        }
+
+    @Test
+    fun `invalid cursor resync failure keeps local data and allows retry`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-1"))
+            fixture.syncDataSource.setTransactionCursor(userId = "user-1", cursor = "bad")
+            var fullPullFails = true
+            fixture.transactionApi.getFailureByCursor = { cursor ->
+                when {
+                    cursor == "bad" -> Failure.Http(HttpStatusCode.BadRequest, "Invalid cursor")
+                    fullPullFails -> Failure.Http(HttpStatusCode.InternalServerError, "boom")
+                    else -> null
+                }
+            }
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.InvalidCursorConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmCursorResync()
+            runCurrent()
+
+            val failed = assertIs<TransactionSyncPrompt.InvalidCursorFailed>(fixture.service.syncPrompt.value)
+            assertEquals(HttpStatusCode.InternalServerError, assertIs<Failure.Http>(failed.failure).status)
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(listOf("local-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+
+            fullPullFails = false
+            fixture.transactionApi.cursorRequests.clear()
+            fixture.service.retryCursorResync()
+            assertEquals(TransactionSyncPrompt.InvalidCursorInProgress, fixture.service.syncPrompt.value)
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(listOf(null, "c1"), fixture.transactionApi.cursorRequests)
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(
+                setOf("local-1", "s-1"),
+                fixture.transactionRepository.getAllTransactions().map { it.id }.toSet(),
+            )
+        }
+
+    // ---- Local migration prompts ----
+
+    @Test
+    fun `no legacy data marks migration completed and performs a full pull`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(listOf("s-1"), fixture.transactionRepository.merged.map { it.id })
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `pending migration without legacy data completes instead of prompting`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `completed migration owned by another account is reset when there is no account data`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-old"),
+                )
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `legacy local data prompts migration before any pull or clear`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.seedLegacyCursor(500L)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(1, prompt.transactionCount)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertEquals(500L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `legacy cursor without local transactions still prompts migration`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.seedLegacyCursor(500L)
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(0, prompt.transactionCount)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertEquals(500L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+        }
+
+    @Test
+    fun `migration pre-uploads queued creates before prompting`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(1, prompt.transactionCount)
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertEquals("tx-1", fixture.transactionApi.createRequests.single().id)
+            assertEquals(listOf("tx-1" to 9_000L), fixture.transactionRepository.serverUpdatedAtUpdates)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+        }
+
+    @Test
+    fun `migration pre-upload failure prompts migration failed and keeps data and queue`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.transactionApi.createFailure = Failure.Transport.Network()
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertIs<Failure.Transport.Network>(prompt.failure)
+            assertTrue(errors.isEmpty())
+            assertEquals(listOf("tx-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            val item = fixture.syncQueueRepository.items.single()
+            assertEquals(1, item.retryCount)
+            assertEquals(fixture.now + 1_000L, item.nextAttemptAt)
+            assertNull(item.failedAt)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+        }
+
+    @Test
+    fun `migration pre-upload orphan create without delete prompts migration failed`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.syncQueueRepository.seed("missing-1", "CREATE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertIs<Failure.Transport.Unknown>(prompt.failure)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            val item = fixture.syncQueueRepository.items.single()
+            assertNotNull(item.failedAt)
+            assertEquals(1, item.retryCount)
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+        }
+
+    @Test
+    fun `migration pre-upload queue that fully drains completes without prompting`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            val errors = collectSyncErrors(fixture.service)
+            fixture.syncQueueRepository.seed("missing-1", "CREATE")
+            fixture.syncQueueRepository.seed("missing-1", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Http(HttpStatusCode.NotFound, "Not found")
+            fixture.transactionApi.pageResponses[null] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertEquals(listOf("missing-1"), fixture.transactionApi.deletedIds)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `migration pre-upload warns about unmatched legacy deletes and proceeds after confirmation`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.syncQueueRepository.seed("legacy-deleted-id", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Http(HttpStatusCode.NotFound, "Not found")
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("server-id", updatedAt = 7_000L)), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(0, prompt.transactionCount)
+            assertEquals(1, prompt.unmatchedDeleteCount)
+            assertEquals(1, fixture.syncQueueRepository.items.size)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            // First call surfaced the unmatched delete; confirmation retries it and removes the item.
+            assertEquals(listOf("legacy-deleted-id", "legacy-deleted-id"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("server-id"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+        }
+
+    @Test
+    fun `canceling unmatched legacy delete prompt keeps the queue and pauses sync`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.syncQueueRepository.seed("legacy-deleted-id", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Http(HttpStatusCode.NotFound, "Not found")
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(1, prompt.unmatchedDeleteCount)
+
+            fixture.service.cancelMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(1, fixture.syncQueueRepository.items.size)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `retrying migration resets queue retries and completes the migration`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed(
+                entityId = "tx-1",
+                operation = "CREATE",
+                retryCount = 3,
+                nextAttemptAt = 0L,
+                failedAt = fixture.now,
+            )
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("tx-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            val failed = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertNull(failed.failure)
+            assertEquals(0, fixture.syncQueueRepository.resetRetriesCalls)
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+
+            fixture.service.retryMigration()
+            assertEquals(TransactionSyncPrompt.MigrationInProgress, fixture.service.syncPrompt.value)
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(1, fixture.syncQueueRepository.resetRetriesCalls)
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `confirming migration backs up clears pulls verifies and completes`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.seedLegacyCursor(500L)
+            fixture.transactionApi.pageResponses[null] =
+                page(
+                    listOf(
+                        serverTransaction("legacy-1", updatedAt = 7_000L),
+                        serverTransaction("server-2"),
+                    ),
+                    nextCursor = "c1",
+                )
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            fixture.events.clear()
+
+            fixture.service.confirmMigration()
+            assertEquals(TransactionSyncPrompt.MigrationInProgress, fixture.service.syncPrompt.value)
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertTrue(errors.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(listOf("legacy-1"), fixture.migrationStore.lastBackup.map { it.id })
+            assertEquals(
+                setOf("legacy-1", "server-2"),
+                fixture.transactionRepository.getAllTransactions().map { it.id }.toSet(),
+            )
+            assertEquals(
+                7_000L,
+                fixture.transactionRepository.getTransactionById("legacy-1")?.updatedAt,
+            )
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+            assertEquals(fixture.now, fixture.syncDataSource.getLastSyncAt())
+            assertEquals(0L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+            assertEquals(listOf(null, "c1"), fixture.transactionApi.cursorRequests)
+
+            val backupIndex = fixture.events.indexOf("backupAndClear")
+            val firstPullIndex = fixture.events.indexOf("get:null")
+            val deleteBackupIndex = fixture.events.indexOf("deleteBackup")
+            val completedIndex = fixture.events.indexOf("markCompleted")
+            assertTrue(backupIndex >= 0 && backupIndex < firstPullIndex)
+            assertTrue(firstPullIndex < deleteBackupIndex)
+            assertTrue(deleteBackupIndex < completedIndex)
+        }
+
+    @Test
+    fun `migration replaces legacy local ids with server ids without duplicating records`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            // Old online creates kept the locally generated id even though the server assigned a
+            // different one. Migration must clear that local copy and adopt the server record.
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-local-id", updatedAt = 123L))
+            fixture.seedLegacyCursor(500L)
+            fixture.transactionApi.pageResponses[null] =
+                page(
+                    listOf(serverTransaction("server-id", updatedAt = 7_000L)),
+                    nextCursor = "c1",
+                )
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(listOf("legacy-local-id"), fixture.migrationStore.lastBackup.map { it.id })
+            assertEquals(
+                listOf("server-id"),
+                fixture.transactionRepository.getAllTransactions().map { it.id },
+            )
+            assertEquals(
+                7_000L,
+                fixture.transactionRepository.getTransactionById("server-id")?.updatedAt,
+            )
+            assertNull(fixture.transactionRepository.getTransactionById("legacy-local-id"))
+        }
+
+    @Test
+    fun `migration restores and uploads local rows that are not on the server`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("local-only-id", updatedAt = 123L))
+            fixture.seedLegacyCursor(500L)
+            fixture.transactionApi.pageResponses[null] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(
+                listOf("local-only-id"),
+                fixture.transactionRepository.getAllTransactions().map { it.id },
+            )
+            assertEquals(listOf("local-only-id"), fixture.transactionApi.createRequests.map { it.id })
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertEquals(9_000L, fixture.transactionRepository.getTransactionById("local-only-id")?.updatedAt)
+        }
+
+    @Test
+    fun `migration failure restores backup clears cursor marks pending and allows retry`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.seedLegacyCursor(500L)
+            fixture.transactionApi.getFailure = Failure.Http(HttpStatusCode.InternalServerError, "boom")
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            val failed = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertEquals(HttpStatusCode.InternalServerError, assertIs<Failure.Http>(failed.failure).status)
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(0L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+            assertTrue(errors.isEmpty())
+
+            fixture.transactionApi.getFailure = null
+            fixture.transactionApi.pageResponses[null] =
+                page(
+                    listOf(serverTransaction("legacy-1"), serverTransaction("server-2")),
+                    nextCursor = "c1",
+                )
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+            fixture.service.retryMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(
+                setOf("legacy-1", "server-2"),
+                fixture.transactionRepository.getAllTransactions().map { it.id }.toSet(),
+            )
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `migration verification failure restores backup when fetched rows are missing locally`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.transactionRepository.dropMergedIds = setOf("server-2")
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("server-2")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            val failed = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertIs<Failure.Transport.Unknown>(failed.failure)
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+        }
+
+    @Test
+    fun `migration verification fails when a tombstoned transaction remains local`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.transactionRepository.preserveOnDelete = setOf("x-1")
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("x-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] =
+                page(listOf(serverTransaction("x-1", deletedAt = 5_000L)), nextCursor = "c2")
+            fixture.transactionApi.pageResponses["c2"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            val failed = assertIs<TransactionSyncPrompt.MigrationFailed>(fixture.service.syncPrompt.value)
+            assertIs<Failure.Transport.Unknown>(failed.failure)
+            assertEquals(
+                TransactionMigrationStatus.PENDING,
+                fixture.migrationStore.state.status,
+            )
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertTrue(
+                fixture.transactionRepository.getAllTransactions().any { it.id == "legacy-1" },
+            )
+        }
+
+    @Test
+    fun `migration verification accepts a row that is tombstoned later in the same pull`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("x-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] =
+                page(listOf(serverTransaction("x-1", deletedAt = 5_000L)), nextCursor = "c2")
+            fixture.transactionApi.pageResponses["c2"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertTrue(fixture.transactionRepository.getAllTransactions().isEmpty())
+            assertEquals(
+                StoredTransactionCursor(cursor = "c2", userId = "user-1"),
+                fixture.syncDataSource.getTransactionCursor(),
+            )
+        }
+
+    @Test
+    fun `canceling migration keeps local data and pauses sync for the session`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.seedLegacyCursor(500L)
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.cancelMigration()
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertEquals(500L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+
+            fixture.transactionApi.cursorRequests.clear()
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+
+            fixture.authRepository.authState.value =
+                AuthState.Authenticated(profile = sampleProfile(), sessionEpoch = 1L)
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            fixture.service.stopPeriodicSync()
+        }
+
+    @Test
+    fun `interrupted migration with a backup restores data before prompting`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.MIGRATING, "user-1"),
+                )
+            val errors = collectSyncErrors(fixture.service)
+            fixture.migrationStore.seedBackup(listOf(sampleTransaction("legacy-1")))
+            fixture.seedLegacyCursor(500L)
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(1, prompt.transactionCount)
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertTrue(errors.isEmpty())
+        }
+
+    @Test
+    fun `interrupted migration without a backup completes when no legacy data remains`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.MIGRATING, "user-1"),
+                )
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `interrupted migration without a backup prompts when a legacy cursor remains`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.MIGRATING, "user-1"),
+                )
+            fixture.seedLegacyCursor(500L)
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(0, prompt.transactionCount)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `canceling an in-flight migration restores the backup and clears the prompt`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    migrationState = TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                )
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+            fixture.seedLegacyCursor(500L)
+            val started = CompletableDeferred<Unit>()
+            fixture.transactionApi.onGetTransactions = {
+                started.complete(Unit)
+                awaitCancellation()
+            }
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.confirmMigration()
+            runCurrent()
+            assertTrue(started.isCompleted)
+            assertTrue(fixture.transactionRepository.getAllTransactions().isEmpty())
+
+            fixture.service.stopPeriodicSync()
+            runCurrent()
+
+            assertNull(fixture.service.syncPrompt.value)
+            assertEquals(listOf("legacy-1"), fixture.transactionRepository.getAllTransactions().map { it.id })
+            assertTrue(fixture.migrationStore.backup.isEmpty())
+            assertEquals(
+                TransactionMigrationState(TransactionMigrationStatus.PENDING, "user-1"),
+                fixture.migrationStore.state,
+            )
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+        }
+
+    // ---- Queue processing: retries, failures, cancellations ----
+
+    @Test
+    fun `queue push uploads create with the local id and writes back server updatedAt`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.transactionApi.createUpdatedAt = 12_345L
+
+            fixture.service.sync()
+            runCurrent()
+
+            val request = fixture.transactionApi.createRequests.single()
+            assertEquals("tx-1", request.id)
+            assertEquals(listOf("tx-1" to 12_345L), fixture.transactionRepository.serverUpdatedAtUpdates)
+            assertEquals(12_345L, fixture.transactionRepository.getTransactionById("tx-1")?.updatedAt)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+        }
+
+    @Test
+    fun `queue push uploads create and delete then removes the items`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed(entityId = "tx-1", operation = "CREATE")
+            fixture.syncQueueRepository.seed(entityId = "tx-2", operation = "DELETE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertEquals(listOf("tx-2"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("tx-1" to 9_000L), fixture.transactionRepository.serverUpdatedAtUpdates)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+        }
+
+    @Test
+    fun `queue push transient failure emits a sync error and keeps the item and continues`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            val createItem = fixture.syncQueueRepository.seed(entityId = "tx-create", operation = "CREATE")
+            fixture.syncQueueRepository.seed(entityId = "tx-delete", operation = "DELETE")
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-create"))
+            fixture.transactionApi.createFailure = Failure.Transport.Network()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(0, fixture.authRepository.notifySessionExpiredCalls)
+            assertIs<Failure.Transport.Network>(errors.single())
+            val remaining = fixture.syncQueueRepository.items.single()
+            assertEquals(createItem.id, remaining.id)
+            assertEquals(1, remaining.retryCount)
+            assertEquals(fixture.now + 1_000L, remaining.nextAttemptAt)
+            assertNull(remaining.failedAt)
+            assertEquals(listOf("tx-delete"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("tx-delete"), fixture.syncQueueRepository.removedByEntityIds)
+        }
+
+    @Test
+    fun `transient queue failures back off exponentially and stop after max attempts`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    retryPolicy = SyncRetryPolicy(maxAttempts = 3, baseDelayMillis = 1_000L, maxDelayMillis = 4_000L),
+                )
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            val item = fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.transactionApi.createFailure = Failure.Transport.Network()
+
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, errors.size)
+            assertEquals(1, fixture.syncQueueRepository.items.single().retryCount)
+            assertEquals(fixture.now + 1_000L, fixture.syncQueueRepository.items.single().nextAttemptAt)
+
+            // Still inside the backoff window: no upload attempt.
+            fixture.now += 500L
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertEquals(1, errors.size)
+
+            fixture.now += 500L
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(2, fixture.transactionApi.createRequests.size)
+            assertEquals(2, errors.size)
+            assertEquals(2, fixture.syncQueueRepository.items.single().retryCount)
+            assertEquals(fixture.now + 2_000L, fixture.syncQueueRepository.items.single().nextAttemptAt)
+
+            fixture.now += 2_000L
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(3, fixture.transactionApi.createRequests.size)
+            assertEquals(3, errors.size)
+            val failedItem = fixture.syncQueueRepository.items.single()
+            assertEquals(3, failedItem.retryCount)
+            assertEquals(0L, failedItem.nextAttemptAt)
+            assertEquals(fixture.now, failedItem.failedAt)
+
+            // Exhausted items wait for an explicit retry.
+            fixture.now += 60_000L
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(3, fixture.transactionApi.createRequests.size)
+            assertEquals(3, errors.size)
+
+            assertEquals(
+                listOf(
+                    RetryRecord(item.id, 1, 1_001_000L, null),
+                    RetryRecord(item.id, 2, 1_003_000L, null),
+                    RetryRecord(item.id, 3, 0L, 1_003_000L),
+                ),
+                fixture.syncQueueRepository.recordRetries,
+            )
+        }
+
+    @Test
+    fun `permanent 409 and 400 queue failures mark the item failed and expose an error`() =
+        runTest {
+            val failures =
+                listOf(
+                    Failure.Http(HttpStatusCode.Conflict, "Conflict"),
+                    Failure.Http(HttpStatusCode.BadRequest, "Bad request"),
+                )
+            for (failure in failures) {
+                val fixture = Fixture(scope = backgroundScope)
+                val errors = collectSyncErrors(fixture.service)
+                fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+                fixture.syncQueueRepository.seed("tx-1", "CREATE")
+                fixture.transactionApi.createFailure = failure
+
+                fixture.service.sync()
+                runCurrent()
+
+                assertSame(failure, errors.single())
+                val item = fixture.syncQueueRepository.items.single()
+                assertEquals(1, item.retryCount)
+                assertEquals(0L, item.nextAttemptAt)
+                assertEquals(fixture.now, item.failedAt)
+
+                // Failed items are not retried automatically.
+                fixture.service.sync()
+                runCurrent()
+                assertEquals(1, fixture.transactionApi.createRequests.size)
+                assertEquals(1, errors.size)
+            }
+        }
+
+    @Test
+    fun `unexpected queue failure is wrapped as an unknown failure`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.transactionApi.createFailure = IllegalStateException("boom")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertIs<Failure.Transport.Unknown>(errors.single())
+            assertNotNull(fixture.syncQueueRepository.items.single().failedAt)
+        }
+
+    @Test
+    fun `retrySync resets retries and uploads previously failed items`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed(
+                entityId = "tx-1",
+                operation = "CREATE",
+                retryCount = 3,
+                nextAttemptAt = 0L,
+                failedAt = fixture.now,
+            )
+
+            fixture.service.sync()
+            runCurrent()
+            assertIs<Failure.Transport.Unknown>(errors.single())
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+
+            // The same failed item is not re-emitted on every periodic sync.
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, errors.size)
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+
+            fixture.service.retrySync()
+            runCurrent()
+
+            assertEquals(1, fixture.syncQueueRepository.resetRetriesCalls)
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertEquals(listOf("tx-1" to 9_000L), fixture.transactionRepository.serverUpdatedAtUpdates)
+        }
+
+    @Test
+    fun `orphan create without a queued delete is marked failed and exposed`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.syncQueueRepository.seed("missing-1", "CREATE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertIs<Failure.Transport.Unknown>(errors.single())
+            val item = fixture.syncQueueRepository.items.single()
+            assertEquals(1, item.retryCount)
+            assertEquals(fixture.now, item.failedAt)
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+        }
+
+    @Test
+    fun `create and delete for a deleted local row cancels create and treats delete 404 as success`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.syncQueueRepository.seed("tx-1", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Http(HttpStatusCode.NotFound, "Not found")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertTrue(errors.isEmpty())
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+            assertEquals(listOf("tx-1"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("tx-1"), fixture.transactionRepository.deletedIds)
+            assertEquals(listOf("tx-1"), fixture.syncQueueRepository.removedByEntityIds)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+        }
+
+    @Test
+    fun `pull does not resurrect an active server row while its delete is queued`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.syncQueueRepository.seed("tx-1", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Transport.Network()
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("tx-1", updatedAt = 5_000L)), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertNull(fixture.transactionRepository.getTransactionById("tx-1"))
+            assertEquals(1, fixture.syncQueueRepository.items.size)
+            assertTrue(fixture.transactionRepository.merged.isEmpty())
+        }
+
+    @Test
+    fun `create and delete for an existing local row run in order`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.transactionRepository.insertTransaction(sampleTransaction("tx-1"))
+            fixture.syncQueueRepository.seed("tx-1", "CREATE")
+            fixture.syncQueueRepository.seed("tx-1", "DELETE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(1, fixture.transactionApi.createRequests.size)
+            assertEquals(listOf("tx-1"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("tx-1" to 9_000L), fixture.transactionRepository.serverUpdatedAtUpdates)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            val createIndex = fixture.events.indexOf("create:tx-1")
+            val deleteIndex = fixture.events.indexOf("delete:tx-1")
+            assertTrue(createIndex >= 0 && createIndex < deleteIndex)
+        }
+
+    @Test
+    fun `delete success clears a previously failed create item for the same entity`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.syncQueueRepository.seed(
+                entityId = "tx-1",
+                operation = "CREATE",
+                retryCount = 2,
+                failedAt = fixture.now,
+            )
+            fixture.syncQueueRepository.seed("tx-1", "DELETE")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertTrue(errors.isEmpty())
+            assertTrue(fixture.transactionApi.createRequests.isEmpty())
+            assertEquals(listOf("tx-1"), fixture.transactionApi.deletedIds)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+            assertEquals(listOf("tx-1"), fixture.syncQueueRepository.removedByEntityIds)
+        }
+
+    @Test
+    fun `delete 404 is treated as success and removes the queued item`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.syncQueueRepository.seed("tx-2", "DELETE")
+            fixture.transactionApi.deleteFailure = Failure.Http(HttpStatusCode.NotFound, "Not found")
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertTrue(errors.isEmpty())
+            assertEquals(listOf("tx-2"), fixture.transactionApi.deletedIds)
+            assertEquals(listOf("tx-2"), fixture.transactionRepository.deletedIds)
+            assertTrue(fixture.syncQueueRepository.items.isEmpty())
+        }
+
+    @Test
+    fun `retry policy caps exponential backoff at the configured maximum`() {
+        val policy = SyncRetryPolicy(maxAttempts = 6, baseDelayMillis = 1_000L, maxDelayMillis = 3_000L)
+
+        assertEquals(1_000L, policy.backoffDelayMillis(1))
+        assertEquals(2_000L, policy.backoffDelayMillis(2))
+        assertEquals(3_000L, policy.backoffDelayMillis(3))
+        assertEquals(3_000L, policy.backoffDelayMillis(8))
+    }
+
+    private fun TestScope.collectSyncErrors(service: TransactionSyncService): MutableList<Failure?> {
+        val errors = mutableListOf<Failure?>()
         backgroundScope.launch {
             service.syncErrors.collect { errors += it }
         }
@@ -516,17 +1811,35 @@ class TransactionSyncServiceTest {
         return errors
     }
 
+    private data class RetryRecord(
+        val id: Int,
+        val retryCount: Int,
+        val nextAttemptAt: Long,
+        val failedAt: Long?,
+    )
+
     private class Fixture(
         scope: CoroutineScope,
         authState: AuthState = AuthState.Authenticated(profile = sampleProfile()),
         periodicInterval: Duration = 1.seconds,
+        retryPolicy: SyncRetryPolicy =
+            SyncRetryPolicy(maxAttempts = 5, baseDelayMillis = 1_000L, maxDelayMillis = 8_000L),
+        migrationState: TransactionMigrationState =
+            TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
     ) {
+        val events = mutableListOf<String>()
+        var now = 1_000_000L
         val authRepository = FakeAuthRepository(authState)
-        val transactionApi = FakeTransactionApi()
-        val transactionRepository = FakeTransactionRepository()
-        val syncQueueRepository = FakeSyncQueueRepository()
+        val transactionApi = FakeTransactionApi(events)
+        val transactionRepository = FakeTransactionRepository(events)
+        val syncQueueRepository = FakeSyncQueueRepository(events)
+        val dataStore = MemoryDataStore(GainfulDataProto())
+        val syncDataSource = SyncDataSource(dataStore)
         val assetRepository = FakeAssetRepository()
-        val syncDataSource = SyncDataSource(MemoryDataStore(GainfulDataProto()))
+        val migrationStore =
+            FakeTransactionMigrationStore(transactionRepository, events).also {
+                it.state = migrationState
+            }
         val service =
             TransactionSyncService(
                 transactionApi = transactionApi,
@@ -536,38 +1849,63 @@ class TransactionSyncServiceTest {
                 assetRepository = assetRepository,
                 searchAssetsUseCase = SearchAssetsUseCase(FakeMarketRepository()),
                 authRepository = authRepository,
+                transactionMigrationStore = migrationStore,
                 scope = scope,
                 periodicInterval = periodicInterval,
+                nowMillis = { now },
+                retryPolicy = retryPolicy,
             )
+
+        suspend fun seedLegacyCursor(time: Long) {
+            dataStore.updateData { data ->
+                data.copy(
+                    sync_state =
+                        (data.sync_state ?: SyncStateProto()).copy(
+                            last_transaction_sync_time = time,
+                        ),
+                )
+            }
+        }
     }
 
-    private class FakeTransactionApi : TransactionApi {
-        var serverTransactions: List<TransactionResponse> = emptyList()
+    private class FakeTransactionApi(
+        private val events: MutableList<String>,
+    ) : TransactionApi {
+        val pageResponses = mutableMapOf<String?, TransactionPageResponse>()
+        var defaultPage: TransactionPageResponse = emptyPage()
         var getFailure: Throwable? = null
+        var getFailureByCursor: ((String?) -> Throwable?)? = null
         var createFailure: Throwable? = null
         var deleteFailure: Throwable? = null
-        var onGetTransactions: suspend () -> Unit = {}
+        var onGetTransactions: suspend (String?) -> Unit = {}
         var onCreate: suspend () -> Unit = {}
+        var createUpdatedAt: Long = 9_000L
         var getTransactionsCalls = 0
             private set
-        val sinceValues = mutableListOf<Long?>()
+        val cursorRequests = mutableListOf<String?>()
         val createRequests = mutableListOf<CreateTransactionRequest>()
         val deletedIds = mutableListOf<String>()
 
-        override suspend fun getTransactions(since: Long?): List<TransactionResponse> {
+        override suspend fun getTransactions(
+            cursor: String?,
+            limit: Int?,
+        ): TransactionPageResponse {
             getTransactionsCalls++
-            sinceValues += since
-            onGetTransactions()
+            cursorRequests += cursor
+            events += "get:${cursor ?: "null"}"
+            onGetTransactions(cursor)
+            getFailureByCursor?.invoke(cursor)?.let { throw it }
             getFailure?.let { throw it }
-            return serverTransactions
+            return pageResponses[cursor] ?: defaultPage
         }
 
         override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+            events += "create:${request.id}"
             createRequests += request
             onCreate()
             createFailure?.let { throw it }
             return TransactionResponse(
-                id = "server-${request.assetCode}",
+                id = request.id,
                 assetCode = request.assetCode,
                 type = request.type,
                 quantity = request.quantity,
@@ -575,21 +1913,27 @@ class TransactionSyncServiceTest {
                 amount = request.amount,
                 tradeDate = request.tradeDate,
                 createdAt = 0L,
-                updatedAt = 0L,
+                updatedAt = createUpdatedAt,
             )
         }
 
         override suspend fun deleteTransaction(id: String) {
+            events += "delete:$id"
             deletedIds += id
             deleteFailure?.let { throw it }
         }
     }
 
-    private class FakeTransactionRepository : TransactionRepository {
+    private class FakeTransactionRepository(
+        private val events: MutableList<String>,
+    ) : TransactionRepository {
         private val transactions = MutableStateFlow<List<Transaction>>(emptyList())
         val merged = mutableListOf<Transaction>()
         val deletedIds = mutableListOf<String>()
-        val idUpdates = mutableListOf<Pair<String, String>>()
+        val serverUpdatedAtUpdates = mutableListOf<Pair<String, Long>>()
+        val restoredBatches = mutableListOf<List<Transaction>>()
+        var dropMergedIds: Set<String> = emptySet()
+        var preserveOnDelete: Set<String> = emptySet()
 
         override fun getTransactions(): Flow<List<Transaction>> = transactions
 
@@ -597,44 +1941,82 @@ class TransactionSyncServiceTest {
 
         override suspend fun getAllTransactions(): List<Transaction> = transactions.value
 
-        override suspend fun getTransactionsByDateRange(startDate: Long, endDate: Long): List<Transaction> = emptyList()
+        override suspend fun getTransactionsByDateRange(
+            startDate: Long,
+            endDate: Long,
+        ): List<Transaction> = emptyList()
 
-        override suspend fun getTransactionById(id: String): Transaction? = transactions.value.firstOrNull { it.id == id }
+        override suspend fun getTransactionById(id: String): Transaction? =
+            transactions.value.firstOrNull { it.id == id }
 
         override suspend fun insertTransaction(transaction: Transaction) {
-            transactions.value += transaction
+            upsert(listOf(transaction))
         }
 
         override suspend fun insertTransactions(transactions: List<Transaction>) {
-            this.transactions.value += transactions
+            restoredBatches += transactions
+            events += "insert:${transactions.joinToString(",") { it.id }}"
+            upsert(transactions)
         }
 
         override suspend fun deleteTransaction(id: String) {
             deletedIds += id
+            events += "delete:$id"
             transactions.value = transactions.value.filterNot { it.id == id }
         }
 
         override suspend fun deleteByIds(ids: List<String>) {
             deletedIds += ids
-            transactions.value = transactions.value.filterNot { it.id in ids }
+            events += "deleteIds:${ids.joinToString(",")}"
+            transactions.value =
+                transactions.value.filterNot { it.id in ids && it.id !in preserveOnDelete }
         }
 
         override suspend fun mergeServerTransactions(transactions: List<Transaction>) {
             merged += transactions
-            this.transactions.value = (this.transactions.value + transactions).distinctBy { it.id }
+            events += "merge:${transactions.joinToString(",") { it.id }}"
+            upsert(transactions.filterNot { it.id in dropMergedIds })
         }
 
-        override suspend fun updateId(oldId: String, newId: String) {
-            idUpdates += oldId to newId
+        override suspend fun updateServerUpdatedAt(
+            id: String,
+            updatedAt: Long,
+        ) {
+            serverUpdatedAtUpdates += id to updatedAt
+            events += "updatedAt:$id"
+            transactions.value =
+                transactions.value.map { if (it.id == id) it.copy(updatedAt = updatedAt) else it }
+        }
+
+        fun clearAll() {
+            transactions.value = emptyList()
+        }
+
+        private fun upsert(items: List<Transaction>) {
+            val byId = transactions.value.associateBy { it.id }.toMutableMap()
+            items.forEach { byId[it.id] = it }
+            transactions.value = byId.values.toList()
         }
     }
 
-    private class FakeSyncQueueRepository : SyncQueueRepository {
+    private class FakeSyncQueueRepository(
+        private val events: MutableList<String>,
+    ) : SyncQueueRepository {
         private var nextId = 1
         val items = mutableListOf<SyncQueueItem>()
         val removedIds = mutableListOf<Int>()
+        val removedByEntityIds = mutableListOf<String>()
+        val recordRetries = mutableListOf<RetryRecord>()
+        var resetRetriesCalls = 0
+            private set
 
-        fun seed(entityId: String, operation: String): SyncQueueItem {
+        fun seed(
+            entityId: String,
+            operation: String,
+            retryCount: Int = 0,
+            nextAttemptAt: Long = 0L,
+            failedAt: Long? = null,
+        ): SyncQueueItem {
             val item =
                 SyncQueueItem(
                     id = nextId++,
@@ -642,14 +2024,30 @@ class TransactionSyncServiceTest {
                     entityId = entityId,
                     operation = operation,
                     createdAt = 0L,
+                    retryCount = retryCount,
+                    nextAttemptAt = nextAttemptAt,
+                    failedAt = failedAt,
                 )
             items += item
             return item
         }
 
-        override suspend fun getAll(): List<SyncQueueItem> = items.toList()
+        override suspend fun getAll(): List<SyncQueueItem> = items.sortedBy { it.id }
 
-        override suspend fun enqueue(entityType: String, entityId: String, operation: String) {
+        override suspend fun enqueue(
+            entityType: String,
+            entityId: String,
+            operation: String,
+        ) {
+            val existing =
+                items.firstOrNull {
+                    it.entityType == entityType && it.entityId == entityId && it.operation == operation
+                }
+            if (existing != null) {
+                items.remove(existing)
+                items += existing.copy(retryCount = 0, nextAttemptAt = 0L, failedAt = null)
+                return
+            }
             items +=
                 SyncQueueItem(
                     id = nextId++,
@@ -665,12 +2063,103 @@ class TransactionSyncServiceTest {
             items.removeAll { it.id == id }
         }
 
-        override suspend fun removeByEntityId(entityType: String, entityId: String) {
+        override suspend fun removeByEntityId(
+            entityType: String,
+            entityId: String,
+        ) {
+            removedByEntityIds += entityId
+            events += "removeByEntity:$entityId"
             items.removeAll { it.entityType == entityType && it.entityId == entityId }
         }
 
         override suspend fun deleteAll() {
             items.clear()
+        }
+
+        override suspend fun recordRetry(
+            id: Int,
+            retryCount: Int,
+            nextAttemptAt: Long,
+            failedAt: Long?,
+        ) {
+            recordRetries += RetryRecord(id, retryCount, nextAttemptAt, failedAt)
+            val index = items.indexOfFirst { it.id == id }
+            if (index >= 0) {
+                items[index] =
+                    items[index].copy(
+                        retryCount = retryCount,
+                        nextAttemptAt = nextAttemptAt,
+                        failedAt = failedAt,
+                    )
+            }
+        }
+
+        override suspend fun resetRetries() {
+            resetRetriesCalls++
+            for (index in items.indices) {
+                items[index] = items[index].copy(retryCount = 0, nextAttemptAt = 0L, failedAt = null)
+            }
+        }
+    }
+
+    private class FakeTransactionMigrationStore(
+        private val repository: FakeTransactionRepository,
+        private val events: MutableList<String>,
+    ) : TransactionMigrationStore {
+        var state = TransactionMigrationState()
+        var backup: List<Transaction> = emptyList()
+        var lastBackup: List<Transaction> = emptyList()
+
+        fun seedBackup(transactions: List<Transaction>) {
+            backup = transactions
+        }
+
+        override suspend fun getState(): TransactionMigrationState = state
+
+        override suspend fun markPending(ownerUserId: String) {
+            events += "markPending"
+            state = TransactionMigrationState(TransactionMigrationStatus.PENDING, ownerUserId)
+        }
+
+        override suspend fun markMigrating(ownerUserId: String) {
+            events += "markMigrating"
+            state = TransactionMigrationState(TransactionMigrationStatus.MIGRATING, ownerUserId)
+        }
+
+        override suspend fun markCompleted(ownerUserId: String) {
+            events += "markCompleted"
+            state = TransactionMigrationState(TransactionMigrationStatus.COMPLETED, ownerUserId)
+        }
+
+        override suspend fun hasBackup(): Boolean = backup.isNotEmpty()
+
+        override suspend fun backupAndClearTransactions(): List<Transaction> {
+            events += "backupAndClear"
+            val local = repository.getAllTransactions()
+            backup = local
+            lastBackup = local
+            repository.clearAll()
+            return local
+        }
+
+        override suspend fun getBackup(): List<Transaction> {
+            events += "getBackup"
+            return backup
+        }
+
+        override suspend fun deleteBackup() {
+            events += "deleteBackup"
+            backup = emptyList()
+        }
+
+        override suspend fun hasMigrationData(): Boolean =
+            backup.isNotEmpty() ||
+                state.status == TransactionMigrationStatus.PENDING ||
+                state.status == TransactionMigrationStatus.MIGRATING
+
+        override suspend fun clearMigrationData() {
+            state = TransactionMigrationState()
+            backup = emptyList()
         }
     }
 
@@ -693,7 +2182,10 @@ class TransactionSyncServiceTest {
     }
 
     private class FakeMarketRepository : MarketRepository {
-        override suspend fun search(query: String, count: Int): List<Asset> = emptyList()
+        override suspend fun search(
+            query: String,
+            count: Int,
+        ): List<Asset> = emptyList()
 
         override suspend fun getQuote(secId: String): StockQuote? = null
 
@@ -793,7 +2285,10 @@ class TransactionSyncServiceTest {
                 email = "alice@example.com",
             )
 
-        fun sampleTransaction(id: String): Transaction =
+        fun sampleTransaction(
+            id: String,
+            updatedAt: Long = 0L,
+        ): Transaction =
             Transaction(
                 id = id,
                 assetId = "600519",
@@ -803,11 +2298,13 @@ class TransactionSyncServiceTest {
                 amount = 10.0,
                 tradeDate = 1_000L,
                 timestamp = 2_000L,
+                updatedAt = updatedAt,
             )
 
         fun serverTransaction(
             id: String,
-            deletedAt: Long?,
+            deletedAt: Long? = null,
+            updatedAt: Long = 3_000L,
         ): TransactionResponse =
             TransactionResponse(
                 id = id,
@@ -818,8 +2315,15 @@ class TransactionSyncServiceTest {
                 amount = 10.0,
                 tradeDate = 1_000L,
                 createdAt = 2_000L,
-                updatedAt = 3_000L,
+                updatedAt = updatedAt,
                 deletedAt = deletedAt,
             )
+
+        fun page(
+            items: List<TransactionResponse>,
+            nextCursor: String?,
+        ): TransactionPageResponse = TransactionPageResponse(items = items, nextCursor = nextCursor)
+
+        fun emptyPage(): TransactionPageResponse = TransactionPageResponse(emptyList(), nextCursor = null)
     }
 }

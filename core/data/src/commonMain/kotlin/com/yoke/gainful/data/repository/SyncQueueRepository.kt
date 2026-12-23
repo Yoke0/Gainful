@@ -6,6 +6,9 @@ data class SyncQueueItem(
     val entityId: String,
     val operation: String,
     val createdAt: Long,
+    val retryCount: Int = 0,
+    val nextAttemptAt: Long = 0L,
+    val failedAt: Long? = null,
 )
 
 interface SyncQueueRepository {
@@ -18,4 +21,10 @@ interface SyncQueueRepository {
     suspend fun removeByEntityId(entityType: String, entityId: String)
 
     suspend fun deleteAll()
+
+    /** Persists retry/backoff metadata for an item after a failed upload attempt. */
+    suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?)
+
+    /** Clears retry/backoff/failed state so the user can manually retry all queued work. */
+    suspend fun resetRetries()
 }

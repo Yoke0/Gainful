@@ -19,6 +19,8 @@ class AppConfigTest {
         passwordMinLength: Int = 8,
         passwordMaxLength: Int = 128,
         passwordIterations: Int = 600_000,
+        transactionsDefaultPageSize: Int = 100,
+        transactionsMaxPageSize: Int = 500,
     ): MapApplicationConfig {
         val values =
             mutableListOf(
@@ -53,6 +55,8 @@ class AppConfigTest {
                 "password.minLength" to passwordMinLength.toString(),
                 "password.maxLength" to passwordMaxLength.toString(),
                 "password.iterations" to passwordIterations.toString(),
+                "transactions.defaultPageSize" to transactionsDefaultPageSize.toString(),
+                "transactions.maxPageSize" to transactionsMaxPageSize.toString(),
             )
         if (secret != null) {
             values += "jwt.secret" to secret
@@ -311,6 +315,28 @@ class AppConfigTest {
         }
         assertFailsWith<IllegalArgumentException> {
             loadConfig(config(trustedProxies = "*"))
+        }
+    }
+
+    @Test
+    fun `transaction pagination defaults and validation`() {
+        val defaults = loadConfig(config()).transactions
+        assertEquals(100, defaults.defaultPageSize)
+        assertEquals(500, defaults.maxPageSize)
+
+        val custom =
+            loadConfig(config(transactionsDefaultPageSize = 20, transactionsMaxPageSize = 50)).transactions
+        assertEquals(20, custom.defaultPageSize)
+        assertEquals(50, custom.maxPageSize)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(transactionsDefaultPageSize = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(transactionsMaxPageSize = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(transactionsDefaultPageSize = 501, transactionsMaxPageSize = 500))
         }
     }
 }

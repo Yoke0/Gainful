@@ -59,6 +59,11 @@ data class PasswordConfig(
     val iterations: Int = 600_000,
 )
 
+data class TransactionPaginationConfig(
+    val defaultPageSize: Int = 100,
+    val maxPageSize: Int = 500,
+)
+
 data class RateLimitRule(
     val limit: Int,
     val windowMillis: Long,
@@ -99,6 +104,7 @@ data class AppConfig(
     val requestBody: RequestBodyConfig,
     val trustedProxies: Set<String>,
     val password: PasswordConfig,
+    val transactions: TransactionPaginationConfig,
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -196,6 +202,13 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         )
     validatePasswordConfig(password, environment)
 
+    val transactions =
+        TransactionPaginationConfig(
+            defaultPageSize = config.int("transactions.defaultPageSize"),
+            maxPageSize = config.int("transactions.maxPageSize"),
+        )
+    validateTransactionPagination(transactions)
+
     val cors =
         CorsConfig(
             allowedOrigins = parseAllowedOrigins(config.propertyOrNull("cors.allowedOrigins")?.getString().orEmpty()),
@@ -213,6 +226,7 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         requestBody = requestBody,
         trustedProxies = trustedProxies,
         password = password,
+        transactions = transactions,
     )
 }
 
@@ -297,6 +311,19 @@ private fun validatePasswordConfig(
             "password.iterations must be at least $PRODUCTION_PBKDF2_MIN_ITERATIONS in production " +
                 "(got ${config.iterations})."
         }
+    }
+}
+
+private fun validateTransactionPagination(config: TransactionPaginationConfig) {
+    require(config.defaultPageSize > 0) {
+        "transactions.defaultPageSize must be positive (got ${config.defaultPageSize})."
+    }
+    require(config.maxPageSize > 0) {
+        "transactions.maxPageSize must be positive (got ${config.maxPageSize})."
+    }
+    require(config.defaultPageSize <= config.maxPageSize) {
+        "transactions.defaultPageSize must not exceed transactions.maxPageSize " +
+            "(got ${config.defaultPageSize} > ${config.maxPageSize})."
     }
 }
 

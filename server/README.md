@@ -51,6 +51,8 @@ All config lives in `application.conf`, overridable via env vars:
 | `PASSWORD_MIN_LENGTH` | `8`                        | Minimum length for new passwords; cannot be lower than 8 |
 | `PASSWORD_MAX_LENGTH` | `128`                      | Maximum password length, including the login input limit; cannot exceed 128 |
 | `PASSWORD_PBKDF2_ITERATIONS` | `600000`             | PBKDF2-HMAC-SHA256 iterations; production requires at least 600000, development may lower for tests |
+| `TRANSACTIONS_DEFAULT_PAGE_SIZE` | `100`                 | Default page size for `GET /api/transactions`; must be positive and not exceed the maximum |
+| `TRANSACTIONS_MAX_PAGE_SIZE` | `500`                     | Maximum accepted `limit` for `GET /api/transactions`; must be positive |
 
 Rate-limit thresholds are configured under `rateLimit` in `application.conf` and can be overridden with environment variables such as `RATE_LIMIT_REGISTER_LIMIT`, `RATE_LIMIT_REFRESH_LIMIT`, `RATE_LIMIT_API_AUTHENTICATED_LIMIT`, and `RATE_LIMIT_LOGIN_MAX_FAILURES`. See `application.conf` for the complete list. When deploying with Docker Compose, add any additional override to the `server` service environment in `docker-compose.yml`; the provided Compose file forwards the variables listed there.
 
@@ -79,11 +81,17 @@ API endpoints are prefixed with `/api`; `GET /health` is a separate liveness end
 - Access tokens are stateless JWTs with `type=access` and a session id (`sid`). Revoking a session invalidates refresh immediately; access tokens remain valid until their 5–15 minute expiry.
 - Refresh tokens are rotated on every refresh. Reusing an old refresh token revokes the session.
 - A session has an absolute expiry (default 30 days). Refreshing does not extend it.
+- Session and user timestamps are stored as database timestamps and returned as epoch milliseconds (`createdAt`).
 
 ### Transactions
-- `GET /api/transactions` — List all
-- `POST /api/transactions` — Create
-- `DELETE /api/transactions/{id}` — Delete
+
+- `GET /api/transactions?cursor=&limit=` — Cursor-paginated sync list, ordered by `(updatedAt, id)` ascending. Includes soft-deleted tombstones (`deletedAt` non-null). Returns `{ "items": [...], "nextCursor": "..." }`; a non-empty page always returns a continuation cursor positioned after its last item, and an empty page returns `nextCursor: null` (the field may be omitted). Clients loop until `nextCursor` is null. `limit` defaults to 100 and must be between 1 and the configured maximum (default 500). Invalid cursors or limits return `400 VALIDATION_ERROR`. The opaque cursor carries the exact server `(updatedAt, id)` position, including sub-millisecond database values.
+- `GET /api/transactions/{id}` — Get an active transaction (soft-deleted, missing, or another user's record returns `404`)
+- `POST /api/transactions` — Create with a client-generated UUID in `id`. The ID becomes the primary key. Replaying the same ID with identical content and an active record returns `200` with the existing record (new records return `201`). Different content, a soft-deleted record, or an ID owned by another user returns a generic `409 CONFLICT`. Invalid UUIDs return `400 VALIDATION_ERROR`. Identical business fields with different IDs are stored as separate transactions.
+- `PUT /api/transactions/{id}` — Update fields and advance `updatedAt` (server time). Missing, soft-deleted, or another user's record returns `404`.
+- `DELETE /api/transactions/{id}` — Soft delete: sets `deletedAt` and advances `updatedAt`; repeated deletes are idempotent and keep the original tombstone timestamps. Missing or another user's record returns `404`.
+
+All transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`) and user/session `createdAt` are epoch milliseconds. Server storage uses `timestamp without time zone`; epoch conversion uses the server's configured time zone.
 
 ### Static Files
 - `GET /avatars/{filename}` — Avatar file access

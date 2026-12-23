@@ -30,7 +30,7 @@ class AccountStateDataSourceTest {
                 MemoryDataStore(
                     GainfulDataProto(
                         app_settings = AppSettingsProto(refresh_minutes = 10),
-                        sync_state = SyncStateProto(last_transaction_sync_time = 42L),
+                        sync_state = SyncStateProto(last_sync_at = 42L),
                     ),
                 )
             val source = AccountStateDataSource(store)
@@ -42,7 +42,7 @@ class AccountStateDataSourceTest {
             val reloaded = AccountStateDataSource(MemoryDataStore(store.data.first()))
             assertEquals("user-1", reloaded.getLastUserId())
             assertEquals(10, SettingsDataSource(store).appSettings.first().refreshMinutes)
-            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            assertEquals(42L, SyncDataSource(store).lastSyncAt.first())
         }
 
     @Test

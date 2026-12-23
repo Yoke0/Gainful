@@ -86,6 +86,7 @@ class AddTransactionViewModelTest {
                 assertEquals(holding.assetId, transactions.single().assetId)
                 assertEquals(0.0, transactions.single().price)
                 assertEquals(0.0, transactions.single().quantity)
+                assertEquals(0L, transactions.single().updatedAt)
             }
         }
 

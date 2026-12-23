@@ -2,6 +2,7 @@ package com.yoke.gainful.datastore.di
 
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.ImportDataSource
+import com.yoke.gainful.datastore.MigrationDataSource
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.datastore.UserDataSource
@@ -19,5 +20,6 @@ val datastoreModule =
         single { UserDataSource(get()) }
         single { AccountStateDataSource(get()) }
         single { SyncDataSource(get()) }
+        single { MigrationDataSource(get()) }
         single { WatchlistDataSource(get()) }
     }

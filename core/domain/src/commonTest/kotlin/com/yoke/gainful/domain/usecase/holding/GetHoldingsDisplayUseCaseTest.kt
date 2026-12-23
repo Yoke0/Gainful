@@ -282,7 +282,7 @@ class GetHoldingsDisplayUseCaseTest {
 
         override suspend fun mergeServerTransactions(transactions: List<Transaction>) = error("unused")
 
-        override suspend fun updateId(oldId: String, newId: String) = error("unused")
+        override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) = error("unused")
     }
 
     private fun asset(quoteId: String) =

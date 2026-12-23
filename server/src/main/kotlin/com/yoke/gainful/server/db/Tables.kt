@@ -21,7 +21,7 @@ object Users : Table("users") {
 }
 
 object Transactions : Table("transactions") {
-    val id = uuid("id").autoGenerate()
+    val id = uuid("id")
     val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)
     val assetCode = varchar("asset_code", 20)
     val assetName = varchar("asset_name", 100).nullable()

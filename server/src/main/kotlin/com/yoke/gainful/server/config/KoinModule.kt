@@ -24,6 +24,6 @@ fun serverModule(config: AppConfig) =
         single { AuthService(get(), get(), get(), get(), get(), get()) }
         single { UserService() }
         single { SessionService(get()) }
-        single { TransactionService() }
+        single { TransactionService(config.transactions) }
         single { AvatarService(get()) }
     }

@@ -259,6 +259,9 @@ object CsvUtil {
                 amount = row.amount,
                 tradeDate = row.tradeDateMs,
                 timestamp = now,
+                // Keep the generated UUID as the sync identity and avoid letting the device
+                // clock drive the incremental merge boundary.
+                updatedAt = 0L,
             )
         }
     }

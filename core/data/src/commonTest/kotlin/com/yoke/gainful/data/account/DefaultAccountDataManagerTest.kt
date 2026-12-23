@@ -103,6 +103,41 @@ class DefaultAccountDataManagerTest {
         }
 
     @Test
+    fun snapshot_transactionCursorAlone_countsAsSyncCursor() =
+        runTest {
+            val fixture =
+                Fixture(
+                    initial =
+                        GainfulDataProto(
+                            sync_state =
+                                SyncStateProto(
+                                    transaction_cursor = "cursor-1",
+                                    transaction_cursor_user_id = "user-1",
+                                ),
+                        ),
+                )
+
+            val snapshot = fixture.manager.snapshot()
+
+            assertTrue(snapshot.hasSyncCursor)
+            assertTrue(snapshot.hasAccountData)
+        }
+
+    @Test
+    fun snapshot_lastSyncAtAlone_isNotAccountData() =
+        runTest {
+            val fixture =
+                Fixture(
+                    initial = GainfulDataProto(sync_state = SyncStateProto(last_sync_at = 42L)),
+                )
+
+            val snapshot = fixture.manager.snapshot()
+
+            assertFalse(snapshot.hasSyncCursor)
+            assertFalse(snapshot.hasAccountData)
+        }
+
+    @Test
     fun snapshot_migrationDataAlone_countsAsAccountData() =
         runTest {
             val fixture = Fixture(migrationDataHandler = FakeMigrationDataHandler(hasData = true))
@@ -139,7 +174,11 @@ class DefaultAccountDataManagerTest {
                                     gain_loss_color_scheme = GainLossColorScheme.GREEN_UP.ordinal,
                                     last_export_at = 999L,
                                 ),
-                            sync_state = SyncStateProto(last_transaction_sync_time = 42L),
+                            sync_state =
+                                SyncStateProto(
+                                    last_transaction_sync_time = 42L,
+                                    last_sync_at = 43L,
+                                ),
                             watchlist = WatchlistProto(quote_ids = listOf("600000", "000001")),
                             import_state =
                                 ImportStateProto(
@@ -165,7 +204,9 @@ class DefaultAccountDataManagerTest {
             assertEquals(1, fixture.migrationDataHandler.clearCalls)
             assertEquals(emptyList(), fixture.watchlistDataSource.quoteIds.first())
             assertEquals(LastImportSummary(), fixture.importDataSource.lastImport.first())
-            assertEquals(0L, fixture.syncDataSource.lastTransactionSyncTime.first())
+            assertEquals(0L, fixture.syncDataSource.getLastSyncAt())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertEquals(0L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
             assertNull(fixture.accountStateDataSource.getLastUserId())
             assertFalse(fixture.manager.snapshot().hasAccountData)
 
@@ -283,10 +324,12 @@ class DefaultAccountDataManagerTest {
             hasTransactions = false
         }
 
-        override suspend fun updateId(
-            oldId: String,
-            newId: String,
+        override suspend fun updateServerUpdatedAt(
+            id: String,
+            updatedAt: Long,
         ) = Unit
+
+        override suspend fun enqueueCreate(id: String, createdAt: Long) = Unit
 
         override suspend fun hasAny(): Boolean = hasTransactions
     }
@@ -300,6 +343,12 @@ class DefaultAccountDataManagerTest {
         override suspend fun getAll(): List<SyncQueueEntity> = emptyList()
 
         override suspend fun count(): Int = pendingCount
+
+        override suspend fun countByEntity(
+            entityType: String,
+            entityId: String,
+            operation: String,
+        ): Int = 0
 
         override suspend fun insert(item: SyncQueueEntity) = Unit
 
@@ -320,6 +369,21 @@ class DefaultAccountDataManagerTest {
             deleteAllCalls++
             pendingCount = 0
         }
+
+        override suspend fun updateRetry(
+            id: Int,
+            retryCount: Int,
+            nextAttemptAt: Long,
+            failedAt: Long?,
+        ) = Unit
+
+        override suspend fun resetRetryForEntity(
+            entityType: String,
+            entityId: String,
+            operation: String,
+        ) = Unit
+
+        override suspend fun resetAllRetries() = Unit
     }
 
     private class FakePnlCacheDao(

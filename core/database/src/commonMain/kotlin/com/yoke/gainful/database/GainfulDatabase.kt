@@ -15,6 +15,7 @@ import com.yoke.gainful.database.dao.PnlCacheDao
 import com.yoke.gainful.database.dao.QuoteSnapshotDao
 import com.yoke.gainful.database.dao.SyncQueueDao
 import com.yoke.gainful.database.dao.TransactionDao
+import com.yoke.gainful.database.dao.TransactionMigrationDao
 import com.yoke.gainful.database.model.AssetEntity
 import com.yoke.gainful.database.model.KLineCacheEntity
 import com.yoke.gainful.database.model.KLineCacheMetaEntity
@@ -22,6 +23,7 @@ import com.yoke.gainful.database.model.PnlCacheEntity
 import com.yoke.gainful.database.model.QuoteSnapshotEntity
 import com.yoke.gainful.database.model.SyncQueueEntity
 import com.yoke.gainful.database.model.TransactionEntity
+import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
 
 @Database(
     entities = [
@@ -32,8 +34,9 @@ import com.yoke.gainful.database.model.TransactionEntity
         KLineCacheMetaEntity::class,
         PnlCacheEntity::class,
         SyncQueueEntity::class,
+        TransactionMigrationBackupEntity::class,
     ],
-    version = 8,
+    version = 9,
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(GainfulDatabaseConstructor::class)
@@ -51,6 +54,8 @@ abstract class GainfulDatabase : RoomDatabase() {
     abstract fun kLineCacheMetaDao(): KLineCacheMetaDao
 
     abstract fun pnlCacheDao(): PnlCacheDao
+
+    abstract fun transactionMigrationDao(): TransactionMigrationDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -230,6 +235,35 @@ abstract class GainfulDatabase : RoomDatabase() {
                         )
                         """.trimIndent(),
                     )
+                }
+            }
+
+        val MIGRATION_8_9 =
+            object : Migration(8, 9) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `transaction_migration_backup` (
+                            `id` TEXT NOT NULL,
+                            `asset_id` TEXT NOT NULL,
+                            `type` INTEGER NOT NULL,
+                            `quantity` REAL NOT NULL,
+                            `price` REAL NOT NULL,
+                            `amount` REAL NOT NULL,
+                            `trade_date` INTEGER NOT NULL,
+                            `timestamp` INTEGER NOT NULL,
+                            `updated_at` INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        "ALTER TABLE `sync_queue` ADD COLUMN `retry_count` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    connection.execSQL(
+                        "ALTER TABLE `sync_queue` ADD COLUMN `next_attempt_at` INTEGER NOT NULL DEFAULT 0",
+                    )
+                    connection.execSQL("ALTER TABLE `sync_queue` ADD COLUMN `failed_at` INTEGER")
                 }
             }
     }

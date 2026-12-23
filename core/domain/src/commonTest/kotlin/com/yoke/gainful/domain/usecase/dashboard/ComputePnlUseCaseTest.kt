@@ -271,6 +271,6 @@ class ComputePnlUseCaseTest {
 
         override suspend fun mergeServerTransactions(transactions: List<Transaction>) = Unit
 
-        override suspend fun updateId(oldId: String, newId: String) = Unit
+        override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) = Unit
     }
 }

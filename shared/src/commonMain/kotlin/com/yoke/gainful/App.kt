@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -20,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthNoticeMessage
@@ -53,15 +56,18 @@ import com.yoke.gainful.session.AuthFlow
 import com.yoke.gainful.session.ProfileRetryScreen
 import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
+import com.yoke.gainful.sync.SyncPromptDialog
 import com.yoke.gainful.sync.TransactionSyncService
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ProvideGainLossColors
+import com.yoke.gainful.ui.failureMessageText
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.account_switch_server_session_notice
 import gainful.shared.generated.resources.app_name
 import gainful.shared.generated.resources.logout_account_data_clear_failed
 import gainful.shared.generated.resources.logout_server_session_notice
+import gainful.shared.generated.resources.sync_retry_action
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.datetime.TimeZone
@@ -83,6 +89,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
 
     val authState by authRepository.authState.collectAsState()
+    val syncPrompt by transactionSyncService.syncPrompt.collectAsState()
     val authenticatedSessionKey = (authState as? AuthState.Authenticated)?.sessionEpoch
     val canStartSync = authState.canStartSync
     var showSplash by rememberSaveable { mutableStateOf(true) }
@@ -93,6 +100,9 @@ fun App(onTitleReady: (String) -> Unit = {}) {
         val serverSessionNotice = stringResource(Res.string.logout_server_session_notice)
         val accountSwitchSessionNotice = stringResource(Res.string.account_switch_server_session_notice)
         val accountDataClearFailed = stringResource(Res.string.logout_account_data_clear_failed)
+        val syncRetryAction = stringResource(Res.string.sync_retry_action)
+        var syncErrorEvent by remember { mutableStateOf<SyncErrorEvent?>(null) }
+        val syncErrorText = failureMessageText(syncErrorEvent?.failure)
         LaunchedEffect(authRepository) {
             authRepository.notice.filterNotNull().collect { current ->
                 authRepository.consumeNotice(current.id)
@@ -103,6 +113,26 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                         accountDataClearFailed = accountDataClearFailed,
                     ),
                 )
+            }
+        }
+        LaunchedEffect(transactionSyncService) {
+            var nextEventId = 0L
+            transactionSyncService.syncErrors.collect { failure ->
+                nextEventId += 1
+                syncErrorEvent = SyncErrorEvent(id = nextEventId, failure = failure)
+            }
+        }
+        LaunchedEffect(syncErrorEvent?.id) {
+            val event = syncErrorEvent ?: return@LaunchedEffect
+            val result =
+                snackbarHostState.showSnackbar(
+                    message = syncErrorText,
+                    actionLabel = syncRetryAction,
+                    withDismissAction = true,
+                    duration = SnackbarDuration.Long,
+                )
+            if (result == SnackbarResult.ActionPerformed) {
+                transactionSyncService.retrySync()
             }
         }
         CompositionLocalProvider(
@@ -192,6 +222,19 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                             }
                         }
                     }
+
+                    val prompt = syncPrompt
+                    if (prompt != null) {
+                        SyncPromptDialog(
+                            prompt = prompt,
+                            onConfirmMigration = transactionSyncService::confirmMigration,
+                            onRetryMigration = transactionSyncService::retryMigration,
+                            onCancelMigration = transactionSyncService::cancelMigration,
+                            onConfirmCursorResync = transactionSyncService::confirmCursorResync,
+                            onRetryCursorResync = transactionSyncService::retryCursorResync,
+                            onCancelCursorResync = transactionSyncService::cancelCursorResync,
+                        )
+                    }
                 }
             }
         }
@@ -243,6 +286,11 @@ private fun AuthenticatedContent(sessionKey: Long?) {
         )
     }
 }
+
+private data class SyncErrorEvent(
+    val id: Long,
+    val failure: Failure?,
+)
 
 private fun AuthNotice.toNoticeMessage(
     serverSessionNotice: String,

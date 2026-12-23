@@ -7,6 +7,7 @@ import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.util.UserValidation
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -33,7 +34,7 @@ class UserService {
             email = user[Users.email],
             nickname = user[Users.nickname],
             avatarUrl = user[Users.avatarUrl],
-            createdAt = user[Users.createdAt].toString(),
+            createdAt = user[Users.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
         )
     }
 

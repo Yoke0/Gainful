@@ -11,6 +11,8 @@ import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ImportRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.data.repository.TransactionSyncRepository
+import com.yoke.gainful.data.repository.TransactionWriteCoordinator
 import com.yoke.gainful.data.repository.isSessionExpiryFailure
 import com.yoke.gainful.data.repository.isStaleSessionFailure
 import com.yoke.gainful.data.repository.sessionExpiryRefreshToken
@@ -27,7 +29,6 @@ import com.yoke.gainful.feature.settings.util.CsvUtil
 import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
-import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.ui.TransactionDisplayItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,13 +55,14 @@ import kotlin.time.Clock
 class ImportViewModel(
     private val transactionRepository: TransactionRepository,
     private val syncQueueRepository: SyncQueueRepository,
-    private val transactionApi: TransactionApi,
+    private val transactionSyncRepository: TransactionSyncRepository,
     private val authRepository: AuthRepository,
     private val getTransactionsWithAssetsOnceUseCase: GetTransactionsWithAssetsOnceUseCase,
     private val assetRepository: AssetRepository,
     private val searchAssetsUseCase: SearchAssetsUseCase,
     private val importRepository: ImportRepository,
     private val uploadScope: CoroutineScope = applicationUploadScope,
+    private val writeCoordinator: TransactionWriteCoordinator = TransactionWriteCoordinator(),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ImportUiState())
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -440,7 +442,7 @@ class ImportViewModel(
         viewModelScope.launch {
             val dataGeneration = authRepository.accountDataGeneration
             try {
-                transactionRepository.insertTransactions(transactions)
+                transactionRepository.insertTransactionsWithCreateQueue(transactions)
             } catch (cancelled: CancellationException) {
                 withContext(NonCancellable) {
                     if (transactions.any { transactionRepository.getTransactionById(it.id) != null }) {
@@ -541,42 +543,85 @@ class ImportViewModel(
             }
             transactions.map { tx ->
                 async {
-                    if (!isUploadStillCurrent(tx.id, dataGeneration)) {
-                        if (authRepository.accountDataGeneration != dataGeneration) {
-                            deleteImportedRows(listOf(tx))
-                        }
-                        return@async
-                    }
-                    if (authState is AuthState.Authenticated) {
-                        try {
-                            transactionApi.createTransaction(tx.toCreateRequest())
-                            return@async
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            if (!e.isStaleSessionFailure() && e.isSessionExpiryFailure()) {
-                                try {
-                                    authRepository.notifySessionExpired(
-                                        failedRefreshToken = e.sessionExpiryRefreshToken(),
-                                        expectedSessionEpoch = sessionEpoch,
-                                    )
-                                } catch (cancel: CancellationException) {
-                                    throw cancel
-                                } catch (_: Exception) {
-                                    // Keep the record queued for retry below.
-                                }
-                            }
-                        }
-                    }
-                    // Keep the record queued for retry, including after session expiry,
-                    // so a failed direct upload never drops imported transactions.
-                    if (isUploadStillCurrent(tx.id, dataGeneration)) {
-                        syncQueueRepository.enqueue("transaction", tx.id, "CREATE")
-                    } else if (authRepository.accountDataGeneration != dataGeneration) {
-                        deleteImportedRows(listOf(tx))
+                    writeCoordinator.withEntityLock(tx.id) {
+                        uploadImportedTransaction(
+                            tx = tx,
+                            authState = authState,
+                            sessionEpoch = sessionEpoch,
+                            dataGeneration = dataGeneration,
+                        )
                     }
                 }
             }.awaitAll()
+        }
+    }
+
+    private suspend fun uploadImportedTransaction(
+        tx: Transaction,
+        authState: AuthState,
+        sessionEpoch: Long?,
+        dataGeneration: Long,
+    ) {
+        if (!isUploadStillCurrent(tx.id, dataGeneration)) {
+            if (authRepository.accountDataGeneration != dataGeneration) {
+                syncQueueRepository.removeByEntityId("transaction", tx.id)
+                deleteImportedRows(listOf(tx))
+            }
+            return
+        }
+        // Enqueue before the online upload so a crash during the request cannot leave an
+        // unqueued local-only row. The queue item is removed once the server owns the record.
+        var queued = false
+        try {
+            syncQueueRepository.enqueue("transaction", tx.id, "CREATE")
+            queued = true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Fall back to enqueueing after the upload attempt below.
+        }
+        if (authState is AuthState.Authenticated) {
+            try {
+                val response = transactionSyncRepository.createTransaction(tx.toCreateRequest())
+                if (isUploadStillCurrent(tx.id, dataGeneration)) {
+                    // Persist the server-authoritative updatedAt and drop any queued
+                    // upload for the id the server now owns.
+                    transactionRepository.updateServerUpdatedAt(tx.id, response.updatedAt)
+                    syncQueueRepository.removeByEntityId("transaction", tx.id)
+                } else if (authRepository.accountDataGeneration != dataGeneration) {
+                    syncQueueRepository.removeByEntityId("transaction", tx.id)
+                    deleteImportedRows(listOf(tx))
+                }
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!e.isStaleSessionFailure() && e.isSessionExpiryFailure()) {
+                    try {
+                        authRepository.notifySessionExpired(
+                            failedRefreshToken = e.sessionExpiryRefreshToken(),
+                            expectedSessionEpoch = sessionEpoch,
+                        )
+                    } catch (cancel: CancellationException) {
+                        throw cancel
+                    } catch (_: Exception) {
+                        // Keep the record queued for retry below.
+                    }
+                }
+            }
+        }
+        // Keep the record queued for retry, including after session expiry,
+        // so a failed direct upload never drops imported transactions.
+        if (authRepository.accountDataGeneration != dataGeneration) {
+            syncQueueRepository.removeByEntityId("transaction", tx.id)
+            deleteImportedRows(listOf(tx))
+        } else if (!queued && isUploadStillCurrent(tx.id, dataGeneration)) {
+            syncQueueRepository.enqueue("transaction", tx.id, "CREATE")
+            // Close the check-then-enqueue race with a concurrent account-data clear.
+            if (authRepository.accountDataGeneration != dataGeneration) {
+                syncQueueRepository.removeByEntityId("transaction", tx.id)
+                deleteImportedRows(listOf(tx))
+            }
         }
     }
 
@@ -602,6 +647,7 @@ class ImportViewModel(
 
 private fun Transaction.toCreateRequest() =
     CreateTransactionRequest(
+        id = id,
         assetCode = assetId,
         type = type.value,
         quantity = quantity,

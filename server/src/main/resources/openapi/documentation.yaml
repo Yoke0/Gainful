@@ -1,7 +1,7 @@
 openapi: "3.0.3"
 info:
   title: "Gainful Server API"
-  description: "Ktor backend for Gainful stock tracking app. All responses include X-Request-Id; non-2xx responses use the FailureResponse schema. 401 responses include WWW-Authenticate; 429 responses include Retry-After. Endpoints may return 400, 405, 413, 415, 429, or 500 as applicable."
+  description: "Ktor backend for Gainful stock tracking app. All responses include X-Request-Id; non-2xx responses use the FailureResponse schema. 401 responses include WWW-Authenticate; 429 responses include Retry-After. Endpoints may return 400, 405, 413, 415, 429, or 500 as applicable. All API timestamps are epoch milliseconds (int64)."
   version: "@VERSION_NAME@"
 
 components:
@@ -90,7 +90,9 @@ components:
           type: "string"
           nullable: true
         createdAt:
-          type: "string"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
 
     UpdateProfileRequest:
       type: "object"
@@ -119,15 +121,22 @@ components:
           type: "string"
           nullable: true
         createdAt:
-          type: "string"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
         isRevoked:
           type: "boolean"
           default: false
 
     CreateTransactionRequest:
       type: "object"
-      required: ["assetCode", "type", "quantity", "price", "amount", "tradeDate"]
+      required: ["id", "assetCode", "type", "quantity", "price", "amount", "tradeDate"]
       properties:
+        id:
+          type: "string"
+          format: "uuid"
+          description: "Client-generated transaction UUID; the server uses it as the primary key. Replaying the same ID with identical content is idempotent."
+          example: "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40"
         assetCode:
           type: "string"
           example: "600519"
@@ -149,9 +158,10 @@ components:
           type: "number"
           example: 180000.0
         tradeDate:
-          type: "string"
-          format: "date-time"
-          example: "2025-01-15T10:30:00"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
+          example: 1736955000000
 
     UpdateTransactionRequest:
       type: "object"
@@ -176,8 +186,9 @@ components:
           type: "number"
           nullable: true
         tradeDate:
-          type: "string"
-          format: "date-time"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
           nullable: true
 
     TransactionResponse:
@@ -185,6 +196,7 @@ components:
       properties:
         id:
           type: "string"
+          format: "uuid"
         assetCode:
           type: "string"
         assetName:
@@ -200,14 +212,36 @@ components:
         amount:
           type: "number"
         tradeDate:
-          type: "string"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
         createdAt:
-          type: "string"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
         updatedAt:
-          type: "string"
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds; advances on updates and soft deletes"
         deletedAt:
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds when the transaction was soft deleted; null for active records"
+          nullable: true
+
+    TransactionPageResponse:
+      type: "object"
+      required: ["items"]
+      properties:
+        items:
+          type: "array"
+          description: "Page of transactions ordered by (updatedAt, id) ascending. Soft-deleted records are returned as tombstones with deletedAt set."
+          items:
+            $ref: "#/components/schemas/TransactionResponse"
+        nextCursor:
           type: "string"
           nullable: true
+          description: "Opaque continuation cursor positioned after the last item in a non-empty page. Null/omitted for an empty page; clients loop until it is null."
 
     FailureResponse:
       type: "object"
@@ -550,26 +584,39 @@ paths:
   /api/transactions:
     get:
       tags: ["Transactions"]
-      summary: "List all transactions"
+      summary: "List transactions for incremental sync"
+      description: "Returns transactions ordered by (updatedAt, id) ascending, including soft-deleted tombstones. Use the opaque nextCursor to fetch the next page. A non-empty page always returns a continuation cursor positioned after its last item; an empty page returns nextCursor=null. The client loops until nextCursor is null. Invalid cursors or limits return 400 VALIDATION_ERROR."
       security:
         - bearerAuth: []
       parameters:
-        - name: "since"
+        - name: "cursor"
           in: "query"
           required: false
-          description: "Unix timestamp to fetch transactions since"
+          description: "Opaque cursor from the previous page's nextCursor; omit for the first page"
+          schema:
+            type: "string"
+        - name: "limit"
+          in: "query"
+          required: false
+          description: "Maximum items per page. Defaults to 100; must be between 1 and the configured maximum (default 500)."
           schema:
             type: "integer"
-            format: "int64"
+            minimum: 1
+            maximum: 500
+            default: 100
       responses:
         "200":
-          description: "Transaction list"
+          description: "Transaction page"
           content:
             application/json:
               schema:
-                type: "array"
-                items:
-                  $ref: "#/components/schemas/TransactionResponse"
+                $ref: "#/components/schemas/TransactionPageResponse"
+        "400":
+          description: "Invalid cursor or limit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
           content:
@@ -581,6 +628,7 @@ paths:
     post:
       tags: ["Transactions"]
       summary: "Create a transaction"
+      description: "The client supplies the transaction UUID as `id`. Replaying the same ID with identical content and an active record returns 200 with the existing transaction. A different content for an existing ID, a soft-deleted record, or an ID owned by another user returns a generic 409 CONFLICT. Invalid UUIDs return 400 VALIDATION_ERROR. Business-field duplicate detection is not performed: identical fields with different IDs create separate transactions."
       security:
         - bearerAuth: []
       requestBody:
@@ -590,20 +638,32 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateTransactionRequest"
       responses:
+        "200":
+          description: "Idempotent replay of an existing transaction"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransactionResponse"
         "201":
           description: "Transaction created"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TransactionResponse"
+        "400":
+          description: "Validation error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
-        "400":
-          description: "Validation error"
+        "409":
+          description: "Transaction ID conflict (different content, soft-deleted record, or another user's ID)"
           content:
             application/json:
               schema:
@@ -625,6 +685,7 @@ paths:
           required: true
           schema:
             type: "string"
+            format: "uuid"
       responses:
         "200":
           description: "Transaction detail"
@@ -632,6 +693,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TransactionResponse"
+        "400":
+          description: "Invalid transaction id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
           content:
@@ -639,7 +706,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
         "404":
-          description: "Not found"
+          description: "Transaction not found, soft-deleted, or owned by another user"
           content:
             application/json:
               schema:
@@ -657,6 +724,7 @@ paths:
           required: true
           schema:
             type: "string"
+            format: "uuid"
       requestBody:
         required: true
         content:
@@ -665,13 +733,25 @@ paths:
               $ref: "#/components/schemas/UpdateTransactionRequest"
       responses:
         "200":
-          description: "Transaction updated"
+          description: "Transaction updated; updatedAt advances to the current server time"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/TransactionResponse"
+        "400":
+          description: "Invalid transaction id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "Transaction not found, soft-deleted, or owned by another user"
           content:
             application/json:
               schema:
@@ -691,9 +771,10 @@ paths:
           required: true
           schema:
             type: "string"
+            format: "uuid"
       responses:
         "200":
-          description: "Transaction deleted"
+          description: "Transaction soft deleted; repeated deletes of the same record are idempotent and keep the original tombstone timestamps"
           content:
             application/json:
               schema:
@@ -701,8 +782,20 @@ paths:
                 properties:
                   message:
                     type: "string"
+        "400":
+          description: "Invalid transaction id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "Transaction not found or owned by another user"
           content:
             application/json:
               schema:

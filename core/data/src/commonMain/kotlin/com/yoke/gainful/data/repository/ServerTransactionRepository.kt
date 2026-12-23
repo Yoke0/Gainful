@@ -1,14 +1,14 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.TransactionResponse
 import com.yoke.gainful.network.server.TransactionApi
 
 class ServerTransactionRepository(
     private val transactionApi: TransactionApi,
 ) : TransactionSyncRepository {
-    override suspend fun createTransaction(request: CreateTransactionRequest) {
+    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
         transactionApi.createTransaction(request)
-    }
 
     override suspend fun deleteTransaction(id: String) {
         transactionApi.deleteTransaction(id)

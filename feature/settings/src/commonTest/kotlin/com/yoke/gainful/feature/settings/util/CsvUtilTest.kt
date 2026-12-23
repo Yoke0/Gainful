@@ -373,6 +373,10 @@ class CsvUtilTest {
         val all = CsvUtil.toTransactions(result)
         assertEquals(2, all.size)
         assertTrue(all.all { it.assetId in setOf("SH600000", "SH600519") })
+        // Each imported row keeps its own generated UUID and starts with no server updatedAt.
+        assertEquals(2, all.map { it.id }.distinct().size)
+        assertTrue(all.all { it.id.isNotBlank() })
+        assertTrue(all.all { it.updatedAt == 0L })
 
         // removing the first valid row leaves the other valid row
         val afterDelete = CsvUtil.toTransactions(result, deletedIndices = setOf(0))

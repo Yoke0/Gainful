@@ -32,17 +32,11 @@ interface AccountDataCleaner {
 }
 
 /**
- * Reserved hook for P5 migration backup/state. P4 binds [NoOpMigrationDataHandler];
- * P5 replaces it with the real migration store implementation.
+ * Account-owned migration backup/state hook backed by the Room backup table and the migration
+ * proto state. It is cleared only through user-confirmed cleanup.
  */
 interface MigrationDataHandler {
     suspend fun hasMigrationData(): Boolean
 
     suspend fun clearMigrationData()
-}
-
-object NoOpMigrationDataHandler : MigrationDataHandler {
-    override suspend fun hasMigrationData(): Boolean = false
-
-    override suspend fun clearMigrationData() = Unit
 }

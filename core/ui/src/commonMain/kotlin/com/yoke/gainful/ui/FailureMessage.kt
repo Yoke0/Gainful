@@ -31,7 +31,7 @@ fun FailureMessage(
     textAlign: TextAlign? = null,
 ) {
     Text(
-        text = failureMessage(failure),
+        text = failureMessageText(failure),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
         modifier = modifier,
@@ -39,9 +39,17 @@ fun FailureMessage(
     )
 }
 
+/**
+ * Localized text for a shared API [Failure], reusable outside [FailureMessage] (for example in
+ * a Snackbar). A null failure maps to the generic failure copy.
+ */
 @Composable
-private fun failureMessage(failure: Failure): String =
+fun failureMessageText(failure: Failure?): String =
     when (failure) {
+        null -> {
+            stringResource(Res.string.failure_unknown)
+        }
+
         is Failure.Http -> {
             when (failure.status) {
                 HttpStatusCode.BadRequest -> {
