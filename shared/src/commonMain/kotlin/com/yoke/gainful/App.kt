@@ -54,8 +54,6 @@ import com.yoke.gainful.navigation.rememberNavigationState
 import com.yoke.gainful.navigation.serializersConfig
 import com.yoke.gainful.session.AuthFlow
 import com.yoke.gainful.session.ProfileRetryScreen
-import com.yoke.gainful.sync.KLineFetchService
-import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.sync.SyncPromptDialog
 import com.yoke.gainful.sync.TransactionSyncService
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -79,8 +77,6 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val title = stringResource(Res.string.app_name)
     SideEffect(title) { onTitleReady(title) }
 
-    val fetchService = koinInject<StockPriceFetchService>()
-    val kLineFetchService = koinInject<KLineFetchService>()
     val transactionSyncService = koinInject<TransactionSyncService>()
     val authRepository = koinInject<AuthRepository>()
     val timeZoneMonitor = koinInject<TimeZoneMonitor>()
@@ -185,16 +181,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                         authRepository.restoreSession()
                                     } catch (e: CancellationException) {
                                         throw e
+                                    } catch (_: Exception) {
+                                        // AuthRepository already converges to a signed-out state;
+                                        // keep startup moving even if restoration fails.
                                     }
                                     sessionReady = true
-                                    try {
-                                        fetchService.fetchAllHoldings()
-                                        kLineFetchService.fetchAll()
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        // Device/global market warmups are best-effort.
-                                    }
                                 },
                                 onSplashFinished = {
                                     showSplash = false

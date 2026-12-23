@@ -11,6 +11,7 @@ import com.yoke.gainful.model.KLinePeriod
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -302,21 +303,160 @@ class DashboardViewModelTest {
             var refreshes = 0
             withViewModel(refresh = {
                 refreshes++
-                gate.await()
+                if (refreshes == 2) gate.await()
             }) { vm ->
+                assertEquals(1, refreshes)
                 vm.onIntent(DashboardIntent.Refresh)
                 vm.onIntent(DashboardIntent.Refresh)
                 runCurrent()
-                assertEquals(1, refreshes)
+                assertEquals(2, refreshes)
                 assertTrue(vm.isRefreshing.value)
                 assertEquals(0, vm.countdown.value)
                 advanceTimeBy(60_000)
                 runCurrent()
-                assertEquals(1, refreshes)
+                assertEquals(2, refreshes)
                 gate.complete(Unit)
                 runCurrent()
                 assertFalse(vm.isRefreshing.value)
                 assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun initialRefreshRunsImmediatelyAndCountdownStartsAfterIt() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var refreshes = 0
+            withViewModel(refresh = {
+                refreshes++
+                gate.await()
+            }) { vm ->
+                assertEquals(1, refreshes)
+                assertTrue(vm.isRefreshing.value)
+                assertEquals(0, vm.countdown.value)
+
+                gate.complete(Unit)
+                runCurrent()
+
+                assertFalse(vm.isRefreshing.value)
+                assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun changingRefreshIntervalDuringInitialRefreshDoesNotCancelIt() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val minutes = MutableStateFlow(3)
+            var refreshes = 0
+            var cancelled = false
+            withViewModel(
+                refresh = {
+                    refreshes++
+                    try {
+                        gate.await()
+                    } catch (error: CancellationException) {
+                        cancelled = true
+                        throw error
+                    }
+                },
+                minutes = minutes,
+            ) { vm ->
+                assertEquals(1, refreshes)
+
+                minutes.value = 1
+                runCurrent()
+
+                assertEquals(1, refreshes)
+                assertFalse(cancelled)
+
+                gate.complete(Unit)
+                runCurrent()
+
+                assertEquals(1, refreshes)
+                assertFalse(cancelled)
+                assertEquals(60, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun kLineWarmupRunsOnceAndReloadsPnlAfterSuccess() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val holdings = MutableStateFlow(listOf(holding()))
+            var warmupCalls = 0
+            var computeCalls = 0
+            var pnlReads = 0
+            withViewModel(
+                holdings = holdings,
+                readPnl = {
+                    pnlReads++
+                    emptyMap()
+                },
+                computePnl = { computeCalls++ },
+                warmupKLines = {
+                    warmupCalls++
+                    gate.await()
+                    true
+                },
+            ) { vm ->
+                assertEquals(1, warmupCalls)
+                val computeBefore = computeCalls
+                val readsBefore = pnlReads
+
+                gate.complete(Unit)
+                runCurrent()
+
+                assertEquals(1, warmupCalls)
+                assertEquals(computeBefore + 1, computeCalls)
+                assertTrue(pnlReads > readsBefore)
+
+                holdings.value = listOf(holding().copy(currentPrice = 12.0))
+                runCurrent()
+                assertEquals(1, warmupCalls)
+            }
+        }
+
+    @Test
+    fun failedKLineWarmupDoesNotRecomputePnl() =
+        runTest {
+            var computeCalls = 0
+            var pnlReads = 0
+            withViewModel(
+                readPnl = {
+                    pnlReads++
+                    emptyMap()
+                },
+                computePnl = { computeCalls++ },
+                warmupKLines = { false },
+            ) { vm ->
+                val computeBefore = computeCalls
+                val readsBefore = pnlReads
+                runCurrent()
+
+                assertEquals(computeBefore, computeCalls)
+                assertEquals(readsBefore, pnlReads)
+            }
+        }
+
+    @Test
+    fun kLineWarmupStartsWhenTransactionsFirstAppear() =
+        runTest {
+            val transactions = MutableStateFlow(emptyList<Transaction>())
+            var warmupCalls = 0
+            withViewModel(
+                getTransactions = { transactions },
+                warmupKLines = {
+                    warmupCalls++
+                    true
+                },
+            ) { vm ->
+                assertEquals(0, warmupCalls)
+
+                transactions.value = listOf(transaction(LocalDate(2026, 9, 1)))
+                runCurrent()
+
+                assertEquals(1, warmupCalls)
             }
         }
 
@@ -405,6 +545,7 @@ class DashboardViewModelTest {
         minutes: MutableStateFlow<Int> = MutableStateFlow(3),
         getTransactions: (() -> Flow<List<Transaction>>)? = null,
         computePnl: suspend () -> Unit = {},
+        warmupKLines: suspend () -> Boolean = { false },
         today: LocalDate = LocalDate(2026, 12, 10),
         firstTradeDate: LocalDate = LocalDate(2026, 9, 1),
         block: suspend TestScope.(DashboardViewModel) -> Unit,
@@ -452,6 +593,7 @@ class DashboardViewModelTest {
                 refreshMinutes = minutes,
                 syncWidget = {},
                 computePnl = computePnl,
+                warmupKLines = warmupKLines,
                 today = { today },
             )
         try {

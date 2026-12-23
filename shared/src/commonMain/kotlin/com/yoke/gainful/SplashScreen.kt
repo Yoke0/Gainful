@@ -26,8 +26,9 @@ import gainful.shared.generated.resources.splash_subtitle
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private const val MIN_SPLASH_DURATION_MS = 1500L
@@ -38,12 +39,11 @@ fun SplashScreen(
     onSplashFinished: () -> Unit,
 ) {
     LaunchedEffect(Unit) {
-        val startTime = Clock.System.now().toEpochMilliseconds()
+        val startedAt = TimeSource.Monotonic.markNow()
         onInit?.invoke()
-        val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
-        val remaining = MIN_SPLASH_DURATION_MS - elapsed
-        if (remaining > 0) {
-            delay(remaining.milliseconds)
+        val remaining = MIN_SPLASH_DURATION_MS.milliseconds - startedAt.elapsedNow()
+        if (remaining > Duration.ZERO) {
+            delay(remaining)
         }
         onSplashFinished()
     }

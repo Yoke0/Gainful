@@ -16,6 +16,7 @@ val dashboardViewModelModule =
                 stockPriceFetchService = get(),
                 appSettingsRepository = get(),
                 computePnlUseCase = get(),
+                kLineFetchService = get(),
             )
         }
     }
