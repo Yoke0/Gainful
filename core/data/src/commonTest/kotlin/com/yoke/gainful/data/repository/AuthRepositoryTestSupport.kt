@@ -1,0 +1,407 @@
+package com.yoke.gainful.data.repository
+
+import androidx.datastore.core.DataStore
+import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.LoginRequest
+import com.yoke.gainful.api.RefreshTokenResponse
+import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.UpdateProfileRequest
+import com.yoke.gainful.api.UserResponse
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataCleaner
+import com.yoke.gainful.data.account.AccountDataSnapshot
+import com.yoke.gainful.datastore.AccountStateDataSource
+import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.network.server.AuthenticatedApi
+import com.yoke.gainful.network.server.PublicApi
+import com.yoke.gainful.network.server.SessionExpiryNotifier
+import com.yoke.gainful.network.server.SessionTokenPair
+import com.yoke.gainful.network.server.SessionTokens
+import com.yoke.gainful.proto.GainfulDataProto
+import com.yoke.gainful.proto.UserProfileProto
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+
+internal class TestEnv(
+    val dataStore: InMemoryDataStore,
+    val sessionTokens: FakeSessionTokens,
+    val publicApi: FakePublicApi,
+    val authenticatedApi: FakeAuthenticatedApi,
+    val userDataSource: UserDataSource,
+    val accountStateDataSource: AccountStateDataSource,
+    val checker: FakeAccountDataChecker,
+    val cleaner: FakeAccountDataCleaner,
+    val syncLifecycle: FakeSyncLifecycle,
+    val registry: SyncLifecycleRegistry,
+    val notifier: SessionExpiryNotifier,
+    val repository: AuthRepositoryImpl,
+)
+
+internal fun createTestEnv(
+    backgroundScope: CoroutineScope,
+    dataStore: InMemoryDataStore = InMemoryDataStore(),
+): TestEnv {
+    val sessionTokens = FakeSessionTokens()
+    val publicApi = FakePublicApi(sessionTokens)
+    val authenticatedApi = FakeAuthenticatedApi()
+    val userDataSource = UserDataSource(dataStore)
+    val accountStateDataSource = AccountStateDataSource(dataStore)
+    val checker = FakeAccountDataChecker()
+    val cleaner = FakeAccountDataCleaner(checker, accountStateDataSource)
+    val syncLifecycle = FakeSyncLifecycle()
+    val registry = SyncLifecycleRegistry().apply { lifecycle = syncLifecycle }
+    val notifier = SessionExpiryNotifier()
+    val repository =
+        AuthRepositoryImpl(
+            publicApi = publicApi,
+            authenticatedApi = authenticatedApi,
+            sessionTokens = sessionTokens,
+            sessionExpiryNotifier = notifier,
+            userDataSource = userDataSource,
+            accountStateDataSource = accountStateDataSource,
+            accountDataChecker = checker,
+            accountDataCleaner = cleaner,
+            syncLifecycleRegistry = registry,
+            backgroundScope = backgroundScope,
+        )
+    return TestEnv(
+        dataStore = dataStore,
+        sessionTokens = sessionTokens,
+        publicApi = publicApi,
+        authenticatedApi = authenticatedApi,
+        userDataSource = userDataSource,
+        accountStateDataSource = accountStateDataSource,
+        checker = checker,
+        cleaner = cleaner,
+        syncLifecycle = syncLifecycle,
+        registry = registry,
+        notifier = notifier,
+        repository = repository,
+    )
+}
+
+internal suspend fun TestEnv.seedProfile(
+    id: String,
+    username: String,
+    email: String = "$username@example.com",
+    nickname: String? = null,
+    avatarUrl: String? = null,
+) {
+    userDataSource.saveProfile(
+        UserProfile(
+            id = id,
+            username = username,
+            email = email,
+            nickname = nickname,
+            avatarUrl = avatarUrl,
+        ),
+    )
+}
+
+internal fun TestEnv.seedTokens(
+    access: String = "access-token",
+    refresh: String = "refresh-token",
+) {
+    sessionTokens.access = access
+    sessionTokens.refresh = refresh
+}
+
+internal fun TestEnv.seedProfileProto(
+    id: String,
+    username: String,
+) {
+    dataStore.setInitial(
+        dataStore.current.copy(
+            user_profile = UserProfileProto(id = id, username = username),
+        ),
+    )
+}
+
+internal class InMemoryDataStore(
+    initial: GainfulDataProto = GainfulDataProto(),
+) : DataStore<GainfulDataProto> {
+    private val state = MutableStateFlow(initial)
+    val current: GainfulDataProto get() = state.value
+    var failUpdateWhen: ((GainfulDataProto) -> Boolean)? = null
+    override val data: Flow<GainfulDataProto> = state
+
+    fun setInitial(value: GainfulDataProto) {
+        state.value = value
+    }
+
+    override suspend fun updateData(
+        transform: suspend (t: GainfulDataProto) -> GainfulDataProto,
+    ): GainfulDataProto {
+        val updated = transform(state.value)
+        if (failUpdateWhen?.invoke(updated) == true) {
+            error("injected datastore update failure")
+        }
+        state.value = updated
+        return updated
+    }
+}
+
+internal class FakeSessionTokens : SessionTokens {
+    var access: String? = null
+    var refresh: String? = null
+    var pendingAccess: String? = null
+    var pendingRefresh: String? = null
+    var commitCalls = 0
+        private set
+    var discardCalls = 0
+        private set
+
+    override val hasPendingTokens: Boolean
+        get() = pendingAccess != null || pendingRefresh != null
+
+    override val pendingAccessToken: String?
+        get() = pendingAccess
+
+    override val accessToken: String?
+        get() = access
+
+    override val refreshToken: String?
+        get() = refresh
+
+    override suspend fun currentTokens(): SessionTokenPair? {
+        val currentAccess = access ?: return null
+        return SessionTokenPair(currentAccess, refresh.orEmpty())
+    }
+
+    override suspend fun saveTokens(
+        accessToken: String,
+        refreshToken: String,
+    ) {
+        if (!hasPendingTokens) {
+            access = accessToken
+            refresh = refreshToken
+        }
+    }
+
+    override suspend fun savePendingTokens(
+        accessToken: String,
+        refreshToken: String,
+    ) {
+        pendingAccess = accessToken
+        pendingRefresh = refreshToken
+    }
+
+    override suspend fun commitPendingTokens() {
+        commitCalls++
+        if (!hasPendingTokens) return
+        access = pendingAccess
+        refresh = pendingRefresh
+        pendingAccess = null
+        pendingRefresh = null
+    }
+
+    override suspend fun discardPendingTokens() {
+        discardCalls++
+        pendingAccess = null
+        pendingRefresh = null
+    }
+
+    override suspend fun rotateTokens(
+        expectedRefreshToken: String,
+        accessToken: String,
+        refreshToken: String,
+    ): Boolean {
+        if (hasPendingTokens || refresh != expectedRefreshToken) return false
+        access = accessToken
+        refresh = refreshToken
+        return true
+    }
+
+    override suspend fun clearCommittedTokensIfCurrent(expectedRefreshToken: String): Boolean {
+        return when {
+            refresh == expectedRefreshToken -> {
+                access = null
+                refresh = null
+                true
+            }
+
+            refresh != null -> {
+                false
+            }
+
+            hasPendingTokens -> {
+                false
+            }
+
+            else -> {
+                access = null
+                refresh = null
+                true
+            }
+        }
+    }
+
+    override suspend fun clearCommittedTokens() {
+        access = null
+        refresh = null
+    }
+
+    override suspend fun clearTokens() {
+        access = null
+        refresh = null
+        pendingAccess = null
+        pendingRefresh = null
+    }
+}
+
+internal class FakePublicApi(
+    private val sessionTokens: FakeSessionTokens,
+) : PublicApi {
+    var loginResponse: AuthResponse? = AuthResponse("access", "refresh", "user-1", "alice")
+    var registerResponse: AuthResponse? = AuthResponse("access", "refresh", "user-2", "bob")
+    var loginFailure: Throwable? = null
+    var registerFailure: Throwable? = null
+    var loginCalls = 0
+        private set
+    var registerCalls = 0
+        private set
+    var logoutCalls = 0
+        private set
+
+    override suspend fun register(request: RegisterRequest): AuthResponse {
+        registerCalls++
+        registerFailure?.let { throw it }
+        val response = checkNotNull(registerResponse)
+        sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
+        return response
+    }
+
+    override suspend fun login(request: LoginRequest): AuthResponse {
+        loginCalls++
+        loginFailure?.let { throw it }
+        val response = checkNotNull(loginResponse)
+        sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
+        return response
+    }
+
+    override suspend fun refreshToken(refreshToken: String): RefreshTokenResponse =
+        RefreshTokenResponse("rotated-access", "rotated-refresh")
+
+    override suspend fun logout() {
+        logoutCalls++
+        sessionTokens.clearTokens()
+    }
+}
+
+internal class FakeAuthenticatedApi : AuthenticatedApi {
+    var profileResponse =
+        UserResponse(
+            id = "user-1",
+            username = "alice",
+            email = "alice@example.com",
+            nickname = "Alice",
+            avatarUrl = "/avatars/alice.png",
+            createdAt = "0",
+        )
+    var profileFailure: Throwable? = null
+    var profileResponder: (suspend () -> UserResponse)? = null
+    var logoutFailure: Throwable? = null
+    var logoutResponder: (suspend () -> Unit)? = null
+    var revokeSessionFailure: Throwable? = null
+    val revokedAccessTokens = mutableListOf<String>()
+    var avatarFailure: Throwable? = null
+    var avatarUrl = "/avatars/avatar.png"
+    var getProfileCalls = 0
+        private set
+    var logoutCalls = 0
+        private set
+    var clearCachedCalls = 0
+        private set
+
+    override suspend fun getProfile(): UserResponse {
+        getProfileCalls++
+        profileResponder?.let { return it() }
+        profileFailure?.let { throw it }
+        return profileResponse
+    }
+
+    override suspend fun updateProfile(request: UpdateProfileRequest): UserResponse = getProfile()
+
+    override suspend fun uploadAvatar(
+        imageBytes: ByteArray,
+        fileName: String,
+    ): String {
+        avatarFailure?.let { throw it }
+        return avatarUrl
+    }
+
+    override suspend fun logout() {
+        logoutCalls++
+        logoutResponder?.invoke()
+        logoutFailure?.let { throw it }
+    }
+
+    override suspend fun revokeSession(accessToken: String) {
+        revokedAccessTokens += accessToken
+        revokeSessionFailure?.let { throw it }
+    }
+
+    override suspend fun clearCachedTokens() {
+        clearCachedCalls++
+    }
+}
+
+internal class FakeAccountDataChecker(
+    var snapshot: AccountDataSnapshot = AccountDataSnapshot(),
+) : AccountDataChecker {
+    var snapshotCalls = 0
+        private set
+    var snapshotAction: (suspend () -> AccountDataSnapshot)? = null
+
+    override suspend fun snapshot(): AccountDataSnapshot {
+        snapshotCalls++
+        return snapshotAction?.invoke() ?: snapshot
+    }
+}
+
+internal class FakeAccountDataCleaner(
+    private val checker: FakeAccountDataChecker,
+    private val accountStateDataSource: AccountStateDataSource,
+) : AccountDataCleaner {
+    var clearCalls = 0
+        private set
+    var failure: Throwable? = null
+    var clearLastUserId = true
+    var afterClear: (suspend () -> Unit)? = null
+
+    override suspend fun clearAccountData() {
+        clearCalls++
+        failure?.let { throw it }
+        checker.snapshot = AccountDataSnapshot()
+        if (clearLastUserId) {
+            accountStateDataSource.clearLastUserId()
+        }
+        afterClear?.invoke()
+    }
+}
+
+internal class FakeSyncLifecycle : SyncLifecycle {
+    var startCalls = 0
+        private set
+    var stopCalls = 0
+        private set
+    var stopAndAwaitCalls = 0
+        private set
+    var onStop: (() -> Unit)? = null
+
+    override fun startPeriodicSync() {
+        startCalls++
+    }
+
+    override fun stopPeriodicSync() {
+        stopCalls++
+        onStop?.invoke()
+    }
+
+    override suspend fun stopAndAwait() {
+        stopAndAwaitCalls++
+        stopPeriodicSync()
+    }
+}

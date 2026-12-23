@@ -1,5 +1,10 @@
 package com.yoke.gainful.data.di
 
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataCleaner
+import com.yoke.gainful.data.account.DefaultAccountDataManager
+import com.yoke.gainful.data.account.MigrationDataHandler
+import com.yoke.gainful.data.account.NoOpMigrationDataHandler
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthRepository
@@ -20,14 +25,18 @@ import com.yoke.gainful.data.repository.OfflineWatchlistRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.ServerTransactionRepository
+import com.yoke.gainful.data.repository.SyncLifecycleRegistry
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.data.repository.WatchlistRepository
+import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.datastore.WatchlistDataSource
+import com.yoke.gainful.network.server.SessionExpiryNotifier
+import com.yoke.gainful.network.server.SessionTokens
 import org.koin.dsl.module
 
 val dataModule =
@@ -43,14 +52,33 @@ val dataModule =
         single<PnlCacheRepository> { OfflinePnlCacheRepository(get()) }
         single<WatchlistRepository> { OfflineWatchlistRepository(get<WatchlistDataSource>()) }
         single<TransactionSyncRepository> { ServerTransactionRepository(get()) }
+        single<MigrationDataHandler> { NoOpMigrationDataHandler }
+        single {
+            DefaultAccountDataManager(
+                transactionDao = get(),
+                syncQueueDao = get(),
+                pnlCacheDao = get(),
+                watchlistDataSource = get(),
+                importDataSource = get(),
+                syncDataSource = get(),
+                accountStateDataSource = get(),
+                migrationDataHandler = get(),
+            )
+        }
+        single<AccountDataChecker> { get<DefaultAccountDataManager>() }
+        single<AccountDataCleaner> { get<DefaultAccountDataManager>() }
+        single { SyncLifecycleRegistry() }
         single<AuthRepository> {
             AuthRepositoryImpl(
                 publicApi = get(),
                 authenticatedApi = get(),
+                sessionTokens = get<SessionTokens>(),
+                sessionExpiryNotifier = get<SessionExpiryNotifier>(),
                 userDataSource = get<UserDataSource>(),
-                transactionDao = get(),
-                syncQueueDao = get(),
-                syncDataSource = get(),
+                accountStateDataSource = get<AccountStateDataSource>(),
+                accountDataChecker = get<AccountDataChecker>(),
+                accountDataCleaner = get<AccountDataCleaner>(),
+                syncLifecycleRegistry = get<SyncLifecycleRegistry>(),
             )
         }
     }

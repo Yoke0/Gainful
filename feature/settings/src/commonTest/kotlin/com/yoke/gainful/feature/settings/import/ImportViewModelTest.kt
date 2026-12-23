@@ -5,8 +5,10 @@ package com.yoke.gainful.feature.settings.`import`
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.TransactionResponse
 import com.yoke.gainful.data.repository.AssetRepository
+import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ImportRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.OfflineImportRepository
@@ -14,13 +16,13 @@ import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.datastore.ImportDataSource
-import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.model.ImportParseError
 import com.yoke.gainful.feature.settings.model.ImportPresentation
 import com.yoke.gainful.feature.settings.model.ImportStep
+import com.yoke.gainful.feature.settings.testing.FakeAuthRepository
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
@@ -30,8 +32,10 @@ import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.proto.GainfulDataProto
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -41,8 +45,10 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -540,6 +546,246 @@ class ImportViewModelTest {
             }
         }
 
+    @Test
+    fun directUpload_sessionExpiry_notifiesAuthRepository() =
+        runTest {
+            val notified = CompletableDeferred<Unit>()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = null),
+                    notifySessionExpiredAction = { notified.complete(Unit) },
+                )
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        throw Failure.Http(HttpStatusCode.Unauthorized, "Session expired")
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                assertNotNull(vm.uiState.value.result)
+                runCurrent()
+                assertTrue(notified.isCompleted)
+                assertEquals(1, auth.notifySessionExpiredCalls)
+                assertEquals(1, queue.enqueued.value.size)
+            }
+        }
+
+    @Test
+    fun directUpload_networkFailure_enqueuesWithoutNotifyingSessionExpiry() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        throw Failure.Transport.Network()
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                assertNotNull(vm.uiState.value.result)
+                runCurrent()
+                assertEquals(1, queue.enqueued.value.size)
+                assertEquals(0, auth.notifySessionExpiredCalls)
+            }
+        }
+
+    @Test
+    fun directUpload_success_doesNotEnqueueOrNotify() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        TransactionResponse(
+                            id = "tx-1",
+                            assetCode = request.assetCode,
+                            type = request.type,
+                            quantity = request.quantity,
+                            price = request.price,
+                            amount = request.amount,
+                            tradeDate = request.tradeDate,
+                            createdAt = 1L,
+                            updatedAt = 2L,
+                        )
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                assertNotNull(vm.uiState.value.result)
+                runCurrent()
+                assertTrue(queue.enqueued.value.isEmpty())
+                assertEquals(0, auth.notifySessionExpiredCalls)
+            }
+        }
+
+    @Test
+    fun directUpload_staleRefresh_doesNotNotifyOrLoseQueuedRow() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        throw StaleSessionRefreshException("old-refresh")
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                runCurrent()
+                assertEquals(0, auth.notifySessionExpiredCalls)
+                assertEquals(1, queue.enqueued.value.size)
+            }
+        }
+
+    @Test
+    fun directUpload_afterAccountDataClear_doesNotRequeue() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
+            val queue = RecordingSyncQueue()
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+                        started.complete(Unit)
+                        release.await()
+                        throw Failure.Transport.Network()
+                    }
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                assertTrue(started.isCompleted)
+
+                transactions.state.value = emptyList()
+                auth.accountDataGeneration = 1L
+                release.complete(Unit)
+                runCurrent()
+
+                assertTrue(queue.enqueued.value.isEmpty())
+                assertEquals(0, auth.notifySessionExpiredCalls)
+            }
+        }
+
+    @Test
+    fun directUpload_loggedOut_enqueuesWithoutCallingApi() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.LoggedOut)
+            val transactions = FakeTransactions()
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        error("Logged-out imports must not call the API")
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                runCurrent()
+
+                assertNotNull(vm.uiState.value.result)
+                assertEquals(1, transactions.state.value.size)
+                assertEquals(1, queue.enqueued.value.size)
+                assertEquals(0, auth.notifySessionExpiredCalls)
+            }
+        }
+
+    @Test
+    fun import_landingDuringAccountClear_isRolledBackAndNotUploaded() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions(write = { auth.accountDataGeneration = 1L })
+            val queue = RecordingSyncQueue()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse =
+                        error("Rolled-back imports must not be uploaded")
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+
+                assertTrue(transactions.state.value.isEmpty())
+                assertTrue(queue.enqueued.value.isEmpty())
+                assertTrue(vm.uiState.value.writeError)
+            }
+        }
+
+    @Test
+    fun import_remainingDuringAccountClear_isRemovedInsteadOfUploaded() =
+        runTest {
+            val auth = FakeAuthRepository(initialAuthState = AuthState.Authenticated(profile = null))
+            val transactions = FakeTransactions()
+            val queue = RecordingSyncQueue()
+            val started = CompletableDeferred<Unit>()
+            val release = CompletableDeferred<Unit>()
+            val api =
+                object : TransactionApi {
+                    override suspend fun getTransactions(since: Long?): List<TransactionResponse> = emptyList()
+
+                    override suspend fun createTransaction(request: CreateTransactionRequest): TransactionResponse {
+                        started.complete(Unit)
+                        release.await()
+                        throw Failure.Transport.Network()
+                    }
+
+                    override suspend fun deleteTransaction(id: String) = Unit
+                }
+            withViewModel(auth = auth, transactions = transactions, queue = queue, api = api) { vm ->
+                select(vm)
+                vm.onIntent(ImportIntent.ConfirmImport)
+                runCurrent()
+                assertTrue(started.isCompleted)
+
+                auth.accountDataGeneration = 1L
+                release.complete(Unit)
+                runCurrent()
+
+                assertTrue(transactions.state.value.isEmpty())
+                assertTrue(queue.enqueued.value.isEmpty())
+            }
+        }
+
     private suspend fun select(vm: ImportViewModel, content: String = csv(buy)) {
         vm.onIntent(ImportIntent.SelectFile(content, "trades.csv", config))
         vm.uiState.first { !it.isParsing }
@@ -555,19 +801,23 @@ class ImportViewModelTest {
         market: FakeMarket = FakeMarket(),
         store: MemoryDataStore = MemoryDataStore(),
         history: ImportRepository = OfflineImportRepository(ImportDataSource(store)),
+        auth: FakeAuthRepository = FakeAuthRepository(),
+        queue: SyncQueueRepository = NoOpSyncQueue,
+        api: TransactionApi = UnusedTransactionApi,
         block: suspend TestScope.(ImportViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val vm =
             ImportViewModel(
                 transactionRepository = transactions,
-                syncQueueRepository = NoOpSyncQueue,
-                transactionApi = UnusedTransactionApi,
-                userDataSource = UserDataSource(store),
+                syncQueueRepository = queue,
+                transactionApi = api,
+                authRepository = auth,
                 getTransactionsWithAssetsOnceUseCase = GetTransactionsWithAssetsOnceUseCase(transactions, assets),
                 assetRepository = assets,
                 searchAssetsUseCase = SearchAssetsUseCase(market),
                 importRepository = history,
+                uploadScope = backgroundScope,
             )
         try {
             block(vm)
@@ -682,6 +932,23 @@ class ImportViewModelTest {
         override suspend fun getAll(): List<SyncQueueItem> = emptyList()
 
         override suspend fun enqueue(entityType: String, entityId: String, operation: String) = Unit
+
+        override suspend fun remove(id: Int) = Unit
+
+        override suspend fun removeByEntityId(entityType: String, entityId: String) = Unit
+
+        override suspend fun deleteAll() = Unit
+    }
+
+    private class RecordingSyncQueue : SyncQueueRepository {
+        private val _enqueued = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+        val enqueued: StateFlow<List<Pair<String, String>>> = _enqueued
+
+        override suspend fun getAll(): List<SyncQueueItem> = emptyList()
+
+        override suspend fun enqueue(entityType: String, entityId: String, operation: String) {
+            _enqueued.update { it + (entityId to operation) }
+        }
 
         override suspend fun remove(id: Int) = Unit
 

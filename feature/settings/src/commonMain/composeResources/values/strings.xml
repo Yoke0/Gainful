@@ -226,13 +226,20 @@
     <string name="user_sync_hours_ago">云端同步 · %1$d 小时前</string>
     <string name="user_sync_date">云端同步 · %1$s</string>
     <string name="retry">重试</string>
+    <string name="profile_refreshing">正在同步账号信息…</string>
 
     <!-- Logout -->
     <string name="logout_confirm_title">退出登录？</string>
-    <string name="logout_confirm_subtitle">退出将清空此设备的交易记录</string>
-    <string name="logout_confirm_body">退出将清空本地交易记录和待同步数据。未同步的记录会丢失，请先完成同步或导出备份。重新登录可恢复云端记录。</string>
+    <string name="logout_confirm_subtitle">选择是否保留此设备上的账号数据</string>
     <string name="logout_confirm_account">当前账号 · %1$s</string>
-    <string name="logout_confirm_action">退出登录</string>
+    <string name="logout_confirm_keep_title">保留本机数据</string>
+    <string name="logout_confirm_keep_body">仅退出登录，保留本机交易、自选、本地缓存与待同步队列；使用同一账号重新登录后可继续同步。</string>
+    <string name="logout_confirm_clear_title">清除账号数据</string>
+    <string name="logout_confirm_clear_body">退出并删除本机交易、自选、本地缓存、待同步队列与同步进度。交易可从服务器重新同步，但自选、本地缓存和未同步记录清除后无法恢复。</string>
+    <string name="logout_confirm_pending_sync">有 %1$d 条待同步记录，清除后将丢失。</string>
+    <string name="logout_confirm_pending_sync_unknown">无法确认待同步记录数量，清除后未同步数据可能丢失。</string>
+    <string name="logout_confirm_sign_out_only">仅退出</string>
+    <string name="logout_confirm_sign_out_clear">退出并清除账号数据</string>
     <string name="export_error">导出失败，请重试。</string>
     <string name="logout_error">退出失败，请重试。</string>
     <string name="logout_in_progress">正在退出…</string>

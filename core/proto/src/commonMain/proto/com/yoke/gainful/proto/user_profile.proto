@@ -8,4 +8,7 @@ message UserProfileProto {
   string id = 1;
   string username = 2;
   string avatar_emoji = 3;
+  string email = 4;
+  string nickname = 5;
+  string avatar_url = 6;
 }

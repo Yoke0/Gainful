@@ -3,6 +3,7 @@ package com.yoke.gainful.sync.di
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
+import com.yoke.gainful.data.repository.SyncLifecycleRegistry
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
@@ -20,5 +21,17 @@ val syncModule =
             )
         }
         single { KLineFetchService(get(), get(), get(), get()) }
-        single { TransactionSyncService(get(), get(), get(), get(), get(), get(), get(), get()) }
+        single {
+            TransactionSyncService(
+                transactionApi = get(),
+                transactionRepository = get(),
+                syncQueueRepository = get(),
+                syncDataSource = get(),
+                assetRepository = get(),
+                searchAssetsUseCase = get(),
+                authRepository = get(),
+            ).also { service ->
+                get<SyncLifecycleRegistry>().lifecycle = service
+            }
+        }
     }

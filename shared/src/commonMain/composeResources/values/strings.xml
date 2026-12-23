@@ -6,4 +6,11 @@
     <string name="nav_watchlist">关注</string>
     <string name="nav_transactions">交易</string>
     <string name="nav_settings">设置</string>
+    <string name="logout_server_session_notice">本机已退出，但服务器会话可能仍有效。</string>
+    <string name="account_switch_server_session_notice">已取消登录，但刚创建的服务器会话可能仍有效。</string>
+    <string name="logout_account_data_clear_failed">已退出登录，但清除账号数据失败，请稍后重试。</string>
+    <string name="profile_retry_title">无法加载账号信息</string>
+    <string name="profile_retry_description">请稍后重试，或检查网络连接。</string>
+    <string name="profile_retry_action">重试</string>
+    <string name="profile_loading">正在加载账号信息…</string>
 </resources>

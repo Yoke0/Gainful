@@ -17,6 +17,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ComputePnlUseCaseTest {
@@ -130,14 +131,34 @@ class ComputePnlUseCaseTest {
             assertEquals(0.0, cache.values["2026-11-03"])
         }
 
+    @Test
+    fun accountDataClearDuringComputeDoesNotPersistPnlCache() =
+        runTest {
+            var generation = 0L
+            val cache = FakePnlCacheRepository(mapOf("2026-11-03" to 50.0))
+            val useCase =
+                useCase(
+                    listOf(transaction("2026-11-03", TransactionType.DIVIDEND, amount = 50.0)),
+                    cache,
+                    onKlineRead = { generation = 1L },
+                    accountDataGeneration = { generation },
+                )
+
+            assertFalse(useCase())
+            assertEquals(mapOf("2026-11-03" to 50.0), cache.values)
+        }
+
     private fun useCase(
         transactions: List<Transaction>,
         cache: PnlCacheRepository,
         klines: List<KLine> = emptyList(),
+        onKlineRead: (suspend () -> Unit)? = null,
+        accountDataGeneration: () -> Long = { 0L },
     ) = ComputePnlUseCase(
         transactionRepository = FakeTransactionRepository(transactions),
-        kLineCacheRepository = FakeKLineCacheRepository(mapOf("A" to klines)),
+        kLineCacheRepository = FakeKLineCacheRepository(mapOf("A" to klines), onKlineRead),
         pnlCacheRepository = cache,
+        accountDataGeneration = accountDataGeneration,
     )
 
     private fun transaction(
@@ -197,12 +218,18 @@ class ComputePnlUseCaseTest {
         }
     }
 
-    private class FakeKLineCacheRepository(private val values: Map<String, List<KLine>>) : KLineCacheRepository {
+    private class FakeKLineCacheRepository(
+        private val values: Map<String, List<KLine>>,
+        private val onKlineRead: (suspend () -> Unit)? = null,
+    ) : KLineCacheRepository {
         override suspend fun getByAssetId(
             assetId: String,
             period: KLinePeriod,
             fqType: FqType,
-        ): List<KLine> = values[assetId].orEmpty()
+        ): List<KLine> {
+            onKlineRead?.invoke()
+            return values[assetId].orEmpty()
+        }
 
         override suspend fun getByAssetIdAndDate(
             assetId: String,

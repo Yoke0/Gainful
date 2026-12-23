@@ -412,15 +412,17 @@ internal fun SettingsSheet(
     title: String,
     subtitle: String?,
     onDismiss: () -> Unit,
+    dismissEnabled: Boolean = true,
     footer: @Composable (requestDismiss: () -> Unit) -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var dismissRequested by remember { mutableStateOf(false) }
-    val requestDismiss: () -> Unit = { dismissRequested = true }
+    val requestDismiss: () -> Unit = { if (dismissEnabled) dismissRequested = true }
 
     GainfulBottomSheet(
         onDismissRequest = onDismiss,
         dismissRequested = dismissRequested,
+        dismissEnabled = dismissEnabled,
         header = {
             Column {
                 Text(
@@ -483,6 +485,7 @@ internal fun SettingsSheetFooter(
                         label = confirmLabel,
                         modifier = modifier,
                         enabled = confirmEnabled,
+                        height = buttonHeight,
                         onClick = onConfirm,
                     )
                 } else {
@@ -657,33 +660,22 @@ private fun GoldPill(text: String) {
 }
 
 @Composable
-private fun DangerButton(
+internal fun DangerButton(
     label: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    height: Dp = 48.dp,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier =
-            modifier
-                .heightIn(min = 48.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .border(
-                    1.dp,
-                    MaterialTheme.colorScheme.error.copy(alpha = 0.42f),
-                    CircleShape,
-                )
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-    }
+    PrimaryButton(
+        label = label,
+        modifier = modifier,
+        color = MaterialTheme.colorScheme.error,
+        contentColor = MaterialTheme.colorScheme.onError,
+        enabled = enabled,
+        height = height,
+        onClick = onClick,
+    )
 }
 
 private fun Modifier.dashedCircleBorder(

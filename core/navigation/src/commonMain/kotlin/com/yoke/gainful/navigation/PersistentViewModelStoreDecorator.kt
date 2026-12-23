@@ -10,6 +10,25 @@ import androidx.navigation3.runtime.NavEntryDecorator
 
 class ViewModelStoreRegistry {
     private val stores = mutableMapOf<Any, ViewModelStore>()
+    private var sessionKey: Any? = null
+    private var hasSession = false
+
+    /**
+     * Starts a new authenticated session, or ends the current one with null. Stores are
+     * cleared when leaving an authenticated session or switching between sessions, so
+     * configuration changes within the same session keep their ViewModels and signing in
+     * from the logged-out app does not wipe the navigation/login state before it can pop.
+     */
+    fun beginSession(key: Any?) {
+        if (hasSession && sessionKey == key) return
+        val clearExisting = hasSession && sessionKey != null
+        sessionKey = key
+        hasSession = true
+        if (clearExisting) {
+            stores.values.forEach { it.clear() }
+            stores.clear()
+        }
+    }
 
     fun getOrCreate(key: Any): ViewModelStore {
         return stores.getOrPut(key) { ViewModelStore() }

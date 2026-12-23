@@ -7,6 +7,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
@@ -70,6 +71,26 @@ class AuthenticatedApiImplTest {
             val body = uploadAndCaptureBody(ByteArray(16) { 1 }, "avatar.jpg")
 
             assertTrue(body.contains("Content-Type: application/octet-stream", ignoreCase = true))
+        }
+
+    @Test
+    fun `revokeSession sends the explicit token through the raw client`() =
+        runTest {
+            var method: HttpMethod? = null
+            var authorization: String? = null
+            val rawEngine =
+                MockEngine { request ->
+                    method = request.method
+                    authorization = request.headers[HttpHeaders.Authorization]
+                    respond(content = "", status = HttpStatusCode.OK)
+                }
+            val rawClient = HttpClient(rawEngine)
+            val api = AuthenticatedApiImpl(client = HttpClient(MockEngine { error("unused") }), rawClient = rawClient)
+
+            api.revokeSession("pending-access")
+
+            assertEquals(HttpMethod.Delete, method)
+            assertEquals("Bearer pending-access", authorization)
         }
 
     private suspend fun uploadAndCaptureBody(

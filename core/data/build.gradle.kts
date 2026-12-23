@@ -6,9 +6,10 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(projects.api.contract)
-            implementation(projects.core.model)
+            api(projects.core.model)
             implementation(projects.core.common)
             implementation(projects.core.network)
+            implementation(projects.core.ksafe)
             implementation(projects.core.database)
             implementation(projects.core.datastore)
             api(libs.kotlinx.coroutines.core)

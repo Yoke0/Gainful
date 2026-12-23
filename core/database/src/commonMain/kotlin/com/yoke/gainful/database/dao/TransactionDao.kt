@@ -12,6 +12,9 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions ORDER BY trade_date DESC")
     fun getAll(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions)")
+    suspend fun hasAny(): Boolean
+
     @Query("SELECT * FROM transactions WHERE asset_id = :assetId ORDER BY trade_date DESC")
     fun getByAssetId(assetId: String): Flow<List<TransactionEntity>>
 

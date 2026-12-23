@@ -2,7 +2,8 @@ package com.yoke.gainful.network.server
 
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.FailureResponse
-import com.yoke.gainful.ksafe.TokenStorage
+import com.yoke.gainful.network.exception.RefreshTokenExpiredException
+import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -67,6 +68,8 @@ internal fun HttpClientConfig<*>.configureServerClient(
     // response after retries and maps request/timeout failures exactly once.
     HttpResponseValidator {
         handleResponseExceptionWithRequest { cause, _ ->
+            // A rejected refresh token is a session outcome, not a transport failure.
+            if (cause is RefreshTokenExpiredException || cause is StaleSessionRefreshException) throw cause
             throw cause.toFailure(json)
         }
     }
@@ -87,7 +90,7 @@ internal fun HttpClientConfig<*>.configureServerClient(
 }
 
 internal fun HttpClientConfig<*>.installBearerAuth(
-    tokenStorage: TokenStorage,
+    tokenStorage: SessionTokens,
     publicApi: PublicApi,
 ) {
     // Auth must be inside the response validator so it can refresh a rejected access token
@@ -95,14 +98,25 @@ internal fun HttpClientConfig<*>.installBearerAuth(
     install(Auth) {
         bearer {
             loadTokens {
-                val accessToken = tokenStorage.accessToken ?: return@loadTokens null
-                BearerTokens(accessToken, tokenStorage.refreshToken ?: "")
+                val tokens = tokenStorage.currentTokens() ?: return@loadTokens null
+                BearerTokens(tokens.accessToken, tokens.refreshToken)
             }
             refreshTokens {
-                // Never bail out silently: even when the stored refresh token is missing
-                // (defaults to ""), keep flowing so the refresh call fails server-side and
-                // RefreshTokenExpiredException propagates to the caller.
-                val refreshToken = oldTokens?.refreshToken ?: tokenStorage.refreshToken ?: ""
+                // Only renew when the rejected request still belongs to the committed session.
+                // After logout/account switch the holder may be empty while storage already has
+                // the next account's tokens; refreshing then would replay the old request under
+                // the new account.
+                val failedAccessToken =
+                    response.call.request.headers[HttpHeaders.Authorization]
+                        ?.removePrefix("Bearer ")
+                        ?.takeIf { it.isNotBlank() }
+                val currentTokens = tokenStorage.currentTokens()
+                if (failedAccessToken == null || currentTokens == null || currentTokens.accessToken != failedAccessToken) {
+                    throw StaleSessionRefreshException(failedAccessToken)
+                }
+                val refreshToken =
+                    currentTokens.refreshToken.takeIf { it.isNotEmpty() }
+                        ?: oldTokens?.refreshToken.orEmpty()
                 val newAuth = publicApi.refreshToken(refreshToken)
                 BearerTokens(newAuth.accessToken, newAuth.refreshToken)
             }
@@ -140,6 +154,7 @@ private fun Throwable.isRetryableNetworkFailure(): Boolean =
 
 private suspend fun Throwable.toFailure(json: Json): Failure {
     if (this is CancellationException) throw this
+    if (this is RefreshTokenExpiredException || this is StaleSessionRefreshException) throw this
     if (this is Failure) return this
     if (this is ResponseException) return response.toFailure(json, this)
     return when (this) {

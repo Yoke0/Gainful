@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+message AccountStateProto {
+  // Independent of the auth profile so account ownership survives logout and session expiry.
+  string last_user_id = 1;
+}

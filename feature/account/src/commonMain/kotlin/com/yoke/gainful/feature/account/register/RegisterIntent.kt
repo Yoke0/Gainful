@@ -16,4 +16,10 @@ sealed interface RegisterIntent {
     data object Submit : RegisterIntent
 
     data object ClearError : RegisterIntent
+
+    data object ConfirmAccountSwitch : RegisterIntent
+
+    data object KeepLocalDataAndLogin : RegisterIntent
+
+    data object CancelAccountSwitch : RegisterIntent
 }

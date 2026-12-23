@@ -44,6 +44,7 @@ import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.theme.Green
+import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.ui.FailureMessage
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_user_add
@@ -61,6 +62,7 @@ import gainful.feature.account.generated.resources.register_email_hint
 import gainful.feature.account.generated.resources.register_email_label
 import gainful.feature.account.generated.resources.register_error_conflict
 import gainful.feature.account.generated.resources.register_error_empty
+import gainful.feature.account.generated.resources.register_error_session_expired
 import gainful.feature.account.generated.resources.register_has_account
 import gainful.feature.account.generated.resources.register_hero_subtitle
 import gainful.feature.account.generated.resources.register_hero_title
@@ -411,6 +413,15 @@ private fun RegisterScreen(
                         )
                     }
 
+                    RegisterError.SessionExpired -> {
+                        Text(
+                            text = stringResource(Res.string.register_error_session_expired),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+
                     is RegisterError.Failed -> {
                         FailureMessage(
                             failure = error.failure,
@@ -462,6 +473,22 @@ private fun RegisterScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    uiState.accountSwitch?.let { prompt ->
+        AccountSwitchDialog(
+            prompt = prompt,
+            inProgress = uiState.accountSwitchInProgress,
+            failure = uiState.accountSwitchFailure,
+            onConfirm = { onIntent(RegisterIntent.ConfirmAccountSwitch) },
+            onConfirmKeep =
+                if (prompt.unownedLocalData) {
+                    { onIntent(RegisterIntent.KeepLocalDataAndLogin) }
+                } else {
+                    null
+                },
+            onCancel = { onIntent(RegisterIntent.CancelAccountSwitch) },
+        )
     }
 }
 

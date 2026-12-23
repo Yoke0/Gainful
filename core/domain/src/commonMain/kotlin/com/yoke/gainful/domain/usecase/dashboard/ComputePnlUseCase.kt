@@ -6,6 +6,7 @@ import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -19,9 +20,11 @@ class ComputePnlUseCase(
     private val transactionRepository: TransactionRepository,
     private val kLineCacheRepository: KLineCacheRepository,
     private val pnlCacheRepository: PnlCacheRepository,
+    private val accountDataGeneration: () -> Long = { 0L },
 ) {
-    suspend operator fun invoke(): Boolean =
-        runCatching {
+    suspend operator fun invoke(): Boolean {
+        val generation = accountDataGeneration()
+        return try {
             val transactions = transactionRepository.getTransactions().first()
             val dailyPnl =
                 if (transactions.isEmpty()) {
@@ -32,9 +35,16 @@ class ComputePnlUseCase(
                     computeDailyPnl(transactions, klineData, dailyPositions)
                 }
 
+            // Account data may have been cleared while PnL was being computed.
+            if (accountDataGeneration() != generation) return false
             pnlCacheRepository.saveDailyPnl(dailyPnl.mapKeys { it.key.toString() })
             true
-        }.getOrDefault(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private suspend fun fetchKlineData(transactions: List<Transaction>): Map<String, List<KLine>> {
         val assetIds = transactions.map { it.assetId }.distinct()

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,16 +21,23 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yoke.gainful.designsystem.components.LoadingDots
+import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.ui.toColors
 import gainful.core.designsystem.generated.resources.ic_check
+import gainful.core.designsystem.generated.resources.ic_info
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.cancel
 import gainful.feature.settings.generated.resources.color_demo_down
@@ -52,8 +60,14 @@ import gainful.feature.settings.generated.resources.export_success_saved
 import gainful.feature.settings.generated.resources.export_transactions
 import gainful.feature.settings.generated.resources.gain_loss_color_title
 import gainful.feature.settings.generated.resources.logout_confirm_account
-import gainful.feature.settings.generated.resources.logout_confirm_action
-import gainful.feature.settings.generated.resources.logout_confirm_body
+import gainful.feature.settings.generated.resources.logout_confirm_clear_body
+import gainful.feature.settings.generated.resources.logout_confirm_clear_title
+import gainful.feature.settings.generated.resources.logout_confirm_keep_body
+import gainful.feature.settings.generated.resources.logout_confirm_keep_title
+import gainful.feature.settings.generated.resources.logout_confirm_pending_sync
+import gainful.feature.settings.generated.resources.logout_confirm_pending_sync_unknown
+import gainful.feature.settings.generated.resources.logout_confirm_sign_out_clear
+import gainful.feature.settings.generated.resources.logout_confirm_sign_out_only
 import gainful.feature.settings.generated.resources.logout_confirm_subtitle
 import gainful.feature.settings.generated.resources.logout_confirm_title
 import gainful.feature.settings.generated.resources.logout_error
@@ -250,9 +264,12 @@ internal fun ExportSheet(
 internal fun LogoutSheet(
     nickname: String?,
     userId: String?,
+    pendingSyncCount: Int,
+    pendingSyncUnknown: Boolean,
     inProgress: Boolean,
     error: Boolean,
-    onConfirm: () -> Unit,
+    onSignOutOnly: () -> Unit,
+    onSignOutAndClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val accountName = nickname ?: stringResource(Res.string.user_card_default_name)
@@ -265,25 +282,17 @@ internal fun LogoutSheet(
     SettingsSheet(
         title = stringResource(Res.string.logout_confirm_title),
         subtitle = stringResource(Res.string.logout_confirm_subtitle),
-        onDismiss = onDismiss,
+        onDismiss = { if (!inProgress) onDismiss() },
+        dismissEnabled = !inProgress,
         footer = { requestDismiss ->
-            SettingsSheetFooter(
-                cancelLabel = stringResource(Res.string.cancel),
-                confirmLabel = stringResource(if (inProgress) Res.string.logout_in_progress else Res.string.logout_confirm_action),
-                confirmEnabled = !inProgress,
-                danger = true,
-                onCancel = { if (!inProgress) requestDismiss() },
-                onConfirm = onConfirm,
+            LogoutSheetFooter(
+                inProgress = inProgress,
+                onSignOutOnly = onSignOutOnly,
+                onSignOutAndClear = onSignOutAndClear,
+                onCancel = requestDismiss,
             )
         },
     ) {
-        Text(
-            text = stringResource(Res.string.logout_confirm_body),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = stringResource(Res.string.logout_confirm_account, account),
             style = MaterialTheme.typography.labelSmall,
@@ -291,14 +300,161 @@ internal fun LogoutSheet(
             fontFamily = FontFamily.Monospace,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
+        Spacer(modifier = Modifier.height(12.dp))
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.medium,
+                    )
+                    .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            LogoutOptionExplanation(
+                title = stringResource(Res.string.logout_confirm_keep_title),
+                body = stringResource(Res.string.logout_confirm_keep_body),
+            )
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+            )
+            LogoutOptionExplanation(
+                title = stringResource(Res.string.logout_confirm_clear_title),
+                body = stringResource(Res.string.logout_confirm_clear_body),
+                titleColor = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (pendingSyncUnknown || pendingSyncCount > 0) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(MaterialTheme.colorScheme.errorContainer)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(DsRes.drawable.ic_info),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text(
+                    text =
+                        if (pendingSyncUnknown) {
+                            stringResource(Res.string.logout_confirm_pending_sync_unknown)
+                        } else {
+                            stringResource(Res.string.logout_confirm_pending_sync, pendingSyncCount)
+                        },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        }
         if (error) {
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(Res.string.logout_error),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun LogoutOptionExplanation(
+    title: String,
+    body: String,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = titleColor,
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun LogoutSheetFooter(
+    inProgress: Boolean,
+    onSignOutOnly: () -> Unit,
+    onSignOutAndClear: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val density = LocalDensity.current
+    val buttonHeight = maxOf(48.dp, with(density) { 24.sp.toDp() } + 16.dp)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.outlineVariant),
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        if (inProgress) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LoadingDots()
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(Res.string.logout_in_progress),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        PrimaryButton(
+            label = stringResource(Res.string.logout_confirm_sign_out_only),
+            modifier = Modifier.fillMaxWidth(),
+            height = buttonHeight,
+            enabled = !inProgress,
+            onClick = onSignOutOnly,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        DangerButton(
+            label = stringResource(Res.string.logout_confirm_sign_out_clear),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !inProgress,
+            height = buttonHeight,
+            onClick = onSignOutAndClear,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        SecondaryButton(
+            label = stringResource(Res.string.cancel),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .alpha(if (inProgress) 0.5f else 1f),
+            height = buttonHeight,
+            onClick = { if (!inProgress) onCancel() },
+        )
     }
 }
 
