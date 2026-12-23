@@ -195,6 +195,17 @@ class TransactionRoutesTest {
             setBody(body)
         }
 
+    private suspend fun HttpClient.updateTransaction(
+        id: String,
+        body: String,
+        token: String = testToken,
+    ): HttpResponse =
+        put("$TRANSACTIONS/$id") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+
     private suspend fun HttpClient.listTransactions(
         query: String = "",
         token: String = testToken,
@@ -315,6 +326,49 @@ class TransactionRoutesTest {
             assertEquals(HttpStatusCode.BadRequest, nonPositive.status)
             assertEquals("VALIDATION_ERROR", failure(nonPositive)["code"]?.jsonPrimitive?.content)
             assertEquals(0, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions validates type and numeric fields`() =
+        testApplication {
+            application { testModule() }
+            val invalidBodies =
+                listOf(
+                    transactionJson(type = 3),
+                    transactionJson(type = -1),
+                    transactionJson(quantity = 0.0),
+                    transactionJson(quantity = -1.0),
+                    transactionJson(quantity = 1.5),
+                    transactionJson(price = 0.0),
+                    transactionJson(price = -1.0),
+                    transactionJson(amount = -1.0),
+                    transactionJson(type = 2, quantity = 1.0, price = 0.0),
+                    transactionJson(type = 2, quantity = 0.0, price = 1.0),
+                    transactionJson(assetCode = "a".repeat(21)),
+                    transactionJson(assetName = "a".repeat(101)),
+                    transactionJson(quantity = 2.0, price = 1.7976931348623157e308),
+                )
+
+            invalidBodies.forEach { body ->
+                val response = client.createTransaction(body)
+                assertEquals(HttpStatusCode.BadRequest, response.status, body)
+                assertEquals("VALIDATION_ERROR", failure(response)["code"]?.jsonPrimitive?.content, body)
+            }
+            assertEquals(0, countTransactions())
+        }
+
+    @Test
+    fun `POST transactions validates before idempotency resolution`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+
+            val response = client.createTransaction(transactionJson(id = id, amount = 0.0))
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertEquals("VALIDATION_ERROR", failure(response)["code"]?.jsonPrimitive?.content)
+            assertEquals(1, countTransactions())
         }
 
     @Test
@@ -533,6 +587,66 @@ class TransactionRoutesTest {
             assertEquals(1737041400000L, updated.tradeDate)
             assertTrue(updated.updatedAt > created.updatedAt)
             assertEquals(created.createdAt, updated.createdAt)
+        }
+
+    @Test
+    fun `PUT transaction validates the merged final record`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            val created = transaction(client.createTransaction(transactionJson(id = id)))
+
+            val invalid = client.updateTransaction(id, """{"type":2}""")
+
+            assertEquals(HttpStatusCode.BadRequest, invalid.status)
+            assertEquals("VALIDATION_ERROR", failure(invalid)["code"]?.jsonPrimitive?.content)
+            val unchanged =
+                transaction(
+                    client.get("$TRANSACTIONS/$id") {
+                        header(HttpHeaders.Authorization, "Bearer $testToken")
+                    },
+                )
+            assertEquals(created.type, unchanged.type)
+            assertEquals(created.quantity, unchanged.quantity)
+            assertEquals(created.price, unchanged.price)
+            assertEquals(created.updatedAt, unchanged.updatedAt)
+
+            val valid =
+                client.updateTransaction(
+                    id,
+                    """{"type":2,"quantity":0.0,"price":0.0,"amount":100.0}""",
+                )
+
+            assertEquals(HttpStatusCode.OK, valid.status)
+            val updated = transaction(valid)
+            assertEquals(2, updated.type)
+            assertEquals(0.0, updated.quantity)
+            assertEquals(0.0, updated.price)
+            assertEquals(100.0, updated.amount)
+            assertTrue(updated.updatedAt > created.updatedAt)
+        }
+
+    @Test
+    fun `PUT transaction rejects invalid field values`() =
+        testApplication {
+            application { testModule() }
+            val id = Uuid.random().toString()
+            client.createTransaction(transactionJson(id = id))
+
+            val invalidBodies =
+                listOf(
+                    """{"quantity":1.5}""",
+                    """{"price":0.0}""",
+                    """{"amount":0.0}""",
+                    """{"assetCode":"${"a".repeat(21)}"}""",
+                    """{"assetName":"${"a".repeat(101)}"}""",
+                )
+
+            invalidBodies.forEach { body ->
+                val response = client.updateTransaction(id, body)
+                assertEquals(HttpStatusCode.BadRequest, response.status, body)
+                assertEquals("VALIDATION_ERROR", failure(response)["code"]?.jsonPrimitive?.content, body)
+            }
         }
 
     @Test

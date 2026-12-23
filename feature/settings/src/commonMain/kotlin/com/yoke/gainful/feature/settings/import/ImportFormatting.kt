@@ -16,7 +16,9 @@ import gainful.feature.settings.generated.resources.import_reason_bad_date
 import gainful.feature.settings.generated.resources.import_reason_bad_price
 import gainful.feature.settings.generated.resources.import_reason_bad_quantity
 import gainful.feature.settings.generated.resources.import_reason_blank_code
+import gainful.feature.settings.generated.resources.import_reason_code_too_long
 import gainful.feature.settings.generated.resources.import_reason_column_count
+import gainful.feature.settings.generated.resources.import_reason_name_too_long
 import gainful.feature.settings.generated.resources.import_reason_unknown_type
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -63,6 +65,8 @@ fun importReasonText(reason: String?): String =
         "bad_price" -> stringResource(Res.string.import_reason_bad_price)
         "bad_amount" -> stringResource(Res.string.import_reason_bad_amount)
         "blank_code" -> stringResource(Res.string.import_reason_blank_code)
+        "code_too_long" -> stringResource(Res.string.import_reason_code_too_long)
+        "name_too_long" -> stringResource(Res.string.import_reason_name_too_long)
         "unknown_type" -> stringResource(Res.string.import_reason_unknown_type)
         "column_count" -> stringResource(Res.string.import_reason_column_count)
         else -> reason.orEmpty()

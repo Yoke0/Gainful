@@ -602,6 +602,50 @@ class CsvUtilTest {
     }
 
     @Test
+    fun marksInvalidTransactionValuesAsInvalid() {
+        val cases =
+            listOf(
+                "2024-01-15 09:30,SH600000,Test,未知,100,10.5,1060" to "unknown_type",
+                "2024-01-15 09:30,SH600000,Test,买入,0,10.5,1060" to "bad_quantity",
+                "2024-01-15 09:30,SH600000,Test,买入,-1,10.5,1060" to "bad_quantity",
+                "2024-01-15 09:30,SH600000,Test,买入,1.5,10.5,1060" to "bad_quantity",
+                "2024-01-15 09:30,SH600000,Test,买入,100,0,1060" to "bad_price",
+                "2024-01-15 09:30,SH600000,Test,买入,100,-1,1060" to "bad_price",
+                "2024-01-15 09:30,SH600000,Test,买入,100,10.5,0" to "bad_amount",
+                "2024-01-15 09:30,SH600000,Test,买入,100,10.5,-1" to "bad_amount",
+                "2024-01-15 09:30,SH600000,Test,股息,1,0,1060" to "bad_quantity",
+                "2024-01-15 09:30,SH600000,Test,股息,0,1,1060" to "bad_price",
+                "2024-01-15 09:30,SH600000,Test,买入,2,1.7976931348623157e308,1060" to "bad_price",
+            )
+
+        cases.forEach { (row, reason) ->
+            val result = CsvUtil.parseCsv(csv(row), config)
+            assertNotNull(result, row)
+            assertEquals(1, result.invalidCount, row)
+            assertEquals(reason, result.rows.single().invalidReason, row)
+        }
+    }
+
+    @Test
+    fun marksOverlongAssetCodeAndNameAsInvalid() {
+        val codeResult =
+            CsvUtil.parseCsv(
+                csv("2024-01-15 09:30,${"A".repeat(21)},Test,买入,100,10.5,1060"),
+                config,
+            )
+        assertNotNull(codeResult)
+        assertEquals("code_too_long", codeResult.rows.single().invalidReason)
+
+        val nameResult =
+            CsvUtil.parseCsv(
+                csv("2024-01-15 09:30,SH600000,${"A".repeat(101)},买入,100,10.5,1060"),
+                config,
+            )
+        assertNotNull(nameResult)
+        assertEquals("name_too_long", nameResult.rows.single().invalidReason)
+    }
+
+    @Test
     fun generatedCsvEscapesHeadersAndFieldsForRoundTrip() {
         val escapedConfig =
             config.copy(

@@ -3,6 +3,7 @@ package com.yoke.gainful.sync
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.api.TransactionRules
 import com.yoke.gainful.common.Logger
 import com.yoke.gainful.data.account.TransactionMigrationStatus
 import com.yoke.gainful.data.account.TransactionMigrationStore
@@ -976,11 +977,30 @@ class TransactionSyncService(
             is Failure.Transport.Unknown -> false
         }
 
-    private fun TransactionResponse.toDomain() =
-        Transaction(
+    private fun TransactionResponse.toDomain(): Transaction {
+        val transactionType =
+            TransactionType.fromCodeOrNull(type)
+                ?: throw Failure.Transport.Serialization(
+                    IllegalArgumentException("Unknown transaction type code: $type"),
+                )
+        if (
+            !TransactionRules.isValidRecord(
+                assetCode = assetCode,
+                assetName = assetName,
+                type = type,
+                quantity = quantity,
+                price = price,
+                amount = amount,
+            )
+        ) {
+            throw Failure.Transport.Serialization(
+                IllegalArgumentException("Invalid transaction fields: id=$id"),
+            )
+        }
+        return Transaction(
             id = id,
             assetId = assetCode,
-            type = TransactionType.fromCode(type),
+            type = transactionType,
             quantity = quantity,
             price = price,
             amount = amount,
@@ -988,6 +1008,7 @@ class TransactionSyncService(
             timestamp = createdAt,
             updatedAt = updatedAt,
         )
+    }
 
     private fun Transaction.toCreateRequest() =
         CreateTransactionRequest(

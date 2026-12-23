@@ -1,5 +1,6 @@
 package com.yoke.gainful.server.routes
 
+import com.yoke.gainful.api.AvatarResponse
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
@@ -50,6 +51,8 @@ import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.testing.testApplication
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -67,6 +70,8 @@ import kotlin.time.Duration.Companion.days
 import kotlin.uuid.Uuid
 
 class UserRoutesTest {
+    private val json = Json { ignoreUnknownKeys = true }
+
     private lateinit var database: Database
     private lateinit var tokenService: TokenService
     private lateinit var tokenConfig: TokenConfig
@@ -475,7 +480,61 @@ class UserRoutesTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains(".png"))
+            assertTrue(json.decodeFromString<AvatarResponse>(body).avatarUrl.endsWith(".png"))
             assertEquals(1, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `POST avatar rejects a file part with the wrong name`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(pngBytes(), contentType = "image/png", partName = "avatar"))
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+            assertTrue(uploadDir.listFiles().isNullOrEmpty())
+        }
+
+    @Test
+    fun `POST avatar rejects multiple file parts`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(multipleAvatarMultipart(pngBytes()))
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+            assertTrue(uploadDir.listFiles().isNullOrEmpty())
+        }
+
+    @Test
+    fun `POST avatar rejects a multipart body without a file part`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(
+                        MultiPartFormDataContent(
+                            formData {
+                                append("other", "value")
+                            },
+                        ),
+                    )
+                }
+
+            assertEquals(HttpStatusCode.UnsupportedMediaType, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"UNSUPPORTED_MEDIA_TYPE\""))
         }
 
     @Test
@@ -511,11 +570,12 @@ class UserRoutesTest {
         bytes: ByteArray,
         contentType: String = "image/jpeg",
         filename: String = "avatar.jpg",
+        partName: String = "file",
     ): MultiPartFormDataContent =
         MultiPartFormDataContent(
             formData {
                 append(
-                    "file",
+                    partName,
                     bytes,
                     Headers.build {
                         append(HttpHeaders.ContentType, contentType)
@@ -524,4 +584,32 @@ class UserRoutesTest {
                 )
             },
         )
+
+    private fun multipleAvatarMultipart(bytes: ByteArray): MultiPartFormDataContent =
+        MultiPartFormDataContent(
+            formData {
+                repeat(2) {
+                    append(
+                        "file",
+                        bytes,
+                        Headers.build {
+                            append(HttpHeaders.ContentType, "image/png")
+                            append(HttpHeaders.ContentDisposition, "filename=\"avatar.png\"")
+                        },
+                    )
+                }
+            },
+        )
+
+    private fun pngBytes(): ByteArray =
+        byteArrayOf(
+            0x89.toByte(),
+            0x50,
+            0x4E,
+            0x47,
+            0x0D,
+            0x0A,
+            0x1A,
+            0x0A,
+        ) + ByteArray(8)
 }

@@ -10,6 +10,7 @@ import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.util.TransactionTimeValidation
+import com.yoke.gainful.server.util.TransactionValidation
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -42,6 +43,14 @@ class TransactionService(
     fun createTransaction(userId: Uuid, request: CreateTransactionRequest): CreateTransactionResult {
         val id = parseTransactionId(request.id)
         TransactionTimeValidation.validateTradeDate(request.tradeDate)
+        TransactionValidation.validate(
+            assetCode = request.assetCode,
+            assetName = request.assetName,
+            type = request.type,
+            quantity = request.quantity,
+            price = request.price,
+            amount = request.amount,
+        )
         val tz = TimeZone.currentSystemDefault()
 
         val existing = transaction { selectById(id) }
@@ -154,6 +163,21 @@ class TransactionService(
                     return@transaction null
                 }
 
+                val assetCode = request.assetCode ?: existing[Transactions.assetCode]
+                val assetName = request.assetName ?: existing[Transactions.assetName]
+                val type = request.type ?: existing[Transactions.type]
+                val quantity = request.quantity ?: existing[Transactions.quantity]
+                val price = request.price ?: existing[Transactions.price]
+                val amount = request.amount ?: existing[Transactions.amount]
+                TransactionValidation.validate(
+                    assetCode = assetCode,
+                    assetName = assetName,
+                    type = type,
+                    quantity = quantity,
+                    price = price,
+                    amount = amount,
+                )
+
                 val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz), now)
                 val updatedCount =
                     Transactions.update({
@@ -161,19 +185,13 @@ class TransactionService(
                             (Transactions.userId eq userId) and
                             Transactions.deletedAt.isNull()
                     }) {
-                        val assetCode = request.assetCode
-                        val assetName = request.assetName
-                        val type = request.type
-                        val quantity = request.quantity
-                        val price = request.price
-                        val amount = request.amount
                         val tradeDate = request.tradeDate
-                        if (assetCode != null) it[this.assetCode] = assetCode
-                        if (assetName != null) it[this.assetName] = assetName
-                        if (type != null) it[this.type] = type
-                        if (quantity != null) it[this.quantity] = quantity
-                        if (price != null) it[this.price] = price
-                        if (amount != null) it[this.amount] = amount
+                        if (request.assetCode != null) it[this.assetCode] = assetCode
+                        if (request.assetName != null) it[this.assetName] = assetName
+                        if (request.type != null) it[this.type] = type
+                        if (request.quantity != null) it[this.quantity] = quantity
+                        if (request.price != null) it[this.price] = price
+                        if (request.amount != null) it[this.amount] = amount
                         if (tradeDate != null) {
                             it[this.tradeDate] = Instant.fromEpochMilliseconds(tradeDate).toLocalDateTime(tz)
                         }

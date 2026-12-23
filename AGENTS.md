@@ -37,7 +37,7 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
 - `iosApp/` — iOS project (Xcode, Swift). Uses `MainViewController.kt` from `shared/iosMain`
 - `api/` — API contracts (shared DTOs, path constants)
-  - `contract/` — `AuthDto`, `UserDto`, `TransactionDto`, `ApiPaths`, `Failure`, `FailureResponse`, `ApiResponse`
+- `contract/` — `AuthDto`, `UserDto`, `TransactionDto`, `ApiPaths`, `Failure`, `FailureResponse`, `TransactionRules`
 - `server/` — Ktor backend server (see [Server](#server) below)
 
 ## Build & Run
@@ -357,7 +357,7 @@ Ktor backend server for API, authentication, and data management.
 - `RateLimit.kt` / `LoginAttemptService` — Route-level in-process rate limits, persistent login failure lockouts, trusted-proxy client IP handling, CORS/security headers, and request body limits
 - `GET /health` — Lightweight liveness endpoint (unauthenticated, not rate limited); Swagger and OpenAPI are disabled in production
 - `PasswordUtils` / `UserValidation` — PBKDF2-HMAC-SHA256 password hashing (configurable iterations, dummy verification, rehash on login), shared username/email normalization and validation
-- `AvatarService` — Validates JPEG/PNG/WebP magic bytes against the declared `Content-Type`, generates UUID filenames/extensions from the detected type, and confines old-avatar cleanup to the upload directory
+- `AvatarService` — Accepts exactly one multipart file part named `file`, validates JPEG/PNG/WebP magic bytes against the declared `Content-Type`, generates UUID filenames/extensions from the detected type, and confines old-avatar cleanup to the upload directory
 
 ### API Endpoints
 - `GET /health` — Liveness check (`ok`)
@@ -366,7 +366,7 @@ Ktor backend server for API, authentication, and data management.
 - `POST /api/auth/refresh` — Rotate the refresh token and return a new token pair
 - `GET /api/users/me` — Get profile
 - `PUT /api/users/me` — Update profile
-- `POST /api/users/avatar` — Upload avatar (multipart)
+- `POST /api/users/avatar` — Upload avatar (multipart, single file part named `file`)
 - `GET /api/users/sessions` — List sessions
 - `DELETE /api/users/sessions/{sessionId}` — Revoke a specific session
 - `DELETE /api/users/sessions` — Revoke the current session (sign out)
@@ -378,10 +378,11 @@ Ktor backend server for API, authentication, and data management.
 - `GET /avatars/{filename}` — Static file serving for avatars
 
 ### Transaction Time Fields
-All API time fields use **Long (epoch millis)**: transaction `tradeDate`, `createdAt`, `updatedAt`, and `deletedAt`, plus user/session `createdAt`. The server stores timestamps as `timestamp without time zone` and converts them to epoch milliseconds using its configured time zone; clients use the device time zone only for display and use server cursors (not device clocks) for sync boundaries.
+All API time fields use **Long (epoch millis)**: transaction `tradeDate`, `createdAt`, `updatedAt`, and `deletedAt`, plus user/session `createdAt`. The server stores timestamps as `timestamp without time zone` and converts them to epoch milliseconds using the JVM time zone of the server runtime environment; clients use the device time zone only for display and use server cursors (not device clocks) for sync boundaries.
 
 ### Transaction Sync and IDs
 - `GET /api/transactions` returns `{ items, nextCursor }` ordered by `(updatedAt, id)` ascending; soft-deleted records are tombstones (`deletedAt` non-null). A non-empty page returns a continuation `nextCursor`; an empty page returns `null`. Invalid cursors return `400 VALIDATION_ERROR`.
+- Transaction fields are validated server-side; invalid values return `400 VALIDATION_ERROR`. Updates validate the merged final record before writing.
 - Clients generate the transaction UUID and send it as `CreateTransactionRequest.id`; the server uses it as the primary key. Replaying the same ID with identical content is idempotent; mismatched content, a soft-deleted record, or another user's ID returns `409`. The client writes the server-returned `updatedAt` back to local storage.
 - See [`docs/api-contract.md`](docs/api-contract.md) for the stable API contract, and [`server/README.md`](server/README.md) for backup/migration (`flywayMigrate`) instructions.
 

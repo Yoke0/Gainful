@@ -7,3 +7,9 @@ const val USERS_ME = "/api/users/me"
 const val USERS_AVATAR = "/api/users/avatar"
 const val USERS_SESSIONS = "/api/users/sessions"
 const val TRANSACTIONS = "/api/transactions"
+
+object ApiPaths {
+    fun transaction(id: String): String = "$TRANSACTIONS/$id"
+
+    fun session(sessionId: String): String = "$USERS_SESSIONS/$sessionId"
+}

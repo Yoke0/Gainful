@@ -95,7 +95,11 @@ class AvatarServiceTest {
         PartData.FileItem(
             provider = provider,
             dispose = {},
-            partHeaders = Headers.build { append(HttpHeaders.ContentType, contentType) },
+            partHeaders =
+                Headers.build {
+                    append(HttpHeaders.ContentType, contentType)
+                    append(HttpHeaders.ContentDisposition, "form-data; name=\"file\"; filename=\"avatar.jpg\"")
+                },
             release = onRelease,
         )
 

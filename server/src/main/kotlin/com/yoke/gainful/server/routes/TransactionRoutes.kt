@@ -1,5 +1,6 @@
 package com.yoke.gainful.server.routes
 
+import com.yoke.gainful.api.ApiPaths
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.api.TRANSACTIONS
 import com.yoke.gainful.api.UpdateTransactionRequest
@@ -36,7 +37,7 @@ fun Route.transactionRoutes() {
             call.respond(page)
         }
 
-        get("$TRANSACTIONS/{id}") {
+        get(ApiPaths.transaction("{id}")) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val id = call.pathUuid("id", "transaction id")
             val transaction =
@@ -49,9 +50,6 @@ fun Route.transactionRoutes() {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val request = call.receive<CreateTransactionRequest>()
 
-            if (request.assetCode.isBlank()) throw ValidationException("Asset code is required")
-            if (request.amount <= 0) throw ValidationException("Amount must be positive")
-
             val result = transactionService.createTransaction(principal.userId, request)
             call.respond(
                 if (result.created) HttpStatusCode.Created else HttpStatusCode.OK,
@@ -59,7 +57,7 @@ fun Route.transactionRoutes() {
             )
         }
 
-        put("$TRANSACTIONS/{id}") {
+        put(ApiPaths.transaction("{id}")) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val id = call.pathUuid("id", "transaction id")
             val request = call.receive<UpdateTransactionRequest>()
@@ -67,7 +65,7 @@ fun Route.transactionRoutes() {
             call.respond(transaction)
         }
 
-        delete("$TRANSACTIONS/{id}") {
+        delete(ApiPaths.transaction("{id}")) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val id = call.pathUuid("id", "transaction id")
             transactionService.deleteTransaction(principal.userId, id)

@@ -1,5 +1,7 @@
 package com.yoke.gainful.server.routes
 
+import com.yoke.gainful.api.ApiPaths
+import com.yoke.gainful.api.AvatarResponse
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
@@ -44,7 +46,7 @@ fun Route.userRoutes() {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val multipart = call.receiveMultipart()
             val avatarUrl = avatarService.uploadAvatar(principal.userId, multipart)
-            call.respond(mapOf("avatarUrl" to avatarUrl))
+            call.respond(AvatarResponse(avatarUrl))
         }
 
         get(USERS_SESSIONS) {
@@ -53,7 +55,7 @@ fun Route.userRoutes() {
             call.respond(sessions)
         }
 
-        delete("$USERS_SESSIONS/{sessionId}") {
+        delete(ApiPaths.session("{sessionId}")) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val sessionId = call.pathUuid("sessionId", "session id")
             sessionService.revokeSession(principal.userId, sessionId)

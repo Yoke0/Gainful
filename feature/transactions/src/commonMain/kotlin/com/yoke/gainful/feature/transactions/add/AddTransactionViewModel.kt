@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.transactions.add
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.TransactionRules
 import com.yoke.gainful.domain.usecase.asset.InsertAssetUseCase
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
@@ -330,13 +331,11 @@ data class AddTransactionUiState(
     val amountValue: Double get() = amount.toDoubleOrNull() ?: 0.0
     val priceValue: Double get() = price.toDoubleOrNull() ?: 0.0
     val quantityValue: Double get() = quantity.toDoubleOrNull() ?: 0.0
-    val amountIsValid: Boolean get() = amountValue.isFinite() && amountValue > 0
-    val priceIsValid: Boolean get() = priceValue.isFinite() && priceValue > 0
-    val quantityIsValid: Boolean
-        get() =
-            quantityValue.isFinite() && quantityValue > 0 &&
-                quantityValue < Long.MAX_VALUE.toDouble() && quantityValue == quantityValue.toLong().toDouble()
-    val marketValueIsValid: Boolean get() = (priceValue * quantityValue).isFinite()
+    val amountIsValid: Boolean get() = TransactionRules.isValidAmount(amountValue)
+    val priceIsValid: Boolean get() = TransactionRules.isValidPrice(type.value, priceValue)
+    val quantityIsValid: Boolean get() = TransactionRules.isValidQuantity(type.value, quantityValue)
+    val marketValueIsValid: Boolean
+        get() = TransactionRules.isValidMarketValue(type.value, quantityValue, priceValue)
 
     val selectedHolding: HoldingDisplay?
         get() {

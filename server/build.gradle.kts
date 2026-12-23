@@ -45,6 +45,7 @@ dependencies {
     testImplementation(libs.kotlin.test)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mockk)
+    testImplementation(libs.snakeyaml)
 
     add(flywayRuntime.name, libs.flyway.database.postgresql)
     add(flywayRuntime.name, libs.postgresql.driver)

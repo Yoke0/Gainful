@@ -6,6 +6,7 @@ import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.PayloadTooLargeException
 import com.yoke.gainful.server.plugins.UnsupportedMediaTypeException
+import com.yoke.gainful.server.plugins.ValidationException
 import io.ktor.http.content.MultiPartData
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -33,11 +34,18 @@ class AvatarService(private val uploadConfig: UploadConfig) {
         }
 
     private suspend fun uploadAvatarLocked(userId: Uuid, multipart: MultiPartData): String {
-        var avatarUrl: String? = null
+        var bytes: ByteArray? = null
+        var detectedType: ImageType? = null
 
         multipart.forEachPart { part ->
             try {
                 if (part is PartData.FileItem) {
+                    if (part.name != AVATAR_FORM_FIELD) {
+                        throw ValidationException("Avatar file field must be named \"$AVATAR_FORM_FIELD\"")
+                    }
+                    if (bytes != null) {
+                        throw ValidationException("Only one avatar file is allowed")
+                    }
                     val declaredType =
                         ImageType.fromMimeType(part.contentType?.toString())
                             ?: throw UnsupportedMediaTypeException("Only JPEG, PNG, and WEBP images are allowed")
@@ -48,43 +56,15 @@ class AvatarService(private val uploadConfig: UploadConfig) {
                     if (buffer.size > uploadConfig.maxFileSizeBytes) {
                         throw PayloadTooLargeException("File size exceeds maximum of ${uploadConfig.maxFileSizeBytes / 1024 / 1024}MB")
                     }
-                    val bytes = buffer.readByteArray()
+                    val fileBytes = buffer.readByteArray()
 
-                    val detectedType = ImageType.detect(bytes)
-                    if (detectedType == null || detectedType != declaredType) {
+                    val fileType = ImageType.detect(fileBytes)
+                    if (fileType == null || fileType != declaredType) {
                         throw UnsupportedMediaTypeException("File content does not match the declared image type")
                     }
 
-                    val uploadDir = File(uploadConfig.dir).canonicalFile
-                    uploadDir.mkdirs()
-                    val fileName = "${Uuid.random()}.${detectedType.extension}"
-                    val file = File(uploadDir, fileName)
-
-                    val oldAvatarUrl =
-                        transaction {
-                            val user =
-                                Users.selectAll().where { Users.id eq userId }.singleOrNull()
-                                    ?: throw NotFoundException("User not found")
-                            user[Users.avatarUrl]
-                        }
-
-                    file.writeBytes(bytes)
-                    val newAvatarUrl = "/avatars/$fileName"
-                    try {
-                        transaction {
-                            Users.update({ Users.id eq userId }) {
-                                it[Users.avatarUrl] = newAvatarUrl
-                            }
-                        }
-                    } catch (cause: Exception) {
-                        file.delete()
-                        throw cause
-                    }
-
-                    if (oldAvatarUrl != null && oldAvatarUrl != newAvatarUrl) {
-                        deleteOldAvatar(uploadDir, oldAvatarUrl)
-                    }
-                    avatarUrl = newAvatarUrl
+                    bytes = fileBytes
+                    detectedType = fileType
                 }
             } finally {
                 withContext(NonCancellable) {
@@ -93,7 +73,39 @@ class AvatarService(private val uploadConfig: UploadConfig) {
             }
         }
 
-        return avatarUrl ?: throw UnsupportedMediaTypeException("No valid image file provided")
+        val uploadedBytes = bytes ?: throw UnsupportedMediaTypeException("No valid image file provided")
+        val uploadedType = detectedType ?: error("Avatar type missing after validation")
+
+        val uploadDir = File(uploadConfig.dir).canonicalFile
+        uploadDir.mkdirs()
+        val fileName = "${Uuid.random()}.${uploadedType.extension}"
+        val file = File(uploadDir, fileName)
+
+        val oldAvatarUrl =
+            transaction {
+                val user =
+                    Users.selectAll().where { Users.id eq userId }.singleOrNull()
+                        ?: throw NotFoundException("User not found")
+                user[Users.avatarUrl]
+            }
+
+        file.writeBytes(uploadedBytes)
+        val newAvatarUrl = "/avatars/$fileName"
+        try {
+            transaction {
+                Users.update({ Users.id eq userId }) {
+                    it[Users.avatarUrl] = newAvatarUrl
+                }
+            }
+        } catch (cause: Exception) {
+            file.delete()
+            throw cause
+        }
+
+        if (oldAvatarUrl != null && oldAvatarUrl != newAvatarUrl) {
+            deleteOldAvatar(uploadDir, oldAvatarUrl)
+        }
+        return newAvatarUrl
     }
 
     private fun deleteOldAvatar(
@@ -118,6 +130,7 @@ class AvatarService(private val uploadConfig: UploadConfig) {
 
     private companion object {
         private const val AVATAR_URL_PREFIX = "/avatars/"
+        private const val AVATAR_FORM_FIELD = "file"
         private const val UPLOAD_LOCK_STRIPES = 64
     }
 }

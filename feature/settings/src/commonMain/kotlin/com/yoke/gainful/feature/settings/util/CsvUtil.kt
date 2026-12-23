@@ -1,5 +1,6 @@
 package com.yoke.gainful.feature.settings.util
 
+import com.yoke.gainful.api.TransactionRules
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.tryParseLocalizedDateTimeToEpochMillis
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
@@ -23,8 +24,8 @@ enum class RowStatus {
  * One parsed data row of the CSV file.
  *
  * For [RowStatus.INVALID] rows only the fields parsed before the failure are populated
- * ([invalidReason] holds a machine-readable code: `column_count`, `blank_code`,
- * `unknown_type`, `bad_quantity`, `bad_price`, `bad_amount`, `bad_date`).
+ * ([invalidReason] holds a machine-readable code: `column_count`, `blank_code`, `code_too_long`,
+ * `name_too_long`, `unknown_type`, `bad_quantity`, `bad_price`, `bad_amount`, `bad_date`).
  */
 data class CsvRow(
     val raw: List<String>,
@@ -425,6 +426,13 @@ object CsvUtil {
         if (code.isBlank()) {
             return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "blank_code")
         }
+        if (!TransactionRules.isValidAssetCode(code)) {
+            return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "code_too_long")
+        }
+        val name = columnMap.nameIndex?.let { raw.getOrNull(it) }.orEmpty()
+        if (!TransactionRules.isValidAssetName(name)) {
+            return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "name_too_long")
+        }
 
         val typeIndex = columnMap.typeIndex
         val type =
@@ -436,20 +444,30 @@ object CsvUtil {
             }
 
         val quantity =
-            raw.getOrNull(columnMap.quantityIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            raw.getOrNull(columnMap.quantityIndex)
+                ?.trim()
+                ?.toDoubleOrNull()
+                ?.takeIf { TransactionRules.isValidQuantity(type.value, it) }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_quantity")
         val price =
-            raw.getOrNull(columnMap.priceIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            raw.getOrNull(columnMap.priceIndex)
+                ?.trim()
+                ?.toDoubleOrNull()
+                ?.takeIf { TransactionRules.isValidPrice(type.value, it) }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_price")
         val amount =
-            raw.getOrNull(columnMap.amountIndex)?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() }
+            raw.getOrNull(columnMap.amountIndex)
+                ?.trim()
+                ?.toDoubleOrNull()
+                ?.takeIf { TransactionRules.isValidAmount(it) }
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_amount")
+        if (!TransactionRules.isValidMarketValue(type.value, quantity, price)) {
+            return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_price")
+        }
         val dateStr = raw.getOrNull(columnMap.dateIndex)?.trim().orEmpty()
         val tradeDateMs =
             dateStr.tryParseLocalizedDateTimeToEpochMillis()
                 ?: return CsvRow(raw = raw, status = RowStatus.INVALID, invalidReason = "bad_date")
-        val name = columnMap.nameIndex?.let { raw.getOrNull(it) }.orEmpty()
-
         return CsvRow(
             raw = raw,
             code = code,

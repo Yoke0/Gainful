@@ -44,6 +44,7 @@ multiplatform-nav3-ui = "1.2.0"
 postgresql = "42.7.15"
 room = "2.8.5"
 shadow = "9.6.1"
+snakeyaml = "2.6"
 spotless = "8.12.0"
 sqlite-bundled = "3.54.1.0"
 wire = "7.2.2"
@@ -127,6 +128,7 @@ mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 postgresql-driver = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+snakeyaml = { module = "org.yaml:snakeyaml", version.ref = "snakeyaml" }
 sqlite-bundled = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite-bundled" }
 wire-runtime = { module = "com.squareup.wire:wire-runtime", version.ref = "wire" }
 
