@@ -30,7 +30,7 @@ sealed interface SettingsIntent {
 
     data object DismissLogoutConfirm : SettingsIntent
 
-    data object Logout : SettingsIntent
+    data class Logout(val clearLocalData: Boolean) : SettingsIntent
 
     data object RetryProfile : SettingsIntent
 }

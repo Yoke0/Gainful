@@ -12,6 +12,9 @@ interface PnlCacheDao {
     @Query("SELECT * FROM pnl_cache WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
     suspend fun getByDateRange(startDate: String, endDate: String): List<PnlCacheEntity>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM pnl_cache)")
+    suspend fun hasAny(): Boolean
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<PnlCacheEntity>)
 

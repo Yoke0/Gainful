@@ -24,11 +24,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.canRetry
 import com.yoke.gainful.common.BuildConfig
+import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
+import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.settings.import.ImportIntent
@@ -69,6 +69,7 @@ import gainful.feature.settings.generated.resources.import_transactions_desc
 import gainful.feature.settings.generated.resources.minutes_format
 import gainful.feature.settings.generated.resources.open_time
 import gainful.feature.settings.generated.resources.open_time_desc
+import gainful.feature.settings.generated.resources.profile_refreshing
 import gainful.feature.settings.generated.resources.refresh_frequency
 import gainful.feature.settings.generated.resources.refresh_frequency_desc
 import gainful.feature.settings.generated.resources.retry
@@ -208,9 +209,12 @@ fun SettingsScreen(
         LogoutSheet(
             nickname = uiState.userNickname,
             userId = uiState.userId,
+            pendingSyncCount = uiState.pendingSyncCount,
+            pendingSyncUnknown = uiState.pendingSyncUnknown,
             inProgress = uiState.logoutInProgress,
             error = uiState.logoutError,
-            onConfirm = { viewModel.onIntent(SettingsIntent.Logout) },
+            onSignOutOnly = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = false)) },
+            onSignOutAndClear = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = true)) },
             onDismiss = { viewModel.onIntent(SettingsIntent.DismissLogoutConfirm) },
         )
     }
@@ -256,13 +260,10 @@ private fun SettingsScreen(
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
             )
 
-            uiState.profileRefreshFailure?.let { failure ->
-                ProfileRefreshFailureBanner(
-                    failure = failure,
-                    isRefreshing = uiState.profileRefreshInProgress,
-                    onRetry = { onIntent(SettingsIntent.RetryProfile) },
-                )
-            }
+            ProfileRefreshFailureBanner(
+                profileSync = uiState.profileSync,
+                onRetry = { onIntent(SettingsIntent.RetryProfile) },
+            )
 
             SettingsSection(
                 title = stringResource(Res.string.trading_hours_group),
@@ -399,32 +400,56 @@ private fun SettingsScreen(
 
 @Composable
 private fun ProfileRefreshFailureBanner(
-    failure: Failure,
-    isRefreshing: Boolean,
+    profileSync: ProfileSyncState,
     onRetry: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        FailureMessage(
-            failure = failure,
-            modifier = Modifier.weight(1f),
-        )
-        if (failure.canRetry) {
-            Text(
-                text = stringResource(Res.string.retry),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+    when (profileSync) {
+        ProfileSyncState.Synced -> {
+            return
+        }
+
+        ProfileSyncState.Refreshing -> {
+            Row(
                 modifier =
                     Modifier
-                        .clickable(enabled = !isRefreshing, onClick = onRetry)
-                        .padding(4.dp),
-            )
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                LoadingDots()
+                Text(
+                    text = stringResource(Res.string.profile_refreshing),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        is ProfileSyncState.Offline, is ProfileSyncState.Error -> {
+            val failure = profileSync.failure ?: return
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FailureMessage(
+                    failure = failure,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(Res.string.retry),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier =
+                        Modifier
+                            .clickable(onClick = onRetry)
+                            .padding(4.dp),
+                )
+            }
         }
     }
 }

@@ -5,8 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
@@ -15,15 +19,15 @@ import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.util.CsvUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
-import com.yoke.gainful.network.exception.RefreshProfileResult
+import com.yoke.gainful.model.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -32,6 +36,7 @@ import kotlin.time.Clock
 class SettingsViewModel internal constructor(
     private val repository: AppSettingsRepository,
     private val authRepository: AuthRepository,
+    private val accountDataSnapshot: suspend () -> AccountDataSnapshot,
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
     private val lastTransactionSyncTime: Flow<Long>,
@@ -42,9 +47,11 @@ class SettingsViewModel internal constructor(
         authRepository: AuthRepository,
         getTransactionsUseCase: GetTransactionsUseCase,
         syncDataSource: SyncDataSource,
+        accountDataChecker: AccountDataChecker,
     ) : this(
         repository = repository,
         authRepository = authRepository,
+        accountDataSnapshot = { accountDataChecker.snapshot() },
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
         lastTransactionSyncTime = syncDataSource.lastTransactionSyncTime,
@@ -52,6 +59,7 @@ class SettingsViewModel internal constructor(
 
     private var exportJob: Job? = null
     private var profileRefreshJob: Job? = null
+    private var logoutSheetJob: Job? = null
     private var exportedRecordCount = 0
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
@@ -74,13 +82,29 @@ class SettingsViewModel internal constructor(
         }
 
         viewModelScope.launch {
-            authRepository.userState.collect { userState ->
-                _uiState.update {
-                    it.copy(
-                        isLoggedIn = userState.isLoggedIn,
-                        userId = userState.userId,
-                        userNickname = userState.username,
-                    )
+            authRepository.authState.collect { authState ->
+                _uiState.update { state ->
+                    when (authState) {
+                        is AuthState.Authenticated -> {
+                            state.copy(
+                                isLoggedIn = true,
+                                userId = authState.profile?.id,
+                                userNickname = authState.profile?.displayName,
+                                avatarUrl = authState.profile?.avatarUrl,
+                                profileSync = authState.profileSync,
+                            )
+                        }
+
+                        is AuthState.LoggedOut, is AuthState.Expired -> {
+                            state.copy(
+                                isLoggedIn = false,
+                                userId = null,
+                                userNickname = null,
+                                avatarUrl = null,
+                                profileSync = ProfileSyncState.Synced,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -88,20 +112,6 @@ class SettingsViewModel internal constructor(
         viewModelScope.launch {
             authRepository.avatarEmoji.collect { emoji ->
                 _uiState.update { it.copy(avatarEmoji = emoji) }
-            }
-        }
-
-        viewModelScope.launch {
-            authRepository.userProfile.collect { profile ->
-                _uiState.update { it.copy(avatarUrl = profile?.avatarUrl) }
-            }
-        }
-
-        viewModelScope.launch {
-            authRepository.userState.first().let { userState ->
-                if (userState.isLoggedIn) {
-                    refreshProfile()
-                }
             }
         }
 
@@ -181,48 +191,72 @@ class SettingsViewModel internal constructor(
             }
 
             SettingsIntent.ShowLogoutConfirm -> {
-                _uiState.update { it.copy(showLogoutConfirm = true, logoutError = false) }
+                openLogoutSheet()
             }
 
             SettingsIntent.DismissLogoutConfirm -> {
-                _uiState.update { it.copy(showLogoutConfirm = false) }
+                dismissLogoutSheet()
             }
 
-            SettingsIntent.Logout -> {
-                logout()
+            is SettingsIntent.Logout -> {
+                logout(intent.clearLocalData)
             }
 
             SettingsIntent.RetryProfile -> {
-                if (_uiState.value.isLoggedIn) {
-                    refreshProfile()
-                }
+                retryProfile()
             }
         }
     }
 
-    private fun refreshProfile() {
+    private fun retryProfile() {
+        val state = _uiState.value
+        if (!state.isLoggedIn || state.profileSync is ProfileSyncState.Refreshing) return
         if (profileRefreshJob?.isActive == true) return
         profileRefreshJob =
             viewModelScope.launch {
-                _uiState.update {
-                    it.copy(profileRefreshInProgress = true, profileRefreshFailure = null)
-                }
-                val failure =
-                    try {
-                        when (val result = authRepository.refreshProfile()) {
-                            RefreshProfileResult.Success -> null
-                            is RefreshProfileResult.Unauthorized -> result.failure
-                            is RefreshProfileResult.Error -> result.cause
-                        }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Failure.Transport.Unknown(e)
-                    }
-                _uiState.update {
-                    it.copy(profileRefreshInProgress = false, profileRefreshFailure = failure)
+                try {
+                    authRepository.refreshProfile()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // AuthRepository owns profileSync; failures are rendered from authState.
                 }
             }
+    }
+
+    private fun openLogoutSheet() {
+        val state = _uiState.value
+        if (state.logoutInProgress || state.showLogoutConfirm || logoutSheetJob?.isActive == true) return
+        _uiState.update { it.copy(logoutError = false, pendingSyncUnknown = false) }
+        logoutSheetJob =
+            viewModelScope.launch {
+                val pendingSyncCount: Int?
+                var snapshotFailed = false
+                pendingSyncCount =
+                    try {
+                        accountDataSnapshot().pendingSyncCount
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        snapshotFailed = true
+                        null
+                    }
+                if (!isActive || _uiState.value.logoutInProgress) return@launch
+                _uiState.update {
+                    it.copy(
+                        showLogoutConfirm = true,
+                        pendingSyncCount = pendingSyncCount ?: 0,
+                        pendingSyncUnknown = snapshotFailed,
+                    )
+                }
+            }
+    }
+
+    private fun dismissLogoutSheet() {
+        if (_uiState.value.logoutInProgress) return
+        logoutSheetJob?.cancel()
+        logoutSheetJob = null
+        _uiState.update { it.copy(showLogoutConfirm = false, logoutError = false, pendingSyncUnknown = false) }
     }
 
     private fun generateFileName(): String {
@@ -326,19 +360,30 @@ class SettingsViewModel internal constructor(
         }
     }
 
-    private fun logout() {
+    private fun logout(clearLocalData: Boolean) {
         if (_uiState.value.logoutInProgress) return
+        logoutSheetJob?.cancel()
+        logoutSheetJob = null
         _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
         viewModelScope.launch {
             try {
-                authRepository.logout()
-                _uiState.update { it.copy(logoutInProgress = false, showLogoutConfirm = false) }
+                authRepository.logout(clearLocalData)
+                _uiState.update {
+                    it.copy(
+                        logoutInProgress = false,
+                        logoutError = false,
+                        showLogoutConfirm = false,
+                        pendingSyncCount = 0,
+                        pendingSyncUnknown = false,
+                    )
+                }
             } catch (e: CancellationException) {
                 _uiState.update { it.copy(logoutInProgress = false) }
                 throw e
             } catch (_: Exception) {
                 _uiState.update {
-                    it.copy(logoutInProgress = false, logoutError = true, showLogoutConfirm = true)
+                    // Keep the sheet open only if it is still composed; never force it back.
+                    it.copy(logoutInProgress = false, logoutError = true)
                 }
             }
         }
@@ -369,8 +414,9 @@ data class SettingsUiState(
     val showLogoutConfirm: Boolean = false,
     val logoutInProgress: Boolean = false,
     val logoutError: Boolean = false,
-    val profileRefreshInProgress: Boolean = false,
-    val profileRefreshFailure: Failure? = null,
+    val pendingSyncCount: Int = 0,
+    val pendingSyncUnknown: Boolean = false,
+    val profileSync: ProfileSyncState = ProfileSyncState.Synced,
     val isLoggedIn: Boolean = false,
     val userId: String? = null,
     val userNickname: String? = null,
@@ -379,9 +425,13 @@ data class SettingsUiState(
 ) {
     val openTimeDisplay: String get() = formatTimeText(openHour, openMinute)
     val closeTimeDisplay: String get() = formatTimeText(closeHour, closeMinute)
+    val profileFailure: Failure? get() = profileSync.failure
 }
 
 data class ExportResult(
     val fileName: String,
     val recordCount: Int,
 )
+
+private val UserProfile.displayName: String
+    get() = nickname?.takeIf { it.isNotBlank() } ?: username

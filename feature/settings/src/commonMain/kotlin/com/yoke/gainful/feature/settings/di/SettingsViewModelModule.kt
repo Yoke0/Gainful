@@ -14,6 +14,7 @@ val settingsViewModelModule =
                 authRepository = get(),
                 getTransactionsUseCase = get(),
                 syncDataSource = get(),
+                accountDataChecker = get(),
             )
         }
         viewModel { ImportViewModel(get(), get(), get(), get(), get(), get(), get(), get()) }

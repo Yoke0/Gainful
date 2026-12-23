@@ -10,6 +10,9 @@ interface SyncQueueDao {
     @Query("SELECT * FROM sync_queue ORDER BY created_at ASC")
     suspend fun getAll(): List<SyncQueueEntity>
 
+    @Query("SELECT COUNT(*) FROM sync_queue")
+    suspend fun count(): Int
+
     @Insert
     suspend fun insert(item: SyncQueueEntity)
 

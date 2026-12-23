@@ -1,5 +1,6 @@
 package com.yoke.gainful.domain.di
 
+import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.domain.usecase.asset.InsertAssetUseCase
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
@@ -24,7 +25,14 @@ import org.koin.dsl.module
 
 val domainModule =
     module {
-        factory { ComputePnlUseCase(get(), get(), get()) }
+        factory {
+            ComputePnlUseCase(
+                transactionRepository = get(),
+                kLineCacheRepository = get(),
+                pnlCacheRepository = get(),
+                accountDataGeneration = { get<AuthRepository>().accountDataGeneration },
+            )
+        }
         factory { GetPnlDataUseCase(get(), get()) }
         factory { GetHoldingsUseCase(get()) }
         factory { GetHoldingsDisplayUseCase(get(), get(), get(), get()) }

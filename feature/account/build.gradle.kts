@@ -14,7 +14,6 @@ kotlin {
         commonMain.dependencies {
             api(projects.api.contract)
             implementation(projects.core.data)
-            implementation(projects.core.sync)
             implementation(projects.core.file)
             implementation(libs.coil.compose)
             implementation(libs.coil.network.ktor)
@@ -22,7 +21,6 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
-            implementation(projects.core.network)
         }
     }
 }

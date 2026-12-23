@@ -2,6 +2,7 @@ package com.yoke.gainful.datastore
 
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.proto.GainfulDataProto
+import com.yoke.gainful.proto.SyncStateProto
 import com.yoke.gainful.proto.WatchlistProto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,36 @@ class WatchlistDataSourceTest {
             source.setOrder(listOf("a"))
 
             assertEquals(null, store.data.first().watchlist)
+        }
+
+    @Test
+    fun clear_removesAllEntriesAndPreservesOtherState() =
+        runTest {
+            val store =
+                MemoryDataStore(
+                    GainfulDataProto(
+                        watchlist = WatchlistProto(quote_ids = listOf("a", "b")),
+                        sync_state = SyncStateProto(last_transaction_sync_time = 42L),
+                    ),
+                )
+            val source = WatchlistDataSource(store)
+
+            source.clear()
+
+            assertEquals(emptyList(), source.quoteIds.first())
+            assertEquals(42L, SyncDataSource(store).lastTransactionSyncTime.first())
+            source.add("c")
+            assertEquals(listOf("c"), source.quoteIds.first())
+        }
+
+    @Test
+    fun clear_onMissingWatchlist_keepsEmptyState() =
+        runTest {
+            val source = WatchlistDataSource(MemoryDataStore(GainfulDataProto()))
+
+            source.clear()
+
+            assertEquals(emptyList(), source.quoteIds.first())
         }
 
     @Test

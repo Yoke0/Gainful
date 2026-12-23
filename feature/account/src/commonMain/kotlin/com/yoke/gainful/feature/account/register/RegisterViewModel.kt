@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.repository.AccountSwitchResult
+import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.feature.account.components.AccountSwitchPrompt
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,6 +56,18 @@ class RegisterViewModel(
             is RegisterIntent.ClearError -> {
                 _uiState.update { it.copy(error = null) }
             }
+
+            RegisterIntent.ConfirmAccountSwitch -> {
+                confirmAccountSwitch(clearLocalData = true)
+            }
+
+            RegisterIntent.KeepLocalDataAndLogin -> {
+                confirmAccountSwitch(clearLocalData = false)
+            }
+
+            RegisterIntent.CancelAccountSwitch -> {
+                cancelAccountSwitch()
+            }
         }
     }
 
@@ -75,6 +91,9 @@ class RegisterViewModel(
 
     private fun submit() {
         val state = _uiState.value
+        if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress || state.registerSuccess) {
+            return
+        }
         if (state.nickname.isBlank() || state.email.isBlank() || state.password.isBlank()) {
             _uiState.update { it.copy(error = RegisterError.EmptyFields) }
             return
@@ -101,21 +120,148 @@ class RegisterViewModel(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            authRepository.register(state.nickname, state.email, state.password)
-                .onSuccess {
-                    _uiState.update { it.copy(isLoading = false, registerSuccess = true) }
-                }
-                .onFailure { failure ->
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    error = null,
+                    accountSwitch = null,
+                    accountSwitchInProgress = false,
+                    accountSwitchFailure = null,
+                )
+            }
+            val result =
+                try {
+                    authRepository.register(state.nickname, state.email, state.password)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error =
-                                (failure as? Failure)?.toRegisterError()
-                                    ?: RegisterError.Failed(Failure.Transport.Unknown(failure)),
+                            error = RegisterError.Failed(Failure.Transport.Unknown(e)),
+                        )
+                    }
+                    return@launch
+                }
+            when (result) {
+                AuthActionResult.Success -> {
+                    _uiState.update {
+                        it.copy(isLoading = false, registerSuccess = true, error = null)
+                    }
+                }
+
+                is AuthActionResult.AccountSwitchRequired -> {
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            accountSwitch =
+                                AccountSwitchPrompt(
+                                    userId = result.userId,
+                                    username = result.username,
+                                    unownedLocalData = result.unownedLocalData,
+                                ),
+                            error = null,
                         )
                     }
                 }
+
+                AuthActionResult.SessionExpired -> {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = RegisterError.SessionExpired)
+                    }
+                }
+
+                is AuthActionResult.Failed -> {
+                    _uiState.update {
+                        it.copy(isLoading = false, error = result.failure.toRegisterError())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun confirmAccountSwitch(clearLocalData: Boolean) {
+        val state = _uiState.value
+        if (state.accountSwitch == null || state.accountSwitchInProgress) return
+        _uiState.update {
+            it.copy(accountSwitchInProgress = true, accountSwitchFailure = null)
+        }
+        viewModelScope.launch {
+            val result =
+                try {
+                    authRepository.confirmAccountSwitch(clearLocalData)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _uiState.update {
+                        it.copy(
+                            accountSwitchFailure = Failure.Transport.Unknown(e),
+                            accountSwitchInProgress = false,
+                        )
+                    }
+                    return@launch
+                }
+            when (result) {
+                AccountSwitchResult.Confirmed -> {
+                    _uiState.update {
+                        it.copy(
+                            accountSwitch = null,
+                            accountSwitchFailure = null,
+                            accountSwitchInProgress = false,
+                            registerSuccess = true,
+                            error = null,
+                        )
+                    }
+                }
+
+                AccountSwitchResult.SessionExpired -> {
+                    _uiState.update {
+                        it.copy(
+                            accountSwitch = null,
+                            accountSwitchFailure = null,
+                            accountSwitchInProgress = false,
+                            error = RegisterError.SessionExpired,
+                        )
+                    }
+                }
+
+                is AccountSwitchResult.Failed -> {
+                    _uiState.update {
+                        it.copy(
+                            accountSwitchFailure = result.failure,
+                            accountSwitchInProgress = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun cancelAccountSwitch() {
+        val state = _uiState.value
+        if (state.accountSwitch == null || state.accountSwitchInProgress) return
+        _uiState.update { it.copy(accountSwitchInProgress = true, accountSwitchFailure = null) }
+        viewModelScope.launch {
+            try {
+                authRepository.cancelAccountSwitch()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        accountSwitchFailure = Failure.Transport.Unknown(e),
+                        accountSwitchInProgress = false,
+                    )
+                }
+                return@launch
+            }
+            _uiState.update {
+                it.copy(
+                    accountSwitch = null,
+                    accountSwitchFailure = null,
+                    accountSwitchInProgress = false,
+                )
+            }
         }
     }
 }
@@ -131,6 +277,9 @@ data class RegisterUiState(
     val isLoading: Boolean = false,
     val error: RegisterError? = null,
     val registerSuccess: Boolean = false,
+    val accountSwitch: AccountSwitchPrompt? = null,
+    val accountSwitchInProgress: Boolean = false,
+    val accountSwitchFailure: Failure? = null,
 ) {
     val passwordMismatch: Boolean
         get() = confirmPassword.isNotEmpty() && password != confirmPassword
@@ -157,6 +306,8 @@ sealed interface RegisterError {
     data object AgreementRequired : RegisterError
 
     data object Conflict : RegisterError
+
+    data object SessionExpired : RegisterError
 
     data class Failed(val failure: Failure) : RegisterError
 }

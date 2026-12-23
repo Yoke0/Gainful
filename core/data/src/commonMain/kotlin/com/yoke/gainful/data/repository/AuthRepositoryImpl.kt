@@ -1,195 +1,1020 @@
 package com.yoke.gainful.data.repository
 
+import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RegisterRequest
-import com.yoke.gainful.database.dao.SyncQueueDao
-import com.yoke.gainful.database.dao.TransactionDao
-import com.yoke.gainful.datastore.SyncDataSource
+import com.yoke.gainful.api.UserResponse
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataCleaner
+import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserState
-import com.yoke.gainful.network.exception.RefreshProfileResult
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
+import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import com.yoke.gainful.network.server.AuthenticatedApi
 import com.yoke.gainful.network.server.PublicApi
+import com.yoke.gainful.network.server.SessionExpiryNotifier
+import com.yoke.gainful.network.server.SessionTokens
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 internal class AuthRepositoryImpl(
     private val publicApi: PublicApi,
     private val authenticatedApi: AuthenticatedApi,
+    private val sessionTokens: SessionTokens,
+    private val sessionExpiryNotifier: SessionExpiryNotifier,
     private val userDataSource: UserDataSource,
-    private val transactionDao: TransactionDao,
-    private val syncQueueDao: SyncQueueDao,
-    private val syncDataSource: SyncDataSource,
+    private val accountStateDataSource: AccountStateDataSource,
+    private val accountDataChecker: AccountDataChecker,
+    private val accountDataCleaner: AccountDataCleaner,
+    private val syncLifecycleRegistry: SyncLifecycleRegistry,
+    private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : AuthRepository {
+    private val authOperationMutex = Mutex()
+    private val stateMutex = Mutex()
+    private val restoreMutex = Mutex()
+    private val profileRefreshMutex = Mutex()
+
+    private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
+    override val authState: StateFlow<AuthState> = _authState.asStateFlow()
+
+    private val _userState = MutableStateFlow(UserState())
+    override val userState: StateFlow<UserState> = _userState.asStateFlow()
+
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
     override val userProfile: StateFlow<UserProfile?> = _userProfile.asStateFlow()
-    override val userState: Flow<UserState> = userDataSource.userState
+
     override val avatarEmoji: Flow<String?> = userDataSource.avatarEmoji
 
-    private val _sessionExpired = MutableSharedFlow<String?>(extraBufferCapacity = 1)
-    override val sessionExpired: SharedFlow<String?> = _sessionExpired.asSharedFlow()
-    private var sessionExpiredNotified = false
+    private val _notice = MutableStateFlow<AuthNotice?>(null)
+    override val notice: StateFlow<AuthNotice?> = _notice.asStateFlow()
+
+    private val sessionEpochState = MutableStateFlow(0L)
+    private val pendingSwitch = MutableStateFlow<PendingAccountSwitch?>(null)
+    private val restoredState = MutableStateFlow(false)
+    private val accountDataGenerationState = MutableStateFlow(0L)
+    private val logoutInProgressState = MutableStateFlow(false)
+    private val noticeIdState = MutableStateFlow(0L)
+
+    override val accountDataGeneration: Long
+        get() = accountDataGenerationState.value
+
+    override val isSessionRestored: Boolean
+        get() = restoredState.value
+
+    private var expiredEventId = 0L
+
+    private val sessionEpoch: Long
+        get() = sessionEpochState.value
+
+    private val pendingAccountSwitch: PendingAccountSwitch?
+        get() = pendingSwitch.value
+
+    private val logoutInProgress: Boolean
+        get() = logoutInProgressState.value
+
+    init {
+        sessionExpiryNotifier.register { failedRefreshToken ->
+            handleSessionExpired(failedRefreshToken = failedRefreshToken)
+        }
+    }
+
+    override suspend fun restoreSession() {
+        authOperationMutex.withLock {
+            if (isSessionRestored) return
+            restoreMutex.withLock {
+                if (isSessionRestored) return@withLock
+                try {
+                    val lastUserId = ensureLastUserIdInitialized()
+                    val hasTokens = hasStoredTokens()
+                    val cachedProfile = userDataSource.getProfile()
+                    val hasAccountData = accountDataChecker.snapshot().hasAccountData
+                    var refreshEpoch: Long? = null
+                    stateMutex.withLock {
+                        when {
+                            hasTokens && cachedProfile != null -> {
+                                if (lastUserId != null && lastUserId != cachedProfile.id && hasAccountData) {
+                                    clearStoredAuth(clearProfile = true)
+                                    clearCachedTokensBestEffort()
+                                    pendingSwitch.value = null
+                                    setAuthState(AuthState.LoggedOut)
+                                } else {
+                                    if (lastUserId == null || lastUserId != cachedProfile.id) {
+                                        accountStateDataSource.setLastUserId(cachedProfile.id)
+                                    }
+                                    beginAuthenticatedLocked(cachedProfile, ProfileSyncState.Refreshing)
+                                    refreshEpoch = sessionEpoch
+                                }
+                            }
+
+                            hasTokens -> {
+                                if (lastUserId == null && hasAccountData) {
+                                    clearStoredAuth(clearProfile = true)
+                                    clearCachedTokensBestEffort()
+                                    pendingSwitch.value = null
+                                    setAuthState(AuthState.LoggedOut)
+                                } else {
+                                    beginAuthenticatedLocked(profile = null, sync = ProfileSyncState.Refreshing)
+                                    refreshEpoch = sessionEpoch
+                                }
+                            }
+
+                            cachedProfile != null -> {
+                                if (lastUserId == null) {
+                                    accountStateDataSource.setLastUserId(cachedProfile.id)
+                                }
+                                clearStoredAuth(clearProfile = true)
+                                clearCachedTokensBestEffort()
+                                pendingSwitch.value = null
+                                setAuthState(AuthState.LoggedOut)
+                            }
+
+                            else -> {
+                                pendingSwitch.value = null
+                                setAuthState(AuthState.LoggedOut)
+                            }
+                        }
+                    }
+                    refreshEpoch?.let { epoch ->
+                        backgroundScope.launch {
+                            refreshProfileInternal(expectedEpoch = epoch)
+                        }
+                    }
+                    restoredState.value = true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // A transient storage/DB read failure must not destroy valid persisted auth.
+                    // Stay signed out for this process; the next launch retries convergence.
+                    stateMutex.withLock {
+                        pendingSwitch.value = null
+                        setAuthState(AuthState.LoggedOut)
+                    }
+                    restoredState.value = true
+                }
+            }
+        }
+    }
 
     override suspend fun login(
         username: String,
         password: String,
-    ): Result<Unit> =
-        try {
-            val resp = publicApi.login(LoginRequest(username, password))
-            // Drop any tokens cached in-memory by the auth client so the next
-            // authenticated call reloads the freshly issued tokens from storage.
-            authenticatedApi.clearCachedTokens()
-            userDataSource.saveUser(resp.userId, resp.username)
-            sessionExpiredNotified = false
-            completeLogin(resp.userId, resp.username)
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Failure) {
-            Result.failure(e)
-        } catch (e: Exception) {
-            Result.failure(Failure.Transport.Unknown(e))
+    ): AuthActionResult =
+        authenticate {
+            publicApi.login(LoginRequest(username, password))
         }
 
     override suspend fun register(
         nickname: String,
         email: String,
         password: String,
-    ): Result<Unit> =
-        try {
-            val resp = publicApi.register(RegisterRequest(username = nickname, email, password))
-            authenticatedApi.clearCachedTokens()
-            userDataSource.saveUser(resp.userId, resp.username)
-            sessionExpiredNotified = false
-            completeLogin(resp.userId, resp.username)
-            Result.success(Unit)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Failure) {
-            Result.failure(e)
-        } catch (e: Exception) {
-            Result.failure(Failure.Transport.Unknown(e))
+    ): AuthActionResult =
+        authenticate {
+            publicApi.register(RegisterRequest(username = nickname, email = email, password = password))
         }
 
-    override suspend fun logout() {
-        // 1. Revoke the session server-side (bearer credentials attached/refreshed automatically).
-        try {
-            authenticatedApi.logout()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Local logout must still complete when the server is unreachable.
-        }
-        // 2. Clear the in-memory auth client cache so stale tokens never leak into a new login.
-        try {
-            authenticatedApi.clearCachedTokens()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // The cached token holder is only an optimization; storage is cleared below.
-        }
-        // 3. Clear local state.
-        publicApi.logout()
-        transactionDao.deleteAll()
-        syncQueueDao.deleteAll()
-        syncDataSource.clearSyncState()
-        userDataSource.clearUser()
-        _userProfile.value = null
-        sessionExpiredNotified = false
-    }
-
-    override suspend fun refreshProfile(): RefreshProfileResult {
-        val resp =
-            try {
-                authenticatedApi.getProfile()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: RefreshTokenExpiredException) {
-                notifySessionExpired()
-                return RefreshProfileResult.Unauthorized(
-                    Failure.Http(HttpStatusCode.Unauthorized, "Session expired"),
-                )
-            } catch (e: Failure) {
-                if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
-                    notifySessionExpired()
-                    return RefreshProfileResult.Unauthorized(e)
-                }
-                return RefreshProfileResult.Error(e)
-            } catch (e: Exception) {
-                return RefreshProfileResult.Error(Failure.Transport.Unknown(e))
+    override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
+        authOperationMutex.withLock {
+            withContext(NonCancellable) {
+                confirmAccountSwitchInternal(clearLocalData)
             }
-        _userProfile.value =
-            UserProfile(
-                id = resp.id,
-                username = resp.username,
-                email = resp.email,
-                nickname = resp.nickname,
-                avatarUrl = resp.avatarUrl,
-            )
-        sessionExpiredNotified = false
-        return RefreshProfileResult.Success
+        }
+
+    override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
+        authOperationMutex.withLock {
+            withContext(NonCancellable) {
+                cancelAccountSwitchInternal(revoke = true)
+            }
+        }
+
+    override suspend fun logout(clearLocalData: Boolean): LogoutResult =
+        authOperationMutex.withLock {
+            withContext(NonCancellable) {
+                logoutInternal(clearLocalData)
+            }
+        }
+
+    override suspend fun refreshProfile() {
+        val epoch = sessionEpoch
+        backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch) }.await()
     }
 
-    override suspend fun notifySessionExpired() {
-        notifySessionExpiredInternal()
-    }
-
-    private suspend fun notifySessionExpiredInternal() {
-        if (sessionExpiredNotified) return
-        sessionExpiredNotified = true
-        val username = userDataSource.userState.first().username
-        _sessionExpired.emit(username)
+    override suspend fun notifySessionExpired(
+        failedRefreshToken: String?,
+        expectedSessionEpoch: Long?,
+    ) {
+        handleSessionExpired(
+            failedRefreshToken = failedRefreshToken,
+            expectedSessionEpoch = expectedSessionEpoch,
+        )
     }
 
     override suspend fun setAvatarEmoji(emoji: String) {
-        userDataSource.setAvatarEmoji(emoji)
+        val epoch = sessionEpoch
+        stateMutex.withLock {
+            if (logoutInProgress || epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
+                return@withLock
+            }
+            userDataSource.setAvatarEmoji(emoji)
+        }
     }
 
-    override suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): Result<Unit> =
-        try {
+    override suspend fun uploadAvatar(
+        imageBytes: ByteArray,
+        fileName: String,
+    ): Result<Unit> {
+        val epoch = sessionEpoch
+        return try {
             val avatarUrl = authenticatedApi.uploadAvatar(imageBytes, fileName)
-            _userProfile.value = _userProfile.value?.copy(avatarUrl = avatarUrl)
+            stateMutex.withLock {
+                if (logoutInProgress || epoch != sessionEpoch) return@withLock
+                val current = _authState.value
+                if (current is AuthState.Authenticated && current.profile != null) {
+                    val updated = current.profile.copy(avatarUrl = avatarUrl)
+                    try {
+                        userDataSource.saveProfile(updated)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep the in-memory avatar even if persistence fails.
+                    }
+                    updateAuthenticatedLocked(updated, current.profileSync)
+                }
+            }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
         } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = epoch)
+            }
             Result.failure(e)
         } catch (e: Exception) {
             Result.failure(Failure.Transport.Unknown(e))
         }
+    }
 
-    private suspend fun completeLogin(
+    override fun consumeNotice(noticeId: Long?) {
+        if (noticeId == null) {
+            _notice.value = null
+            return
+        }
+        val current = _notice.value
+        if (current?.id == noticeId) {
+            _notice.compareAndSet(current, null)
+        }
+    }
+
+    private suspend fun authenticate(request: suspend () -> AuthResponse): AuthActionResult =
+        authOperationMutex.withLock {
+            if (_authState.value is AuthState.Authenticated) {
+                return@withLock AuthActionResult.Failed(
+                    Failure.Transport.Unknown(IllegalStateException("Already authenticated")),
+                )
+            }
+            if (pendingAccountSwitch != null) {
+                cancelAccountSwitchInternal(revoke = true)
+            }
+            val response =
+                try {
+                    request()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Failure) {
+                    return@withLock AuthActionResult.Failed(e)
+                } catch (e: Exception) {
+                    return@withLock AuthActionResult.Failed(Failure.Transport.Unknown(e))
+                }
+            val lastUserId: String?
+            val hasAccountData: Boolean
+            try {
+                lastUserId = ensureLastUserIdInitialized()
+                hasAccountData = accountDataChecker.snapshot().hasAccountData
+            } catch (e: CancellationException) {
+                abortPendingSession()
+                throw e
+            } catch (e: Exception) {
+                abortPendingSession()
+                return@withLock AuthActionResult.Failed(Failure.Transport.Unknown(e))
+            }
+            if (hasAccountData && lastUserId != response.userId) {
+                try {
+                    // Keep the old committed session out of reach while the switch is pending.
+                    sessionTokens.clearCommittedTokens()
+                    clearCachedTokensBestEffort()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Stale committed tokens are still cleared on cancel/confirm.
+                }
+                val unownedLocalData = lastUserId == null
+                stateMutex.withLock {
+                    pendingSwitch.value =
+                        PendingAccountSwitch(
+                            userId = response.userId,
+                            username = response.username,
+                            unownedLocalData = unownedLocalData,
+                        )
+                }
+                return@withLock AuthActionResult.AccountSwitchRequired(
+                    userId = response.userId,
+                    username = response.username,
+                    unownedLocalData = unownedLocalData,
+                )
+            }
+            activateSession(response.userId, response.username)
+        }
+
+    private suspend fun activateSession(
         userId: String,
         username: String,
-    ) {
-        when (val profileResult = refreshProfile()) {
-            RefreshProfileResult.Success -> {}
-
-            is RefreshProfileResult.Unauthorized -> {
-                throw profileResult.failure
+    ): AuthActionResult {
+        if (!sessionTokens.hasPendingTokens) {
+            clearCachedTokensBestEffort()
+            stateMutex.withLock {
+                clearStoredAuth(clearProfile = true)
+                pendingSwitch.value = null
+                if (_authState.value !is AuthState.Authenticated) {
+                    setAuthState(AuthState.LoggedOut)
+                }
             }
+            return AuthActionResult.Failed(
+                Failure.Transport.Unknown(IllegalStateException("No pending session")),
+            )
+        }
+        val previousLastUserId =
+            try {
+                accountStateDataSource.getLastUserId()
+            } catch (e: CancellationException) {
+                abortPendingSession()
+                throw e
+            } catch (e: Exception) {
+                abortPendingSession()
+                return AuthActionResult.Failed(Failure.Transport.Unknown(e))
+            }
+        val minimal = UserProfile(id = userId, username = username, email = "")
+        val identityPersisted =
+            try {
+                persistSessionIdentity(userId, username, previousLastUserId)
+            } catch (e: CancellationException) {
+                abortPendingSession()
+                throw e
+            }
+        if (!identityPersisted) {
+            abortPendingSession()
+            return AuthActionResult.Failed(
+                Failure.Transport.Unknown(IllegalStateException("Could not persist account identity")),
+            )
+        }
+        try {
+            sessionTokens.commitPendingTokens()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId) }
+            abortPendingSession()
+            throw e
+        } catch (e: Exception) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId) }
+            abortPendingSession()
+            return AuthActionResult.Failed(Failure.Transport.Unknown(e))
+        }
+        clearCachedTokensBestEffort()
+        beginAuthenticated(minimal, ProfileSyncState.Refreshing)
+        return when (refreshProfileAfterActivation()) {
+            ProfileRefreshOutcome.Success -> AuthActionResult.Success
 
-            is RefreshProfileResult.Error -> {
-                // Token issuance succeeded; keep the session and use the identity from the
-                // auth response until a retry can load the full profile.
-                _userProfile.value =
-                    UserProfile(
-                        id = userId,
-                        username = username,
-                        email = "",
-                    )
+            ProfileRefreshOutcome.SessionExpired -> AuthActionResult.SessionExpired
+
+            ProfileRefreshOutcome.AccountMismatch -> AuthActionResult.SessionExpired
+
+            is ProfileRefreshOutcome.Failed -> AuthActionResult.Success
+
+            ProfileRefreshOutcome.NotAuthenticated,
+            ProfileRefreshOutcome.SessionChanged,
+            -> AuthActionResult.Success
+        }
+    }
+
+    private suspend fun confirmAccountSwitchInternal(clearLocalData: Boolean): AccountSwitchResult {
+        val pending =
+            pendingAccountSwitch
+                ?: return AccountSwitchResult.Failed(
+                    Failure.Transport.Unknown(IllegalStateException("No pending account switch")),
+                )
+        if (!clearLocalData && !pending.unownedLocalData) {
+            return AccountSwitchResult.Failed(
+                Failure.Transport.Unknown(IllegalStateException("Cannot keep data owned by another account")),
+            )
+        }
+        if (!sessionTokens.hasPendingTokens) {
+            clearCachedTokensBestEffort()
+            stateMutex.withLock {
+                clearStoredAuth(clearProfile = true)
+                pendingSwitch.value = null
+                if (_authState.value !is AuthState.Authenticated) {
+                    setAuthState(AuthState.LoggedOut)
+                }
+            }
+            return AccountSwitchResult.SessionExpired
+        }
+        syncLifecycleRegistry.stopAndAwait()
+        if (clearLocalData) {
+            stateMutex.withLock { accountDataGenerationState.value += 1 }
+            // Old account data must be cleared before any new-account state is committed.
+            try {
+                accountDataCleaner.clearAccountData()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                return AccountSwitchResult.Failed(Failure.Transport.Unknown(e))
             }
         }
+        val minimal = UserProfile(id = pending.userId, username = pending.username, email = "")
+        val identityPersisted =
+            try {
+                persistSessionIdentity(pending.userId, pending.username, previousLastUserId = null)
+            } catch (e: CancellationException) {
+                abortPendingSession()
+                throw e
+            }
+        if (!identityPersisted) {
+            abortPendingSession()
+            return AccountSwitchResult.SessionExpired
+        }
+        try {
+            sessionTokens.commitPendingTokens()
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId = null) }
+            abortPendingSession()
+            throw e
+        } catch (e: Exception) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId = null) }
+            abortPendingSession()
+            return AccountSwitchResult.SessionExpired
+        }
+        clearCachedTokensBestEffort()
+        beginAuthenticated(minimal, ProfileSyncState.Refreshing)
+        return when (refreshProfileAfterActivation()) {
+            ProfileRefreshOutcome.Success -> AccountSwitchResult.Confirmed
+
+            ProfileRefreshOutcome.SessionExpired -> AccountSwitchResult.SessionExpired
+
+            ProfileRefreshOutcome.AccountMismatch -> AccountSwitchResult.SessionExpired
+
+            is ProfileRefreshOutcome.Failed -> AccountSwitchResult.Confirmed
+
+            ProfileRefreshOutcome.NotAuthenticated,
+            ProfileRefreshOutcome.SessionChanged,
+            -> AccountSwitchResult.Confirmed
+        }
+    }
+
+    private suspend fun cancelAccountSwitchInternal(revoke: Boolean): AccountSwitchCancelResult {
+        if (pendingAccountSwitch == null) return AccountSwitchCancelResult(serverRevoked = true)
+        val pendingAccessToken = sessionTokens.pendingAccessToken
+        var serverRevoked = true
+        if (revoke) {
+            clearCachedTokensBestEffort()
+            if (pendingAccessToken != null) {
+                try {
+                    authenticatedApi.revokeSession(pendingAccessToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    serverRevoked = false
+                }
+            } else {
+                serverRevoked = false
+            }
+            clearCachedTokensBestEffort()
+        }
+        stateMutex.withLock {
+            // Also clears any committed tokens from an interrupted confirm.
+            clearStoredAuth(clearProfile = true)
+            sessionTokens.discardPendingTokens()
+            pendingSwitch.value = null
+            if (_authState.value is AuthState.Authenticated) {
+                setAuthState(AuthState.LoggedOut)
+            }
+        }
+        if (!serverRevoked) {
+            setNotice(listOf(AuthNoticeMessage.ACCOUNT_SWITCH_SERVER_SESSION_MAY_REMAIN))
+        }
+        return AccountSwitchCancelResult(serverRevoked = serverRevoked)
+    }
+
+    private suspend fun logoutInternal(clearLocalData: Boolean): LogoutResult {
+        logoutInProgressState.value = true
+        try {
+            var serverRevoked = true
+            if (pendingAccountSwitch != null) {
+                val cancelResult = cancelAccountSwitchInternal(revoke = true)
+                serverRevoked = cancelResult.serverRevoked
+            }
+            val hadStoredTokens = hasStoredTokens()
+            // Stop and join sync before any local cleanup.
+            syncLifecycleRegistry.stopAndAwait()
+            if (hasStoredTokens()) {
+                try {
+                    authenticatedApi.logout()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: RefreshTokenExpiredException) {
+                    // The server already considers this session invalid.
+                } catch (_: Exception) {
+                    serverRevoked = false
+                }
+            } else if (hadStoredTokens) {
+                // A concurrent expiry consumed the tokens before revocation; the server session
+                // may still be valid, so keep the warning instead of reporting success.
+                serverRevoked = false
+            }
+            clearCachedTokensBestEffort()
+            if (!clearLocalData) {
+                try {
+                    ensureLastUserIdInitialized()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Local auth clearing must not be blocked by a marker write failure.
+                }
+            }
+            // Advance the epoch and clear local auth under the state lock before account-data
+            // cleanup, so a crash cannot restore the session and an in-flight profile/avatar write
+            // cannot commit after the profile is cleared.
+            stateMutex.withLock {
+                sessionEpochState.value += 1
+                if (clearLocalData) {
+                    accountDataGenerationState.value += 1
+                }
+                clearStoredAuth(clearProfile = true)
+            }
+            var localDataCleared = true
+            if (clearLocalData) {
+                try {
+                    accountDataCleaner.clearAccountData()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    localDataCleared = false
+                }
+            }
+            stateMutex.withLock {
+                pendingSwitch.value = null
+                setAuthState(AuthState.LoggedOut)
+            }
+            val messages =
+                buildList {
+                    if (!serverRevoked) add(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN)
+                    if (!localDataCleared) add(AuthNoticeMessage.ACCOUNT_DATA_CLEAR_FAILED)
+                }
+            if (messages.isNotEmpty()) {
+                setNotice(messages)
+            }
+            return LogoutResult(serverRevoked = serverRevoked, localDataCleared = localDataCleared)
+        } finally {
+            logoutInProgressState.value = false
+        }
+    }
+
+    private suspend fun abortPendingSession() {
+        withContext(NonCancellable) {
+            val pendingAccessToken = sessionTokens.pendingAccessToken
+            clearCachedTokensBestEffort()
+            if (pendingAccessToken != null) {
+                try {
+                    authenticatedApi.revokeSession(pendingAccessToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Best-effort revocation of a session that could not be committed.
+                }
+            }
+            clearCachedTokensBestEffort()
+            stateMutex.withLock {
+                clearStoredAuth(clearProfile = true)
+                sessionTokens.discardPendingTokens()
+                pendingSwitch.value = null
+                if (_authState.value is AuthState.Authenticated) {
+                    setAuthState(AuthState.LoggedOut)
+                }
+            }
+        }
+    }
+
+    /**
+     * Persists the new account identity before the session tokens are committed, so a crash
+     * between the two writes cannot pair the new tokens with the previous account's cached
+     * profile. On failure the previous identity is restored.
+     */
+    private suspend fun persistSessionIdentity(
+        userId: String,
+        username: String,
+        previousLastUserId: String?,
+    ): Boolean {
+        val minimal = UserProfile(id = userId, username = username, email = "")
+        return try {
+            accountStateDataSource.setLastUserId(userId)
+            userDataSource.replaceProfile(minimal)
+            true
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId) }
+            throw e
+        } catch (_: Exception) {
+            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId) }
+            false
+        }
+    }
+
+    private suspend fun restoreIdentityAfterFailure(previousLastUserId: String?) {
+        try {
+            userDataSource.clearProfile()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Identity rollback is best-effort; aborting the session still clears auth state.
+        }
+        try {
+            if (previousLastUserId == null) {
+                accountStateDataSource.clearLastUserId()
+            } else {
+                accountStateDataSource.setLastUserId(previousLastUserId)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Identity rollback is best-effort; aborting the session still clears auth state.
+        }
+    }
+
+    private suspend fun refreshProfileInternal(expectedEpoch: Long?): ProfileRefreshOutcome =
+        profileRefreshMutex.withLock {
+            val epoch = expectedEpoch ?: sessionEpoch
+            if (logoutInProgress) {
+                return@withLock ProfileRefreshOutcome.SessionChanged
+            }
+            val currentState = _authState.value
+            if (currentState !is AuthState.Authenticated) {
+                return@withLock ProfileRefreshOutcome.NotAuthenticated
+            }
+            if (epoch != sessionEpoch) {
+                return@withLock ProfileRefreshOutcome.SessionChanged
+            }
+            val previousSync = currentState.profileSync
+            updateProfileSyncIfCurrent(epoch, ProfileSyncState.Refreshing)
+            val response: UserResponse =
+                try {
+                    authenticatedApi.getProfile()
+                } catch (e: CancellationException) {
+                    restoreProfileSyncOnCancellation(epoch, previousSync, e)
+                    throw e
+                } catch (e: RefreshTokenExpiredException) {
+                    expireIfCurrent(epoch, e.refreshToken)
+                    return@withLock ProfileRefreshOutcome.SessionExpired
+                } catch (e: StaleSessionRefreshException) {
+                    val failure = Failure.Transport.Unknown(e)
+                    if (epoch != sessionEpoch) return@withLock ProfileRefreshOutcome.SessionChanged
+                    updateProfileSyncIfCurrent(epoch, ProfileSyncState.Error(failure))
+                    return@withLock ProfileRefreshOutcome.Failed(failure)
+                } catch (e: Failure) {
+                    if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                        expireIfCurrent(epoch)
+                        return@withLock ProfileRefreshOutcome.SessionExpired
+                    }
+                    updateProfileSyncIfCurrent(epoch, e.toProfileSyncState())
+                    return@withLock ProfileRefreshOutcome.Failed(e)
+                } catch (e: Exception) {
+                    val failure = Failure.Transport.Unknown(e)
+                    updateProfileSyncIfCurrent(epoch, ProfileSyncState.Error(failure))
+                    return@withLock ProfileRefreshOutcome.Failed(failure)
+                }
+            var outcome: ProfileRefreshOutcome = ProfileRefreshOutcome.SessionChanged
+            var clearCached = false
+            stateMutex.withLock {
+                if (logoutInProgress || _authState.value !is AuthState.Authenticated || epoch != sessionEpoch) {
+                    outcome = ProfileRefreshOutcome.SessionChanged
+                    return@withLock
+                }
+                val profile = response.toProfile()
+                val lastUserId =
+                    try {
+                        ensureLastUserIdInitialized()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val failure = Failure.Transport.Unknown(e)
+                        updateProfileSyncLocked(epoch, ProfileSyncState.Error(failure))
+                        outcome = ProfileRefreshOutcome.Failed(failure)
+                        return@withLock
+                    }
+                val hasAccountData =
+                    try {
+                        accountDataChecker.snapshot().hasAccountData
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        val failure = Failure.Transport.Unknown(e)
+                        updateProfileSyncLocked(epoch, ProfileSyncState.Error(failure))
+                        outcome = ProfileRefreshOutcome.Failed(failure)
+                        return@withLock
+                    }
+                if (hasAccountData && (lastUserId == null || lastUserId != profile.id)) {
+                    clearStoredAuth(clearProfile = true)
+                    pendingSwitch.value = null
+                    sessionEpochState.value += 1
+                    setAuthState(AuthState.LoggedOut)
+                    syncLifecycleRegistry.stop()
+                    clearCached = true
+                    outcome = ProfileRefreshOutcome.AccountMismatch
+                    return@withLock
+                }
+                try {
+                    if (lastUserId == null || lastUserId != profile.id) {
+                        accountStateDataSource.setLastUserId(profile.id)
+                    }
+                    userDataSource.saveProfile(profile)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    val failure = Failure.Transport.Unknown(e)
+                    updateProfileSyncLocked(epoch, ProfileSyncState.Error(failure))
+                    outcome = ProfileRefreshOutcome.Failed(failure)
+                    return@withLock
+                }
+                updateAuthenticatedLocked(profile, ProfileSyncState.Synced)
+                outcome = ProfileRefreshOutcome.Success
+            }
+            if (clearCached) clearCachedTokensBestEffort()
+            outcome
+        }
+
+    private suspend fun handleSessionExpired(
+        failedRefreshToken: String? = null,
+        expectedSessionEpoch: Long? = null,
+    ) {
+        withContext(NonCancellable) {
+            stateMutex.withLock {
+                if (logoutInProgress) return@withLock
+                val current = _authState.value
+                if (current is AuthState.Expired) return@withLock
+                if (pendingAccountSwitch != null) return@withLock
+                if (expectedSessionEpoch != null && expectedSessionEpoch != sessionEpoch) return@withLock
+                if (current !is AuthState.Authenticated && sessionTokens.hasPendingTokens) return@withLock
+                val currentRefresh = sessionTokens.refreshToken
+                if (failedRefreshToken != null && currentRefresh != null && currentRefresh != failedRefreshToken) {
+                    return@withLock
+                }
+                if (current !is AuthState.Authenticated && !hasStoredTokens()) return@withLock
+                val cachedProfile =
+                    try {
+                        userDataSource.getProfile()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    }
+                val username =
+                    (current as? AuthState.Authenticated)?.profile?.username
+                        ?: cachedProfile?.username
+                try {
+                    ensureLastUserIdInitialized()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Expiry must still complete if the owner marker cannot be written.
+                }
+                // Stopping sync can cancel the caller's job; this block must still finish.
+                syncLifecycleRegistry.stop()
+                clearCachedTokensBestEffort()
+                clearStoredAuth(clearProfile = true)
+                pendingSwitch.value = null
+                sessionEpochState.value += 1
+                val eventId = ++expiredEventId
+                setAuthState(
+                    AuthState.Expired(
+                        lastUsername = username,
+                        sessionExpiredEventId = eventId,
+                    ),
+                )
+            }
+        }
+    }
+
+    private suspend fun expireIfCurrent(
+        epoch: Long,
+        failedRefreshToken: String? = null,
+    ) {
+        handleSessionExpired(
+            failedRefreshToken = failedRefreshToken,
+            expectedSessionEpoch = epoch,
+        )
+    }
+
+    private suspend fun restoreProfileSyncOnCancellation(
+        epoch: Long,
+        previous: ProfileSyncState,
+        cause: CancellationException,
+    ) {
+        withContext(NonCancellable) {
+            stateMutex.withLock {
+                if (epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) return@withLock
+                val fallback =
+                    if (previous is ProfileSyncState.Refreshing) {
+                        ProfileSyncState.Error(Failure.Transport.Unknown(cause))
+                    } else {
+                        previous
+                    }
+                updateProfileSyncLocked(epoch, fallback)
+            }
+        }
+    }
+
+    private suspend fun ensureLastUserIdInitialized(): String? {
+        var lastUserId = accountStateDataSource.getLastUserId()
+        if (lastUserId == null) {
+            val cachedProfile = userDataSource.getProfile()
+            if (cachedProfile != null) {
+                accountStateDataSource.setLastUserId(cachedProfile.id)
+                lastUserId = cachedProfile.id
+            }
+        }
+        return lastUserId
+    }
+
+    private suspend fun clearStoredAuth(clearProfile: Boolean) {
+        try {
+            sessionTokens.clearTokens()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Storage cleanup is best-effort; state still transitions.
+        }
+        if (clearProfile) {
+            try {
+                userDataSource.clearProfile()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Storage cleanup is best-effort; state still transitions.
+            }
+        }
+    }
+
+    private suspend fun clearCachedTokensBestEffort() {
+        try {
+            authenticatedApi.clearCachedTokens()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The cached token holder is an optimization; storage is the source of truth.
+        }
+    }
+
+    private fun hasStoredTokens(): Boolean =
+        sessionTokens.accessToken != null || sessionTokens.refreshToken != null
+
+    private suspend fun beginAuthenticated(
+        profile: UserProfile?,
+        sync: ProfileSyncState,
+    ) {
+        stateMutex.withLock {
+            beginAuthenticatedLocked(profile, sync)
+        }
+    }
+
+    private fun beginAuthenticatedLocked(
+        profile: UserProfile?,
+        sync: ProfileSyncState,
+    ) {
+        sessionEpochState.value += 1
+        pendingSwitch.value = null
+        _notice.value = null
+        setAuthState(
+            AuthState.Authenticated(
+                profile = profile,
+                profileSync = sync,
+                sessionEpoch = sessionEpoch,
+            ),
+        )
+    }
+
+    private fun updateAuthenticatedLocked(
+        profile: UserProfile?,
+        sync: ProfileSyncState,
+    ) {
+        val current = _authState.value
+        if (current is AuthState.Authenticated) {
+            setAuthState(current.copy(profile = profile, profileSync = sync))
+        }
+    }
+
+    private suspend fun updateProfileSyncIfCurrent(
+        epoch: Long,
+        sync: ProfileSyncState,
+    ) {
+        stateMutex.withLock {
+            updateProfileSyncLocked(epoch, sync)
+        }
+    }
+
+    private fun updateProfileSyncLocked(
+        epoch: Long,
+        sync: ProfileSyncState,
+    ) {
+        if (epoch != sessionEpoch) return
+        val current = _authState.value
+        if (current is AuthState.Authenticated) {
+            setAuthState(current.copy(profileSync = sync))
+        }
+    }
+
+    private suspend fun refreshProfileAfterActivation(): ProfileRefreshOutcome {
+        val epoch = sessionEpoch
+        return backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch) }.await()
+    }
+
+    private fun setAuthState(state: AuthState) {
+        _authState.value = state
+        val profile = (state as? AuthState.Authenticated)?.profile
+        _userProfile.value = profile
+        _userState.value =
+            when (state) {
+                is AuthState.Authenticated -> {
+                    UserState(
+                        isLoggedIn = true,
+                        userId = profile?.id,
+                        username = profile?.username,
+                    )
+                }
+
+                is AuthState.Expired -> {
+                    UserState(isLoggedIn = false, username = state.lastUsername)
+                }
+
+                AuthState.LoggedOut -> {
+                    UserState()
+                }
+            }
+    }
+
+    private fun setNotice(messages: List<AuthNoticeMessage>) {
+        if (messages.isEmpty()) return
+        val id = noticeIdState.value + 1
+        noticeIdState.value = id
+        _notice.value = AuthNotice(id = id, messages = messages)
+    }
+
+    private fun UserResponse.toProfile(): UserProfile =
+        UserProfile(
+            id = id,
+            username = username,
+            email = email,
+            nickname = nickname,
+            avatarUrl = avatarUrl,
+        )
+
+    private fun Failure.toProfileSyncState(): ProfileSyncState =
+        when (this) {
+            is Failure.Transport.Network, is Failure.Transport.Timeout -> ProfileSyncState.Offline(this)
+            else -> ProfileSyncState.Error(this)
+        }
+
+    private data class PendingAccountSwitch(
+        val userId: String,
+        val username: String,
+        val unownedLocalData: Boolean,
+    )
+
+    private sealed interface ProfileRefreshOutcome {
+        data object Success : ProfileRefreshOutcome
+
+        data object SessionExpired : ProfileRefreshOutcome
+
+        data object NotAuthenticated : ProfileRefreshOutcome
+
+        data object SessionChanged : ProfileRefreshOutcome
+
+        data object AccountMismatch : ProfileRefreshOutcome
+
+        data class Failed(val failure: Failure) : ProfileRefreshOutcome
     }
 }

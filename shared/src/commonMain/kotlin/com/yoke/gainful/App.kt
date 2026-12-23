@@ -21,13 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.data.repository.AppSettingsRepository
+import com.yoke.gainful.data.repository.AuthNotice
+import com.yoke.gainful.data.repository.AuthNoticeMessage
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.time.TimeZoneMonitor
-import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.feature.account.navigation.AvatarNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
-import com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.dashboard.navigation.dashboardEntry
@@ -40,13 +42,15 @@ import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.AppSettings
-import com.yoke.gainful.model.UserState
 import com.yoke.gainful.navigation.GainfulNavGraph
 import com.yoke.gainful.navigation.Navigator
+import com.yoke.gainful.navigation.SessionViewModelStoreRegistry
 import com.yoke.gainful.navigation.TOP_LEVEL_NAV_ITEMS
+import com.yoke.gainful.navigation.ViewModelStoreRegistry
 import com.yoke.gainful.navigation.rememberNavigationState
 import com.yoke.gainful.navigation.serializersConfig
-import com.yoke.gainful.network.exception.RefreshProfileResult
+import com.yoke.gainful.session.AuthFlow
+import com.yoke.gainful.session.ProfileRetryScreen
 import com.yoke.gainful.sync.KLineFetchService
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.sync.TransactionSyncService
@@ -54,12 +58,12 @@ import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ProvideGainLossColors
 import gainful.shared.generated.resources.Res
+import gainful.shared.generated.resources.account_switch_server_session_notice
 import gainful.shared.generated.resources.app_name
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import gainful.shared.generated.resources.logout_account_data_clear_failed
+import gainful.shared.generated.resources.logout_server_session_notice
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -73,12 +77,34 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val kLineFetchService = koinInject<KLineFetchService>()
     val transactionSyncService = koinInject<TransactionSyncService>()
     val authRepository = koinInject<AuthRepository>()
-    val userDataSource = koinInject<UserDataSource>()
     val timeZoneMonitor = koinInject<TimeZoneMonitor>()
+    val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
+    val authViewModelStoreRegistry = koinInject<SessionViewModelStoreRegistry>()
     val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
+
+    val authState by authRepository.authState.collectAsState()
+    val authenticatedSessionKey = (authState as? AuthState.Authenticated)?.sessionEpoch
+    val canStartSync = authState.canStartSync
+    var showSplash by rememberSaveable { mutableStateOf(true) }
+    var sessionReady by remember { mutableStateOf(authRepository.isSessionRestored) }
 
     GainfulTheme {
         val snackbarHostState = remember { SnackbarHostState() }
+        val serverSessionNotice = stringResource(Res.string.logout_server_session_notice)
+        val accountSwitchSessionNotice = stringResource(Res.string.account_switch_server_session_notice)
+        val accountDataClearFailed = stringResource(Res.string.logout_account_data_clear_failed)
+        LaunchedEffect(authRepository) {
+            authRepository.notice.filterNotNull().collect { current ->
+                authRepository.consumeNotice(current.id)
+                snackbarHostState.showSnackbar(
+                    current.toNoticeMessage(
+                        serverSessionNotice = serverSessionNotice,
+                        accountSwitchSessionNotice = accountSwitchSessionNotice,
+                        accountDataClearFailed = accountDataClearFailed,
+                    ),
+                )
+            }
+        }
         CompositionLocalProvider(
             LocalSnackbarHostState provides snackbarHostState,
             LocalTimeZone provides currentTimeZone,
@@ -95,23 +121,20 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                 )
 
                 ProvideGainLossColors(scheme = appSettings.gainLossColorScheme) {
-                    var showSplash by rememberSaveable { mutableStateOf(true) }
-                    var navigateToLoginWithUsername by remember { mutableStateOf<String?>(null) }
-
-                    // Redirect to login whenever the session can no longer be renewed
-                    // (refresh token expired/revoked), including mid-session detection.
-                    LaunchedEffect(Unit) {
-                        authRepository.sessionExpired.collect { username ->
-                            navigateToLoginWithUsername = username
+                    LaunchedEffect(sessionReady, showSplash, canStartSync) {
+                        if (sessionReady && !showSplash && canStartSync) {
+                            transactionSyncService.startPeriodicSync()
+                        } else {
+                            transactionSyncService.stopPeriodicSync()
                         }
                     }
 
-                    val userState by userDataSource.userState.collectAsState(initial = UserState())
-
-                    LaunchedEffect(userState.isLoggedIn) {
-                        if (!userState.isLoggedIn) {
-                            transactionSyncService.stopPeriodicSync()
+                    LaunchedEffect(authenticatedSessionKey) {
+                        if (authenticatedSessionKey != null) {
+                            // Auth-flow ViewModels are no longer needed once a session is active.
+                            authViewModelStoreRegistry.clear()
                         }
+                        viewModelStoreRegistry.beginSession(authenticatedSessionKey)
                     }
 
                     DisposableEffect(Unit) {
@@ -121,94 +144,50 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                     }
 
                     Crossfade(
-                        targetState = showSplash,
+                        targetState = !sessionReady || showSplash,
                         animationSpec = tween(durationMillis = 300),
                         label = "splash",
                     ) { isSplash ->
                         if (isSplash) {
                             SplashScreen(
                                 onInit = {
-                                    fetchService.fetchAllHoldings()
-                                    kLineFetchService.fetchAll()
-                                    // Validate token and sync transactions on startup
-                                    CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
-                                        val isLoggedIn = userDataSource.userState.first().isLoggedIn
-                                        if (!isLoggedIn) return@launch
-
-                                        val result = authRepository.refreshProfile()
-                                        when (result) {
-                                            is RefreshProfileResult.Unauthorized -> {
-                                                val username = userDataSource.userState.first().username
-                                                if (username != null) {
-                                                    navigateToLoginWithUsername = username
-                                                }
-                                            }
-
-                                            is RefreshProfileResult.Success -> {
-                                                transactionSyncService.sync()
-                                            }
-
-                                            is RefreshProfileResult.Error -> { /* transient, ignore */ }
-                                        }
+                                    try {
+                                        authRepository.restoreSession()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    }
+                                    sessionReady = true
+                                    try {
+                                        fetchService.fetchAllHoldings()
+                                        kLineFetchService.fetchAll()
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (_: Exception) {
+                                        // Device/global market warmups are best-effort.
                                     }
                                 },
                                 onSplashFinished = {
                                     showSplash = false
-                                    transactionSyncService.startPeriodicSync()
                                 },
                             )
                         } else {
-                            val navigationState =
-                                rememberNavigationState(
-                                    startKey = DashboardNavKey,
-                                    topLevelKeys = TOP_LEVEL_NAV_ITEMS.keys,
-                                    configuration = serializersConfig,
+                            val expired = authState as? AuthState.Expired
+                            if (expired != null) {
+                                AuthFlow(
+                                    authState = expired,
+                                    snackbarHostState = snackbarHostState,
                                 )
-                            val navigator = remember { Navigator(navigationState) }
-
-                            HoldingsFeatureHost(
-                                isHoldingsActive = navigationState.currentKey == HoldingsNavKey,
-                            ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
-                                val entryProvider =
-                                    entryProvider {
-                                        dashboardEntry(
-                                            onViewAllHoldings = { navigator.navigate(HoldingsNavKey) },
-                                            onAddTransaction = { navigator.navigate(AddTransactionNavKey) },
-                                        )
-                                        watchlistEntry(
-                                            onStockClick = { code, name, pinYin ->
-                                                navigator.navigate(StockDetailNavKey(code, name, pinYin))
-                                            },
-                                        )
-                                        transactionsEntry(navigator)
-                                        registerHoldings(this, navigator)
-                                        settingsEntry(
-                                            onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
-                                            onNavigateToLogin = { navigator.navigate(LoginNavKey) },
-                                            onNavigateToAvatar = { navigator.navigate(AvatarNavKey) },
-                                        )
-                                        accountEntry(navigator)
-                                    }
-
-                                GainfulNavGraph(
-                                    navigationState = navigationState,
-                                    navigator = navigator,
-                                    entryProvider = entryProvider,
-                                    allocationOverlay = allocationOverlay,
-                                    allocationOverlayMounted = allocationOverlayMounted,
-                                )
-
-                                // Navigate to login on token expiry. Keep the read/write out of
-                                // the composition pass so a discarded pass cannot trigger it.
-                                LaunchedEffect(navigateToLoginWithUsername) {
-                                    val username = navigateToLoginWithUsername ?: return@LaunchedEffect
-                                    navigateToLoginWithUsername = null
-                                    navigator.navigate(
-                                        LoginWithUsernameNavKey(
-                                            username,
-                                            sessionExpired = true,
-                                        ),
+                            } else {
+                                val authenticated = authState as? AuthState.Authenticated
+                                if (authenticated != null && authenticated.profile == null) {
+                                    ProfileRetryScreen(
+                                        profileSync = authenticated.profileSync,
+                                        onRetry = { authRepository.refreshProfile() },
                                     )
+                                } else {
+                                    // Signed-out users keep access to local data; login is entered
+                                    // from Settings and returns to the same navigation stack.
+                                    AuthenticatedContent(sessionKey = authenticated?.sessionEpoch)
                                 }
                             }
                         }
@@ -218,3 +197,62 @@ fun App(onTitleReady: (String) -> Unit = {}) {
         }
     }
 }
+
+@Composable
+private fun AuthenticatedContent(sessionKey: Long?) {
+    val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
+    viewModelStoreRegistry.beginSession(sessionKey)
+    val navigationState =
+        rememberNavigationState(
+            startKey = DashboardNavKey,
+            topLevelKeys = TOP_LEVEL_NAV_ITEMS.keys,
+            configuration = serializersConfig,
+        )
+    val navigator = remember { Navigator(navigationState) }
+
+    HoldingsFeatureHost(
+        isHoldingsActive = navigationState.currentKey == HoldingsNavKey,
+    ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
+        val entryProvider =
+            entryProvider {
+                dashboardEntry(
+                    onViewAllHoldings = { navigator.navigate(HoldingsNavKey) },
+                    onAddTransaction = { navigator.navigate(AddTransactionNavKey) },
+                )
+                watchlistEntry(
+                    onStockClick = { code, name, pinYin ->
+                        navigator.navigate(StockDetailNavKey(code, name, pinYin))
+                    },
+                )
+                transactionsEntry(navigator)
+                registerHoldings(this, navigator)
+                settingsEntry(
+                    onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
+                    onNavigateToLogin = { navigator.navigate(LoginNavKey) },
+                    onNavigateToAvatar = { navigator.navigate(AvatarNavKey) },
+                )
+                accountEntry(navigator)
+            }
+
+        GainfulNavGraph(
+            navigationState = navigationState,
+            navigator = navigator,
+            entryProvider = entryProvider,
+            allocationOverlay = allocationOverlay,
+            allocationOverlayMounted = allocationOverlayMounted,
+        )
+    }
+}
+
+private fun AuthNotice.toNoticeMessage(
+    serverSessionNotice: String,
+    accountSwitchSessionNotice: String,
+    accountDataClearFailed: String,
+): String =
+    messages.joinToString("\n") { message ->
+        when (message) {
+            AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN -> serverSessionNotice
+            AuthNoticeMessage.ACCOUNT_SWITCH_SERVER_SESSION_MAY_REMAIN -> accountSwitchSessionNotice
+            AuthNoticeMessage.ACCOUNT_DATA_CLEAR_FAILED -> accountDataClearFailed
+        }
+    }

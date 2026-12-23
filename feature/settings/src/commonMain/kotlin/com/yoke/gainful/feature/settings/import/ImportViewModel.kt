@@ -6,10 +6,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.data.repository.AssetRepository
+import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ImportRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
-import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.data.repository.isSessionExpiryFailure
+import com.yoke.gainful.data.repository.isStaleSessionFailure
+import com.yoke.gainful.data.repository.sessionExpiryRefreshToken
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
@@ -29,6 +33,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -50,11 +55,12 @@ class ImportViewModel(
     private val transactionRepository: TransactionRepository,
     private val syncQueueRepository: SyncQueueRepository,
     private val transactionApi: TransactionApi,
-    private val userDataSource: UserDataSource,
+    private val authRepository: AuthRepository,
     private val getTransactionsWithAssetsOnceUseCase: GetTransactionsWithAssetsOnceUseCase,
     private val assetRepository: AssetRepository,
     private val searchAssetsUseCase: SearchAssetsUseCase,
     private val importRepository: ImportRepository,
+    private val uploadScope: CoroutineScope = applicationUploadScope,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ImportUiState())
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -74,7 +80,7 @@ class ImportViewModel(
 
     companion object {
         // Application-level scope for uploads — not tied to any ViewModel
-        private val uploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private val applicationUploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
 
     fun onIntent(intent: ImportIntent) {
@@ -432,12 +438,33 @@ class ImportViewModel(
 
         _uiState.update { it.copy(isImporting = true, writeError = false) }
         viewModelScope.launch {
+            val dataGeneration = authRepository.accountDataGeneration
             try {
                 transactionRepository.insertTransactions(transactions)
             } catch (cancelled: CancellationException) {
+                withContext(NonCancellable) {
+                    if (transactions.any { transactionRepository.getTransactionById(it.id) != null }) {
+                        uploadToServer(transactions, dataGeneration)
+                    }
+                }
                 _uiState.update { it.copy(isImporting = false) }
                 throw cancelled
             } catch (_: Exception) {
+                _uiState.update { it.copy(isImporting = false, writeError = true) }
+                return@launch
+            }
+
+            val aborted =
+                withContext(NonCancellable) {
+                    if (authRepository.accountDataGeneration != dataGeneration) {
+                        deleteImportedRows(transactions)
+                        true
+                    } else {
+                        uploadToServer(transactions, dataGeneration)
+                        false
+                    }
+                }
+            if (aborted) {
                 _uiState.update { it.copy(isImporting = false, writeError = true) }
                 return@launch
             }
@@ -471,7 +498,6 @@ class ImportViewModel(
                     ),
                 )
             }
-            uploadToServer(transactions)
         }
     }
 
@@ -502,23 +528,76 @@ class ImportViewModel(
             null
         }
 
-    private fun uploadToServer(transactions: List<Transaction>) {
+    private suspend fun uploadToServer(
+        transactions: List<Transaction>,
+        dataGeneration: Long,
+    ) {
+        val authState = authRepository.authState.first()
+        val sessionEpoch = (authState as? AuthState.Authenticated)?.sessionEpoch
         uploadScope.launch {
-            val state = userDataSource.userState.first()
+            if (authRepository.accountDataGeneration != dataGeneration) {
+                deleteImportedRows(transactions)
+                return@launch
+            }
             transactions.map { tx ->
                 async {
-                    if (state.isLoggedIn) {
-                        val result =
-                            runCatching {
-                                transactionApi.createTransaction(tx.toCreateRequest())
-                            }
-                        if (result.isSuccess) return@async
+                    if (!isUploadStillCurrent(tx.id, dataGeneration)) {
+                        if (authRepository.accountDataGeneration != dataGeneration) {
+                            deleteImportedRows(listOf(tx))
+                        }
+                        return@async
                     }
-                    syncQueueRepository.enqueue("transaction", tx.id, "CREATE")
+                    if (authState is AuthState.Authenticated) {
+                        try {
+                            transactionApi.createTransaction(tx.toCreateRequest())
+                            return@async
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            if (!e.isStaleSessionFailure() && e.isSessionExpiryFailure()) {
+                                try {
+                                    authRepository.notifySessionExpired(
+                                        failedRefreshToken = e.sessionExpiryRefreshToken(),
+                                        expectedSessionEpoch = sessionEpoch,
+                                    )
+                                } catch (cancel: CancellationException) {
+                                    throw cancel
+                                } catch (_: Exception) {
+                                    // Keep the record queued for retry below.
+                                }
+                            }
+                        }
+                    }
+                    // Keep the record queued for retry, including after session expiry,
+                    // so a failed direct upload never drops imported transactions.
+                    if (isUploadStillCurrent(tx.id, dataGeneration)) {
+                        syncQueueRepository.enqueue("transaction", tx.id, "CREATE")
+                    } else if (authRepository.accountDataGeneration != dataGeneration) {
+                        deleteImportedRows(listOf(tx))
+                    }
                 }
             }.awaitAll()
         }
     }
+
+    private suspend fun deleteImportedRows(transactions: List<Transaction>) {
+        for (tx in transactions) {
+            try {
+                transactionRepository.deleteTransaction(tx.id)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Best-effort cleanup of rows that landed after account data was cleared.
+            }
+        }
+    }
+
+    private suspend fun isUploadStillCurrent(
+        transactionId: String,
+        dataGeneration: Long,
+    ): Boolean =
+        authRepository.accountDataGeneration == dataGeneration &&
+            transactionRepository.getTransactionById(transactionId) != null
 }
 
 private fun Transaction.toCreateRequest() =

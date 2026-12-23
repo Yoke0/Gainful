@@ -27,6 +27,9 @@ interface AuthenticatedApi {
     /** Revokes the current session on the server (requires valid bearer credentials). */
     suspend fun logout()
 
+    /** Revokes a specific session using a one-off bearer token (used for staged logins). */
+    suspend fun revokeSession(accessToken: String)
+
     /** Clears tokens cached in-memory by the auth client, forcing a fresh read from storage. */
     suspend fun clearCachedTokens()
 }

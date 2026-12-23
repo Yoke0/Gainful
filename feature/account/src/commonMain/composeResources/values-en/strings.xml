@@ -15,6 +15,18 @@
     <string name="login_error_invalid">Invalid username or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
 
+    <!-- Account Switch -->
+    <string name="account_switch_title">Switch account?</string>
+    <string name="account_switch_body">Local data from the previous account (unsynced queue, watchlist, and local cache) will be permanently deleted and cannot be recovered. Transactions can be re-synced from the server.</string>
+    <string name="account_switch_account">Signing in as: %1$s\nID: %2$s</string>
+    <string name="account_switch_confirm">Clear and sign in</string>
+    <string name="account_switch_cancel">Cancel sign in</string>
+    <string name="account_switch_in_progress">Switching account…</string>
+    <string name="account_switch_unowned_title">Local data on this device</string>
+    <string name="account_switch_unowned_body">Keep it to sync local transactions, watchlist, and pending changes to this account, or clear it permanently.</string>
+    <string name="account_switch_unowned_confirm_keep">Keep and sign in</string>
+    <string name="account_switch_unowned_confirm_clear">Clear and sign in</string>
+
     <!-- Register -->
     <string name="register_title">Register</string>
     <string name="register_hero_title">Create Account</string>
@@ -36,6 +48,7 @@
     <string name="register_error_empty">Please fill in all required fields</string>
     <string name="register_error_weak_password">Password strength is too weak</string>
     <string name="register_error_conflict">Username or email is already registered</string>
+    <string name="register_error_session_expired">Session expired, please login again</string>
 
     <!-- Password Strength -->
     <string name="strength_label">Password strength: </string>

@@ -37,6 +37,12 @@ class WatchlistDataSource(
         }
     }
 
+    suspend fun clear() {
+        dataStore.updateData { data ->
+            data.copy(watchlist = WatchlistProto())
+        }
+    }
+
     suspend fun setOrder(quoteIds: List<String>) {
         dataStore.updateData { data ->
             val watchlist = data.watchlist ?: return@updateData data

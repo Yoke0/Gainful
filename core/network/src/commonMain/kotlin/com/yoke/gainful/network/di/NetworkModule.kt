@@ -8,9 +8,12 @@ import com.yoke.gainful.network.eastmoney.EastMoneyApiImpl
 import com.yoke.gainful.network.platformUserAgent
 import com.yoke.gainful.network.server.AuthenticatedApi
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
+import com.yoke.gainful.network.server.DefaultSessionTokens
 import com.yoke.gainful.network.server.PublicApi
 import com.yoke.gainful.network.server.PublicApiImpl
 import com.yoke.gainful.network.server.ServerClientTimeouts
+import com.yoke.gainful.network.server.SessionExpiryNotifier
+import com.yoke.gainful.network.server.SessionTokens
 import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.network.server.TransactionApiImpl
 import com.yoke.gainful.network.server.configureServerClient
@@ -36,6 +39,8 @@ val networkModule =
             }
         }
         single<EastMoneyApi> { EastMoneyApiImpl(get(), get()) }
+        single { SessionExpiryNotifier() }
+        single<SessionTokens> { DefaultSessionTokens(get<SecureTokenStorage>()) }
 
         // Public client — no auth, for login/register/refresh
         single(named("publicHttpClient")) {
@@ -51,7 +56,7 @@ val networkModule =
 
         // Auth client — with Bearer auth, auto token attachment + refresh
         single(named("authHttpClient")) {
-            val secureTokenStorage = get<SecureTokenStorage>()
+            val sessionTokens = get<SessionTokens>()
             val publicApi = get<PublicApi>()
             createPlatformHttpClient().config {
                 configureServerClient(
@@ -59,12 +64,23 @@ val networkModule =
                     baseUrl = BuildConfig.SERVER_BASE_URL,
                     timeouts = serverTimeouts(),
                 )
-                installBearerAuth(secureTokenStorage, publicApi)
+                installBearerAuth(sessionTokens, publicApi)
             }
         }
 
-        single<PublicApi> { PublicApiImpl(get(named("publicHttpClient")), get<SecureTokenStorage>()) }
-        single<AuthenticatedApi> { AuthenticatedApiImpl(get(named("authHttpClient"))) }
+        single<PublicApi> {
+            PublicApiImpl(
+                client = get(named("publicHttpClient")),
+                tokenStorage = get<SessionTokens>(),
+                sessionExpiryNotifier = get<SessionExpiryNotifier>(),
+            )
+        }
+        single<AuthenticatedApi> {
+            AuthenticatedApiImpl(
+                client = get(named("authHttpClient")),
+                rawClient = get(named("publicHttpClient")),
+            )
+        }
         single<TransactionApi> { TransactionApiImpl(get(named("authHttpClient"))) }
     }
 

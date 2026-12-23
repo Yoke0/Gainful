@@ -1,12 +1,19 @@
 package com.yoke.gainful.network
 
+import com.yoke.gainful.api.AUTH_REFRESH
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.FailureResponse
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.network.exception.RefreshTokenExpiredException
+import com.yoke.gainful.network.exception.StaleSessionRefreshException
+import com.yoke.gainful.network.server.DefaultSessionTokens
 import com.yoke.gainful.network.server.PublicApi
+import com.yoke.gainful.network.server.PublicApiImpl
 import com.yoke.gainful.network.server.ServerRetryPolicy
+import com.yoke.gainful.network.server.SessionExpiryNotifier
 import com.yoke.gainful.network.server.configureServerClient
 import com.yoke.gainful.network.server.installBearerAuth
 import io.ktor.client.HttpClient
@@ -26,6 +33,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AuthClientRefreshTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -34,7 +45,7 @@ class AuthClientRefreshTest {
     fun `concurrent 401 responses refresh only once`() =
         runTest {
             val publicApi = CountingPublicApi()
-            val storage = FakeTokenStorage("old-access", "old-refresh")
+            val storage = DefaultSessionTokens(FakeTokenStorage("old-access", "old-refresh"))
             val engine =
                 MockEngine { request ->
                     when (request.url.encodedPath) {
@@ -82,6 +93,172 @@ class AuthClientRefreshTest {
 
             assertEquals(listOf(HttpStatusCode.OK, HttpStatusCode.OK), statuses)
             assertEquals(1, publicApi.refreshCalls)
+        }
+
+    @Test
+    fun `refresh 401 propagates RefreshTokenExpiredException through the authenticated client`() =
+        runTest {
+            val persistent = FakeTokenStorage("old-access", "old-refresh")
+            val tokens = DefaultSessionTokens(persistent)
+            var notifications = 0
+            val notifier = SessionExpiryNotifier()
+            notifier.register { _ -> notifications++ }
+            val publicClient = createPublicClient(refreshErrorEngine(HttpStatusCode.Unauthorized))
+            val publicApi = PublicApiImpl(publicClient, tokens, notifier)
+            val authClient = createAuthClient(protectedUnauthorizedEngine(), tokens, publicApi)
+
+            assertFailsWith<RefreshTokenExpiredException> { authClient.get("/api/protected") }
+
+            assertNull(tokens.accessToken)
+            assertNull(tokens.refreshToken)
+            assertNull(persistent.accessToken)
+            assertNull(persistent.refreshToken)
+            assertEquals(1, notifications)
+        }
+
+    @Test
+    fun `refresh 500 propagates Failure Http through the authenticated client and keeps tokens`() =
+        runTest {
+            val persistent = FakeTokenStorage("old-access", "old-refresh")
+            val tokens = DefaultSessionTokens(persistent)
+            var notifications = 0
+            val notifier = SessionExpiryNotifier()
+            notifier.register { _ -> notifications++ }
+            val publicClient = createPublicClient(refreshErrorEngine(HttpStatusCode.InternalServerError))
+            val publicApi = PublicApiImpl(publicClient, tokens, notifier)
+            val authClient = createAuthClient(protectedUnauthorizedEngine(), tokens, publicApi)
+
+            val failure = assertFailsWith<Failure> { authClient.get("/api/protected") }
+
+            val http = assertIs<Failure.Http>(failure)
+            assertEquals(HttpStatusCode.InternalServerError, http.status)
+            assertEquals("old-access", tokens.accessToken)
+            assertEquals("old-refresh", tokens.refreshToken)
+            assertEquals("old-access", persistent.accessToken)
+            assertEquals("old-refresh", persistent.refreshToken)
+            assertEquals(0, notifications)
+        }
+
+    @Test
+    fun `stale request after session switch is not retried with new tokens`() =
+        runTest {
+            val publicApi = CountingPublicApi()
+            val tokens = DefaultSessionTokens(FakeTokenStorage("old-access", "old-refresh"))
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/api/protected", request.url.encodedPath)
+                    assertEquals("Bearer old-access", request.headers[HttpHeaders.Authorization])
+                    tokens.clearCommittedTokens()
+                    tokens.saveTokens("new-access", "new-refresh")
+                    respond(
+                        content =
+                            json.encodeToString(
+                                FailureResponse("UNAUTHORIZED", "Invalid token", "req-unauthorized"),
+                            ),
+                        status = HttpStatusCode.Unauthorized,
+                        headers = jsonHeaders("req-unauthorized"),
+                    )
+                }
+            val authClient = createAuthClient(engine, tokens, publicApi)
+
+            assertFailsWith<StaleSessionRefreshException> { authClient.get("/api/protected") }
+
+            assertEquals(0, publicApi.refreshCalls)
+            assertEquals("new-access", tokens.accessToken)
+            assertEquals("new-refresh", tokens.refreshToken)
+        }
+
+    @Test
+    fun `request without committed tokens does not adopt a newly logged-in session`() =
+        runTest {
+            val publicApi = CountingPublicApi()
+            val tokens = DefaultSessionTokens(FakeTokenStorage())
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/api/protected", request.url.encodedPath)
+                    assertNull(request.headers[HttpHeaders.Authorization])
+                    tokens.saveTokens("new-access", "new-refresh")
+                    respond(
+                        content =
+                            json.encodeToString(
+                                FailureResponse("UNAUTHORIZED", "Invalid token", "req-unauthorized"),
+                            ),
+                        status = HttpStatusCode.Unauthorized,
+                        headers = jsonHeaders("req-unauthorized"),
+                    )
+                }
+            val authClient = createAuthClient(engine, tokens, publicApi)
+
+            assertFailsWith<StaleSessionRefreshException> { authClient.get("/api/protected") }
+
+            assertEquals(0, publicApi.refreshCalls)
+            assertEquals("new-access", tokens.accessToken)
+            assertEquals("new-refresh", tokens.refreshToken)
+        }
+
+    @Test
+    fun `authenticated client uses committed tokens rather than a staged session`() =
+        runTest {
+            val persistent = FakeTokenStorage("current-access", "current-refresh")
+            val tokens = DefaultSessionTokens(persistent)
+            tokens.savePendingTokens("pending-access", "pending-refresh")
+            val engine =
+                MockEngine { request ->
+                    assertEquals("Bearer current-access", request.headers[HttpHeaders.Authorization])
+                    respond(
+                        content = "{}",
+                        status = HttpStatusCode.OK,
+                        headers = jsonHeaders(),
+                    )
+                }
+            val authClient = createAuthClient(engine, tokens, CountingPublicApi())
+
+            assertEquals(HttpStatusCode.OK, authClient.get("/api/protected").status)
+            assertTrue(tokens.hasPendingTokens)
+            assertEquals("pending-access", tokens.pendingAccessToken)
+        }
+
+    private fun createPublicClient(engine: MockEngine): HttpClient =
+        HttpClient(engine) {
+            configureServerClient(
+                json = json,
+                baseUrl = "http://localhost",
+                retryPolicy = ServerRetryPolicy(maxRetries = 0),
+            )
+        }
+
+    private fun createAuthClient(
+        engine: MockEngine,
+        tokens: DefaultSessionTokens,
+        publicApi: PublicApi,
+    ): HttpClient =
+        HttpClient(engine) {
+            configureServerClient(
+                json = json,
+                baseUrl = "http://localhost",
+                retryPolicy = ServerRetryPolicy(maxRetries = 0),
+            )
+            installBearerAuth(tokens, publicApi)
+        }
+
+    private fun refreshErrorEngine(status: HttpStatusCode): MockEngine =
+        MockEngine { request ->
+            assertEquals(AUTH_REFRESH, request.url.encodedPath)
+            respond(
+                content = json.encodeToString(FailureResponse("UNAUTHORIZED", "Invalid refresh", "req-refresh")),
+                status = status,
+                headers = jsonHeaders("req-refresh"),
+            )
+        }
+
+    private fun protectedUnauthorizedEngine(): MockEngine =
+        MockEngine { request ->
+            assertEquals("/api/protected", request.url.encodedPath)
+            respond(
+                content = json.encodeToString(FailureResponse("UNAUTHORIZED", "Invalid token", "req-unauthorized")),
+                status = HttpStatusCode.Unauthorized,
+                headers = jsonHeaders("req-unauthorized"),
+            )
         }
 
     private fun jsonHeaders(requestId: String? = null): Headers =

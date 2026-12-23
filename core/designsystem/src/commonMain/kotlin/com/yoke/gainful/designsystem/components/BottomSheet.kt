@@ -84,6 +84,7 @@ fun GainfulBottomSheet(
     header: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = true,
     dismissRequested: Boolean = false,
+    dismissEnabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -107,25 +108,38 @@ fun GainfulBottomSheet(
                 ),
         )
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
-    val requestDismiss: () -> Unit = { motion.dismiss { currentOnDismiss() } }
+    val currentDismissEnabled by rememberUpdatedState(dismissEnabled)
+    val requestDismiss: () -> Unit = {
+        if (currentDismissEnabled) {
+            motion.dismiss { currentOnDismiss() }
+        }
+    }
 
     LaunchedEffect(Unit) {
         snapshotFlow { panelHeightPx }.first { it > 0 }
         motion.enter()
     }
-    LaunchedEffect(dismissRequested) {
-        if (dismissRequested) requestDismiss()
+    LaunchedEffect(dismissRequested, dismissEnabled) {
+        if (dismissRequested && dismissEnabled) requestDismiss()
     }
 
     val dragModifier =
         Modifier.pointerInput(panelHeightPx) {
             if (panelHeightPx <= 0) return@pointerInput
             detectVerticalDragGestures(
-                onDragStart = { motion.startDrag() },
-                onVerticalDrag = { change, dragAmount ->
-                    if (motion.dragBy(dragAmount / panelHeightPx)) change.consume()
+                onDragStart = {
+                    if (currentDismissEnabled) motion.startDrag()
                 },
-                onDragEnd = { motion.endDrag { currentOnDismiss() } },
+                onVerticalDrag = { change, dragAmount ->
+                    if (currentDismissEnabled && motion.dragBy(dragAmount / panelHeightPx)) change.consume()
+                },
+                onDragEnd = {
+                    if (currentDismissEnabled) {
+                        motion.endDrag { currentOnDismiss() }
+                    } else {
+                        motion.cancelDrag()
+                    }
+                },
                 onDragCancel = motion::cancelDrag,
             )
         }
@@ -206,7 +220,7 @@ fun GainfulBottomSheet(
                 if (!compact) {
                     SheetHeader(
                         header = header,
-                        showCloseButton = showCloseButton,
+                        showCloseButton = showCloseButton && dismissEnabled,
                         onDismiss = requestDismiss,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
@@ -232,7 +246,7 @@ fun GainfulBottomSheet(
                         // reachable even when the keyboard leaves less space than the header needs.
                         SheetHeader(
                             header = header,
-                            showCloseButton = showCloseButton,
+                            showCloseButton = showCloseButton && dismissEnabled,
                             onDismiss = requestDismiss,
                         )
                         Spacer(modifier = Modifier.height(14.dp))

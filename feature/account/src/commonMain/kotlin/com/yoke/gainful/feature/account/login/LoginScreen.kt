@@ -38,6 +38,7 @@ import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.ui.FailureMessage
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
@@ -66,6 +67,7 @@ fun LoginScreen(
     onNavigateToRegister: () -> Unit,
     onLoginSuccess: () -> Unit,
     initialUsername: String = "",
+    showBack: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -81,6 +83,7 @@ fun LoginScreen(
         onIntent = viewModel::onIntent,
         onBack = onBack,
         onNavigateToRegister = onNavigateToRegister,
+        showBack = showBack,
     )
 }
 
@@ -91,15 +94,22 @@ private fun LoginScreen(
     onIntent: (LoginIntent) -> Unit,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
+    showBack: Boolean,
 ) {
     val passwordFocus = remember { FocusRequester() }
+    val navigationIcon: (@Composable () -> Unit)? =
+        if (showBack) {
+            { BackNavigationIcon(onClick = onBack) }
+        } else {
+            null
+        }
 
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.login_title),
-                navigationIcon = { BackNavigationIcon(onClick = onBack) },
+                navigationIcon = navigationIcon,
             )
         },
     ) {
@@ -259,5 +269,21 @@ private fun LoginScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+    }
+
+    uiState.accountSwitch?.let { prompt ->
+        AccountSwitchDialog(
+            prompt = prompt,
+            inProgress = uiState.accountSwitchInProgress,
+            failure = uiState.accountSwitchFailure,
+            onConfirm = { onIntent(LoginIntent.ConfirmAccountSwitch) },
+            onConfirmKeep =
+                if (prompt.unownedLocalData) {
+                    { onIntent(LoginIntent.KeepLocalDataAndLogin) }
+                } else {
+                    null
+                },
+            onCancel = { onIntent(LoginIntent.CancelAccountSwitch) },
+        )
     }
 }

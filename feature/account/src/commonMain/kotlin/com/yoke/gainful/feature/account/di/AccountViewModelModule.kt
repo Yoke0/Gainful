@@ -11,7 +11,6 @@ val accountViewModelModule =
         viewModel {
             LoginViewModel(
                 authRepository = get(),
-                transactionSyncService = get(),
             )
         }
         viewModel { RegisterViewModel(get()) }

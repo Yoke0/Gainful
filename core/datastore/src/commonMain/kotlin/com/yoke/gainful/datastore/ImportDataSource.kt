@@ -35,4 +35,10 @@ class ImportDataSource(
             )
         }
     }
+
+    suspend fun clear() {
+        dataStore.updateData { data ->
+            data.copy(import_state = ImportStateProto())
+        }
+    }
 }

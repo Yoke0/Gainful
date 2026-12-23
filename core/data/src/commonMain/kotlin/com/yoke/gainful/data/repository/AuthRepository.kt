@@ -2,41 +2,61 @@ package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserState
-import com.yoke.gainful.network.exception.RefreshProfileResult
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 
 interface AuthRepository {
-    val userState: Flow<UserState>
+    val authState: StateFlow<AuthState>
+    val userState: StateFlow<UserState>
     val userProfile: StateFlow<UserProfile?>
     val avatarEmoji: Flow<String?>
+    val notice: StateFlow<AuthNotice?>
 
     /**
-     * Emits the username when the session can no longer be renewed (refresh token expired/revoked),
-     * so the UI can redirect to the login screen. Re-emits only after a successful re-login.
+     * Monotonic generation of local account-data ownership. It advances before a
+     * user-confirmed account-data clear so background writers can drop stale writes.
      */
-    val sessionExpired: SharedFlow<String?>
+    val accountDataGeneration: Long
+
+    /** True once startup session convergence has completed for this repository instance. */
+    val isSessionRestored: Boolean
+
+    /** Converges persisted tokens/profile/lastUserId into a single [AuthState]. Idempotent. */
+    suspend fun restoreSession()
 
     suspend fun login(
         username: String,
         password: String,
-    ): Result<Unit>
+    ): AuthActionResult
 
     suspend fun register(
         nickname: String,
         email: String,
         password: String,
-    ): Result<Unit>
+    ): AuthActionResult
 
-    suspend fun logout()
+    /**
+     * Completes a pending account switch. [clearLocalData] must be true for data owned by a
+     * different account; unowned local data (no last user) may also be kept and adopted.
+     */
+    suspend fun confirmAccountSwitch(clearLocalData: Boolean = true): AccountSwitchResult
 
-    suspend fun refreshProfile(): RefreshProfileResult
+    suspend fun cancelAccountSwitch(): AccountSwitchCancelResult
+
+    suspend fun logout(clearLocalData: Boolean = false): LogoutResult
+
+    suspend fun refreshProfile()
 
     /** Notifies the app that the session cannot be renewed (e.g. detected by background sync). */
-    suspend fun notifySessionExpired()
+    suspend fun notifySessionExpired(
+        failedRefreshToken: String? = null,
+        expectedSessionEpoch: Long? = null,
+    )
 
     suspend fun setAvatarEmoji(emoji: String)
 
     suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): Result<Unit>
+
+    /** Consumes the current notice, or only [noticeId] when provided. */
+    fun consumeNotice(noticeId: Long? = null)
 }

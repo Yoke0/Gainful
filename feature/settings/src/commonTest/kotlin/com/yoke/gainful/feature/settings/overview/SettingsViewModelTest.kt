@@ -2,24 +2,29 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
-import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.AuthNotice
+import com.yoke.gainful.data.repository.AuthNoticeMessage
+import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.LogoutResult
+import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
+import com.yoke.gainful.feature.settings.testing.FakeAuthRepository
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
-import com.yoke.gainful.model.UserState
-import com.yoke.gainful.network.exception.RefreshProfileResult
+import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -41,6 +46,15 @@ class SettingsViewModelTest {
         CsvConfig(
             headers = listOf("Date", "Code", "Name", "Type", "Quantity", "Price", "Amount"),
             typeValues = listOf("Buy", "Sell", "Dividend"),
+        )
+
+    private val profile =
+        UserProfile(
+            id = "user-1",
+            username = "alice",
+            email = "alice@example.com",
+            nickname = "Alice",
+            avatarUrl = "/avatars/alice.png",
         )
 
     @Test
@@ -200,15 +214,288 @@ class SettingsViewModelTest {
         }
 
     @Test
+    fun authenticatedState_mapsProfileFieldsAndProfileSync() =
+        runTest {
+            val failure = Failure.Transport.Network()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Offline(failure),
+                        ),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                val state = vm.uiState.value
+                assertTrue(state.isLoggedIn)
+                assertEquals("user-1", state.userId)
+                assertEquals("Alice", state.userNickname)
+                assertEquals("/avatars/alice.png", state.avatarUrl)
+                assertEquals(ProfileSyncState.Offline(failure), state.profileSync)
+                assertEquals(failure, state.profileFailure)
+
+                auth.authStateFlow.value =
+                    AuthState.Authenticated(
+                        profile = profile.copy(nickname = null),
+                        profileSync = ProfileSyncState.Synced,
+                    )
+                runCurrent()
+                assertEquals("alice", vm.uiState.value.userNickname)
+                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
+                assertNull(vm.uiState.value.profileFailure)
+            }
+        }
+
+    @Test
+    fun loggedOutAndExpired_clearProfileFieldsAndAvatarEmoji() =
+        runTest {
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Synced,
+                        ),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                auth.avatarEmojiFlow.value = "\uD83D\uDE0E"
+                runCurrent()
+                assertEquals("\uD83D\uDE0E", vm.uiState.value.avatarEmoji)
+
+                auth.authStateFlow.value = AuthState.Expired(lastUsername = "alice")
+                // Production clears the profile, so the avatar emoji flow emits null.
+                auth.avatarEmojiFlow.value = null
+                runCurrent()
+                val expired = vm.uiState.value
+                assertFalse(expired.isLoggedIn)
+                assertNull(expired.userId)
+                assertNull(expired.userNickname)
+                assertNull(expired.avatarUrl)
+                assertEquals(ProfileSyncState.Synced, expired.profileSync)
+                assertNull(expired.avatarEmoji)
+
+                auth.authStateFlow.value = AuthState.LoggedOut
+                runCurrent()
+                assertFalse(vm.uiState.value.isLoggedIn)
+                assertNull(vm.uiState.value.userId)
+                assertNull(vm.uiState.value.avatarEmoji)
+            }
+        }
+
+    @Test
+    fun profileSyncOfflineAndError_areExposedAndRetryRefreshesProfile() =
+        runTest {
+            val offline = Failure.Transport.Network()
+            val serverError = Failure.Http(HttpStatusCode.InternalServerError, "boom")
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Offline(offline),
+                        ),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                assertEquals(ProfileSyncState.Offline(offline), vm.uiState.value.profileSync)
+                assertEquals(offline, vm.uiState.value.profileFailure)
+
+                auth.authStateFlow.value =
+                    AuthState.Authenticated(
+                        profile = profile,
+                        profileSync = ProfileSyncState.Error(serverError),
+                    )
+                runCurrent()
+                assertEquals(ProfileSyncState.Error(serverError), vm.uiState.value.profileSync)
+                assertEquals(serverError, vm.uiState.value.profileFailure)
+
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                assertEquals(1, auth.refreshCalls)
+            }
+        }
+
+    @Test
+    fun retryProfile_refreshesAndStateDrivesResult() =
+        runTest {
+            val offline = Failure.Transport.Network()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Offline(offline),
+                        ),
+                    refreshProfileAction = {
+                        authStateFlow.value =
+                            AuthState.Authenticated(
+                                profile = profile,
+                                profileSync = ProfileSyncState.Synced,
+                            )
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                assertEquals(1, auth.refreshCalls)
+                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
+                assertNull(vm.uiState.value.profileFailure)
+            }
+        }
+
+    @Test
+    fun profileSyncRefreshing_blocksDuplicateRefresh() =
+        runTest {
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Refreshing,
+                        ),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                assertEquals(ProfileSyncState.Refreshing, vm.uiState.value.profileSync)
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                assertEquals(0, auth.refreshCalls)
+            }
+        }
+
+    @Test
+    fun inFlightProfileRefresh_blocksDuplicateRetry() =
+        runTest {
+            val started = CompletableDeferred<Unit>()
+            val finish = CompletableDeferred<Unit>()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Offline(Failure.Transport.Network()),
+                        ),
+                    refreshProfileAction = {
+                        started.complete(Unit)
+                        finish.await()
+                        authStateFlow.value =
+                            AuthState.Authenticated(
+                                profile = profile,
+                                profileSync = ProfileSyncState.Synced,
+                            )
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.RetryProfile)
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                started.await()
+                assertEquals(1, auth.refreshCalls)
+                finish.complete(Unit)
+                runCurrent()
+                assertEquals(ProfileSyncState.Synced, vm.uiState.value.profileSync)
+            }
+        }
+
+    @Test
+    fun retryProfileCancellation_isNotReportedAsFailure() =
+        runTest {
+            val offline = Failure.Transport.Network()
+            var calls = 0
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState =
+                        AuthState.Authenticated(
+                            profile = profile,
+                            profileSync = ProfileSyncState.Offline(offline),
+                        ),
+                    refreshProfileAction = {
+                        calls++
+                        if (calls == 1) throw CancellationException("cancelled")
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                assertEquals(1, auth.refreshCalls)
+                assertEquals(ProfileSyncState.Offline(offline), vm.uiState.value.profileSync)
+
+                vm.onIntent(SettingsIntent.RetryProfile)
+                runCurrent()
+                assertEquals(2, auth.refreshCalls)
+            }
+        }
+
+    @Test
+    fun showLogoutConfirm_loadsPendingSyncCount() =
+        runTest {
+            val checker = FakeAccountDataChecker(data = AccountDataSnapshot(pendingSyncCount = 3))
+            withViewModel(accountDataChecker = checker) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                assertEquals(3, vm.uiState.value.pendingSyncCount)
+                assertEquals(1, checker.snapshotCalls)
+            }
+        }
+
+    @Test
+    fun showLogoutConfirm_marksPendingSyncUnknownWhenSnapshotFails() =
+        runTest {
+            val checker = FakeAccountDataChecker(error = IllegalStateException("snapshot failed"))
+            withViewModel(accountDataChecker = checker) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                assertEquals(0, vm.uiState.value.pendingSyncCount)
+                assertTrue(vm.uiState.value.pendingSyncUnknown)
+                assertEquals(1, checker.snapshotCalls)
+            }
+        }
+
+    @Test
+    fun showLogoutConfirm_ignoresDuplicateRequestsWhileLoadingSnapshot() =
+        runTest {
+            val snapshot = CompletableDeferred<AccountDataSnapshot>()
+            val checker = FakeAccountDataChecker(snapshotAction = { snapshot.await() })
+            withViewModel(accountDataChecker = checker) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                assertEquals(1, checker.snapshotCalls)
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+                snapshot.complete(AccountDataSnapshot(pendingSyncCount = 2))
+                runCurrent()
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                assertEquals(2, vm.uiState.value.pendingSyncCount)
+            }
+        }
+
+    @Test
     fun logout_disablesDuplicateRequestsUntilComplete() =
         runTest {
             val completed = CompletableDeferred<Unit>()
-            val auth = FakeAuthRepository(logoutAction = { completed.await() })
+            val auth =
+                FakeAuthRepository(
+                    logoutAction = {
+                        completed.await()
+                        LogoutResult(serverRevoked = true, localDataCleared = false)
+                    },
+                )
             withViewModel(auth = auth) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
-                vm.onIntent(SettingsIntent.Logout)
-                vm.onIntent(SettingsIntent.Logout)
+                runCurrent()
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
                 runCurrent()
                 assertEquals(1, auth.logoutCalls)
                 assertTrue(vm.uiState.value.logoutInProgress)
@@ -221,19 +508,64 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun logoutFailure_keepsConfirmationAndAllowsRetry() =
+    fun logout_signOutOnly_callsRepositoryWithFalseAndCloses() =
         runTest {
-            var calls = 0
-            val auth = FakeAuthRepository(logoutAction = { if (++calls == 1) error("logout failed") })
+            val auth = FakeAuthRepository()
             withViewModel(auth = auth) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
-                vm.onIntent(SettingsIntent.Logout)
+                runCurrent()
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                runCurrent()
+                assertEquals(listOf(false), auth.logoutClearLocalDataArgs)
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+                assertFalse(vm.uiState.value.logoutInProgress)
+                assertFalse(vm.uiState.value.logoutError)
+                assertEquals(0, vm.uiState.value.pendingSyncCount)
+            }
+        }
+
+    @Test
+    fun logout_clearAccountData_callsRepositoryWithTrueAndCloses() =
+        runTest {
+            val auth = FakeAuthRepository()
+            val checker = FakeAccountDataChecker(data = AccountDataSnapshot(pendingSyncCount = 2))
+            withViewModel(auth = auth, accountDataChecker = checker) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                assertEquals(2, vm.uiState.value.pendingSyncCount)
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = true))
+                runCurrent()
+                assertEquals(listOf(true), auth.logoutClearLocalDataArgs)
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+                assertFalse(vm.uiState.value.logoutInProgress)
+                assertEquals(0, vm.uiState.value.pendingSyncCount)
+            }
+        }
+
+    @Test
+    fun logoutFailure_keepsConfirmationAndAllowsRetry() =
+        runTest {
+            var calls = 0
+            val auth =
+                FakeAuthRepository(
+                    logoutAction = { clearLocalData ->
+                        calls++
+                        if (calls == 1) error("logout failed")
+                        LogoutResult(serverRevoked = true, localDataCleared = clearLocalData)
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
                 runCurrent()
                 assertTrue(vm.uiState.value.logoutError)
                 assertTrue(vm.uiState.value.showLogoutConfirm)
                 assertFalse(vm.uiState.value.logoutInProgress)
-                vm.onIntent(SettingsIntent.Logout)
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
                 runCurrent()
                 assertEquals(2, calls)
                 assertFalse(vm.uiState.value.logoutError)
@@ -242,26 +574,82 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun `profile refresh failure is exposed and can be retried`() =
+    fun dismissLogoutConfirm_doesNotLogout() =
         runTest {
-            val auth = FakeAuthRepository(loggedIn = true)
-            auth.refreshResult = RefreshProfileResult.Error(Failure.Transport.Network())
+            val auth = FakeAuthRepository()
             withViewModel(auth = auth) { vm ->
                 runCurrent()
-                assertTrue(vm.uiState.value.profileRefreshFailure is Failure.Transport.Network)
-
-                auth.refreshResult = RefreshProfileResult.Success
-                vm.onIntent(SettingsIntent.RetryProfile)
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                vm.onIntent(SettingsIntent.DismissLogoutConfirm)
+                runCurrent()
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+                assertEquals(0, auth.logoutCalls)
+                assertTrue(auth.logoutClearLocalDataArgs.isEmpty())
+            }
+        }
 
-                assertNull(vm.uiState.value.profileRefreshFailure)
-                assertEquals(2, auth.refreshCalls)
+    @Test
+    fun dismissDuringLogout_isIgnoredAndFailureStaysVisible() =
+        runTest {
+            val completed = CompletableDeferred<Unit>()
+            val auth =
+                FakeAuthRepository(
+                    logoutAction = {
+                        completed.await()
+                        error("logout failed")
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                runCurrent()
+                assertTrue(vm.uiState.value.logoutInProgress)
+                vm.onIntent(SettingsIntent.DismissLogoutConfirm)
+                runCurrent()
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                completed.complete(Unit)
+                runCurrent()
+                assertFalse(vm.uiState.value.logoutInProgress)
+                assertTrue(vm.uiState.value.logoutError)
+                assertTrue(vm.uiState.value.showLogoutConfirm)
+                vm.onIntent(SettingsIntent.DismissLogoutConfirm)
+                runCurrent()
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+            }
+        }
+
+    @Test
+    fun serverRevocationFailure_closesSheetAndLeavesNoticeToRepository() =
+        runTest {
+            val notice = AuthNotice(id = 1L, messages = listOf(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN))
+            val auth =
+                FakeAuthRepository(
+                    logoutAction = { clearLocalData ->
+                        noticeFlow.value = notice
+                        LogoutResult(serverRevoked = false, localDataCleared = clearLocalData)
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
+                runCurrent()
+                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                runCurrent()
+                assertFalse(vm.uiState.value.showLogoutConfirm)
+                assertFalse(vm.uiState.value.logoutError)
+                assertEquals(listOf(false), auth.logoutClearLocalDataArgs)
+                assertEquals(notice, auth.notice.value)
             }
         }
 
     private suspend fun TestScope.withViewModel(
         repository: FakeSettingsRepository = FakeSettingsRepository(),
         auth: FakeAuthRepository = FakeAuthRepository(),
+        accountDataChecker: FakeAccountDataChecker = FakeAccountDataChecker(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
         block: suspend TestScope.(SettingsViewModel) -> Unit,
@@ -271,6 +659,7 @@ class SettingsViewModelTest {
             SettingsViewModel(
                 repository = repository,
                 authRepository = auth,
+                accountDataSnapshot = { accountDataChecker.snapshot() },
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
                 lastTransactionSyncTime = MutableStateFlow(0L),
@@ -320,44 +709,19 @@ class SettingsViewModelTest {
         }
     }
 
-    private class FakeAuthRepository(
-        private val logoutAction: suspend () -> Unit = {},
-        loggedIn: Boolean = false,
-    ) : AuthRepository {
-        override val userState =
-            MutableStateFlow(
-                UserState(
-                    isLoggedIn = loggedIn,
-                    userId = if (loggedIn) "user-1" else null,
-                    username = if (loggedIn) "alice" else null,
-                ),
-            )
-        override val userProfile = MutableStateFlow<UserProfile?>(null)
-        override val avatarEmoji = MutableStateFlow<String?>(null)
-        override val sessionExpired = MutableSharedFlow<String?>()
-        var logoutCalls = 0
-        var refreshCalls = 0
+    private class FakeAccountDataChecker(
+        var data: AccountDataSnapshot = AccountDataSnapshot(),
+        var error: Throwable? = null,
+        var snapshotAction: (suspend () -> AccountDataSnapshot)? = null,
+    ) : AccountDataChecker {
+        var snapshotCalls = 0
             private set
-        var refreshResult: RefreshProfileResult = RefreshProfileResult.Success
 
-        override suspend fun login(username: String, password: String) = Result.success(Unit)
-
-        override suspend fun register(nickname: String, email: String, password: String) = Result.success(Unit)
-
-        override suspend fun logout() {
-            logoutCalls++
-            logoutAction()
+        override suspend fun snapshot(): AccountDataSnapshot {
+            snapshotCalls++
+            snapshotAction?.let { return it() }
+            error?.let { throw it }
+            return data
         }
-
-        override suspend fun refreshProfile(): RefreshProfileResult {
-            refreshCalls++
-            return refreshResult
-        }
-
-        override suspend fun notifySessionExpired() = Unit
-
-        override suspend fun setAvatarEmoji(emoji: String) = Unit
-
-        override suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String) = Result.success(Unit)
     }
 }

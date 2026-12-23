@@ -15,6 +15,7 @@ import io.ktor.client.request.forms.FormPart
 import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -24,6 +25,7 @@ import io.ktor.http.contentType
 
 internal class AuthenticatedApiImpl(
     private val client: HttpClient,
+    private val rawClient: HttpClient = client,
 ) : AuthenticatedApi {
     override suspend fun getProfile(): UserResponse =
         client.get(USERS_ME).body()
@@ -62,6 +64,14 @@ internal class AuthenticatedApiImpl(
         // Revokes the current server session. The Auth plugin attaches (and refreshes if needed)
         // the bearer token, so this works even when the access token has already expired.
         client.delete(USERS_SESSIONS)
+    }
+
+    override suspend fun revokeSession(accessToken: String) {
+        // Use the non-auth client with an explicit bearer token so a staged login can be
+        // revoked without exposing its tokens to the authenticated client's cache.
+        rawClient.delete(USERS_SESSIONS) {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
     }
 
     override suspend fun clearCachedTokens() {
