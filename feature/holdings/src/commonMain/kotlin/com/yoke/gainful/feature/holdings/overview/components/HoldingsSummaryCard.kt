@@ -31,7 +31,7 @@ import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.holdings.generated.resources.Res
-import gainful.feature.holdings.generated.resources.cumulative_pnl
+import gainful.feature.holdings.generated.resources.holding_pnl
 import gainful.feature.holdings.generated.resources.today_pnl
 import gainful.feature.holdings.generated.resources.total_assets
 import org.jetbrains.compose.resources.stringResource
@@ -41,8 +41,8 @@ internal fun HoldingsSummaryCard(
     totalValue: Double,
     totalDayPnl: Double,
     totalDayPnlPct: Double,
-    totalPnl: Double,
-    totalPnlPct: Double,
+    holdingPnl: Double,
+    holdingPnlPct: Double,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.large
@@ -148,9 +148,9 @@ internal fun HoldingsSummaryCard(
                             .background(MaterialTheme.colorScheme.outlineVariant),
                 )
                 PnlColumn(
-                    label = stringResource(Res.string.cumulative_pnl),
-                    value = totalPnl,
-                    percent = totalPnlPct,
+                    label = stringResource(Res.string.holding_pnl),
+                    value = holdingPnl,
+                    percent = holdingPnlPct,
                     modifier = Modifier.weight(1f),
                 )
             }

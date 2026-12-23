@@ -243,8 +243,8 @@ private fun HoldingsContent(
                     totalValue = uiState.totalValue,
                     totalDayPnl = uiState.totalDayPnl,
                     totalDayPnlPct = uiState.totalDayPnlPct,
-                    totalPnl = uiState.totalPnl,
-                    totalPnlPct = uiState.totalPnlPct,
+                    holdingPnl = uiState.holdingPnl,
+                    holdingPnlPct = uiState.holdingPnlPct,
                 )
 
                 if (allocationItems.isNotEmpty()) {

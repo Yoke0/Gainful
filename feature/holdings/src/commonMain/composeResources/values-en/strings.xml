@@ -22,7 +22,6 @@
     <string name="profit_loss_rate">P&amp;L %</string>
     <string name="holding_badge">Holding</string>
     <string name="today_pnl">Today\'s P&amp;L</string>
-    <string name="cumulative_pnl">Total P&amp;L</string>
     <string name="count_unit">holdings</string>
     <string name="holdings_count">%1$d holdings</string>
     <string name="closed_count">%1$d closed</string>
