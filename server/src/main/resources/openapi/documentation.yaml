@@ -64,6 +64,7 @@ components:
 
     AuthResponse:
       type: "object"
+      required: ["accessToken", "refreshToken", "userId", "username"]
       properties:
         accessToken:
           type: "string"
@@ -74,8 +75,16 @@ components:
         username:
           type: "string"
 
+    AvatarResponse:
+      type: "object"
+      required: ["avatarUrl"]
+      properties:
+        avatarUrl:
+          type: "string"
+
     UserResponse:
       type: "object"
+      required: ["id", "username", "email", "createdAt"]
       properties:
         id:
           type: "string"
@@ -112,6 +121,7 @@ components:
 
     SessionResponse:
       type: "object"
+      required: ["id", "createdAt"]
       properties:
         id:
           type: "string"
@@ -128,6 +138,7 @@ components:
         isRevoked:
           type: "boolean"
           default: false
+          description: "Always false in v1: the endpoint returns active sessions only."
 
     CreateTransactionRequest:
       type: "object"
@@ -140,23 +151,32 @@ components:
           example: "3f2a1c9e-7b4d-4a6e-9c2f-1d8e5b7a6c40"
         assetCode:
           type: "string"
+          minLength: 1
+          maxLength: 20
+          description: "Required, non-blank, at most 20 characters."
           example: "600519"
         assetName:
           type: "string"
           nullable: true
+          maxLength: 100
+          description: "Optional, at most 100 characters."
           example: "贵州茅台"
         type:
           type: "integer"
+          enum: [0, 1, 2]
           description: "0=BUY, 1=SELL, 2=DIVIDEND"
           example: 0
         quantity:
           type: "number"
+          description: "BUY/SELL: positive whole number; DIVIDEND: 0."
           example: 100
         price:
           type: "number"
+          description: "BUY/SELL: positive; DIVIDEND: 0."
           example: 1800.0
         amount:
           type: "number"
+          description: "Must be greater than 0."
           example: 180000.0
         tradeDate:
           type: "integer"
@@ -170,21 +190,27 @@ components:
         assetCode:
           type: "string"
           nullable: true
+          maxLength: 20
         assetName:
           type: "string"
           nullable: true
+          maxLength: 100
         type:
           type: "integer"
+          enum: [0, 1, 2]
           description: "0=BUY, 1=SELL, 2=DIVIDEND"
           nullable: true
         quantity:
           type: "number"
+          description: "BUY/SELL: positive whole number; DIVIDEND: 0."
           nullable: true
         price:
           type: "number"
+          description: "BUY/SELL: positive; DIVIDEND: 0."
           nullable: true
         amount:
           type: "number"
+          description: "Must be greater than 0."
           nullable: true
         tradeDate:
           type: "integer"
@@ -194,24 +220,31 @@ components:
 
     TransactionResponse:
       type: "object"
+      required: ["id", "assetCode", "type", "quantity", "price", "amount", "tradeDate", "createdAt", "updatedAt"]
       properties:
         id:
           type: "string"
           format: "uuid"
         assetCode:
           type: "string"
+          maxLength: 20
         assetName:
           type: "string"
           nullable: true
+          maxLength: 100
         type:
           type: "integer"
+          enum: [0, 1, 2]
           description: "0=BUY, 1=SELL, 2=DIVIDEND"
         quantity:
           type: "number"
+          description: "BUY/SELL: positive whole number; DIVIDEND: 0."
         price:
           type: "number"
+          description: "BUY/SELL: positive; DIVIDEND: 0."
         amount:
           type: "number"
+          description: "Greater than 0."
         tradeDate:
           type: "integer"
           format: "int64"
@@ -405,6 +438,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "User not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "429":
           $ref: "#/components/responses/TooManyRequests"
     put:
@@ -466,23 +505,33 @@ paths:
           multipart/form-data:
             schema:
               type: "object"
+              required: ["file"]
               properties:
-                avatar:
+                file:
                   type: "string"
                   format: "binary"
-                  description: "JPEG/PNG/WEBP image, max 2MB. The declared Content-Type must match the detected file signature; the server generates the filename and extension."
+                  description: "The single file part must be named `file`. JPEG/PNG/WEBP image, max 2MB. The declared Content-Type must match the detected file signature; the server generates the filename and extension."
       responses:
         "200":
           description: "Avatar uploaded"
           content:
             application/json:
               schema:
-                type: "object"
-                properties:
-                  avatarUrl:
-                    type: "string"
+                $ref: "#/components/schemas/AvatarResponse"
+        "400":
+          description: "The multipart file part has the wrong name or there is more than one file part"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "User not found"
           content:
             application/json:
               schema:
@@ -494,7 +543,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
         "415":
-          description: "Unsupported avatar media type"
+          description: "Unsupported avatar media type or missing file part"
           content:
             application/json:
               schema:
@@ -564,6 +613,12 @@ paths:
       responses:
         "200":
           description: "Session revoked"
+        "400":
+          description: "Invalid session id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "401":
           description: "Unauthorized"
           content:
@@ -572,6 +627,12 @@ paths:
                 $ref: "#/components/schemas/FailureResponse"
         "403":
           description: "Cannot revoke another user's session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "Session not found"
           content:
             application/json:
               schema:
@@ -626,7 +687,7 @@ paths:
     post:
       tags: ["Transactions"]
       summary: "Create a transaction"
-      description: "The client supplies the transaction UUID as `id`. Replaying the same ID with identical content and an active record returns 200 with the existing transaction. A different content for an existing ID, a soft-deleted record, or an ID owned by another user returns a generic 409 CONFLICT. Invalid UUIDs return 400 VALIDATION_ERROR. Business-field duplicate detection is not performed: identical fields with different IDs create separate transactions."
+      description: "The client supplies the transaction UUID as `id`. Field validation runs before idempotency resolution; malformed replays return 400 VALIDATION_ERROR. Replaying the same ID with identical valid content and an active record returns 200 with the existing transaction. A different content for an existing ID, a soft-deleted record, or an ID owned by another user returns a generic 409 CONFLICT. Business-field duplicate detection is not performed: identical fields with different IDs create separate transactions."
       security:
         - bearerAuth: []
       requestBody:
@@ -714,6 +775,7 @@ paths:
     put:
       tags: ["Transactions"]
       summary: "Update a transaction"
+      description: "Request fields are merged with the existing record and the final record is validated. Invalid updates return 400 VALIDATION_ERROR without changing the record or advancing updatedAt."
       security:
         - bearerAuth: []
       parameters:
@@ -737,7 +799,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/TransactionResponse"
         "400":
-          description: "Invalid transaction id"
+          description: "Invalid transaction id or field values"
           content:
             application/json:
               schema:

@@ -1,5 +1,6 @@
 package com.yoke.gainful.network.server
 
+import com.yoke.gainful.api.ApiPaths
 import com.yoke.gainful.api.CreateTransactionRequest
 import com.yoke.gainful.api.TRANSACTIONS
 import com.yoke.gainful.api.TransactionPageResponse
@@ -30,6 +31,6 @@ internal class TransactionApiImpl(
         }.body()
 
     override suspend fun deleteTransaction(id: String) {
-        client.delete("$TRANSACTIONS/$id")
+        client.delete(ApiPaths.transaction(id))
     }
 }

@@ -521,6 +521,40 @@ class TransactionSyncServiceTest {
         }
 
     @Test
+    fun `unknown server transaction type fails the sync without merging or advancing the cursor`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1").copy(type = 99)), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertTrue(fixture.transactionRepository.merged.isEmpty())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertIs<Failure.Transport.Serialization>(errors.last())
+        }
+
+    @Test
+    fun `invalid server transaction fields fail the sync without merging or advancing the cursor`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1").copy(quantity = 1.5)), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertTrue(fixture.transactionRepository.merged.isEmpty())
+            assertNull(fixture.syncDataSource.getTransactionCursor())
+            assertIs<Failure.Transport.Serialization>(errors.last())
+        }
+
+    @Test
     fun `repeated server cursor fails the sync instead of ending pagination silently`() =
         runTest {
             val fixture = Fixture(scope = backgroundScope)

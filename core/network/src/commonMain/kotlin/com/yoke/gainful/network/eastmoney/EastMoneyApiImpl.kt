@@ -1,6 +1,5 @@
 package com.yoke.gainful.network.eastmoney
 
-import com.yoke.gainful.api.ApiResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -22,13 +21,13 @@ internal class EastMoneyApiImpl(
             }.execute { it.bodyAsText() }
 
         return runCatching {
-            val resp = json.decodeFromString<ApiResponse<QuoteData>>(rawBody)
+            val resp = json.decodeFromString<EastMoneyResponse<QuoteData>>(rawBody)
             resp.data
         }.getOrNull()
     }
 
     override suspend fun getBatchQuotes(secIds: List<String>): List<QuoteData> {
-        val resp: ApiResponse<BatchQuoteData> =
+        val resp: EastMoneyResponse<BatchQuoteData> =
             client.get(BATCH_URL) {
                 parameter("secids", secIds.joinToString(","))
                 parameter("fltt", 2)
@@ -38,7 +37,7 @@ internal class EastMoneyApiImpl(
     }
 
     override suspend fun getTrends(secId: String): TrendData {
-        val resp: ApiResponse<List<TrendItem>> =
+        val resp: EastMoneyResponse<List<TrendItem>> =
             client.get(TREND_URL) {
                 parameter("secid", secId)
             }.body()
@@ -52,7 +51,7 @@ internal class EastMoneyApiImpl(
         beg: String,
         end: String,
     ): KLineData? {
-        val resp: ApiResponse<KLineData> =
+        val resp: EastMoneyResponse<KLineData> =
             client.get(KLINE_URL) {
                 parameter("secid", secId)
                 parameter("fields1", COMMON_FIELDS1)

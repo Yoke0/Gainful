@@ -53,6 +53,21 @@ Standard codes:
 `401` responses include `WWW-Authenticate: Bearer realm="gainful-server"`. `429` responses
 include `Retry-After` in seconds.
 
+## Success response shapes
+
+| Endpoint | Success response |
+|---|---|
+| `POST /api/auth/register`, `POST /api/auth/login` | `200` `AuthResponse` (`accessToken`, `refreshToken`, `userId`, `username`) |
+| `POST /api/auth/refresh` | `200` `RefreshTokenResponse` |
+| `GET /api/users/me`, `PUT /api/users/me` | `200` `UserResponse` |
+| `POST /api/users/avatar` | `200` `AvatarResponse` (`avatarUrl`) |
+| `GET /api/users/sessions` | `200` bare array of `SessionResponse` |
+| `DELETE /api/users/sessions`, `DELETE /api/users/sessions/{sessionId}` | `200` `{ "message": "Session revoked" }` |
+| `GET /api/transactions` | `200` `TransactionPageResponse` |
+| `POST /api/transactions` | `201` new record; `200` idempotent replay |
+| `GET /api/transactions/{id}`, `PUT /api/transactions/{id}` | `200` `TransactionResponse` |
+| `DELETE /api/transactions/{id}` | `200` `{ "message": "Transaction deleted" }` |
+
 ## Authentication
 
 `POST /api/auth/register` and `POST /api/auth/login` return an access token and a refresh token.
@@ -71,6 +86,9 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
   short TTL expires (known trade-off of stateless access tokens).
 - `GET /api/users/sessions` returns active sessions; `DELETE /api/users/sessions/{sessionId}`
   revokes one of the caller's sessions.
+- `SessionResponse.isRevoked` is always `false` in v1 because the list only contains active
+  sessions. A malformed session id returns `400`; a missing session returns `404`; revoking
+  another user's session returns `403`.
 
 ## Time fields
 
@@ -79,16 +97,19 @@ All API timestamps are **epoch milliseconds** (`Long` / JSON integer). This incl
 users and sessions.
 
 The server stores timestamps as `timestamp without time zone` and converts them to epoch
-milliseconds using its configured time zone. Clients use the device's local time zone only for
-display. Sync boundaries use server-issued cursors, never the device clock.
+milliseconds using the JVM time zone of the server runtime environment. There is no
+application-level time zone setting; keep the JVM time zone stable because changing it
+reinterprets existing `timestamp without time zone` data. Clients use the device's local time
+zone only for display. Sync boundaries use server-issued cursors, never the device clock.
 
 ## Users
 
 - `GET /api/users/me` — current profile.
 - `PUT /api/users/me` — update nickname and/or email.
-- `POST /api/users/avatar` — upload a JPEG, PNG, or WebP avatar (multipart `file`). The declared
-  content type must match the detected file signature; mismatches return `415`. The server
-  generates the stored filename.
+- `POST /api/users/avatar` — upload a JPEG, PNG, or WebP avatar. The multipart body must contain
+  exactly one file part named `file`; a wrong part name or multiple file parts return `400`,
+  and a missing file part returns `415`. The declared content type must match the detected file
+  signature; mismatches return `415`. The server generates the stored filename.
 - `GET /avatars/{filename}` — serve an uploaded avatar.
 
 Registration usernames are 2–20 Unicode letters, digits, `_`, or `-`, matched after trimming
@@ -148,6 +169,26 @@ accounts without a nickname are backfilled to their username.
 - Incremental sync assumes a reasonably monotonic server clock (keep servers on NTP); each
   update/delete advances that row's `updatedAt` by at least 1 ms.
 
+### Field validation
+
+The server validates transaction fields and returns `400 VALIDATION_ERROR` on failure:
+
+| Field | Rule |
+|---|---|
+| `assetCode` | Non-blank, 1–20 characters |
+| `assetName` | Optional; at most 100 characters |
+| `type` | `0` (BUY), `1` (SELL), or `2` (DIVIDEND) |
+| `quantity` | BUY/SELL: positive whole number; DIVIDEND: `0` |
+| `price` | BUY/SELL: positive; DIVIDEND: `0` |
+| `amount` | Finite and greater than `0` |
+| Market value | BUY/SELL: `price * quantity` must be finite |
+| `tradeDate` | Existing epoch-millisecond range check |
+
+`amount` is not required to equal `price * quantity`; fee handling is a client/product concern.
+An update validates the record after merging the request with the existing fields, so changing
+only `type` to DIVIDEND while leaving non-zero quantity/price returns `400`. Field validation
+runs before idempotency resolution, so a malformed replay returns `400` rather than `200`/`409`.
+
 ### Create (idempotent, client-generated ID)
 
 `POST /api/transactions` requires a client-generated UUID `id`:
@@ -180,8 +221,10 @@ accounts without a nickname are backfilled to their username.
 
 - `GET /api/transactions/{id}` returns a non-deleted transaction or `404`.
 - `PUT /api/transactions/{id}` updates mutable fields and returns the updated record with a
-  server-generated `updatedAt`. Updating a missing, soft-deleted, or another user's transaction
-  returns `404`.
+  server-generated `updatedAt`. The server merges the request with the existing record and
+  validates the final record before writing; an invalid update returns `400` without changing
+  the record or advancing `updatedAt`. Updating a missing, soft-deleted, or another user's
+  transaction returns `404`.
 - `DELETE /api/transactions/{id}` soft-deletes the transaction, sets `deletedAt` and
   `updatedAt` to the current server time, and returns `200`. Deleting an already deleted transaction is
   idempotent; deleting a missing or another user's transaction returns `404`.

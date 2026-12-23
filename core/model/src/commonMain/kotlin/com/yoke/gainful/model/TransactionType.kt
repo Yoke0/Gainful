@@ -7,7 +7,9 @@ enum class TransactionType(val value: Int) {
     ;
 
     companion object {
+        fun fromCodeOrNull(code: Int): TransactionType? = entries.firstOrNull { it.value == code }
+
         fun fromCode(code: Int): TransactionType =
-            entries.firstOrNull { it.value == code } ?: BUY
+            fromCodeOrNull(code) ?: throw IllegalArgumentException("Unknown transaction type code: $code")
     }
 }
