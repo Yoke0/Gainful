@@ -219,6 +219,7 @@ fun LabeledTextField(
     imeAction: ImeAction = ImeAction.Next,
     onKeyboardAction: KeyboardActionHandler? = null,
     focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
@@ -254,6 +255,7 @@ fun LabeledTextField(
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
             onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
+            enabled = enabled,
         )
     }
 }

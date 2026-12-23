@@ -180,8 +180,8 @@ private fun RegisterScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             LabeledTextField(
-                initialText = uiState.nickname,
-                onTextChanged = { onIntent(RegisterIntent.SetNickname(it)) },
+                initialText = uiState.username,
+                onTextChanged = { onIntent(RegisterIntent.SetUsername(it)) },
                 label = stringResource(Res.string.register_nickname_label),
                 placeholder = stringResource(Res.string.register_nickname_hint),
                 modifier = Modifier.fillMaxWidth(),

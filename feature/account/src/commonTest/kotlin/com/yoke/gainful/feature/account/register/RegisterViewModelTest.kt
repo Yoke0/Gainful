@@ -149,7 +149,7 @@ class RegisterViewModelTest {
             runCurrent()
 
             val state = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt(userId = "user-2", username = "bob"), state.accountSwitch)
+            assertEquals(AccountSwitchPrompt(username = "bob"), state.accountSwitch)
             assertNull(state.error)
             assertFalse(state.registerSuccess)
             assertFalse(state.accountSwitchInProgress)
@@ -227,7 +227,7 @@ class RegisterViewModelTest {
             runCurrent()
 
             val failedState = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt("user-2", "bob"), failedState.accountSwitch)
+            assertEquals(AccountSwitchPrompt("bob"), failedState.accountSwitch)
             assertEquals(failure, failedState.accountSwitchFailure)
             assertFalse(failedState.accountSwitchInProgress)
             assertFalse(failedState.registerSuccess)
@@ -294,7 +294,7 @@ class RegisterViewModelTest {
             assertFalse(state.accountSwitchInProgress)
             assertFalse(state.registerSuccess)
             assertNull(state.error)
-            assertEquals("testuser", state.nickname)
+            assertEquals("testuser", state.username)
             assertEquals("test@test.com", state.email)
             assertEquals(1, repository.cancelAccountSwitchCalls)
         }
@@ -322,7 +322,7 @@ class RegisterViewModelTest {
 
             assertEquals(1, repository.confirmAccountSwitchCalls)
             assertEquals(0, repository.cancelAccountSwitchCalls)
-            assertEquals(AccountSwitchPrompt("user-2", "bob"), viewModel.uiState.value.accountSwitch)
+            assertEquals(AccountSwitchPrompt("bob"), viewModel.uiState.value.accountSwitch)
             assertTrue(viewModel.uiState.value.accountSwitchInProgress)
 
             gate.complete(Unit)
@@ -367,7 +367,7 @@ class RegisterViewModelTest {
         username: String = "testuser",
         password: String = "12345678",
     ) {
-        viewModel.onIntent(RegisterIntent.SetNickname(username))
+        viewModel.onIntent(RegisterIntent.SetUsername(username))
         viewModel.onIntent(RegisterIntent.SetEmail("test@test.com"))
         viewModel.onIntent(RegisterIntent.SetPassword(password))
         viewModel.onIntent(RegisterIntent.SetConfirmPassword(password))

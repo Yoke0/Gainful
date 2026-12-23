@@ -302,13 +302,20 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
         )
     var profileFailure: Throwable? = null
     var profileResponder: (suspend () -> UserResponse)? = null
+    var updateProfileResponse: UserResponse? = null
+    var updateProfileFailure: Throwable? = null
     var logoutFailure: Throwable? = null
     var logoutResponder: (suspend () -> Unit)? = null
     var revokeSessionFailure: Throwable? = null
     val revokedAccessTokens = mutableListOf<String>()
     var avatarFailure: Throwable? = null
+    var avatarResponder: (suspend () -> String)? = null
     var avatarUrl = "/avatars/avatar.png"
     var getProfileCalls = 0
+        private set
+    var updateProfileCalls = 0
+        private set
+    var lastUpdateProfileRequest: UpdateProfileRequest? = null
         private set
     var logoutCalls = 0
         private set
@@ -322,13 +329,19 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
         return profileResponse
     }
 
-    override suspend fun updateProfile(request: UpdateProfileRequest): UserResponse = getProfile()
+    override suspend fun updateProfile(request: UpdateProfileRequest): UserResponse {
+        updateProfileCalls++
+        lastUpdateProfileRequest = request
+        updateProfileFailure?.let { throw it }
+        return updateProfileResponse ?: getProfile()
+    }
 
     override suspend fun uploadAvatar(
         imageBytes: ByteArray,
         fileName: String,
     ): String {
         avatarFailure?.let { throw it }
+        avatarResponder?.let { return it() }
         return avatarUrl
     }
 

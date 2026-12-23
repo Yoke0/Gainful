@@ -62,6 +62,7 @@ class AuthService(
                 Users.insert {
                     it[Users.id] = userId
                     it[Users.username] = username
+                    it[Users.nickname] = username
                     it[Users.usernameNormalized] = normalizedUsername
                     it[Users.email] = normalizedEmail
                     it[Users.emailNormalized] = normalizedEmail

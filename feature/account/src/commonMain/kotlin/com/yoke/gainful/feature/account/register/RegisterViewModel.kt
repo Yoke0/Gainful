@@ -24,8 +24,8 @@ class RegisterViewModel(
 
     fun onIntent(intent: RegisterIntent) {
         when (intent) {
-            is RegisterIntent.SetNickname -> {
-                _uiState.update { it.copy(nickname = intent.value) }
+            is RegisterIntent.SetUsername -> {
+                _uiState.update { it.copy(username = intent.value) }
             }
 
             is RegisterIntent.SetEmail -> {
@@ -94,11 +94,11 @@ class RegisterViewModel(
         if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress || state.registerSuccess) {
             return
         }
-        if (state.nickname.isBlank() || state.email.isBlank() || state.password.isBlank()) {
+        if (state.username.isBlank() || state.email.isBlank() || state.password.isBlank()) {
             _uiState.update { it.copy(error = RegisterError.EmptyFields) }
             return
         }
-        if (!AccountRules.isValidRegistrationUsername(state.nickname)) {
+        if (!AccountRules.isValidRegistrationUsername(state.username)) {
             _uiState.update { it.copy(error = RegisterError.UsernameInvalid) }
             return
         }
@@ -131,7 +131,7 @@ class RegisterViewModel(
             }
             val result =
                 try {
-                    authRepository.register(state.nickname, state.email, state.password)
+                    authRepository.register(state.username, state.email, state.password)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -156,7 +156,6 @@ class RegisterViewModel(
                             isLoading = false,
                             accountSwitch =
                                 AccountSwitchPrompt(
-                                    userId = result.userId,
                                     username = result.username,
                                     unownedLocalData = result.unownedLocalData,
                                 ),
@@ -267,7 +266,7 @@ class RegisterViewModel(
 }
 
 data class RegisterUiState(
-    val nickname: String = "",
+    val username: String = "",
     val email: String = "",
     val password: String = "",
     val confirmPassword: String = "",

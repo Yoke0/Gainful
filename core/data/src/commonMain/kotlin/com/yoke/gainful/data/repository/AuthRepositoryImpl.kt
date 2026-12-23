@@ -4,6 +4,7 @@ import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
@@ -180,12 +181,12 @@ internal class AuthRepositoryImpl(
         }
 
     override suspend fun register(
-        nickname: String,
+        username: String,
         email: String,
         password: String,
     ): AuthActionResult =
         authenticate {
-            publicApi.register(RegisterRequest(username = nickname, email = email, password = password))
+            publicApi.register(RegisterRequest(username = username, email = email, password = password))
         }
 
     override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
@@ -214,6 +215,65 @@ internal class AuthRepositoryImpl(
         backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch) }.await()
     }
 
+    override suspend fun updateProfile(nickname: String): Result<Unit> {
+        val epoch = sessionEpoch
+        if (logoutInProgress || _authState.value !is AuthState.Authenticated) {
+            return Result.failure(Failure.Transport.Unknown(IllegalStateException("Not authenticated")))
+        }
+        return try {
+            // Serialize with profile refreshes so a stale refresh cannot overwrite the new name.
+            val response =
+                profileRefreshMutex.withLock profileLock@{
+                    if (logoutInProgress || epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
+                        return@profileLock null
+                    }
+                    val updatedResponse =
+                        authenticatedApi.updateProfile(UpdateProfileRequest(nickname = nickname))
+                    val persisted =
+                        stateMutex.withLock stateLock@{
+                            if (
+                                logoutInProgress ||
+                                epoch != sessionEpoch ||
+                                _authState.value !is AuthState.Authenticated
+                            ) {
+                                return@stateLock false
+                            }
+                            val profile = updatedResponse.toProfile()
+                            try {
+                                userDataSource.saveProfile(profile)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                // The in-memory profile is still current; a later refresh repairs storage.
+                            }
+                            updateAuthenticatedLocked(profile, ProfileSyncState.Synced)
+                            true
+                        }
+                    if (persisted) updatedResponse else null
+                }
+            if (response == null) {
+                return Result.failure(
+                    Failure.Transport.Unknown(IllegalStateException("Session changed")),
+                )
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = epoch)
+            }
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
     override suspend fun notifySessionExpired(
         failedRefreshToken: String?,
         expectedSessionEpoch: Long?,
@@ -240,20 +300,24 @@ internal class AuthRepositoryImpl(
     ): Result<Unit> {
         val epoch = sessionEpoch
         return try {
-            val avatarUrl = authenticatedApi.uploadAvatar(imageBytes, fileName)
-            stateMutex.withLock {
-                if (logoutInProgress || epoch != sessionEpoch) return@withLock
-                val current = _authState.value
-                if (current is AuthState.Authenticated && current.profile != null) {
-                    val updated = current.profile.copy(avatarUrl = avatarUrl)
-                    try {
-                        userDataSource.saveProfile(updated)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Keep the in-memory avatar even if persistence fails.
+            // Serialize with other full-profile writers so a stale response cannot overwrite
+            // a newer nickname or avatar.
+            profileRefreshMutex.withLock {
+                val avatarUrl = authenticatedApi.uploadAvatar(imageBytes, fileName)
+                stateMutex.withLock {
+                    if (logoutInProgress || epoch != sessionEpoch) return@withLock
+                    val current = _authState.value
+                    if (current is AuthState.Authenticated && current.profile != null) {
+                        val updated = current.profile.copy(avatarUrl = avatarUrl)
+                        try {
+                            userDataSource.saveProfile(updated)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Keep the in-memory avatar even if persistence fails.
+                        }
+                        updateAuthenticatedLocked(updated, current.profileSync)
                     }
-                    updateAuthenticatedLocked(updated, current.profileSync)
                 }
             }
             Result.success(Unit)

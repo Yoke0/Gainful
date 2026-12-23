@@ -104,6 +104,18 @@ class AuthServiceTest {
     }
 
     @Test
+    fun `register defaults nickname to username`() {
+        val response = authService.register("TestUser", "test@test.com", "12345678")
+
+        val row =
+            transaction(database) {
+                Users.selectAll().where { Users.id eq Uuid.parse(response.userId) }.single()
+            }
+        assertEquals("TestUser", row[Users.username])
+        assertEquals("TestUser", row[Users.nickname])
+    }
+
+    @Test
     fun `register issues typed tokens with sid and version`() {
         val response = authService.register("testuser", "test@test.com", "12345678")
 

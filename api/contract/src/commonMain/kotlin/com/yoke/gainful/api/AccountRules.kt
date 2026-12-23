@@ -17,6 +17,15 @@ object AccountRules {
 
     fun normalizeEmail(value: String): String = value.trim().lowercase()
 
+    fun normalizeNickname(value: String): String = value.trim()
+
+    fun isValidNickname(value: String): Boolean {
+        val normalized = normalizeNickname(value)
+        return normalized.isNotEmpty() &&
+            normalized.length <= NICKNAME_MAX_LENGTH &&
+            normalized.none { it.isISOControl() }
+    }
+
     fun isAllowedUsernameCharacter(character: Char): Boolean =
         character.isLetter() || character.isDigit() || character == '_' || character == '-'
 

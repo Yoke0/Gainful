@@ -1,5 +1,6 @@
 <resources>
     <string name="settings_title">设置</string>
+    <string name="settings_account_group">账号</string>
     <string name="settings_data_group">数据</string>
     <string name="settings_preferences_group">偏好</string>
     <string name="refresh_frequency">行情刷新</string>
@@ -212,6 +213,16 @@
         <item>分红</item>
     </string-array>
 
+    <!-- Account -->
+    <string name="nickname_label">昵称</string>
+    <string name="nickname_desc">显示在应用中的名称</string>
+    <string name="nickname_edit_title">修改昵称</string>
+    <string name="nickname_edit_hint">输入新的昵称</string>
+    <string name="nickname_saving">保存中…</string>
+    <string name="nickname_error_empty">昵称不能为空</string>
+    <string name="nickname_error_too_long">昵称最多 50 个字符</string>
+    <string name="nickname_error_invalid">昵称包含无效字符</string>
+
     <!-- User Card -->
     <string name="user_card_default_name">用户</string>
     <string name="user_card_login_prompt">登录%1$s</string>
@@ -219,7 +230,6 @@
     <string name="user_card_login_action">登录</string>
     <string name="user_card_logout">登出</string>
     <string name="user_card_avatar">修改头像</string>
-    <string name="user_id_format">ID: GF-%1$s</string>
     <string name="user_sync_idle">云端同步</string>
     <string name="user_sync_just_now">云端同步 · 刚刚</string>
     <string name="user_sync_minutes_ago">云端同步 · %1$d 分钟前</string>

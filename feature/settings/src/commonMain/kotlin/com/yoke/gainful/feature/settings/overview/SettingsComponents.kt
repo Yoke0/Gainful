@@ -67,7 +67,6 @@ import gainful.feature.settings.generated.resources.user_card_login_action
 import gainful.feature.settings.generated.resources.user_card_login_prompt
 import gainful.feature.settings.generated.resources.user_card_login_subtitle
 import gainful.feature.settings.generated.resources.user_card_logout
-import gainful.feature.settings.generated.resources.user_id_format
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -229,7 +228,6 @@ internal fun SettingsRow(
 internal fun UserCard(
     isLoggedIn: Boolean,
     nickname: String?,
-    userId: String?,
     avatarEmoji: String?,
     avatarUrl: String?,
     lastSyncAt: Long,
@@ -291,15 +289,6 @@ internal fun UserCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (userId != null) {
-                    Text(
-                        text = stringResource(Res.string.user_id_format, userId),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1,
-                    )
-                }
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,

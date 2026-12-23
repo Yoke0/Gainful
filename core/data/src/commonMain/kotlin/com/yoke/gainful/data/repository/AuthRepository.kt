@@ -30,7 +30,7 @@ interface AuthRepository {
     ): AuthActionResult
 
     suspend fun register(
-        nickname: String,
+        username: String,
         email: String,
         password: String,
     ): AuthActionResult
@@ -46,6 +46,13 @@ interface AuthRepository {
     suspend fun logout(clearLocalData: Boolean = false): LogoutResult
 
     suspend fun refreshProfile()
+
+    /**
+     * Updates the current account's display name and publishes the refreshed profile through
+     * [authState]. Failures keep the cached profile; authentication failures follow the normal
+     * session-expiry flow.
+     */
+    suspend fun updateProfile(nickname: String): Result<Unit>
 
     /** Notifies the app that the session cannot be renewed (e.g. detected by background sync). */
     suspend fun notifySessionExpired(

@@ -19,6 +19,7 @@ internal class FakeAuthRepository(
         LogoutResult(serverRevoked = true, localDataCleared = clearLocalData)
     },
     private val refreshProfileAction: suspend FakeAuthRepository.() -> Unit = {},
+    private val updateProfileAction: suspend FakeAuthRepository.(nickname: String) -> Result<Unit> = { Result.success(Unit) },
     private val notifySessionExpiredAction: suspend FakeAuthRepository.() -> Unit = {},
 ) : AuthRepository {
     val authStateFlow: MutableStateFlow<AuthState> = MutableStateFlow(initialAuthState)
@@ -37,6 +38,10 @@ internal class FakeAuthRepository(
     val logoutClearLocalDataArgs: MutableList<Boolean> = mutableListOf()
     var refreshCalls = 0
         private set
+    var updateProfileCalls = 0
+        private set
+    var lastUpdateProfileNickname: String? = null
+        private set
     var notifySessionExpiredCalls = 0
         private set
     val notifySessionExpiredRefreshTokens: MutableList<String?> = mutableListOf()
@@ -50,7 +55,7 @@ internal class FakeAuthRepository(
     ): AuthActionResult = AuthActionResult.Success
 
     override suspend fun register(
-        nickname: String,
+        username: String,
         email: String,
         password: String,
     ): AuthActionResult = AuthActionResult.Success
@@ -70,6 +75,12 @@ internal class FakeAuthRepository(
     override suspend fun refreshProfile() {
         refreshCalls++
         refreshProfileAction()
+    }
+
+    override suspend fun updateProfile(nickname: String): Result<Unit> {
+        updateProfileCalls++
+        lastUpdateProfileNickname = nickname
+        return updateProfileAction(nickname)
     }
 
     override suspend fun notifySessionExpired(

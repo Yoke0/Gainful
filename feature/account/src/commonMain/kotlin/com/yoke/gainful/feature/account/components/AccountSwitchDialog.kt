@@ -31,7 +31,6 @@ import gainful.feature.account.generated.resources.account_switch_unowned_title
 import org.jetbrains.compose.resources.stringResource
 
 data class AccountSwitchPrompt(
-    val userId: String,
     val username: String,
     val unownedLocalData: Boolean = false,
 )
@@ -64,7 +63,7 @@ fun AccountSwitchDialog(
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = stringResource(Res.string.account_switch_account, prompt.username, "GF-${prompt.userId}"),
+                    text = stringResource(Res.string.account_switch_account, prompt.username),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fillMaxWidth(),

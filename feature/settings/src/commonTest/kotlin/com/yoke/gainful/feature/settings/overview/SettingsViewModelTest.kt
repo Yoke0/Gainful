@@ -229,7 +229,6 @@ class SettingsViewModelTest {
                 runCurrent()
                 val state = vm.uiState.value
                 assertTrue(state.isLoggedIn)
-                assertEquals("user-1", state.userId)
                 assertEquals("Alice", state.userNickname)
                 assertEquals("/avatars/alice.png", state.avatarUrl)
                 assertEquals(ProfileSyncState.Offline(failure), state.profileSync)
@@ -284,7 +283,6 @@ class SettingsViewModelTest {
                 runCurrent()
                 val expired = vm.uiState.value
                 assertFalse(expired.isLoggedIn)
-                assertNull(expired.userId)
                 assertNull(expired.userNickname)
                 assertNull(expired.avatarUrl)
                 assertEquals(ProfileSyncState.Synced, expired.profileSync)
@@ -293,7 +291,6 @@ class SettingsViewModelTest {
                 auth.authStateFlow.value = AuthState.LoggedOut
                 runCurrent()
                 assertFalse(vm.uiState.value.isLoggedIn)
-                assertNull(vm.uiState.value.userId)
                 assertNull(vm.uiState.value.avatarEmoji)
             }
         }
@@ -657,6 +654,143 @@ class SettingsViewModelTest {
                 assertFalse(vm.uiState.value.logoutError)
                 assertEquals(listOf(false), auth.logoutClearLocalDataArgs)
                 assertEquals(notice, auth.notice.value)
+            }
+        }
+
+    @Test
+    fun nicknameEditor_prefillsCurrentNameAndSavesTrimmedValue() =
+        runTest {
+            var savedNickname: String? = null
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = profile),
+                    updateProfileAction = { nickname ->
+                        savedNickname = nickname
+                        val currentState = authStateFlow.value
+                        if (currentState is AuthState.Authenticated) {
+                            val currentProfile = currentState.profile
+                            if (currentProfile != null) {
+                                authStateFlow.value =
+                                    currentState.copy(profile = currentProfile.copy(nickname = nickname))
+                            }
+                        }
+                        Result.success(Unit)
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowNicknameEditor)
+                assertTrue(vm.uiState.value.showNicknameEditor)
+                assertEquals("Alice", vm.uiState.value.nicknameDraft)
+
+                vm.onIntent(SettingsIntent.SetNicknameDraft("  New Alice  "))
+                vm.onIntent(SettingsIntent.SaveNickname)
+                runCurrent()
+
+                assertEquals("New Alice", savedNickname)
+                assertEquals(1, auth.updateProfileCalls)
+                assertFalse(vm.uiState.value.showNicknameEditor)
+                assertEquals("New Alice", vm.uiState.value.userNickname)
+            }
+        }
+
+    @Test
+    fun nicknameEditor_rejectsEmptyAndTooLongDrafts() =
+        runTest {
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = profile),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowNicknameEditor)
+                vm.onIntent(SettingsIntent.SetNicknameDraft("   "))
+                vm.onIntent(SettingsIntent.SaveNickname)
+                assertEquals(NicknameEditError.Empty, vm.uiState.value.nicknameError)
+
+                vm.onIntent(SettingsIntent.SetNicknameDraft("a".repeat(51)))
+                vm.onIntent(SettingsIntent.SaveNickname)
+                assertEquals(NicknameEditError.TooLong, vm.uiState.value.nicknameError)
+                assertEquals(0, auth.updateProfileCalls)
+            }
+        }
+
+    @Test
+    fun nicknameEditor_keepsDialogOpenOnFailure() =
+        runTest {
+            val failure = Failure.Transport.Network()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = profile),
+                    updateProfileAction = { Result.failure(failure) },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowNicknameEditor)
+                vm.onIntent(SettingsIntent.SetNicknameDraft("New Alice"))
+                vm.onIntent(SettingsIntent.SaveNickname)
+                runCurrent()
+
+                val state = vm.uiState.value
+                assertTrue(state.showNicknameEditor)
+                assertFalse(state.nicknameSaving)
+                assertEquals(NicknameEditError.Failed(failure), state.nicknameError)
+                assertEquals("Alice", state.userNickname)
+            }
+        }
+
+    @Test
+    fun nicknameEditor_ignoresEditsAndDismissWhileSaving() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = profile),
+                    updateProfileAction = {
+                        gate.await()
+                        Result.success(Unit)
+                    },
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowNicknameEditor)
+                vm.onIntent(SettingsIntent.SetNicknameDraft("New Alice"))
+                vm.onIntent(SettingsIntent.SaveNickname)
+                runCurrent()
+                assertTrue(vm.uiState.value.nicknameSaving)
+
+                vm.onIntent(SettingsIntent.SetNicknameDraft("Ignored"))
+                vm.onIntent(SettingsIntent.DismissNicknameEditor)
+                vm.onIntent(SettingsIntent.SaveNickname)
+                assertEquals("New Alice", vm.uiState.value.nicknameDraft)
+                assertTrue(vm.uiState.value.showNicknameEditor)
+                assertEquals(1, auth.updateProfileCalls)
+
+                gate.complete(Unit)
+                runCurrent()
+                assertFalse(vm.uiState.value.showNicknameEditor)
+                assertFalse(vm.uiState.value.nicknameSaving)
+            }
+        }
+
+    @Test
+    fun nicknameEditor_closesWhenSessionEnds() =
+        runTest {
+            val auth =
+                FakeAuthRepository(
+                    initialAuthState = AuthState.Authenticated(profile = profile),
+                )
+            withViewModel(auth = auth) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowNicknameEditor)
+                assertTrue(vm.uiState.value.showNicknameEditor)
+
+                auth.authStateFlow.value = AuthState.Expired(lastUsername = "alice")
+                runCurrent()
+
+                assertFalse(vm.uiState.value.showNicknameEditor)
+                assertFalse(vm.uiState.value.nicknameSaving)
+                assertNull(vm.uiState.value.nicknameError)
             }
         }
 

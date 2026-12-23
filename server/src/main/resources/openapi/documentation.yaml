@@ -86,6 +86,7 @@ components:
         nickname:
           type: "string"
           nullable: true
+          description: "Display name. New accounts start with the username; legacy accounts are backfilled."
         avatarUrl:
           type: "string"
           nullable: true
@@ -301,14 +302,11 @@ paths:
               $ref: "#/components/schemas/RegisterRequest"
       responses:
         "200":
-          description: "User registered"
+          description: "User registered. The new account's nickname defaults to its username."
           content:
             application/json:
               schema:
-                type: "object"
-                properties:
-                  userId:
-                    type: "string"
+                $ref: "#/components/schemas/AuthResponse"
         "400":
           description: "Validation error"
           content:

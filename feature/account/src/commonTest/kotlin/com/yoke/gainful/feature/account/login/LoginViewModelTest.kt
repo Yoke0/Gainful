@@ -137,7 +137,7 @@ class LoginViewModelTest {
             runCurrent()
 
             val state = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt(userId = "user-2", username = "bob"), state.accountSwitch)
+            assertEquals(AccountSwitchPrompt(username = "bob"), state.accountSwitch)
             assertNull(state.error)
             assertFalse(state.loginSuccess)
             assertFalse(state.accountSwitchInProgress)
@@ -219,7 +219,7 @@ class LoginViewModelTest {
             runCurrent()
 
             val failedState = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt("user-2", "bob"), failedState.accountSwitch)
+            assertEquals(AccountSwitchPrompt("bob"), failedState.accountSwitch)
             assertEquals(failure, failedState.accountSwitchFailure)
             assertFalse(failedState.accountSwitchInProgress)
             assertFalse(failedState.loginSuccess)
@@ -340,7 +340,7 @@ class LoginViewModelTest {
 
             assertEquals(1, repository.confirmAccountSwitchCalls)
             assertEquals(0, repository.cancelAccountSwitchCalls)
-            assertEquals(AccountSwitchPrompt("user-2", "bob"), viewModel.uiState.value.accountSwitch)
+            assertEquals(AccountSwitchPrompt("bob"), viewModel.uiState.value.accountSwitch)
             assertTrue(viewModel.uiState.value.accountSwitchInProgress)
 
             gate.complete(Unit)
@@ -375,7 +375,7 @@ class LoginViewModelTest {
 
             assertEquals(1, repository.cancelAccountSwitchCalls)
             assertEquals(0, repository.confirmAccountSwitchCalls)
-            assertEquals(AccountSwitchPrompt("user-2", "bob"), viewModel.uiState.value.accountSwitch)
+            assertEquals(AccountSwitchPrompt("bob"), viewModel.uiState.value.accountSwitch)
 
             gate.complete(Unit)
             runCurrent()

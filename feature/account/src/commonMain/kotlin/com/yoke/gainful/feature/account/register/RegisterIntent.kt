@@ -1,7 +1,7 @@
 package com.yoke.gainful.feature.account.register
 
 sealed interface RegisterIntent {
-    data class SetNickname(val value: String) : RegisterIntent
+    data class SetUsername(val value: String) : RegisterIntent
 
     data class SetEmail(val value: String) : RegisterIntent
 

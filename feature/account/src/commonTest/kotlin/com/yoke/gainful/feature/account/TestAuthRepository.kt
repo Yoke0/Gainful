@@ -70,7 +70,7 @@ internal class TestAuthRepository : AuthRepository {
     }
 
     override suspend fun register(
-        nickname: String,
+        username: String,
         email: String,
         password: String,
     ): AuthActionResult {
@@ -101,6 +101,8 @@ internal class TestAuthRepository : AuthRepository {
     override suspend fun refreshProfile() {
         refreshProfileCalls++
     }
+
+    override suspend fun updateProfile(nickname: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun notifySessionExpired(
         failedRefreshToken: String?,

@@ -36,6 +36,17 @@ class AccountRulesTest {
     }
 
     @Test
+    fun `nickname normalization trims and validation checks length and controls`() {
+        assertEquals("Alice", AccountRules.normalizeNickname("  Alice  "))
+        assertTrue(AccountRules.isValidNickname("Alice"))
+        assertTrue(AccountRules.isValidNickname("a".repeat(50)))
+        assertFalse(AccountRules.isValidNickname(""))
+        assertFalse(AccountRules.isValidNickname("   "))
+        assertFalse(AccountRules.isValidNickname("a".repeat(51)))
+        assertFalse(AccountRules.isValidNickname("Alice\u0000"))
+    }
+
+    @Test
     fun `email validation checks length format and controls`() {
         listOf(
             "test@test.com",
