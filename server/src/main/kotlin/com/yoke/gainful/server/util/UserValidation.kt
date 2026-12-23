@@ -32,7 +32,8 @@ object UserValidation {
     }
 
     fun validateNickname(value: String): String {
-        val trimmed = value.trim()
+        val trimmed = AccountRules.normalizeNickname(value)
+        if (AccountRules.isValidNickname(trimmed)) return trimmed
         if (trimmed.isEmpty()) throw ValidationException("Nickname cannot be empty")
         if (trimmed.length > AccountRules.NICKNAME_MAX_LENGTH) {
             throw ValidationException("Nickname must be at most ${AccountRules.NICKNAME_MAX_LENGTH} characters")
@@ -40,6 +41,6 @@ object UserValidation {
         if (trimmed.any { it.isISOControl() }) {
             throw ValidationException("Nickname contains invalid characters")
         }
-        return trimmed
+        throw ValidationException("Invalid nickname")
     }
 }

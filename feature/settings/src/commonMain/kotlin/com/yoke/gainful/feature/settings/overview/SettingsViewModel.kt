@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
@@ -88,7 +89,6 @@ class SettingsViewModel internal constructor(
                         is AuthState.Authenticated -> {
                             state.copy(
                                 isLoggedIn = true,
-                                userId = authState.profile?.id,
                                 userNickname = authState.profile?.displayName,
                                 avatarUrl = authState.profile?.avatarUrl,
                                 profileSync = authState.profileSync,
@@ -98,10 +98,13 @@ class SettingsViewModel internal constructor(
                         is AuthState.LoggedOut, is AuthState.Expired -> {
                             state.copy(
                                 isLoggedIn = false,
-                                userId = null,
                                 userNickname = null,
                                 avatarUrl = null,
                                 profileSync = ProfileSyncState.Synced,
+                                showNicknameEditor = false,
+                                nicknameDraft = "",
+                                nicknameSaving = false,
+                                nicknameError = null,
                             )
                         }
                     }
@@ -204,6 +207,104 @@ class SettingsViewModel internal constructor(
 
             SettingsIntent.RetryProfile -> {
                 retryProfile()
+            }
+
+            SettingsIntent.ShowNicknameEditor -> {
+                openNicknameEditor()
+            }
+
+            SettingsIntent.DismissNicknameEditor -> {
+                dismissNicknameEditor()
+            }
+
+            is SettingsIntent.SetNicknameDraft -> {
+                updateNicknameDraft(intent.value)
+            }
+
+            SettingsIntent.SaveNickname -> {
+                saveNickname()
+            }
+        }
+    }
+
+    private fun openNicknameEditor() {
+        val state = _uiState.value
+        if (!state.isLoggedIn || state.userNickname == null || state.showNicknameEditor || state.nicknameSaving) return
+        _uiState.update {
+            it.copy(
+                showNicknameEditor = true,
+                nicknameDraft = it.userNickname.orEmpty(),
+                nicknameError = null,
+            )
+        }
+    }
+
+    private fun dismissNicknameEditor() {
+        if (_uiState.value.nicknameSaving) return
+        _uiState.update {
+            it.copy(
+                showNicknameEditor = false,
+                nicknameDraft = "",
+                nicknameError = null,
+            )
+        }
+    }
+
+    private fun updateNicknameDraft(value: String) {
+        if (_uiState.value.nicknameSaving) return
+        _uiState.update { it.copy(nicknameDraft = value, nicknameError = null) }
+    }
+
+    private fun saveNickname() {
+        val state = _uiState.value
+        if (!state.isLoggedIn || state.nicknameSaving || !state.showNicknameEditor) return
+        val nickname = AccountRules.normalizeNickname(state.nicknameDraft)
+        val validationError =
+            when {
+                nickname.isEmpty() -> NicknameEditError.Empty
+                nickname.length > AccountRules.NICKNAME_MAX_LENGTH -> NicknameEditError.TooLong
+                !AccountRules.isValidNickname(nickname) -> NicknameEditError.Invalid
+                else -> null
+            }
+        if (validationError != null) {
+            _uiState.update { it.copy(nicknameError = validationError) }
+            return
+        }
+
+        _uiState.update { it.copy(nicknameSaving = true, nicknameError = null) }
+        viewModelScope.launch {
+            val result =
+                try {
+                    authRepository.updateProfile(nickname)
+                } catch (e: CancellationException) {
+                    _uiState.update { it.copy(nicknameSaving = false) }
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure(Failure.Transport.Unknown(e))
+                }
+            if (result.isSuccess) {
+                _uiState.update {
+                    it.copy(
+                        showNicknameEditor = false,
+                        nicknameDraft = "",
+                        nicknameSaving = false,
+                        nicknameError = null,
+                    )
+                }
+            } else {
+                val failure =
+                    result.exceptionOrNull()?.let { it as? Failure ?: Failure.Transport.Unknown(it) }
+                        ?: Failure.Transport.Unknown(IllegalStateException("Profile update failed"))
+                _uiState.update { current ->
+                    if (!current.showNicknameEditor) {
+                        current.copy(nicknameSaving = false)
+                    } else {
+                        current.copy(
+                            nicknameSaving = false,
+                            nicknameError = NicknameEditError.Failed(failure),
+                        )
+                    }
+                }
             }
         }
     }
@@ -418,10 +519,13 @@ data class SettingsUiState(
     val pendingSyncUnknown: Boolean = false,
     val profileSync: ProfileSyncState = ProfileSyncState.Synced,
     val isLoggedIn: Boolean = false,
-    val userId: String? = null,
     val userNickname: String? = null,
     val avatarEmoji: String? = null,
     val avatarUrl: String? = null,
+    val showNicknameEditor: Boolean = false,
+    val nicknameDraft: String = "",
+    val nicknameSaving: Boolean = false,
+    val nicknameError: NicknameEditError? = null,
 ) {
     val openTimeDisplay: String get() = formatTimeText(openHour, openMinute)
     val closeTimeDisplay: String get() = formatTimeText(closeHour, closeMinute)
@@ -432,6 +536,16 @@ data class ExportResult(
     val fileName: String,
     val recordCount: Int,
 )
+
+sealed interface NicknameEditError {
+    data object Empty : NicknameEditError
+
+    data object TooLong : NicknameEditError
+
+    data object Invalid : NicknameEditError
+
+    data class Failed(val failure: Failure) : NicknameEditError
+}
 
 private val UserProfile.displayName: String
     get() = nickname?.takeIf { it.isNotBlank() } ?: username

@@ -263,7 +263,6 @@ internal fun ExportSheet(
 @Composable
 internal fun LogoutSheet(
     nickname: String?,
-    userId: String?,
     pendingSyncCount: Int,
     pendingSyncUnknown: Boolean,
     inProgress: Boolean,
@@ -273,11 +272,6 @@ internal fun LogoutSheet(
     onDismiss: () -> Unit,
 ) {
     val accountName = nickname ?: stringResource(Res.string.user_card_default_name)
-    val account =
-        listOfNotNull(
-            accountName,
-            userId?.let { "GF-$it" },
-        ).joinToString(" · ")
 
     SettingsSheet(
         title = stringResource(Res.string.logout_confirm_title),
@@ -294,7 +288,7 @@ internal fun LogoutSheet(
         },
     ) {
         Text(
-            text = stringResource(Res.string.logout_confirm_account, account),
+            text = stringResource(Res.string.logout_confirm_account, accountName),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = FontFamily.Monospace,

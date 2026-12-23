@@ -212,6 +212,70 @@ class DatabaseMigrationScriptTest {
         }
     }
 
+    @Test
+    fun `V7 backfills missing nicknames without overwriting existing values`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+
+        val missingId = Uuid.random()
+        val blankId = Uuid.random()
+        val whitespaceId = Uuid.random()
+        val existingId = Uuid.random()
+        transaction(database) {
+            Users.insert {
+                it[id] = missingId
+                it[username] = "missing-nickname"
+                it[usernameNormalized] = "missing-nickname"
+                it[email] = "missing@test.com"
+                it[emailNormalized] = "missing@test.com"
+                it[passwordHash] = "hash"
+                it[nickname] = null
+            }
+            Users.insert {
+                it[id] = blankId
+                it[username] = "blank-nickname"
+                it[usernameNormalized] = "blank-nickname"
+                it[email] = "blank@test.com"
+                it[emailNormalized] = "blank@test.com"
+                it[passwordHash] = "hash"
+                it[nickname] = "   "
+            }
+            Users.insert {
+                it[id] = whitespaceId
+                it[username] = "whitespace-nickname"
+                it[usernameNormalized] = "whitespace-nickname"
+                it[email] = "whitespace@test.com"
+                it[emailNormalized] = "whitespace@test.com"
+                it[passwordHash] = "hash"
+                it[nickname] = " \t\n "
+            }
+            Users.insert {
+                it[id] = existingId
+                it[username] = "existing-nickname"
+                it[usernameNormalized] = "existing-nickname"
+                it[email] = "existing@test.com"
+                it[emailNormalized] = "existing@test.com"
+                it[passwordHash] = "hash"
+                it[nickname] = "Custom Name"
+            }
+        }
+
+        executeMigration(database, "V7__backfill_nickname.sql")
+
+        transaction(database) {
+            assertEquals("missing-nickname", Users.selectAll().where { Users.id eq missingId }.single()[Users.nickname])
+            assertEquals("blank-nickname", Users.selectAll().where { Users.id eq blankId }.single()[Users.nickname])
+            assertEquals(
+                "whitespace-nickname",
+                Users.selectAll().where { Users.id eq whitespaceId }.single()[Users.nickname],
+            )
+            assertEquals("Custom Name", Users.selectAll().where { Users.id eq existingId }.single()[Users.nickname])
+        }
+    }
+
     private fun newDatabase(): Database {
         databaseUrl = "jdbc:h2:mem:migration_${Uuid.random()};DB_CLOSE_DELAY=-1"
         return Database.connect(databaseUrl, driver = "org.h2.Driver", user = "sa", password = "")
@@ -228,6 +292,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V4__add_normalized_user_columns.sql")
         runV5()
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V7__backfill_nickname.sql")
     }
 
     private fun runV5() {

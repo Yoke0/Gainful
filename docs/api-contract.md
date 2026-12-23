@@ -95,7 +95,8 @@ Registration usernames are 2–20 Unicode letters, digits, `_`, or `-`, matched 
 and lowercasing while preserving the display value. Emails are trimmed and lowercased and are
 at most 100 characters. New passwords are 8–128 characters; login accepts legacy shorter
 passwords but enforces the 128-character maximum. Duplicate normalized usernames or emails
-return a generic `409 CONFLICT`.
+return a generic `409 CONFLICT`. A new account's `nickname` defaults to its username; legacy
+accounts without a nickname are backfilled to their username.
 
 ## Transactions
 

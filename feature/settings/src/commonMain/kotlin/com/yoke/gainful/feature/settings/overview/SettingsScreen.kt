@@ -49,6 +49,7 @@ import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.core.designsystem.generated.resources.ic_upload
+import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.about_group
@@ -67,6 +68,8 @@ import gainful.feature.settings.generated.resources.import_settings_subtitle
 import gainful.feature.settings.generated.resources.import_transactions
 import gainful.feature.settings.generated.resources.import_transactions_desc
 import gainful.feature.settings.generated.resources.minutes_format
+import gainful.feature.settings.generated.resources.nickname_desc
+import gainful.feature.settings.generated.resources.nickname_label
 import gainful.feature.settings.generated.resources.open_time
 import gainful.feature.settings.generated.resources.open_time_desc
 import gainful.feature.settings.generated.resources.profile_refreshing
@@ -76,6 +79,7 @@ import gainful.feature.settings.generated.resources.retry
 import gainful.feature.settings.generated.resources.save
 import gainful.feature.settings.generated.resources.set_close_time_title
 import gainful.feature.settings.generated.resources.set_open_time_title
+import gainful.feature.settings.generated.resources.settings_account_group
 import gainful.feature.settings.generated.resources.settings_data_group
 import gainful.feature.settings.generated.resources.settings_preferences_group
 import gainful.feature.settings.generated.resources.settings_title
@@ -208,7 +212,6 @@ fun SettingsScreen(
     if (uiState.showLogoutConfirm) {
         LogoutSheet(
             nickname = uiState.userNickname,
-            userId = uiState.userId,
             pendingSyncCount = uiState.pendingSyncCount,
             pendingSyncUnknown = uiState.pendingSyncUnknown,
             inProgress = uiState.logoutInProgress,
@@ -216,6 +219,17 @@ fun SettingsScreen(
             onSignOutOnly = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = false)) },
             onSignOutAndClear = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = true)) },
             onDismiss = { viewModel.onIntent(SettingsIntent.DismissLogoutConfirm) },
+        )
+    }
+
+    if (uiState.showNicknameEditor) {
+        NicknameEditDialog(
+            nickname = uiState.nicknameDraft,
+            saving = uiState.nicknameSaving,
+            error = uiState.nicknameError,
+            onNicknameChange = { viewModel.onIntent(SettingsIntent.SetNicknameDraft(it)) },
+            onSave = { viewModel.onIntent(SettingsIntent.SaveNickname) },
+            onDismiss = { viewModel.onIntent(SettingsIntent.DismissNicknameEditor) },
         )
     }
 }
@@ -250,7 +264,6 @@ private fun SettingsScreen(
             UserCard(
                 isLoggedIn = uiState.isLoggedIn,
                 nickname = uiState.userNickname,
-                userId = uiState.userId,
                 avatarEmoji = uiState.avatarEmoji,
                 avatarUrl = uiState.avatarUrl,
                 lastSyncAt = uiState.lastSyncAt,
@@ -265,9 +278,37 @@ private fun SettingsScreen(
                 onRetry = { onIntent(SettingsIntent.RetryProfile) },
             )
 
+            if (uiState.isLoggedIn) {
+                SettingsSection(
+                    title = stringResource(Res.string.settings_account_group),
+                    first = true,
+                ) {
+                    SettingsRow(
+                        leading = {
+                            Icon(
+                                painter = painterResource(DsRes.drawable.ic_user),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        title = stringResource(Res.string.nickname_label),
+                        subtitle = stringResource(Res.string.nickname_desc),
+                        value = uiState.userNickname,
+                        showDivider = false,
+                        onClick =
+                            if (uiState.userNickname != null) {
+                                { onIntent(SettingsIntent.ShowNicknameEditor) }
+                            } else {
+                                null
+                            },
+                    )
+                }
+            }
+
             SettingsSection(
                 title = stringResource(Res.string.trading_hours_group),
-                first = true,
+                first = !uiState.isLoggedIn,
             ) {
                 SettingsRow(
                     leading = {

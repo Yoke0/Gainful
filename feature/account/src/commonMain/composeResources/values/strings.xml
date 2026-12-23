@@ -18,7 +18,7 @@
     <!-- Account Switch -->
     <string name="account_switch_title">切换账号？</string>
     <string name="account_switch_body">旧账号的本地数据（未同步队列、自选列表和本地缓存）将被永久删除，无法恢复。交易记录可从服务器重新同步。</string>
-    <string name="account_switch_account">即将登录：%1$s\nID：%2$s</string>
+    <string name="account_switch_account">即将登录：%1$s</string>
     <string name="account_switch_confirm">清除并登录</string>
     <string name="account_switch_cancel">取消登录</string>
     <string name="account_switch_in_progress">正在切换账号…</string>
@@ -70,8 +70,6 @@
     <string name="user_card_login">点击登录</string>
     <string name="user_card_login_subtitle">登录后同步你的交易数据</string>
     <string name="user_card_logout">登出</string>
-    <string name="user_id_format">ID: GF-%1$s</string>
-
     <!-- Agreement -->
     <string name="register_agreement_prefix">我已阅读并同意 </string>
     <string name="register_terms_of_service">《用户服务协议》</string>

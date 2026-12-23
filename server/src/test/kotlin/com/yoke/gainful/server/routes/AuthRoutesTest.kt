@@ -3,6 +3,7 @@ package com.yoke.gainful.server.routes
 import com.yoke.gainful.api.AUTH_LOGIN
 import com.yoke.gainful.api.AUTH_REFRESH
 import com.yoke.gainful.api.AUTH_REGISTER
+import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
 import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
@@ -30,6 +31,7 @@ import com.yoke.gainful.server.testRoutingConfig
 import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -130,6 +132,34 @@ class AuthRoutesTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("userId"))
+            transaction(database) {
+                assertEquals("testuser", Users.selectAll().single()[Users.nickname])
+            }
+        }
+
+    @Test
+    fun `registered profile defaults nickname to username`() =
+        testApplication {
+            application { testModule() }
+
+            val registerResponse = client.registerUser("TestUser")
+            assertEquals(HttpStatusCode.OK, registerResponse.status)
+            val accessToken =
+                Json.parseToJsonElement(registerResponse.bodyAsText())
+                    .jsonObject["accessToken"]
+                    ?.jsonPrimitive
+                    ?.content
+            assertNotNull(accessToken)
+
+            val profileResponse =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+
+            assertEquals(HttpStatusCode.OK, profileResponse.status)
+            val profile = Json.parseToJsonElement(profileResponse.bodyAsText()).jsonObject
+            assertEquals("TestUser", profile["username"]?.jsonPrimitive?.content)
+            assertEquals("TestUser", profile["nickname"]?.jsonPrimitive?.content)
         }
 
     @Test

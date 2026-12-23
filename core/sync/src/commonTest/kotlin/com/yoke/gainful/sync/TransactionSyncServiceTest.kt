@@ -2226,7 +2226,7 @@ class TransactionSyncServiceTest {
         ): AuthActionResult = AuthActionResult.Success
 
         override suspend fun register(
-            nickname: String,
+            username: String,
             email: String,
             password: String,
         ): AuthActionResult = AuthActionResult.Success
@@ -2241,6 +2241,8 @@ class TransactionSyncServiceTest {
             LogoutResult(serverRevoked = true, localDataCleared = false)
 
         override suspend fun refreshProfile() = Unit
+
+        override suspend fun updateProfile(nickname: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun notifySessionExpired(
             failedRefreshToken: String?,

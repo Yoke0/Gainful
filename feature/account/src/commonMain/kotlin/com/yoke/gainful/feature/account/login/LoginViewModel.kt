@@ -87,7 +87,6 @@ class LoginViewModel(
                             isLoading = false,
                             accountSwitch =
                                 AccountSwitchPrompt(
-                                    userId = result.userId,
                                     username = result.username,
                                     unownedLocalData = result.unownedLocalData,
                                 ),

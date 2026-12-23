@@ -61,7 +61,7 @@ internal class FakeAuthRepository(
     ): AuthActionResult = AuthActionResult.Success
 
     override suspend fun register(
-        nickname: String,
+        username: String,
         email: String,
         password: String,
     ): AuthActionResult = AuthActionResult.Success
@@ -76,6 +76,8 @@ internal class FakeAuthRepository(
         LogoutResult(serverRevoked = true, localDataCleared = false)
 
     override suspend fun refreshProfile() = Unit
+
+    override suspend fun updateProfile(nickname: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun notifySessionExpired(
         failedRefreshToken: String?,

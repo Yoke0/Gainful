@@ -33,6 +33,14 @@ sealed interface SettingsIntent {
     data class Logout(val clearLocalData: Boolean) : SettingsIntent
 
     data object RetryProfile : SettingsIntent
+
+    data object ShowNicknameEditor : SettingsIntent
+
+    data object DismissNicknameEditor : SettingsIntent
+
+    data class SetNicknameDraft(val value: String) : SettingsIntent
+
+    data object SaveNickname : SettingsIntent
 }
 
 enum class TimePickerTarget { OPEN, CLOSE }
