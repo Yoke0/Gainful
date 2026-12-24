@@ -1,14 +1,9 @@
 package com.yoke.gainful.feature.settings.overview
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -21,14 +16,11 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.BuildConfig
-import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.settings.import.ImportIntent
@@ -40,7 +32,6 @@ import com.yoke.gainful.feature.settings.model.rememberCsvConfig
 import com.yoke.gainful.file.rememberCsvFileUtil
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
-import com.yoke.gainful.ui.FailureMessage
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.TimePickerSheet
 import com.yoke.gainful.ui.formatMonthDayText
@@ -49,7 +40,6 @@ import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.core.designsystem.generated.resources.ic_upload
-import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.about_group
@@ -68,29 +58,19 @@ import gainful.feature.settings.generated.resources.import_settings_subtitle
 import gainful.feature.settings.generated.resources.import_transactions
 import gainful.feature.settings.generated.resources.import_transactions_desc
 import gainful.feature.settings.generated.resources.minutes_format
-import gainful.feature.settings.generated.resources.nickname_desc
-import gainful.feature.settings.generated.resources.nickname_label
 import gainful.feature.settings.generated.resources.open_time
 import gainful.feature.settings.generated.resources.open_time_desc
-import gainful.feature.settings.generated.resources.profile_refreshing
 import gainful.feature.settings.generated.resources.refresh_frequency
 import gainful.feature.settings.generated.resources.refresh_frequency_desc
-import gainful.feature.settings.generated.resources.retry
 import gainful.feature.settings.generated.resources.save
 import gainful.feature.settings.generated.resources.set_close_time_title
 import gainful.feature.settings.generated.resources.set_open_time_title
-import gainful.feature.settings.generated.resources.settings_account_group
 import gainful.feature.settings.generated.resources.settings_data_group
 import gainful.feature.settings.generated.resources.settings_preferences_group
 import gainful.feature.settings.generated.resources.settings_title
 import gainful.feature.settings.generated.resources.time_picker_close_subtitle
 import gainful.feature.settings.generated.resources.time_picker_open_subtitle
 import gainful.feature.settings.generated.resources.trading_hours_group
-import gainful.feature.settings.generated.resources.user_sync_date
-import gainful.feature.settings.generated.resources.user_sync_hours_ago
-import gainful.feature.settings.generated.resources.user_sync_idle
-import gainful.feature.settings.generated.resources.user_sync_just_now
-import gainful.feature.settings.generated.resources.user_sync_minutes_ago
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -108,7 +88,7 @@ fun SettingsScreen(
     importViewModel: ImportViewModel,
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
-    onNavigateToAvatar: () -> Unit = {},
+    onNavigateToProfile: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val importUiState by importViewModel.uiState.collectAsState()
@@ -133,7 +113,7 @@ fun SettingsScreen(
         onOpenImport = { importViewModel.onIntent(ImportIntent.OpenEntry) },
         lastImport = importUiState.lastImport,
         onNavigateToLogin = onNavigateToLogin,
-        onNavigateToAvatar = onNavigateToAvatar,
+        onNavigateToProfile = onNavigateToProfile,
     )
 
     if (importUiState.presentation != ImportPresentation.CLOSED) {
@@ -221,17 +201,6 @@ fun SettingsScreen(
             onDismiss = { viewModel.onIntent(SettingsIntent.DismissLogoutConfirm) },
         )
     }
-
-    if (uiState.showNicknameEditor) {
-        NicknameEditDialog(
-            nickname = uiState.nicknameDraft,
-            saving = uiState.nicknameSaving,
-            error = uiState.nicknameError,
-            onNicknameChange = { viewModel.onIntent(SettingsIntent.SetNicknameDraft(it)) },
-            onSave = { viewModel.onIntent(SettingsIntent.SaveNickname) },
-            onDismiss = { viewModel.onIntent(SettingsIntent.DismissNicknameEditor) },
-        )
-    }
 }
 
 @Composable
@@ -241,7 +210,7 @@ private fun SettingsScreen(
     onOpenImport: () -> Unit,
     lastImport: LastImportSummary,
     onNavigateToLogin: () -> Unit,
-    onNavigateToAvatar: () -> Unit,
+    onNavigateToProfile: () -> Unit,
 ) {
     val nowMillis = rememberMinuteNow()
 
@@ -261,54 +230,19 @@ private fun SettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(4.dp))
 
-            UserCard(
+            SettingsUserCard(
                 isLoggedIn = uiState.isLoggedIn,
                 nickname = uiState.userNickname,
-                avatarEmoji = uiState.avatarEmoji,
                 avatarUrl = uiState.avatarUrl,
-                lastSyncAt = uiState.lastSyncAt,
-                nowMillis = nowMillis,
+                isOffline = uiState.isOffline,
                 onClickLogin = onNavigateToLogin,
-                onClickAvatar = onNavigateToAvatar,
+                onClickProfile = onNavigateToProfile,
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
             )
 
-            ProfileRefreshFailureBanner(
-                profileSync = uiState.profileSync,
-                onRetry = { onIntent(SettingsIntent.RetryProfile) },
-            )
-
-            if (uiState.isLoggedIn) {
-                SettingsSection(
-                    title = stringResource(Res.string.settings_account_group),
-                    first = true,
-                ) {
-                    SettingsRow(
-                        leading = {
-                            Icon(
-                                painter = painterResource(DsRes.drawable.ic_user),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        },
-                        title = stringResource(Res.string.nickname_label),
-                        subtitle = stringResource(Res.string.nickname_desc),
-                        value = uiState.userNickname,
-                        showDivider = false,
-                        onClick =
-                            if (uiState.userNickname != null) {
-                                { onIntent(SettingsIntent.ShowNicknameEditor) }
-                            } else {
-                                null
-                            },
-                    )
-                }
-            }
-
             SettingsSection(
                 title = stringResource(Res.string.trading_hours_group),
-                first = !uiState.isLoggedIn,
+                first = true,
             ) {
                 SettingsRow(
                     leading = {
@@ -439,62 +373,6 @@ private fun SettingsScreen(
     }
 }
 
-@Composable
-private fun ProfileRefreshFailureBanner(
-    profileSync: ProfileSyncState,
-    onRetry: () -> Unit,
-) {
-    when (profileSync) {
-        ProfileSyncState.Synced -> {
-            return
-        }
-
-        ProfileSyncState.Refreshing -> {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LoadingDots()
-                Text(
-                    text = stringResource(Res.string.profile_refreshing),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        is ProfileSyncState.Offline, is ProfileSyncState.Error -> {
-            val failure = profileSync.failure ?: return
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FailureMessage(
-                    failure = failure,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = stringResource(Res.string.retry),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier =
-                        Modifier
-                            .clickable(onClick = onRetry)
-                            .padding(4.dp),
-                )
-            }
-        }
-    }
-}
-
 /**
  * Wall clock that only advances once a minute. Callers pass the state down and read it in a
  * leaf scope, so the ticker never recomposes the whole settings page.
@@ -529,36 +407,6 @@ private fun ExportTransactionsRow(
         meta = "CSV",
         onClick = onClick,
     )
-}
-
-@Composable
-internal fun syncStatusText(lastSyncAt: Long, nowMillis: Long): String {
-    if (lastSyncAt <= 0L) return stringResource(Res.string.user_sync_idle)
-
-    val elapsed = (nowMillis - lastSyncAt).coerceAtLeast(0L)
-    return when {
-        elapsed < 60_000L -> {
-            stringResource(Res.string.user_sync_just_now)
-        }
-
-        elapsed < 3_600_000L -> {
-            stringResource(
-                Res.string.user_sync_minutes_ago,
-                (elapsed / 60_000L).toInt(),
-            )
-        }
-
-        elapsed < 86_400_000L -> {
-            stringResource(
-                Res.string.user_sync_hours_ago,
-                (elapsed / 3_600_000L).toInt(),
-            )
-        }
-
-        else -> {
-            stringResource(Res.string.user_sync_date, formatMonthDay(lastSyncAt))
-        }
-    }
 }
 
 @Composable

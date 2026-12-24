@@ -8,8 +8,8 @@ import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,8 +26,6 @@ internal class FakeAuthRepository(
     override val authState: StateFlow<AuthState> = authStateFlow
     override val userState: StateFlow<UserState> = MutableStateFlow(UserState())
     override val userProfile: StateFlow<UserProfile?> = MutableStateFlow(null)
-    val avatarEmojiFlow: MutableStateFlow<String?> = MutableStateFlow(null)
-    override val avatarEmoji: Flow<String?> = avatarEmojiFlow
     val noticeFlow: MutableStateFlow<AuthNotice?> = MutableStateFlow(null)
     override val notice: StateFlow<AuthNotice?> = noticeFlow
     override var accountDataGeneration: Long = 0L
@@ -93,12 +91,14 @@ internal class FakeAuthRepository(
         notifySessionExpiredAction()
     }
 
-    override suspend fun setAvatarEmoji(emoji: String) = Unit
-
     override suspend fun uploadAvatar(
         imageBytes: ByteArray,
         fileName: String,
     ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
+
+    override suspend fun revokeSession(sessionId: String): Result<Unit> = Result.success(Unit)
 
     override fun consumeNotice(noticeId: Long?) {
         if (noticeId == null || noticeFlow.value?.id == noticeId) {

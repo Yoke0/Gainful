@@ -6,4 +6,5 @@ data class UserProfile(
     val email: String,
     val nickname: String? = null,
     val avatarUrl: String? = null,
+    val createdAt: Long = 0L,
 )

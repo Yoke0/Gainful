@@ -10,7 +10,7 @@ data object LoginNavKey : NavKey
 data object RegisterNavKey : NavKey
 
 @Serializable
-data object AvatarNavKey : NavKey
+data object ProfileNavKey : NavKey
 
 @Serializable
 data class LoginWithUsernameNavKey(val username: String, val sessionExpired: Boolean = false) : NavKey

@@ -474,7 +474,7 @@ class AuthServiceTest {
     fun `refresh after session revocation fails`() {
         val registered = authService.register("testuser", "test@test.com", "12345678")
         val userId = Uuid.parse(registered.userId)
-        val session = sessionService.getSessions(userId).single()
+        val session = sessionService.getSessions(userId, Uuid.random()).single()
         sessionService.revokeSession(userId, Uuid.parse(session.id))
 
         assertFailsWith<UnauthorizedException> {
@@ -486,7 +486,7 @@ class AuthServiceTest {
     fun `refresh after session expiry fails`() {
         val registered = authService.register("testuser", "test@test.com", "12345678")
         val userId = Uuid.parse(registered.userId)
-        val session = sessionService.getSessions(userId).single()
+        val session = sessionService.getSessions(userId, Uuid.random()).single()
         transaction {
             UserSessions.update({ UserSessions.id eq Uuid.parse(session.id) }) {
                 it[expiresAt] = Clock.System.now().minus(1.seconds).toLocalDateTime(TimeZone.UTC)

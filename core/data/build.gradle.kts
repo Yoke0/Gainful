@@ -14,6 +14,7 @@ kotlin {
             implementation(projects.core.datastore)
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
+            implementation(libs.kotlinx.serialization.json)
             implementation(libs.koin.core)
             implementation(libs.ktor.client.core)
         }

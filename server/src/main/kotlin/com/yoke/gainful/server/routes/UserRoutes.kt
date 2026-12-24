@@ -8,6 +8,7 @@ import com.yoke.gainful.api.USERS_SESSIONS
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.UserPrincipal
+import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.service.AvatarService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.UserService
@@ -51,13 +52,16 @@ fun Route.userRoutes() {
 
         get(USERS_SESSIONS) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val sessions = sessionService.getSessions(principal.userId)
+            val sessions = sessionService.getSessions(principal.userId, principal.sessionId)
             call.respond(sessions)
         }
 
         delete(ApiPaths.session("{sessionId}")) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val sessionId = call.pathUuid("sessionId", "session id")
+            if (sessionId == principal.sessionId) {
+                throw ValidationException("Cannot revoke the current session from the device list")
+            }
             sessionService.revokeSession(principal.userId, sessionId)
             call.respond(mapOf("message" to "Session revoked"))
         }

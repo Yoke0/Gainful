@@ -57,19 +57,55 @@
     <string name="strength_medium">Medium</string>
     <string name="strength_strong">Strong</string>
 
-    <!-- Avatar -->
-    <string name="avatar_title">Change Avatar</string>
-    <string name="avatar_current_label">Current Avatar</string>
-    <string name="avatar_preset_label">Choose Avatar</string>
-    <string name="avatar_upload_label">Upload Custom Avatar</string>
-    <string name="avatar_upload_hint">Click to upload image</string>
-    <string name="avatar_upload_format">Supports JPG, PNG, WebP, recommended 200x200px</string>
-    <string name="avatar_confirm">Confirm Change</string>
+    <!-- Profile -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_back">Back</string>
+    <string name="profile_basic_info">Basic Info</string>
+    <string name="profile_account_info">Account</string>
+    <string name="profile_read_only">View only</string>
+    <string name="profile_username">Username</string>
+    <string name="profile_email">Email</string>
+    <string name="profile_registered_at">Joined</string>
+    <string name="profile_sessions">Signed-in devices</string>
+    <string name="profile_sessions_count">%1$d devices</string>
+    <string name="profile_current_device">This device</string>
+    <string name="profile_session_unknown_device">Unknown device</string>
+    <string name="profile_session_meta">Signed in %1$s</string>
+    <string name="profile_session_logout">Sign out</string>
+    <string name="profile_session_revoked">Signed out that device</string>
+    <string name="profile_sessions_empty">No signed-in devices</string>
+    <string name="profile_retry">Retry</string>
+    <string name="profile_avatar_set">Set photo</string>
+    <string name="profile_avatar_change">Change photo</string>
+    <string name="profile_avatar_updated">Photo updated</string>
+    <string name="profile_nickname_label">Name</string>
+    <string name="profile_nickname_edit">Edit</string>
+    <string name="profile_nickname_placeholder">Enter a new name</string>
+    <string name="profile_nickname_count">%1$d / %2$d</string>
+    <string name="profile_nickname_saving">Saving…</string>
+    <string name="profile_nickname_save">Save</string>
+    <string name="profile_nickname_cancel">Cancel</string>
+    <string name="profile_nickname_updated">Name updated</string>
+    <string name="profile_nickname_error_empty">Name can\'t be empty</string>
+    <string name="profile_nickname_error_too_long">Name can be at most %1$d characters</string>
+    <string name="profile_nickname_error_invalid">Name contains invalid characters</string>
 
-    <!-- User Card -->
-    <string name="user_card_login">Click to login</string>
-    <string name="user_card_login_subtitle">Login to sync your transaction data</string>
-    <string name="user_card_logout">Logout</string>
+    <!-- Avatar -->
+    <string name="avatar_source_title_change">Change photo</string>
+    <string name="avatar_source_title_set">Set photo</string>
+    <string name="avatar_source_camera">Take photo</string>
+    <string name="avatar_source_gallery">Choose photo</string>
+    <string name="avatar_source_cancel">Cancel</string>
+    <string name="avatar_crop_title">Crop photo</string>
+    <string name="avatar_crop_close">Close</string>
+    <string name="avatar_crop_zoom">Zoom photo</string>
+    <string name="avatar_crop_zoom_in">Zoom in</string>
+    <string name="avatar_crop_zoom_out">Zoom out</string>
+    <string name="avatar_crop_reset">Reset</string>
+    <string name="avatar_crop_cancel">Cancel</string>
+    <string name="avatar_crop_confirm">Confirm</string>
+    <string name="avatar_crop_processing">Processing…</string>
+    <string name="avatar_crop_uploading">Uploading…</string>
     <!-- Agreement -->
     <string name="register_agreement_prefix">I have read and agree to the </string>
     <string name="register_terms_of_service">User Service Agreement</string>
@@ -88,4 +124,6 @@
     <string name="avatar_error_save">Save failed</string>
     <string name="avatar_error_too_large">Image is too large. Choose an image under 2 MB.</string>
     <string name="avatar_error_unsupported_type">Unsupported image format. Use JPG, PNG, or WebP.</string>
+    <string name="avatar_error_source_too_large">Image is too large. Choose a smaller image.</string>
+    <string name="avatar_error_image_load">Unable to display image</string>
 </resources>

@@ -2,8 +2,6 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.AccountRules
-import com.yoke.gainful.api.Failure
 import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.data.account.AccountDataChecker
@@ -12,7 +10,6 @@ import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ProfileSyncState
-import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
@@ -40,14 +37,12 @@ class SettingsViewModel internal constructor(
     private val accountDataSnapshot: suspend () -> AccountDataSnapshot,
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
-    private val lastSyncAt: Flow<Long>,
 ) : ViewModel() {
     constructor(
         repository: AppSettingsRepository,
         getTransactionsWithAssetsOnceUseCase: GetTransactionsWithAssetsOnceUseCase,
         authRepository: AuthRepository,
         getTransactionsUseCase: GetTransactionsUseCase,
-        syncDataSource: SyncDataSource,
         accountDataChecker: AccountDataChecker,
     ) : this(
         repository = repository,
@@ -55,11 +50,9 @@ class SettingsViewModel internal constructor(
         accountDataSnapshot = { accountDataChecker.snapshot() },
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
-        lastSyncAt = syncDataSource.lastSyncAt,
     )
 
     private var exportJob: Job? = null
-    private var profileRefreshJob: Job? = null
     private var logoutSheetJob: Job? = null
     private var exportedRecordCount = 0
     private val _uiState = MutableStateFlow(SettingsUiState())
@@ -91,7 +84,7 @@ class SettingsViewModel internal constructor(
                                 isLoggedIn = true,
                                 userNickname = authState.profile?.displayName,
                                 avatarUrl = authState.profile?.avatarUrl,
-                                profileSync = authState.profileSync,
+                                isOffline = authState.profileSync is ProfileSyncState.Offline,
                             )
                         }
 
@@ -100,11 +93,7 @@ class SettingsViewModel internal constructor(
                                 isLoggedIn = false,
                                 userNickname = null,
                                 avatarUrl = null,
-                                profileSync = ProfileSyncState.Synced,
-                                showNicknameEditor = false,
-                                nicknameDraft = "",
-                                nicknameSaving = false,
-                                nicknameError = null,
+                                isOffline = false,
                             )
                         }
                     }
@@ -113,20 +102,8 @@ class SettingsViewModel internal constructor(
         }
 
         viewModelScope.launch {
-            authRepository.avatarEmoji.collect { emoji ->
-                _uiState.update { it.copy(avatarEmoji = emoji) }
-            }
-        }
-
-        viewModelScope.launch {
             getTransactions().collect { transactions ->
                 _uiState.update { it.copy(transactionCount = transactions.size) }
-            }
-        }
-
-        viewModelScope.launch {
-            lastSyncAt.collect { timestamp ->
-                _uiState.update { it.copy(lastSyncAt = timestamp) }
             }
         }
     }
@@ -204,125 +181,7 @@ class SettingsViewModel internal constructor(
             is SettingsIntent.Logout -> {
                 logout(intent.clearLocalData)
             }
-
-            SettingsIntent.RetryProfile -> {
-                retryProfile()
-            }
-
-            SettingsIntent.ShowNicknameEditor -> {
-                openNicknameEditor()
-            }
-
-            SettingsIntent.DismissNicknameEditor -> {
-                dismissNicknameEditor()
-            }
-
-            is SettingsIntent.SetNicknameDraft -> {
-                updateNicknameDraft(intent.value)
-            }
-
-            SettingsIntent.SaveNickname -> {
-                saveNickname()
-            }
         }
-    }
-
-    private fun openNicknameEditor() {
-        val state = _uiState.value
-        if (!state.isLoggedIn || state.userNickname == null || state.showNicknameEditor || state.nicknameSaving) return
-        _uiState.update {
-            it.copy(
-                showNicknameEditor = true,
-                nicknameDraft = it.userNickname.orEmpty(),
-                nicknameError = null,
-            )
-        }
-    }
-
-    private fun dismissNicknameEditor() {
-        if (_uiState.value.nicknameSaving) return
-        _uiState.update {
-            it.copy(
-                showNicknameEditor = false,
-                nicknameDraft = "",
-                nicknameError = null,
-            )
-        }
-    }
-
-    private fun updateNicknameDraft(value: String) {
-        if (_uiState.value.nicknameSaving) return
-        _uiState.update { it.copy(nicknameDraft = value, nicknameError = null) }
-    }
-
-    private fun saveNickname() {
-        val state = _uiState.value
-        if (!state.isLoggedIn || state.nicknameSaving || !state.showNicknameEditor) return
-        val nickname = AccountRules.normalizeNickname(state.nicknameDraft)
-        val validationError =
-            when {
-                nickname.isEmpty() -> NicknameEditError.Empty
-                nickname.length > AccountRules.NICKNAME_MAX_LENGTH -> NicknameEditError.TooLong
-                !AccountRules.isValidNickname(nickname) -> NicknameEditError.Invalid
-                else -> null
-            }
-        if (validationError != null) {
-            _uiState.update { it.copy(nicknameError = validationError) }
-            return
-        }
-
-        _uiState.update { it.copy(nicknameSaving = true, nicknameError = null) }
-        viewModelScope.launch {
-            val result =
-                try {
-                    authRepository.updateProfile(nickname)
-                } catch (e: CancellationException) {
-                    _uiState.update { it.copy(nicknameSaving = false) }
-                    throw e
-                } catch (e: Exception) {
-                    Result.failure(Failure.Transport.Unknown(e))
-                }
-            if (result.isSuccess) {
-                _uiState.update {
-                    it.copy(
-                        showNicknameEditor = false,
-                        nicknameDraft = "",
-                        nicknameSaving = false,
-                        nicknameError = null,
-                    )
-                }
-            } else {
-                val failure =
-                    result.exceptionOrNull()?.let { it as? Failure ?: Failure.Transport.Unknown(it) }
-                        ?: Failure.Transport.Unknown(IllegalStateException("Profile update failed"))
-                _uiState.update { current ->
-                    if (!current.showNicknameEditor) {
-                        current.copy(nicknameSaving = false)
-                    } else {
-                        current.copy(
-                            nicknameSaving = false,
-                            nicknameError = NicknameEditError.Failed(failure),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun retryProfile() {
-        val state = _uiState.value
-        if (!state.isLoggedIn || state.profileSync is ProfileSyncState.Refreshing) return
-        if (profileRefreshJob?.isActive == true) return
-        profileRefreshJob =
-            viewModelScope.launch {
-                try {
-                    authRepository.refreshProfile()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // AuthRepository owns profileSync; failures are rendered from authState.
-                }
-            }
     }
 
     private fun openLogoutSheet() {
@@ -510,42 +369,25 @@ data class SettingsUiState(
     val exportError: Boolean = false,
     val exportResult: ExportResult? = null,
     val transactionCount: Int = 0,
-    val lastSyncAt: Long = 0L,
     val lastExportAt: Long = 0L,
     val showLogoutConfirm: Boolean = false,
     val logoutInProgress: Boolean = false,
     val logoutError: Boolean = false,
     val pendingSyncCount: Int = 0,
     val pendingSyncUnknown: Boolean = false,
-    val profileSync: ProfileSyncState = ProfileSyncState.Synced,
     val isLoggedIn: Boolean = false,
     val userNickname: String? = null,
-    val avatarEmoji: String? = null,
     val avatarUrl: String? = null,
-    val showNicknameEditor: Boolean = false,
-    val nicknameDraft: String = "",
-    val nicknameSaving: Boolean = false,
-    val nicknameError: NicknameEditError? = null,
+    val isOffline: Boolean = false,
 ) {
     val openTimeDisplay: String get() = formatTimeText(openHour, openMinute)
     val closeTimeDisplay: String get() = formatTimeText(closeHour, closeMinute)
-    val profileFailure: Failure? get() = profileSync.failure
 }
 
 data class ExportResult(
     val fileName: String,
     val recordCount: Int,
 )
-
-sealed interface NicknameEditError {
-    data object Empty : NicknameEditError
-
-    data object TooLong : NicknameEditError
-
-    data object Invalid : NicknameEditError
-
-    data class Failed(val failure: Failure) : NicknameEditError
-}
 
 private val UserProfile.displayName: String
     get() = nickname?.takeIf { it.isNotBlank() } ?: username

@@ -298,6 +298,34 @@ class UserRoutesTest {
         }
 
     @Test
+    fun `GET users sessions marks the current session`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.get(USERS_SESSIONS) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertTrue(response.bodyAsText().contains("\"isCurrent\":true"))
+        }
+
+    @Test
+    fun `DELETE session rejects revoking the current session`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.delete("$USERS_SESSIONS/$testSessionId") {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+        }
+
+    @Test
     fun `DELETE users sessions revokes current session`() =
         testApplication {
             application { testModule() }

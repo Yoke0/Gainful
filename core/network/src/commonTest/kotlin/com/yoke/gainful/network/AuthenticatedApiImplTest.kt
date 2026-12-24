@@ -1,5 +1,6 @@
 package com.yoke.gainful.network
 
+import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -74,7 +75,93 @@ class AuthenticatedApiImplTest {
         }
 
     @Test
-    fun `revokeSession sends the explicit token through the raw client`() =
+    fun `getSessions fetches and maps sessions including current marker`() =
+        runTest {
+            var method: HttpMethod? = null
+            var path: String? = null
+            val engine =
+                MockEngine { request ->
+                    method = request.method
+                    path = request.url.encodedPath
+                    respond(
+                        content =
+                            """
+                            [
+                              {
+                                "id": "session-1",
+                                "deviceInfo": "Desktop",
+                                "ipAddress": "203.0.113.10",
+                                "createdAt": 1700000000000,
+                                "isRevoked": false,
+                                "isCurrent": true
+                              },
+                              {
+                                "id": "session-2",
+                                "createdAt": 1700000100000,
+                                "isCurrent": false
+                              }
+                            ]
+                            """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) {
+                        json()
+                    }
+                }
+            val api = AuthenticatedApiImpl(client)
+
+            val sessions = api.getSessions()
+
+            assertEquals(HttpMethod.Get, method)
+            assertEquals("/api/users/sessions", path)
+            assertEquals(
+                listOf(
+                    SessionResponse(
+                        id = "session-1",
+                        deviceInfo = "Desktop",
+                        ipAddress = "203.0.113.10",
+                        createdAt = 1_700_000_000_000L,
+                        isRevoked = false,
+                        isCurrent = true,
+                    ),
+                    SessionResponse(
+                        id = "session-2",
+                        deviceInfo = null,
+                        ipAddress = null,
+                        createdAt = 1_700_000_100_000L,
+                        isRevoked = false,
+                        isCurrent = false,
+                    ),
+                ),
+                sessions,
+            )
+        }
+
+    @Test
+    fun `revokeSession deletes the session by id`() =
+        runTest {
+            var method: HttpMethod? = null
+            var path: String? = null
+            val engine =
+                MockEngine { request ->
+                    method = request.method
+                    path = request.url.encodedPath
+                    respond(content = "", status = HttpStatusCode.OK)
+                }
+            val api = AuthenticatedApiImpl(HttpClient(engine))
+
+            api.revokeSession("session-1")
+
+            assertEquals(HttpMethod.Delete, method)
+            assertEquals("/api/users/sessions/session-1", path)
+        }
+
+    @Test
+    fun `revokeStagedSession sends the explicit token through the raw client`() =
         runTest {
             var method: HttpMethod? = null
             var authorization: String? = null
@@ -87,7 +174,7 @@ class AuthenticatedApiImplTest {
             val rawClient = HttpClient(rawEngine)
             val api = AuthenticatedApiImpl(client = HttpClient(MockEngine { error("unused") }), rawClient = rawClient)
 
-            api.revokeSession("pending-access")
+            api.revokeStagedSession("pending-access")
 
             assertEquals(HttpMethod.Delete, method)
             assertEquals("Bearer pending-access", authorization)

@@ -4,6 +4,7 @@ import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
 import com.yoke.gainful.data.account.AccountDataChecker
@@ -11,7 +12,9 @@ import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
@@ -26,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +36,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.io.encoding.Base64
 
 internal class AuthRepositoryImpl(
     private val publicApi: PublicApi,
@@ -61,8 +68,6 @@ internal class AuthRepositoryImpl(
 
     private val _userProfile = MutableStateFlow<UserProfile?>(null)
     override val userProfile: StateFlow<UserProfile?> = _userProfile.asStateFlow()
-
-    override val avatarEmoji: Flow<String?> = userDataSource.avatarEmoji
 
     private val _notice = MutableStateFlow<AuthNotice?>(null)
     override val notice: StateFlow<AuthNotice?> = _notice.asStateFlow()
@@ -293,16 +298,6 @@ internal class AuthRepositoryImpl(
         )
     }
 
-    override suspend fun setAvatarEmoji(emoji: String) {
-        val epoch = sessionEpoch
-        stateMutex.withLock {
-            if (logoutInProgress || epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
-                return@withLock
-            }
-            userDataSource.setAvatarEmoji(emoji)
-        }
-    }
-
     override suspend fun uploadAvatar(
         imageBytes: ByteArray,
         fileName: String,
@@ -342,6 +337,108 @@ internal class AuthRepositoryImpl(
                 handleSessionExpired(expectedSessionEpoch = epoch)
             }
             Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
+    override suspend fun getSessions(): Result<List<UserSession>> {
+        val epoch = sessionEpoch
+        if (logoutInProgress || _authState.value !is AuthState.Authenticated) {
+            return Result.failure(Failure.Transport.Unknown(IllegalStateException("Not authenticated")))
+        }
+        return try {
+            val currentSessionId = currentSessionIdFromAccessToken()
+            val mappedSessions =
+                authenticatedApi.getSessions().map { response ->
+                    UserSession(
+                        id = response.id,
+                        deviceInfo = response.deviceInfo,
+                        device =
+                            response.device?.let { device ->
+                                UserDevice(
+                                    platform = device.platform,
+                                    model = device.model,
+                                    osVersion = device.osVersion,
+                                    appVersion = device.appVersion,
+                                )
+                            },
+                        ipAddress = response.ipAddress,
+                        createdAt = response.createdAt,
+                        isCurrent = response.isCurrent,
+                    )
+                }
+            val sessions =
+                if (mappedSessions.any { it.isCurrent }) {
+                    mappedSessions
+                } else {
+                    mappedSessions.map { session ->
+                        if (session.id == currentSessionId) {
+                            session.copy(isCurrent = true)
+                        } else {
+                            session
+                        }
+                    }
+                }
+            if (logoutInProgress || epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
+                Result.failure(Failure.Transport.Unknown(IllegalStateException("Session changed")))
+            } else {
+                Result.success(sessions)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = epoch)
+            }
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
+    override suspend fun revokeSession(sessionId: String): Result<Unit> {
+        val epoch = sessionEpoch
+        if (logoutInProgress || _authState.value !is AuthState.Authenticated) {
+            return Result.failure(Failure.Transport.Unknown(IllegalStateException("Not authenticated")))
+        }
+        if (sessionId == currentSessionIdFromAccessToken()) {
+            return Result.failure(
+                Failure.Http(HttpStatusCode.BadRequest, "Cannot revoke the current session"),
+            )
+        }
+        return try {
+            authenticatedApi.revokeSession(sessionId)
+            if (logoutInProgress || epoch != sessionEpoch) {
+                Result.failure(Failure.Transport.Unknown(IllegalStateException("Session changed")))
+            } else {
+                Result.success(Unit)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.NotFound) {
+                if (logoutInProgress || epoch != sessionEpoch) {
+                    Result.failure(Failure.Transport.Unknown(IllegalStateException("Session changed")))
+                } else {
+                    Result.success(Unit)
+                }
+            } else {
+                if (e.status == HttpStatusCode.Unauthorized) {
+                    handleSessionExpired(expectedSessionEpoch = epoch)
+                }
+                Result.failure(e)
+            }
         } catch (e: Exception) {
             Result.failure(Failure.Transport.Unknown(e))
         }
@@ -569,7 +666,7 @@ internal class AuthRepositoryImpl(
             clearCachedTokensBestEffort()
             if (pendingAccessToken != null) {
                 try {
-                    authenticatedApi.revokeSession(pendingAccessToken)
+                    authenticatedApi.revokeStagedSession(pendingAccessToken)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -675,7 +772,7 @@ internal class AuthRepositoryImpl(
             clearCachedTokensBestEffort()
             if (pendingAccessToken != null) {
                 try {
-                    authenticatedApi.revokeSession(pendingAccessToken)
+                    authenticatedApi.revokeStagedSession(pendingAccessToken)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
@@ -1063,6 +1160,7 @@ internal class AuthRepositoryImpl(
             email = email,
             nickname = nickname,
             avatarUrl = avatarUrl,
+            createdAt = createdAt,
         )
 
     private fun Failure.toProfileSyncState(): ProfileSyncState =
@@ -1070,6 +1168,24 @@ internal class AuthRepositoryImpl(
             is Failure.Transport.Network, is Failure.Transport.Timeout -> ProfileSyncState.Offline(this)
             else -> ProfileSyncState.Error(this)
         }
+
+    /**
+     * Older servers do not include [SessionResponse.isCurrent]. The access token still carries
+     * the current session id, so use it as a UI fallback without trusting it for authorization.
+     */
+    private suspend fun currentSessionIdFromAccessToken(): String? {
+        val token = sessionTokens.currentTokens()?.accessToken ?: return null
+        val payload = token.split('.').getOrNull(1) ?: return null
+        return try {
+            val padded = payload.padEnd((payload.length + 3) / 4 * 4, '=')
+            val json = Base64.UrlSafe.decode(padded).decodeToString()
+            Json.parseToJsonElement(json).jsonObject["sid"]?.jsonPrimitive?.contentOrNull
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     private data class PendingAccountSwitch(
         val userId: String,

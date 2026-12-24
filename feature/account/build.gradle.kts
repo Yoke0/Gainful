@@ -15,8 +15,8 @@ kotlin {
             api(projects.api.contract)
             implementation(projects.core.data)
             implementation(projects.core.file)
-            implementation(libs.coil.compose)
-            implementation(libs.coil.network.ktor)
+            implementation(libs.compose.material3.adaptive)
+            implementation(libs.compose.uiBackhandler)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

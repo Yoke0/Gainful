@@ -61,6 +61,22 @@ class AuthRepositoryLoginTest {
         }
 
     @Test
+    fun `login maps and persists profile createdAt`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            env.authenticatedApi.profileResponse =
+                env.authenticatedApi.profileResponse.copy(createdAt = 1_700_000_000_000L)
+
+            val result = env.repository.login("alice", "password1")
+
+            assertEquals(AuthActionResult.Success, result)
+            val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
+            assertEquals(1_700_000_000_000L, state.profile?.createdAt)
+            assertEquals(1_700_000_000_000L, env.repository.userProfile.value?.createdAt)
+            assertEquals(1_700_000_000_000L, env.userDataSource.getProfile()?.createdAt)
+        }
+
+    @Test
     fun `login keeps minimal profile when profile fetch fails transiently`() =
         runTest {
             val env = createTestEnv(backgroundScope)
@@ -429,7 +445,7 @@ class AuthRepositoryLoginTest {
             val expiredBefore = assertIs<AuthState.Expired>(env.repository.authState.value)
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
             env.publicApi.loginResponse = env.publicApi.loginResponse!!.copy(userId = "user-2", username = "bob")
-            env.authenticatedApi.revokeSessionFailure = IllegalStateException("offline")
+            env.authenticatedApi.revokeStagedSessionFailure = IllegalStateException("offline")
             assertIs<AuthActionResult.AccountSwitchRequired>(env.repository.login("bob", "password1"))
 
             val result = env.repository.cancelAccountSwitch()
@@ -574,7 +590,7 @@ class AuthRepositoryLoginTest {
             env.accountStateDataSource.setLastUserId("user-1")
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
             env.publicApi.loginResponse = env.publicApi.loginResponse!!.copy(userId = "user-2", username = "bob")
-            env.authenticatedApi.revokeSessionFailure = IllegalStateException("offline")
+            env.authenticatedApi.revokeStagedSessionFailure = IllegalStateException("offline")
             assertIs<AuthActionResult.AccountSwitchRequired>(env.repository.login("bob", "password1"))
 
             val result = env.repository.logout(clearLocalData = false)

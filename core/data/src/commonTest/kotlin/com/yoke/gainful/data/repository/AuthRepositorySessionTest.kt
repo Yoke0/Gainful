@@ -10,7 +10,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -552,11 +551,10 @@ class AuthRepositorySessionTest {
         }
 
     @Test
-    fun `avatar and emoji writes during logout cleanup do not survive clear logout`() =
+    fun `avatar writes during logout cleanup do not survive clear logout`() =
         runTest {
             val env = loggedInEnv(backgroundScope)
             env.cleaner.afterClear = {
-                env.repository.setAvatarEmoji("cat")
                 env.repository.uploadAvatar(byteArrayOf(1), "avatar.png")
             }
 
@@ -565,7 +563,6 @@ class AuthRepositorySessionTest {
             assertTrue(result.localDataCleared)
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.userDataSource.getProfile())
-            assertNull(env.userDataSource.avatarEmoji.first())
             assertNull(env.accountStateDataSource.getLastUserId())
         }
 

@@ -177,15 +177,16 @@ class SessionServiceTest {
         assertEquals("1.3.5", row[UserSessions.deviceAppVersion])
         assertEquals(installationId, row[UserSessions.deviceInstallationId])
 
-        val response = sessionService.getSessions(testUserId).single()
+        val response = sessionService.getSessions(testUserId, sessionId).single()
         assertEquals(device, response.device)
         assertEquals("Test UA", response.deviceInfo)
     }
 
     @Test
     fun `getSessions returns user sessions`() {
+        val current = Uuid.random()
         sessionService.createSession(
-            Uuid.random(),
+            current,
             testUserId,
             tokenConfig.refreshExpiresIn,
             device = null,
@@ -201,15 +202,43 @@ class SessionServiceTest {
             ipAddress = "192.168.1.1",
         )
 
-        val sessions = sessionService.getSessions(testUserId)
+        val sessions = sessionService.getSessions(testUserId, current)
         assertEquals(2, sessions.size)
+    }
+
+    @Test
+    fun `getSessions marks only the current session`() {
+        val current = Uuid.random()
+        sessionService.createSession(
+            current,
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = null,
+            userAgent = "Current",
+            ipAddress = "127.0.0.1",
+        )
+        sessionService.createSession(
+            Uuid.random(),
+            testUserId,
+            tokenConfig.refreshExpiresIn,
+            device = null,
+            userAgent = "Other",
+            ipAddress = "192.168.1.1",
+        )
+
+        val sessions = sessionService.getSessions(testUserId, current)
+
+        assertEquals(2, sessions.size)
+        assertEquals(1, sessions.count { it.isCurrent })
+        assertEquals(current.toString(), sessions.single { it.isCurrent }.id)
     }
 
     @Test
     fun `getSessions returns createdAt as epoch millis`() {
         val before = Clock.System.now().toEpochMilliseconds()
+        val sessionId = Uuid.random()
         sessionService.createSession(
-            Uuid.random(),
+            sessionId,
             testUserId,
             tokenConfig.refreshExpiresIn,
             device = null,
@@ -218,7 +247,7 @@ class SessionServiceTest {
         )
         val after = Clock.System.now().toEpochMilliseconds()
 
-        val session = sessionService.getSessions(testUserId).single()
+        val session = sessionService.getSessions(testUserId, sessionId).single()
 
         assertTrue(session.createdAt in before..after)
         val row = sessionRow(Uuid.parse(session.id))
@@ -248,7 +277,7 @@ class SessionServiceTest {
             ipAddress = "127.0.0.1",
         )
 
-        val sessions = sessionService.getSessions(testUserId)
+        val sessions = sessionService.getSessions(testUserId, active.id)
 
         assertEquals(1, sessions.size)
         assertEquals(active.id.toString(), sessions.single().id)
@@ -259,7 +288,7 @@ class SessionServiceTest {
         val session = createSession()
         sessionService.revokeSession(testUserId, session.id)
 
-        val sessions = sessionService.getSessions(testUserId)
+        val sessions = sessionService.getSessions(testUserId, session.id)
         assertEquals(0, sessions.size)
     }
 
