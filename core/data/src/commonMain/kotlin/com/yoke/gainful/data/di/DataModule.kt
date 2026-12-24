@@ -36,6 +36,7 @@ import com.yoke.gainful.data.repository.TransactionWriteCoordinator
 import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.ImportDataSource
+import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.SettingsDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.datastore.WatchlistDataSource
@@ -83,6 +84,7 @@ val dataModule =
                 sessionExpiryNotifier = get<SessionExpiryNotifier>(),
                 userDataSource = get<UserDataSource>(),
                 accountStateDataSource = get<AccountStateDataSource>(),
+                recentAccountsDataSource = get<RecentAccountsDataSource>(),
                 accountDataChecker = get<AccountDataChecker>(),
                 accountDataCleaner = get<AccountDataCleaner>(),
                 syncLifecycleRegistry = get<SyncLifecycleRegistry>(),

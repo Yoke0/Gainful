@@ -3,6 +3,11 @@
     <string name="login_title">Login</string>
     <string name="login_hero_title">Welcome Back</string>
     <string name="login_hero_subtitle">Login to sync your transaction data</string>
+    <string name="login_card_title">Login to your account</string>
+    <string name="login_card_title_account">Login as %1$s</string>
+    <string name="login_recent_accounts">Recent accounts</string>
+    <string name="login_new_account">New account</string>
+    <string name="login_clear_username">Clear username</string>
     <string name="login_username_label">Username / Email</string>
     <string name="login_username_hint">Enter username or email</string>
     <string name="login_password_label">Password</string>
@@ -12,6 +17,8 @@
     <string name="login_no_account">Don\'t have an account? </string>
     <string name="login_register_link">Sign up</string>
     <string name="login_error_empty">Please enter username and password</string>
+    <string name="login_error_username_required">Enter your username or email</string>
+    <string name="login_error_password_required">Enter your password</string>
     <string name="login_error_invalid">Invalid username or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
 
@@ -33,7 +40,6 @@
     <string name="register_hero_subtitle">Start recording every transaction after registration</string>
     <string name="register_nickname_label">Username</string>
     <string name="register_nickname_hint">2-20 letters, digits, _ or -</string>
-    <string name="register_nickname_length">2-20 characters: letters, digits, _ and -</string>
     <string name="register_email_label">Email</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">Password</string>
@@ -44,9 +50,8 @@
     <string name="register_loading">Registering...</string>
     <string name="register_has_account">Already have an account? </string>
     <string name="register_login_link">Login</string>
-    <string name="register_password_mismatch">Passwords do not match</string>
     <string name="register_error_empty">Please fill in all required fields</string>
-    <string name="register_error_weak_password">Password strength is too weak</string>
+    <string name="register_error_email_invalid">Enter a valid email address</string>
     <string name="register_error_conflict">Username or email is already registered</string>
     <string name="register_error_session_expired">Session expired, please login again</string>
 

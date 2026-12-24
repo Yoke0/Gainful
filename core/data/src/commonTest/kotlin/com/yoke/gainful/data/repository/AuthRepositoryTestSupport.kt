@@ -14,6 +14,7 @@ import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
+import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.network.server.AuthenticatedApi
@@ -34,6 +35,7 @@ internal class TestEnv(
     val authenticatedApi: FakeAuthenticatedApi,
     val userDataSource: UserDataSource,
     val accountStateDataSource: AccountStateDataSource,
+    val recentAccountsDataSource: RecentAccountsDataSource,
     val checker: FakeAccountDataChecker,
     val cleaner: FakeAccountDataCleaner,
     val syncLifecycle: FakeSyncLifecycle,
@@ -52,6 +54,7 @@ internal fun createTestEnv(
     val authenticatedApi = FakeAuthenticatedApi()
     val userDataSource = UserDataSource(dataStore)
     val accountStateDataSource = AccountStateDataSource(dataStore)
+    val recentAccountsDataSource = RecentAccountsDataSource(dataStore)
     val checker = FakeAccountDataChecker()
     val cleaner = FakeAccountDataCleaner(checker, accountStateDataSource)
     val syncLifecycle = FakeSyncLifecycle()
@@ -66,6 +69,7 @@ internal fun createTestEnv(
             sessionExpiryNotifier = notifier,
             userDataSource = userDataSource,
             accountStateDataSource = accountStateDataSource,
+            recentAccountsDataSource = recentAccountsDataSource,
             accountDataChecker = checker,
             accountDataCleaner = cleaner,
             syncLifecycleRegistry = registry,
@@ -79,6 +83,7 @@ internal fun createTestEnv(
         authenticatedApi = authenticatedApi,
         userDataSource = userDataSource,
         accountStateDataSource = accountStateDataSource,
+        recentAccountsDataSource = recentAccountsDataSource,
         checker = checker,
         cleaner = cleaner,
         syncLifecycle = syncLifecycle,

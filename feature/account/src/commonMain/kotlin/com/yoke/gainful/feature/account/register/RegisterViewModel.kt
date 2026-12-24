@@ -25,20 +25,47 @@ class RegisterViewModel(
     fun onIntent(intent: RegisterIntent) {
         when (intent) {
             is RegisterIntent.SetUsername -> {
-                _uiState.update { it.copy(username = intent.value) }
+                _uiState.update { state ->
+                    if (state.username == intent.value) {
+                        state
+                    } else {
+                        state.copy(username = intent.value, error = null)
+                    }
+                }
             }
 
             is RegisterIntent.SetEmail -> {
-                _uiState.update { it.copy(email = intent.value) }
+                _uiState.update { state ->
+                    if (state.email == intent.value) {
+                        state
+                    } else {
+                        state.copy(email = intent.value, error = null)
+                    }
+                }
             }
 
             is RegisterIntent.SetPassword -> {
-                _uiState.update { it.copy(password = intent.value) }
-                updatePasswordStrength(intent.value)
+                val changed = _uiState.value.password != intent.value
+                _uiState.update { state ->
+                    if (state.password == intent.value) {
+                        state
+                    } else {
+                        state.copy(password = intent.value, error = null)
+                    }
+                }
+                if (changed) {
+                    updatePasswordStrength(intent.value)
+                }
             }
 
             is RegisterIntent.SetConfirmPassword -> {
-                _uiState.update { it.copy(confirmPassword = intent.value) }
+                _uiState.update { state ->
+                    if (state.confirmPassword == intent.value) {
+                        state
+                    } else {
+                        state.copy(confirmPassword = intent.value, error = null)
+                    }
+                }
             }
 
             is RegisterIntent.TogglePasswordVisibility -> {
@@ -46,7 +73,7 @@ class RegisterViewModel(
             }
 
             is RegisterIntent.ToggleAgreement -> {
-                _uiState.update { it.copy(agreedToTerms = !it.agreedToTerms) }
+                _uiState.update { it.copy(agreedToTerms = !it.agreedToTerms, error = null) }
             }
 
             is RegisterIntent.Submit -> {
@@ -94,7 +121,12 @@ class RegisterViewModel(
         if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress || state.registerSuccess) {
             return
         }
-        if (state.username.isBlank() || state.email.isBlank() || state.password.isBlank()) {
+        if (
+            state.username.isBlank() ||
+            state.email.isBlank() ||
+            state.password.isBlank() ||
+            state.confirmPassword.isBlank()
+        ) {
             _uiState.update { it.copy(error = RegisterError.EmptyFields) }
             return
         }
@@ -102,8 +134,8 @@ class RegisterViewModel(
             _uiState.update { it.copy(error = RegisterError.UsernameInvalid) }
             return
         }
-        if (state.password != state.confirmPassword) {
-            _uiState.update { it.copy(error = RegisterError.PasswordMismatch) }
+        if (!AccountRules.isValidEmail(state.email)) {
+            _uiState.update { it.copy(error = RegisterError.EmailInvalid) }
             return
         }
         if (state.password.length < AccountRules.PASSWORD_MIN_LENGTH) {
@@ -112,6 +144,10 @@ class RegisterViewModel(
         }
         if (state.password.length > AccountRules.PASSWORD_MAX_LENGTH) {
             _uiState.update { it.copy(error = RegisterError.PasswordTooLong) }
+            return
+        }
+        if (state.password != state.confirmPassword) {
+            _uiState.update { it.copy(error = RegisterError.PasswordMismatch) }
             return
         }
         if (!state.agreedToTerms) {
@@ -279,10 +315,7 @@ data class RegisterUiState(
     val accountSwitch: AccountSwitchPrompt? = null,
     val accountSwitchInProgress: Boolean = false,
     val accountSwitchFailure: Failure? = null,
-) {
-    val passwordMismatch: Boolean
-        get() = confirmPassword.isNotEmpty() && password != confirmPassword
-}
+)
 
 enum class PasswordStrength(val level: Int) {
     WEAK(1),
@@ -295,6 +328,8 @@ sealed interface RegisterError {
     data object EmptyFields : RegisterError
 
     data object UsernameInvalid : RegisterError
+
+    data object EmailInvalid : RegisterError
 
     data object PasswordMismatch : RegisterError
 

@@ -5,6 +5,7 @@ import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.feature.account.components.AccountSwitchPrompt
+import com.yoke.gainful.model.RecentAccount
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -423,6 +424,167 @@ class LoginViewModelTest {
 
             viewModel.showSessionExpired(2L)
             assertEquals(LoginError.SessionExpired, viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `recent accounts are loaded and selection is derived from username`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+
+            assertEquals(
+                listOf(RecentAccount("alice"), RecentAccount("bob")),
+                viewModel.uiState.value.recentAccounts,
+            )
+            assertNull(viewModel.uiState.value.selectedAccount)
+
+            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+            assertEquals("alice", viewModel.uiState.value.selectedAccount)
+
+            viewModel.onIntent(LoginIntent.SetUsername("charlie"))
+            assertNull(viewModel.uiState.value.selectedAccount)
+        }
+
+    @Test
+    fun `initial username selects a matching recent account without clearing session expiry`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+            viewModel.showSessionExpired()
+
+            viewModel.onIntent(LoginIntent.SetInitialUsername("alice"))
+            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+
+            val state = viewModel.uiState.value
+            assertEquals("alice", state.username)
+            assertEquals("alice", state.selectedAccount)
+            assertEquals(LoginError.SessionExpired, state.error)
+        }
+
+    @Test
+    fun `selecting a different recent account clears password and error`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+            viewModel.onIntent(LoginIntent.SetPassword("old-password"))
+            viewModel.showSessionExpired()
+
+            viewModel.onIntent(LoginIntent.SelectAccount("alice"))
+
+            val state = viewModel.uiState.value
+            assertEquals("alice", state.username)
+            assertEquals("", state.password)
+            assertEquals("alice", state.selectedAccount)
+            assertNull(state.error)
+        }
+
+    @Test
+    fun `selecting the same account preserves password`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+            viewModel.onIntent(LoginIntent.SelectAccount("alice"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            viewModel.onIntent(LoginIntent.SelectAccount("alice"))
+
+            assertEquals("password1", viewModel.uiState.value.password)
+        }
+
+    @Test
+    fun `selecting new account clears username password and selection`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+            viewModel.onIntent(LoginIntent.SelectAccount("alice"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            viewModel.onIntent(LoginIntent.SelectNewAccount)
+
+            val state = viewModel.uiState.value
+            assertEquals("", state.username)
+            assertEquals("", state.password)
+            assertNull(state.selectedAccount)
+        }
+
+    @Test
+    fun `clearing username preserves password and clears selection`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+            viewModel.onIntent(LoginIntent.SelectAccount("alice"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            viewModel.onIntent(LoginIntent.ClearUsername)
+
+            val state = viewModel.uiState.value
+            assertEquals("", state.username)
+            assertEquals("password1", state.password)
+            assertNull(state.selectedAccount)
+        }
+
+    @Test
+    fun `editing a credential clears the current error`() =
+        runWithMain {
+            val viewModel = LoginViewModel(TestAuthRepository())
+            viewModel.showSessionExpired()
+
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `empty and invalid credential errors expose invalid fields`() =
+        runWithMain {
+            val repository = TestAuthRepository()
+            val viewModel = LoginViewModel(repository)
+
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+            assertEquals(
+                setOf(LoginField.Username, LoginField.Password),
+                viewModel.uiState.value.invalidFields,
+            )
+
+            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+            assertEquals(setOf(LoginField.Password), viewModel.uiState.value.invalidFields)
+
+            repository.loginResult =
+                AuthActionResult.Failed(Failure.Http(HttpStatusCode.Unauthorized, "Unauthorized"))
+            viewModel.onIntent(LoginIntent.SetPassword("wrong"))
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+            assertEquals(
+                setOf(LoginField.Username, LoginField.Password),
+                viewModel.uiState.value.invalidFields,
+            )
         }
 
     private fun fillCredentials(viewModel: LoginViewModel) {

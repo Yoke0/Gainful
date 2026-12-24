@@ -7,6 +7,7 @@ import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.LogoutResult
+import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -28,6 +29,7 @@ internal class FakeAuthRepository(
     override val userProfile: StateFlow<UserProfile?> = MutableStateFlow(null)
     val noticeFlow: MutableStateFlow<AuthNotice?> = MutableStateFlow(null)
     override val notice: StateFlow<AuthNotice?> = noticeFlow
+    override val recentAccounts: StateFlow<List<RecentAccount>> = MutableStateFlow(emptyList())
     override var accountDataGeneration: Long = 0L
     override val isSessionRestored: Boolean = true
 

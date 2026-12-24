@@ -71,21 +71,27 @@ fun GainfulTopAppBar(
 }
 
 @Composable
-fun BackNavigationIcon(onClick: () -> Unit) {
+fun BackNavigationIcon(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
     Box(
         modifier =
             Modifier
                 .size(32.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(onClick = onClick),
+                .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(Res.drawable.ic_arrow_back),
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint =
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (enabled) 1f else 0.4f,
+                ),
         )
     }
 }

@@ -357,6 +357,52 @@ class RegisterViewModelTest {
         }
     }
 
+    @Test
+    fun `invalid email is rejected`() =
+        withViewModel { viewModel ->
+            fillValidForm(viewModel, email = "not-an-email")
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            assertEquals(RegisterError.EmailInvalid, viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `editing any field clears the current error`() =
+        withViewModel { viewModel ->
+            fillValidForm(viewModel, email = "not-an-email")
+            viewModel.onIntent(RegisterIntent.Submit)
+            assertEquals(RegisterError.EmailInvalid, viewModel.uiState.value.error)
+
+            viewModel.onIntent(RegisterIntent.SetEmail("test@test.com"))
+
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `empty confirm password reports empty fields`() =
+        withViewModel { viewModel ->
+            viewModel.onIntent(RegisterIntent.SetUsername("testuser"))
+            viewModel.onIntent(RegisterIntent.SetEmail("test@test.com"))
+            viewModel.onIntent(RegisterIntent.SetPassword("12345678"))
+            viewModel.onIntent(RegisterIntent.ToggleAgreement)
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            assertEquals(RegisterError.EmptyFields, viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `password length is checked before mismatch`() =
+        withViewModel { viewModel ->
+            viewModel.onIntent(RegisterIntent.SetUsername("testuser"))
+            viewModel.onIntent(RegisterIntent.SetEmail("test@test.com"))
+            viewModel.onIntent(RegisterIntent.SetPassword("1234567"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("different"))
+            viewModel.onIntent(RegisterIntent.ToggleAgreement)
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            assertEquals(RegisterError.PasswordTooShort, viewModel.uiState.value.error)
+        }
+
     private fun failureRepository(failure: Failure): TestAuthRepository =
         TestAuthRepository().apply {
             registerResult = AuthActionResult.Failed(failure)
@@ -365,10 +411,11 @@ class RegisterViewModelTest {
     private fun fillValidForm(
         viewModel: RegisterViewModel,
         username: String = "testuser",
+        email: String = "test@test.com",
         password: String = "12345678",
     ) {
         viewModel.onIntent(RegisterIntent.SetUsername(username))
-        viewModel.onIntent(RegisterIntent.SetEmail("test@test.com"))
+        viewModel.onIntent(RegisterIntent.SetEmail(email))
         viewModel.onIntent(RegisterIntent.SetPassword(password))
         viewModel.onIntent(RegisterIntent.SetConfirmPassword(password))
         viewModel.onIntent(RegisterIntent.ToggleAgreement)
