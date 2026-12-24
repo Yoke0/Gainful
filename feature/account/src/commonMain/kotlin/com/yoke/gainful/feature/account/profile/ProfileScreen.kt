@@ -65,7 +65,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.api.AccountRules
-import com.yoke.gainful.common.extensions.formatClockTime
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -76,6 +75,7 @@ import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.file.isCameraAvailable
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.timeago.rememberTimeAgoText
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.FailureMessage
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -884,10 +884,9 @@ private fun formatRegistrationDate(createdAt: Long): String {
 }
 
 @Composable
-internal fun formatSessionTime(createdAt: Long): String {
+internal fun formatSessionTimeAgo(createdAt: Long): String {
     if (createdAt <= 0L) return "—"
-    val local = Instant.fromEpochMilliseconds(createdAt).toLocalDateTime(LocalTimeZone.current)
-    return "${local.date.formatDateText()} ${local.time.formatClockTime()}"
+    return rememberTimeAgoText(createdAt)
 }
 
 @Composable

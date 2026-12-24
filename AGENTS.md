@@ -17,6 +17,7 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
   - `common/` — Utilities, extensions, constants
   - `model/` — Data models (DTOs, Entities)
   - `ui/` — Charts (including shared chart shell/stats), date/time pickers, transaction card, snackbar (see [UI Components](#ui-components) below)
+  - `timeago/` — Social-style relative time labels, Compose renderer/ticker, and localized strings
   - `designsystem/` — Design system: Material 3 theme (color, type, shape), scaffold, buttons, dialogs, bottom sheets, navigation
   - `data/` — Repository interfaces, offline implementations, and device time-zone monitoring
   - `database/` — Room with BundledSQLiteDriver (cross-platform)
@@ -98,6 +99,7 @@ Run tests after making changes. CI runs `./gradlew allTests`.
 - `feature/` primarily depends on `core/domain/`, `core/model/`, `core/ui/`, and `core/designsystem/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists
 - `core/domain/` depends on `core/data/` and `core/model/`
 - `core/data/` defines repository interfaces and offline implementations; `core/database/` and `core/network/` provide lower-level storage and network implementations
+- `core/timeago/` depends on `core/ui/` for `LocalTimeZone` and localized date helpers; features that display relative time add it explicitly
 
 - `shared/` is the aggregator — depends on all `core/` and `feature/` modules
 
@@ -205,7 +207,7 @@ android screen capture -o .tmp/<task>/screen.png
 
 ## UI Components
 
-Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/`; charts, pickers, and business UI live in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`.
+Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/`; charts, pickers, and business UI live in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`; relative time labels live in `core/timeago/src/commonMain/kotlin/com/yoke/gainful/timeago/`.
 
 **Design system** (`designsystem/components/`):
 
@@ -252,6 +254,11 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - **FailureMessage.kt** — shared failure text renderer and localized copy for `Failure`
 - **AutoSizeText.kt** — `AutoSizeText`
 - **GainLossColors.kt** — `ProvideGainLossColors`, `GainLossColorScheme`
+
+**Relative time** (`core/timeago/`):
+
+- **TimeAgo.kt** — `TimeAgoLabel`, `resolveTimeAgo`, `nextTimeAgoChange` (pure Social-style logic)
+- **TimeAgoText.kt** — `rememberTimeAgoText`, `rememberTimeAgoLabel`, `formatTimeAgoLabel`; localized labels and automatic refresh
 
 Button naming follows Material3 conventions: `PrimaryButton` (filled), `SecondaryButton` (outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), `SquareIconButton` (square icon).
 
@@ -328,7 +335,7 @@ GainfulScaffold(
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.
 - **Time zone observation** — UI date/time formatting reads `LocalTimeZone.current`; pass it to date/time helpers. Observe system time zone changes through `TimeZoneMonitor`; do not add a separate clock abstraction or call `TimeZone.currentSystemDefault()` directly in UI.
-- **Date/time formatting** — pure formatting/parsing helpers live in `core/common/.../DateTimeFormatting.kt`; `stringResource`-based localized display helpers live in `core/ui/.../DateTimeText.kt`. Do not rebuild date/time strings manually in feature code.
+- **Date/time formatting** — pure formatting/parsing helpers live in `core/common/.../DateTimeFormatting.kt`; `stringResource`-based localized date display helpers live in `core/ui/.../DateTimeText.kt`; relative time labels live in `core/timeago/.../TimeAgoText.kt`. Do not rebuild date/time strings manually in feature code.
 - `local.properties` is gitignored — SDK path must be set per machine
 - Tests live in each module's `commonTest` (shared logic) or `jvmTest` (Compose/desktop); server tests use `server/src/test` with H2
 - Top-level navigation destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`; compact windows use `BottomBar` (top-level only), widths ≥ 840dp always show `NavigationRail` (including secondary destinations)
