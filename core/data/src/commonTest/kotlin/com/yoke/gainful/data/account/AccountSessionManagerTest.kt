@@ -46,7 +46,7 @@ class AccountSessionManagerTest {
         }
 
     @Test
-    fun logoutDeletesAccountDataButKeepsTheRegistryAndClearsTheMarker() =
+    fun logoutDeletesAccountDataButKeepsTheRegistryAndReturnsToLocalMode() =
         runTest {
             val fixture = fixture()
             fixture.manager.enterAccount("alice", "password")
@@ -56,23 +56,30 @@ class AccountSessionManagerTest {
 
             fixture.manager.logout()
 
-            assertNull(fixture.activeSession.getActiveSession())
-            assertNull(fixture.manager.currentScope.value)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
             assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
             assertNull(fixture.accountData("user-a").data.first().watchlist)
         }
 
     @Test
-    fun clearSessionRemovesMarkerAndScopeButKeepsRegistry() =
+    fun ensureLocalModeEndsTheAccountSessionWithoutDeletingData() =
         runTest {
             val fixture = fixture()
             fixture.manager.enterAccount("alice", "password")
+            fixture.accountData("user-a").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("600519")))
+            }
 
-            fixture.manager.clearSession()
+            fixture.manager.ensureLocalMode()
 
-            assertNull(fixture.activeSession.getActiveSession())
-            assertNull(fixture.manager.currentScope.value)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
             assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
+            assertEquals(
+                listOf("600519"),
+                fixture.accountData("user-a").data.first().watchlist?.quote_ids,
+            )
         }
 
     @Test
@@ -101,7 +108,7 @@ class AccountSessionManagerTest {
         }
 
     @Test
-    fun removeCurrentAccountClearsTheMarkerAndScope() =
+    fun removeCurrentAccountReturnsToLocalMode() =
         runTest {
             val fixture = fixture()
             fixture.manager.enterAccount("alice", "password")
@@ -109,8 +116,8 @@ class AccountSessionManagerTest {
             val removed = fixture.manager.removeAccount("user-a", "password")
 
             assertTrue(removed)
-            assertNull(fixture.activeSession.getActiveSession())
-            assertNull(fixture.manager.currentScope.value)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
             assertNull(fixture.localAccounts.get("user-a"))
         }
 
@@ -126,6 +133,37 @@ class AccountSessionManagerTest {
             assertTrue(restored)
             assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
             assertTrue(fixture.auth.authState.value is AuthState.Authenticated)
+        }
+
+    @Test
+    fun restoreWithoutAnAccountMarkerActivatesLocalMode() =
+        runTest {
+            val fixture = fixture()
+
+            val restored = fixture.manager.restore()
+
+            assertTrue(restored)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
+            assertTrue(fixture.auth.authState.value is AuthState.LoggedOut)
+        }
+
+    @Test
+    fun accountLoginFromLocalModeKeepsLocalDataIsolated() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.restore()
+            fixture.accountData(LOCAL_ACCOUNT_ID).update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("local")))
+            }
+
+            fixture.manager.enterAccount("alice", "password")
+
+            assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
+            assertEquals(
+                listOf("local"),
+                fixture.accountData(LOCAL_ACCOUNT_ID).data.first().watchlist?.quote_ids,
+            )
         }
 
     @Test

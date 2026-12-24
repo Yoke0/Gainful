@@ -25,19 +25,17 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.account.LOCAL_ACCOUNT_ID
 import com.yoke.gainful.data.account.LegacyAccountDataMigrator
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthNoticeMessage
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
-import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.time.TimeZoneMonitor
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.feature.account.entry.AccountEntryScreen
-import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.feature.account.navigation.AccountsNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
@@ -55,12 +53,10 @@ import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.navigation.GainfulNavGraph
 import com.yoke.gainful.navigation.Navigator
-import com.yoke.gainful.navigation.SessionViewModelStoreRegistry
 import com.yoke.gainful.navigation.TOP_LEVEL_NAV_ITEMS
 import com.yoke.gainful.navigation.ViewModelStoreRegistry
 import com.yoke.gainful.navigation.rememberNavigationState
 import com.yoke.gainful.navigation.serializersConfig
-import com.yoke.gainful.session.AuthFlow
 import com.yoke.gainful.session.ProfileRetryScreen
 import com.yoke.gainful.sync.SyncPromptDialog
 import com.yoke.gainful.sync.TransactionSyncService
@@ -81,7 +77,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import org.koin.compose.viewmodel.koinViewModel
+
+private const val LOCAL_SESSION_KEY = -1L
 
 @Composable
 fun App(onTitleReady: (String) -> Unit = {}) {
@@ -92,20 +89,23 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val authRepository = koinInject<AuthRepository>()
     val accountSessionManager = koinInject<AccountSessionManager>()
     val legacyAccountDataMigrator = koinInject<LegacyAccountDataMigrator>()
-    val localAccountRepository = koinInject<LocalAccountRepository>()
     val timeZoneMonitor = koinInject<TimeZoneMonitor>()
     val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
-    val authViewModelStoreRegistry = koinInject<SessionViewModelStoreRegistry>()
     val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
 
     val authState by authRepository.authState.collectAsState()
-    val localAccounts by localAccountRepository.accounts.collectAsState(initial = emptyList())
     val currentScope by accountSessionManager.currentScope.collectAsState()
     val syncPrompt by transactionSyncService.syncPrompt.collectAsState()
     val authenticatedSessionKey = (authState as? AuthState.Authenticated)?.sessionEpoch
-    val canStartSync = authState.canStartSync && currentScope != null
+    val authenticatedAccountId = (authState as? AuthState.Authenticated)?.profile?.id
+    val canStartSync =
+        authState.canStartSync &&
+            authenticatedAccountId != null &&
+            currentScope?.accountId == authenticatedAccountId
+    val mainSessionKey =
+        authenticatedSessionKey
+            ?: if (currentScope?.accountId == LOCAL_ACCOUNT_ID) LOCAL_SESSION_KEY else null
     var showSplash by rememberSaveable { mutableStateOf(true) }
-    var showAuthFlow by rememberSaveable { mutableStateOf(false) }
     var sessionReady by remember { mutableStateOf(authRepository.isSessionRestored) }
     var lastAccountId by remember { mutableStateOf<String?>(null) }
 
@@ -115,14 +115,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
             clearWidgetData()
         }
         lastAccountId = accountId
-        if (authState is AuthState.Authenticated) {
-            showAuthFlow = false
-        }
     }
 
     LaunchedEffect(authState, sessionReady) {
         if (sessionReady && authState !is AuthState.Authenticated) {
-            accountSessionManager.clearSession()
+            accountSessionManager.ensureLocalMode()
         }
     }
 
@@ -191,12 +188,8 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                         }
                     }
 
-                    LaunchedEffect(authenticatedSessionKey) {
-                        if (authenticatedSessionKey != null) {
-                            // Auth-flow ViewModels are no longer needed once a session is active.
-                            authViewModelStoreRegistry.clear()
-                        }
-                        viewModelStoreRegistry.beginSession(authenticatedSessionKey)
+                    LaunchedEffect(mainSessionKey) {
+                        viewModelStoreRegistry.beginSession(mainSessionKey)
                     }
 
                     DisposableEffect(Unit) {
@@ -219,8 +212,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
-                                        // AuthRepository already converges to a signed-out state;
-                                        // keep startup moving even if restoration fails.
+                                        try {
+                                            accountSessionManager.ensureLocalMode()
+                                        } catch (_: Exception) {
+                                            // Keep startup moving even if the local fallback fails.
+                                        }
                                     }
                                     sessionReady = true
                                 },
@@ -229,46 +225,23 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                 },
                             )
                         } else {
-                            val expired = authState as? AuthState.Expired
-                            if (expired != null) {
-                                AuthFlow(
-                                    authState = expired,
-                                    snackbarHostState = snackbarHostState,
-                                )
-                            } else {
-                                val authenticated = authState as? AuthState.Authenticated
-                                if (authenticated != null) {
-                                    val profile = authenticated.profile
-                                    if (profile == null) {
-                                        ProfileRetryScreen(
-                                            profileSync = authenticated.profileSync,
-                                            onRetry = { authRepository.refreshProfile() },
-                                        )
-                                    } else if (currentScope?.accountId != profile.id) {
-                                        SessionLoadingScreen()
-                                    } else {
-                                        AuthenticatedContent(sessionKey = authenticated.sessionEpoch)
-                                    }
+                            val authenticated = authState as? AuthState.Authenticated
+                            if (authenticated != null) {
+                                val profile = authenticated.profile
+                                if (profile == null) {
+                                    ProfileRetryScreen(
+                                        profileSync = authenticated.profileSync,
+                                        onRetry = { authRepository.refreshProfile() },
+                                    )
+                                } else if (currentScope?.accountId != profile.id) {
+                                    SessionLoadingScreen()
                                 } else {
-                                    if (localAccounts.isNotEmpty() && !showAuthFlow) {
-                                        val accountEntryViewModel = koinViewModel<AccountEntryViewModel>()
-                                        AccountEntryScreen(
-                                            viewModel = accountEntryViewModel,
-                                            onAddAccount = { showAuthFlow = true },
-                                        )
-                                    } else {
-                                        AuthFlow(
-                                            authState = AuthState.LoggedOut,
-                                            snackbarHostState = snackbarHostState,
-                                            onBack =
-                                                if (localAccounts.isNotEmpty()) {
-                                                    { showAuthFlow = false }
-                                                } else {
-                                                    null
-                                                },
-                                        )
-                                    }
+                                    AuthenticatedContent(sessionKey = authenticated.sessionEpoch)
                                 }
+                            } else if (currentScope?.accountId == LOCAL_ACCOUNT_ID) {
+                                AuthenticatedContent(sessionKey = LOCAL_SESSION_KEY)
+                            } else {
+                                SessionLoadingScreen()
                             }
                         }
                     }

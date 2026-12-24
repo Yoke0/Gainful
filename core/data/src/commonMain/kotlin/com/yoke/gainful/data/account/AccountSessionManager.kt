@@ -16,9 +16,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 
+const val LOCAL_ACCOUNT_ID = "__local__"
+
 /**
  * Coordinates the single active account session, the device-level account registry, and the
  * account-scoped data layer. Account switching never clears data; only [removeAccount] does.
+ * When no account is signed in, the app uses a device-local scope with its own data.
  */
 class AccountSessionManager(
     private val auth: AccountSessionAuth,
@@ -32,35 +35,56 @@ class AccountSessionManager(
 ) {
     val currentScope: StateFlow<AccountDataScope?> = scopeProvider.current
 
-    /** Restores the active account from the device-level session marker and registry. */
+    /** Restores the active account, or the device-local profile when no account is signed in. */
     suspend fun restore(): Boolean {
         val marker = activeSession.getActiveSession()
+        if (marker?.accountId == LOCAL_ACCOUNT_ID) {
+            setCurrentScope(LOCAL_ACCOUNT_ID)
+            return true
+        }
         if (marker == null) {
-            val legacy = legacyAuth ?: return false
-            legacy.restoreSession()
-            val accountId = auth.currentAccountId ?: return false
-            val profile =
-                auth.userProfile.value
-                    ?: localAccounts.get(accountId)?.toProfileSnapshot()
-                    ?: return false
-            localAccounts.upsert(profile, now(), touchLastUsed = false)
-            activeSession.setActive(accountId, now())
-            setCurrentScope(accountId)
+            val legacy = legacyAuth
+            if (legacy != null) {
+                legacy.restoreSession()
+                val accountId = auth.currentAccountId
+                if (accountId != null) {
+                    val profile =
+                        auth.userProfile.value
+                            ?: localAccounts.get(accountId)?.toProfileSnapshot()
+                    if (profile != null) {
+                        localAccounts.upsert(profile, now(), touchLastUsed = false)
+                        activeSession.setActive(accountId, now())
+                        setCurrentScope(accountId)
+                        return true
+                    }
+                }
+            }
+            activateLocalMode()
             return true
         }
         val local = localAccounts.get(marker.accountId)
         if (local == null || local.state != LocalAccountState.ACTIVE) {
-            activeSession.clear()
-            return false
+            activateLocalMode()
+            return true
         }
         val restored = auth.restoreAccountSession(marker.accountId, local.toProfileSnapshot())
         if (!restored) {
-            activeSession.clear()
-            return false
+            activateLocalMode()
+            return true
         }
         setCurrentScope(marker.accountId)
         return true
     }
+
+    /** Switches to the device-local profile when no account session is active. */
+    suspend fun ensureLocalMode() =
+        withContext(NonCancellable) {
+            if (auth.currentAccountId != null) {
+                auth.stopSync()
+                auth.logoutSession()
+            }
+            activateLocalMode()
+        }
 
     suspend fun enterAccount(
         username: String,
@@ -94,23 +118,19 @@ class AccountSessionManager(
 
     suspend fun cancelVerification(): Boolean = auth.cancelVerifiedAccount()
 
-    /** Clears session-scoped state after logout/expiry without touching local account data. */
-    suspend fun clearSession() =
-        withContext(NonCancellable) {
-            activeSession.clear()
-            scopeProvider.clear()
-        }
-
     suspend fun logout(): LogoutResult =
         withContext(NonCancellable) {
-            val accountId = auth.currentAccountId ?: activeSession.getActiveSession()?.accountId
+            val marker = activeSession.getActiveSession()
+            if (marker?.accountId == LOCAL_ACCOUNT_ID && auth.currentAccountId == null) {
+                return@withContext LogoutResult(serverRevoked = false, localDataCleared = false)
+            }
+            val accountId = auth.currentAccountId ?: marker?.accountId
             if (accountId != null) {
                 auth.stopSync()
                 scopeFactory.create(accountId).dataManager.clearAccountData()
             }
             val result = auth.logoutSession()
-            activeSession.clear()
-            scopeProvider.clear()
+            activateLocalMode()
             result
         }
 
@@ -167,10 +187,14 @@ class AccountSessionManager(
             activeSession.setActive(result.accountId, now())
             setCurrentScope(result.accountId)
         } else {
-            activeSession.clear()
-            scopeProvider.clear()
+            activateLocalMode()
         }
         return result
+    }
+
+    private suspend fun activateLocalMode() {
+        activeSession.setActive(LOCAL_ACCOUNT_ID, now())
+        setCurrentScope(LOCAL_ACCOUNT_ID)
     }
 
     private fun setCurrentScope(accountId: String) {
