@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+/**
+ * Device-level marker for the single active session. Tokens stay in secure storage; this record
+ * lets restore verify that the tokens belong to an active local account.
+ */
+message ActiveSessionProto {
+  string account_id = 1;
+  int64 verified_at = 2;
+}

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.api.AccountRules
+import com.yoke.gainful.designsystem.components.GainfulDialog
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -87,6 +89,7 @@ import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_edit_pen
 import gainful.core.designsystem.generated.resources.ic_lock
+import gainful.core.designsystem.generated.resources.ic_logout
 import gainful.core.designsystem.generated.resources.ic_mail
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
@@ -96,6 +99,7 @@ import gainful.feature.account.generated.resources.avatar_error_save
 import gainful.feature.account.generated.resources.avatar_error_source_too_large
 import gainful.feature.account.generated.resources.avatar_error_too_large
 import gainful.feature.account.generated.resources.avatar_error_unsupported_type
+import gainful.feature.account.generated.resources.profile_account_actions
 import gainful.feature.account.generated.resources.profile_account_info
 import gainful.feature.account.generated.resources.profile_avatar_change
 import gainful.feature.account.generated.resources.profile_avatar_set
@@ -103,6 +107,14 @@ import gainful.feature.account.generated.resources.profile_avatar_updated
 import gainful.feature.account.generated.resources.profile_back
 import gainful.feature.account.generated.resources.profile_basic_info
 import gainful.feature.account.generated.resources.profile_email
+import gainful.feature.account.generated.resources.profile_logout
+import gainful.feature.account.generated.resources.profile_logout_cancel
+import gainful.feature.account.generated.resources.profile_logout_confirm
+import gainful.feature.account.generated.resources.profile_logout_confirm_body
+import gainful.feature.account.generated.resources.profile_logout_confirm_title
+import gainful.feature.account.generated.resources.profile_logout_desc
+import gainful.feature.account.generated.resources.profile_logout_error
+import gainful.feature.account.generated.resources.profile_logout_in_progress
 import gainful.feature.account.generated.resources.profile_nickname_cancel
 import gainful.feature.account.generated.resources.profile_nickname_count
 import gainful.feature.account.generated.resources.profile_nickname_edit
@@ -118,6 +130,8 @@ import gainful.feature.account.generated.resources.profile_read_only
 import gainful.feature.account.generated.resources.profile_registered_at
 import gainful.feature.account.generated.resources.profile_retry
 import gainful.feature.account.generated.resources.profile_session_revoked
+import gainful.feature.account.generated.resources.profile_switch_account
+import gainful.feature.account.generated.resources.profile_switch_account_desc
 import gainful.feature.account.generated.resources.profile_title
 import gainful.feature.account.generated.resources.profile_username
 import kotlinx.datetime.toLocalDateTime
@@ -133,6 +147,7 @@ fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     avatarEditorViewModel: AvatarEditorViewModel,
     onBack: () -> Unit,
+    onNavigateToAccounts: () -> Unit,
 ) {
     val profileState by profileViewModel.uiState.collectAsState()
     val avatarState by avatarEditorViewModel.uiState.collectAsState()
@@ -200,12 +215,15 @@ fun ProfileScreen(
             onSaveNickname = { profileViewModel.onIntent(ProfileIntent.SaveNickname) },
             onOpenAvatarSheet = { avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet) },
             onRevokeSession = { profileViewModel.onIntent(ProfileIntent.RevokeSession(it)) },
+            onNavigateToAccounts = onNavigateToAccounts,
+            onRequestLogout = { profileViewModel.onIntent(ProfileIntent.RequestLogout) },
         )
 
         if (avatarState.sourceSheetVisible) {
             AvatarSourceSheet(
                 hasAvatar = !profileState.profile?.avatarUrl.isNullOrBlank(),
                 cameraAvailable = cameraAvailable,
+                accountId = profileState.profile?.id,
                 onImageResult = { result ->
                     avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
                 },
@@ -235,6 +253,15 @@ fun ProfileScreen(
                 onImageLoadFailed = { avatarEditorViewModel.onIntent(AvatarEditorIntent.ImageLoadFailed) },
             )
         }
+
+        if (profileState.showLogoutConfirm) {
+            ProfileLogoutDialog(
+                inProgress = profileState.logoutInProgress,
+                error = profileState.logoutError,
+                onDismiss = { profileViewModel.onIntent(ProfileIntent.DismissLogout) },
+                onConfirm = { profileViewModel.onIntent(ProfileIntent.ConfirmLogout) },
+            )
+        }
     }
 }
 
@@ -248,6 +275,8 @@ private fun ProfileContent(
     onSaveNickname: () -> Unit,
     onOpenAvatarSheet: () -> Unit,
     onRevokeSession: (String) -> Unit,
+    onNavigateToAccounts: () -> Unit,
+    onRequestLogout: () -> Unit,
 ) {
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
@@ -289,6 +318,22 @@ private fun ProfileContent(
             ) {
                 AccountInfoSection(profile = state.profile)
             }
+            ProfileSection(title = stringResource(Res.string.profile_account_actions)) {
+                ProfileActionRow(
+                    icon = DsRes.drawable.ic_user,
+                    title = stringResource(Res.string.profile_switch_account),
+                    subtitle = stringResource(Res.string.profile_switch_account_desc),
+                    onClick = onNavigateToAccounts,
+                )
+                ProfileDivider()
+                ProfileActionRow(
+                    icon = DsRes.drawable.ic_logout,
+                    title = stringResource(Res.string.profile_logout),
+                    subtitle = stringResource(Res.string.profile_logout_desc),
+                    tint = MaterialTheme.colorScheme.error,
+                    onClick = onRequestLogout,
+                )
+            }
             ProfileSessionSection(
                 sessions = state.sessions,
                 loading = state.sessionsLoading,
@@ -298,6 +343,113 @@ private fun ProfileContent(
             Spacer(modifier = Modifier.height(18.dp))
         }
     }
+}
+
+@Composable
+private fun ProfileActionRow(
+    icon: DrawableResource,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .clickable(role = Role.Button, onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(28.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = tint,
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color =
+                    if (tint == MaterialTheme.colorScheme.error) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileLogoutDialog(
+    inProgress: Boolean,
+    error: Boolean,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    GainfulDialog(
+        onDismiss = { if (!inProgress) onDismiss() },
+        title = stringResource(Res.string.profile_logout_confirm_title),
+        content = {
+            Text(
+                text = stringResource(Res.string.profile_logout_confirm_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (error) {
+                Text(
+                    text = stringResource(Res.string.profile_logout_error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        buttons = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SecondaryButton(
+                    label = stringResource(Res.string.profile_logout_cancel),
+                    modifier = Modifier.weight(1f),
+                    onClick = { if (!inProgress) onDismiss() },
+                )
+                PrimaryButton(
+                    label =
+                        stringResource(
+                            if (inProgress) {
+                                Res.string.profile_logout_in_progress
+                            } else {
+                                Res.string.profile_logout_confirm
+                            },
+                        ),
+                    modifier = Modifier.weight(1f),
+                    enabled = !inProgress,
+                    onClick = onConfirm,
+                )
+            }
+        },
+    )
 }
 
 @Composable

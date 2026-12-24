@@ -4,6 +4,8 @@ package com.yoke.gainful.proto;
 
 option java_package = "com.yoke.gainful.proto";
 
+// Legacy global profile cache, read only by the migration. New code stores only the display
+// snapshot in LocalAccountProto and keeps the full profile in the active session.
 message UserProfileProto {
   string id = 1;
   string username = 2;

@@ -44,6 +44,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.io.encoding.Base64
+import kotlin.time.Clock
 
 internal class AuthRepositoryImpl(
     private val publicApi: PublicApi,
@@ -57,8 +58,9 @@ internal class AuthRepositoryImpl(
     private val accountDataCleaner: AccountDataCleaner,
     private val syncLifecycleRegistry: SyncLifecycleRegistry,
     private val deviceInfoProvider: DeviceInfoProvider,
+    private val localAccountRepository: LocalAccountRepository? = null,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
-) : AuthRepository {
+) : AuthRepository, AccountSessionAuth {
     private val authOperationMutex = Mutex()
     private val stateMutex = Mutex()
     private val restoreMutex = Mutex()
@@ -81,6 +83,7 @@ internal class AuthRepositoryImpl(
 
     private val sessionEpochState = MutableStateFlow(0L)
     private val pendingSwitch = MutableStateFlow<PendingAccountSwitch?>(null)
+    private val pendingVerification = MutableStateFlow<PendingVerification?>(null)
     private val restoredState = MutableStateFlow(false)
     private val accountDataGenerationState = MutableStateFlow(0L)
     private val logoutInProgressState = MutableStateFlow(false)
@@ -88,6 +91,9 @@ internal class AuthRepositoryImpl(
 
     override val accountDataGeneration: Long
         get() = accountDataGenerationState.value
+
+    override val currentAccountId: String?
+        get() = (_authState.value as? AuthState.Authenticated)?.profile?.id
 
     override val isSessionRestored: Boolean
         get() = restoredState.value
@@ -214,6 +220,211 @@ internal class AuthRepositoryImpl(
             )
         }
 
+    override suspend fun verifyAccount(
+        username: String,
+        password: String,
+    ): AccountVerificationResult =
+        authOperationMutex.withLock {
+            beginVerification {
+                publicApi.login(LoginRequest(username, password, deviceInfoProvider.current()))
+            }
+        }
+
+    override suspend fun verifyRegistration(
+        username: String,
+        email: String,
+        password: String,
+    ): AccountVerificationResult =
+        authOperationMutex.withLock {
+            beginVerification {
+                publicApi.register(
+                    RegisterRequest(
+                        username = username,
+                        email = email,
+                        password = password,
+                        device = deviceInfoProvider.current(),
+                    ),
+                )
+            }
+        }
+
+    override suspend fun commitVerifiedAccount(): AccountSessionResult =
+        authOperationMutex.withLock {
+            val pending =
+                pendingVerification.value
+                    ?: return@withLock AccountSessionResult.Failed(
+                        Failure.Transport.Unknown(IllegalStateException("No verified account")),
+                    )
+            if (!sessionTokens.hasPendingTokens) {
+                pendingVerification.value = null
+                return@withLock AccountSessionResult.SessionExpired
+            }
+            syncLifecycleRegistry.stopAndAwait()
+            if (_authState.value is AuthState.Authenticated && hasStoredTokens()) {
+                try {
+                    authenticatedApi.logout()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The old session may still exist on the server; the local switch must proceed.
+                }
+            }
+            clearCachedTokensBestEffort()
+            try {
+                sessionTokens.clearCommittedTokens()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The pending tokens are still staged; activateSession reports the real failure.
+            }
+            val result = activateSession(pending.userId, pending.username, awaitProfile = false)
+            pendingVerification.value = null
+            when (result) {
+                AuthActionResult.Success -> {
+                    AccountSessionResult.Success(pending.userId)
+                }
+
+                AuthActionResult.SessionExpired -> {
+                    AccountSessionResult.SessionExpired
+                }
+
+                is AuthActionResult.Failed -> {
+                    AccountSessionResult.Failed(result.failure)
+                }
+
+                is AuthActionResult.AccountSwitchRequired -> {
+                    AccountSessionResult.Failed(
+                        Failure.Transport.Unknown(IllegalStateException("Unexpected account switch")),
+                    )
+                }
+            }
+        }
+
+    override suspend fun cancelVerifiedAccount(): Boolean =
+        authOperationMutex.withLock {
+            cancelPendingVerification(revoke = true)
+        }
+
+    override suspend fun stopSync() {
+        syncLifecycleRegistry.stopAndAwait()
+    }
+
+    override suspend fun logoutSession(): LogoutResult =
+        authOperationMutex.withLock {
+            cancelPendingVerification(revoke = true)
+            logoutInternal(clearLocalData = false)
+        }
+
+    override suspend fun restoreAccountSession(
+        accountId: String,
+        profileSnapshot: UserProfile,
+    ): Boolean =
+        authOperationMutex.withLock {
+            restoreMutex.withLock {
+                if (isSessionRestored) {
+                    return@withLock currentAccountId == accountId && _authState.value is AuthState.Authenticated
+                }
+                loadRecentAccountsBestEffort()
+                try {
+                    if (!hasStoredTokens()) {
+                        stateMutex.withLock {
+                            clearStoredAuth(clearProfile = true)
+                            pendingSwitch.value = null
+                            pendingVerification.value = null
+                            setAuthState(AuthState.LoggedOut)
+                        }
+                        restoredState.value = true
+                        return@withLock false
+                    }
+                    accountStateDataSource.setLastUserId(accountId)
+                    userDataSource.replaceProfile(profileSnapshot)
+                    stateMutex.withLock {
+                        pendingVerification.value = null
+                        beginAuthenticatedLocked(profileSnapshot, ProfileSyncState.Refreshing)
+                    }
+                    val epoch = sessionEpoch
+                    backgroundScope.launch {
+                        refreshProfileInternal(expectedEpoch = epoch)
+                    }
+                    restoredState.value = true
+                    true
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    stateMutex.withLock {
+                        pendingSwitch.value = null
+                        pendingVerification.value = null
+                        clearStoredAuth(clearProfile = true)
+                        setAuthState(AuthState.LoggedOut)
+                    }
+                    restoredState.value = true
+                    false
+                }
+            }
+        }
+
+    private suspend fun beginVerification(request: suspend () -> AuthResponse): AccountVerificationResult {
+        if (pendingAccountSwitch != null) {
+            return AccountVerificationResult.Failed(
+                Failure.Transport.Unknown(IllegalStateException("An account switch is already pending")),
+            )
+        }
+        if (pendingVerification.value != null) {
+            cancelPendingVerification(revoke = true)
+        }
+        val response =
+            try {
+                request()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Failure) {
+                return AccountVerificationResult.Failed(e)
+            } catch (e: Exception) {
+                return AccountVerificationResult.Failed(Failure.Transport.Unknown(e))
+            }
+        try {
+            sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            clearCachedTokensBestEffort()
+            try {
+                authenticatedApi.revokeStagedSession(response.accessToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Best-effort cleanup of the uncommitted server session.
+            }
+            return AccountVerificationResult.Failed(Failure.Transport.Unknown(e))
+        }
+        pendingVerification.value = PendingVerification(response.userId, response.username)
+        return AccountVerificationResult.Success(response.userId, response.username)
+    }
+
+    private suspend fun cancelPendingVerification(revoke: Boolean): Boolean {
+        if (pendingVerification.value == null) return true
+        val pendingAccessToken = sessionTokens.pendingAccessToken
+        var serverRevoked = true
+        if (revoke) {
+            clearCachedTokensBestEffort()
+            if (pendingAccessToken != null) {
+                try {
+                    authenticatedApi.revokeStagedSession(pendingAccessToken)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    serverRevoked = false
+                }
+            } else {
+                serverRevoked = false
+            }
+        }
+        sessionTokens.discardPendingTokens()
+        pendingVerification.value = null
+        clearCachedTokensBestEffort()
+        return serverRevoked
+    }
+
     override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
         authOperationMutex.withLock {
             withContext(NonCancellable) {
@@ -281,6 +492,7 @@ internal class AuthRepositoryImpl(
                     Failure.Transport.Unknown(IllegalStateException("Session changed")),
                 )
             }
+            syncRegistryProfile(response.toProfile())
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -336,6 +548,7 @@ internal class AuthRepositoryImpl(
                 }
             }
             _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
+            syncRegistryProfile(_userProfile.value)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -531,6 +744,7 @@ internal class AuthRepositoryImpl(
     private suspend fun activateSession(
         userId: String,
         username: String,
+        awaitProfile: Boolean = true,
     ): AuthActionResult {
         if (!sessionTokens.hasPendingTokens) {
             clearCachedTokensBestEffort()
@@ -583,6 +797,13 @@ internal class AuthRepositoryImpl(
         clearCachedTokensBestEffort()
         beginAuthenticated(minimal, ProfileSyncState.Refreshing)
         recordRecentAccount(username)
+        if (!awaitProfile) {
+            val epoch = sessionEpoch
+            backgroundScope.launch {
+                refreshProfileInternal(expectedEpoch = epoch)
+            }
+            return AuthActionResult.Success
+        }
         return when (refreshProfileAfterActivation()) {
             ProfileRefreshOutcome.Success -> AuthActionResult.Success
 
@@ -859,8 +1080,25 @@ internal class AuthRepositoryImpl(
         val outcome = refreshProfileLocked(expectedEpoch)
         if (outcome == ProfileRefreshOutcome.Success) {
             _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
+            syncRegistryProfile(_userProfile.value)
         }
         return outcome
+    }
+
+    private suspend fun syncRegistryProfile(profile: UserProfile?) {
+        val repository = localAccountRepository ?: return
+        if (profile == null) return
+        try {
+            repository.upsert(
+                profile = profile,
+                now = Clock.System.now().toEpochMilliseconds(),
+                touchLastUsed = false,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The registry display snapshot is best-effort; auth state remains authoritative.
+        }
     }
 
     private suspend fun refreshProfileLocked(expectedEpoch: Long?): ProfileRefreshOutcome =
@@ -1245,6 +1483,11 @@ internal class AuthRepositoryImpl(
         val userId: String,
         val username: String,
         val unownedLocalData: Boolean,
+    )
+
+    private data class PendingVerification(
+        val userId: String,
+        val username: String,
     )
 
     private sealed interface ProfileRefreshOutcome {

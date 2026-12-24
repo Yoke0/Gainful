@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthRepository
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 
 class RegisterViewModel(
     private val authRepository: AuthRepository,
+    private val accountSessionManager: AccountSessionManager? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
@@ -167,7 +170,7 @@ class RegisterViewModel(
             }
             val result =
                 try {
-                    authRepository.register(state.username, state.email, state.password)
+                    registerAction(state.username, state.email, state.password)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -212,6 +215,19 @@ class RegisterViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun registerAction(
+        username: String,
+        email: String,
+        password: String,
+    ): AuthActionResult {
+        val manager = accountSessionManager ?: return authRepository.register(username, email, password)
+        return when (val result = manager.register(username, email, password)) {
+            is AccountSessionResult.Success -> AuthActionResult.Success
+            AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
+            is AccountSessionResult.Failed -> AuthActionResult.Failed(result.failure)
         }
     }
 

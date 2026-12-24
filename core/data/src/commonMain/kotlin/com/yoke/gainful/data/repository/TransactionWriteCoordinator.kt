@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.repository
 
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -15,9 +16,11 @@ class TransactionWriteCoordinator {
 
     suspend fun <T> withEntityLock(
         entityId: String,
+        accountId: String = LEGACY_ACCOUNT_ID,
         block: suspend () -> T,
     ): T {
-        val stripe = stripes[(entityId.hashCode() and Int.MAX_VALUE) % stripes.size]
+        val key = "$accountId:$entityId"
+        val stripe = stripes[(key.hashCode() and Int.MAX_VALUE) % stripes.size]
         return stripe.withLock { block() }
     }
 

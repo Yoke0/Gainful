@@ -2,11 +2,21 @@ package com.yoke.gainful.database.model
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room.Index
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    primaryKeys = ["account_id", "id"],
+    indices = [
+        Index(value = ["account_id", "trade_date"]),
+        Index(value = ["account_id", "asset_id"]),
+        Index(value = ["account_id", "updated_at"]),
+    ],
+)
 data class TransactionEntity(
-    @PrimaryKey val id: String,
+    @ColumnInfo(name = "account_id") val accountId: String = LEGACY_ACCOUNT_ID,
+    val id: String,
     @ColumnInfo(name = "asset_id") val assetId: String,
     val type: Int,
     val quantity: Double = 0.0,

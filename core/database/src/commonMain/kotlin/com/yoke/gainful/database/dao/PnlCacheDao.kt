@@ -5,25 +5,36 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.model.PnlCacheEntity
 
 @Dao
 interface PnlCacheDao {
-    @Query("SELECT * FROM pnl_cache WHERE date BETWEEN :startDate AND :endDate ORDER BY date ASC")
-    suspend fun getByDateRange(startDate: String, endDate: String): List<PnlCacheEntity>
+    @Query(
+        "SELECT * FROM pnl_cache WHERE account_id = :accountId " +
+            "AND date BETWEEN :startDate AND :endDate ORDER BY date ASC",
+    )
+    suspend fun getByDateRange(
+        startDate: String,
+        endDate: String,
+        accountId: String = LEGACY_ACCOUNT_ID,
+    ): List<PnlCacheEntity>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM pnl_cache)")
-    suspend fun hasAny(): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM pnl_cache WHERE account_id = :accountId)")
+    suspend fun hasAny(accountId: String = LEGACY_ACCOUNT_ID): Boolean
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(entities: List<PnlCacheEntity>)
 
-    @Query("DELETE FROM pnl_cache")
-    suspend fun deleteAll()
+    @Query("DELETE FROM pnl_cache WHERE account_id = :accountId")
+    suspend fun deleteAll(accountId: String = LEGACY_ACCOUNT_ID)
 
     @Transaction
-    suspend fun replaceAll(entities: List<PnlCacheEntity>) {
-        deleteAll()
+    suspend fun replaceAll(
+        entities: List<PnlCacheEntity>,
+        accountId: String = LEGACY_ACCOUNT_ID,
+    ) {
+        deleteAll(accountId)
         if (entities.isNotEmpty()) {
             insertAll(entities)
         }

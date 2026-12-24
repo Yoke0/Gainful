@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.account
 
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.dao.PnlCacheDao
 import com.yoke.gainful.database.dao.SyncQueueDao
 import com.yoke.gainful.database.dao.TransactionDao
@@ -24,13 +25,14 @@ internal class DefaultAccountDataManager(
     private val syncDataSource: SyncDataSource,
     private val accountStateDataSource: AccountStateDataSource,
     private val migrationDataHandler: MigrationDataHandler,
+    private val accountId: String = LEGACY_ACCOUNT_ID,
 ) : AccountDataChecker, AccountDataCleaner {
     override suspend fun snapshot(): AccountDataSnapshot =
         AccountDataSnapshot(
-            hasTransactions = transactionDao.hasAny(),
-            pendingSyncCount = syncQueueDao.count(),
+            hasTransactions = transactionDao.hasAny(accountId),
+            pendingSyncCount = syncQueueDao.count(accountId),
             hasWatchlist = watchlistDataSource.quoteIds.first().isNotEmpty(),
-            hasPnlCache = pnlCacheDao.hasAny(),
+            hasPnlCache = pnlCacheDao.hasAny(accountId),
             hasImportSummary = importDataSource.lastImport.first().at > 0,
             // A cursor or legacy boundary marks resumable account data. lastSyncAt is display-only
             // metadata and must not make an empty synced account look like it owns local data.
@@ -47,9 +49,9 @@ internal class DefaultAccountDataManager(
         accountStateDataSource.clearLastUserId()
         syncDataSource.clearSyncState()
         migrationDataHandler.clearMigrationData()
-        syncQueueDao.deleteAll()
-        transactionDao.deleteAll()
-        pnlCacheDao.deleteAll()
+        syncQueueDao.deleteAll(accountId)
+        transactionDao.deleteAll(accountId)
+        pnlCacheDao.deleteAll(accountId)
         watchlistDataSource.clear()
         importDataSource.clear()
     }

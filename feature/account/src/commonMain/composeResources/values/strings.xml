@@ -22,6 +22,25 @@
     <string name="login_error_invalid">用户名或密码错误</string>
     <string name="login_error_session_expired">登录已过期，请重新登录</string>
 
+    <!-- Account entry -->
+    <string name="account_entry_title">选择账号</string>
+    <string name="account_entry_subtitle">本机保存的账号</string>
+    <string name="account_entry_add">添加账号</string>
+    <string name="account_entry_verify_title">验证 %1$s</string>
+    <string name="account_entry_password_label">密码</string>
+    <string name="account_entry_password_hint">输入密码</string>
+    <string name="account_entry_submit">进入</string>
+    <string name="account_entry_loading">验证中...</string>
+    <string name="account_entry_cancel">取消</string>
+    <string name="account_entry_remove">移除</string>
+    <string name="account_entry_remove_title">移除 %1$s</string>
+    <string name="account_entry_remove_body">将删除该账号在本机的交易、自选、待同步队列和设置，并移除本机账号条目。服务器数据不受影响。</string>
+    <string name="account_entry_remove_password_label">密码</string>
+    <string name="account_entry_remove_password_hint">输入密码以确认</string>
+    <string name="account_entry_remove_confirm">移除账号</string>
+    <string name="account_entry_remove_loading">移除中...</string>
+    <string name="account_entry_remove_cancel">取消</string>
+
     <!-- Account Switch -->
     <string name="account_switch_title">切换账号？</string>
     <string name="account_switch_body">旧账号的本地数据（未同步队列、自选列表和本地缓存）将被永久删除，无法恢复。交易记录可从服务器重新同步。</string>
@@ -80,6 +99,17 @@
     <string name="profile_session_logout">退出</string>
     <string name="profile_session_revoked">已退出该设备</string>
     <string name="profile_sessions_empty">暂无登录设备</string>
+    <string name="profile_account_actions">账号操作</string>
+    <string name="profile_switch_account">切换账号</string>
+    <string name="profile_switch_account_desc">选择或添加本机保存的账号</string>
+    <string name="profile_logout">退出登录</string>
+    <string name="profile_logout_desc">删除当前账号的本机数据，账号条目保留</string>
+    <string name="profile_logout_confirm_title">退出登录？</string>
+    <string name="profile_logout_confirm_body">退出后删除当前账号的交易、自选、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
+    <string name="profile_logout_confirm">退出登录</string>
+    <string name="profile_logout_cancel">取消</string>
+    <string name="profile_logout_in_progress">退出中...</string>
+    <string name="profile_logout_error">退出失败，请重试</string>
     <string name="profile_retry">重试</string>
     <string name="profile_avatar_set">设置头像</string>
     <string name="profile_avatar_change">更换头像</string>

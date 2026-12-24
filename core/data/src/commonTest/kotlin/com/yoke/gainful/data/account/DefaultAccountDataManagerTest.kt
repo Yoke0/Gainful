@@ -306,28 +306,30 @@ class DefaultAccountDataManagerTest {
         var deleteAllCalls = 0
             private set
 
-        override fun getAll(): Flow<List<TransactionEntity>> = MutableStateFlow(emptyList())
+        override fun getAll(accountId: String): Flow<List<TransactionEntity>> = MutableStateFlow(emptyList())
 
-        override fun getByAssetId(assetId: String): Flow<List<TransactionEntity>> = MutableStateFlow(emptyList())
+        override fun getByAssetId(assetId: String, accountId: String): Flow<List<TransactionEntity>> =
+            MutableStateFlow(emptyList())
 
-        override suspend fun getAllList(): List<TransactionEntity> = emptyList()
+        override suspend fun getAllList(accountId: String): List<TransactionEntity> = emptyList()
 
         override suspend fun getAllByDateRange(
             startDate: Long,
             endDate: Long,
+            accountId: String,
         ): List<TransactionEntity> = emptyList()
 
-        override suspend fun getById(id: String): TransactionEntity? = null
+        override suspend fun getById(id: String, accountId: String): TransactionEntity? = null
 
         override suspend fun insert(transaction: TransactionEntity) = Unit
 
         override suspend fun insertAll(transactions: List<TransactionEntity>) = Unit
 
-        override suspend fun deleteById(id: String) = Unit
+        override suspend fun deleteById(id: String, accountId: String) = Unit
 
-        override suspend fun deleteByIds(ids: List<String>) = Unit
+        override suspend fun deleteByIds(ids: List<String>, accountId: String) = Unit
 
-        override suspend fun deleteAll() {
+        override suspend fun deleteAll(accountId: String) {
             deleteAllCalls++
             hasTransactions = false
         }
@@ -335,11 +337,12 @@ class DefaultAccountDataManagerTest {
         override suspend fun updateServerUpdatedAt(
             id: String,
             updatedAt: Long,
+            accountId: String,
         ) = Unit
 
-        override suspend fun enqueueCreate(id: String, createdAt: Long) = Unit
+        override suspend fun enqueueCreate(id: String, createdAt: Long, accountId: String) = Unit
 
-        override suspend fun hasAny(): Boolean = hasTransactions
+        override suspend fun hasAny(accountId: String): Boolean = hasTransactions
     }
 
     private class FakeSyncQueueDao(
@@ -348,32 +351,35 @@ class DefaultAccountDataManagerTest {
         var deleteAllCalls = 0
             private set
 
-        override suspend fun getAll(): List<SyncQueueEntity> = emptyList()
+        override suspend fun getAll(accountId: String): List<SyncQueueEntity> = emptyList()
 
-        override suspend fun count(): Int = pendingCount
+        override suspend fun count(accountId: String): Int = pendingCount
 
         override suspend fun countByEntity(
             entityType: String,
             entityId: String,
             operation: String,
+            accountId: String,
         ): Int = 0
 
         override suspend fun insert(item: SyncQueueEntity) = Unit
 
-        override suspend fun deleteById(id: Int) = Unit
+        override suspend fun deleteById(id: Int, accountId: String) = Unit
 
         override suspend fun deleteByEntity(
             entityType: String,
             entityId: String,
             operation: String,
+            accountId: String,
         ) = Unit
 
         override suspend fun deleteByEntityId(
             entityType: String,
             entityId: String,
+            accountId: String,
         ) = Unit
 
-        override suspend fun deleteAll() {
+        override suspend fun deleteAll(accountId: String) {
             deleteAllCalls++
             pendingCount = 0
         }
@@ -383,15 +389,17 @@ class DefaultAccountDataManagerTest {
             retryCount: Int,
             nextAttemptAt: Long,
             failedAt: Long?,
+            accountId: String,
         ) = Unit
 
         override suspend fun resetRetryForEntity(
             entityType: String,
             entityId: String,
             operation: String,
+            accountId: String,
         ) = Unit
 
-        override suspend fun resetAllRetries() = Unit
+        override suspend fun resetAllRetries(accountId: String) = Unit
     }
 
     private class FakePnlCacheDao(
@@ -403,16 +411,17 @@ class DefaultAccountDataManagerTest {
         override suspend fun getByDateRange(
             startDate: String,
             endDate: String,
+            accountId: String,
         ): List<PnlCacheEntity> = emptyList()
 
         override suspend fun insertAll(entities: List<PnlCacheEntity>) = Unit
 
-        override suspend fun deleteAll() {
+        override suspend fun deleteAll(accountId: String) {
             deleteAllCalls++
             hasCache = false
         }
 
-        override suspend fun hasAny(): Boolean = hasCache
+        override suspend fun hasAny(accountId: String): Boolean = hasCache
     }
 
     private class FakeMigrationDataHandler(

@@ -22,6 +22,25 @@
     <string name="login_error_invalid">Invalid username or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
 
+    <!-- Account entry -->
+    <string name="account_entry_title">Choose account</string>
+    <string name="account_entry_subtitle">Accounts on this device</string>
+    <string name="account_entry_add">Add account</string>
+    <string name="account_entry_verify_title">Verify %1$s</string>
+    <string name="account_entry_password_label">Password</string>
+    <string name="account_entry_password_hint">Enter password</string>
+    <string name="account_entry_submit">Sign in</string>
+    <string name="account_entry_loading">Verifying...</string>
+    <string name="account_entry_cancel">Cancel</string>
+    <string name="account_entry_remove">Remove</string>
+    <string name="account_entry_remove_title">Remove %1$s</string>
+    <string name="account_entry_remove_body">Removes this account\'s transactions, watchlist, pending queue, and settings from this device, and deletes the local account entry. Server data is not affected.</string>
+    <string name="account_entry_remove_password_label">Password</string>
+    <string name="account_entry_remove_password_hint">Enter password to confirm</string>
+    <string name="account_entry_remove_confirm">Remove account</string>
+    <string name="account_entry_remove_loading">Removing...</string>
+    <string name="account_entry_remove_cancel">Cancel</string>
+
     <!-- Account Switch -->
     <string name="account_switch_title">Switch account?</string>
     <string name="account_switch_body">Local data from the previous account (unsynced queue, watchlist, and local cache) will be permanently deleted and cannot be recovered. Transactions can be re-synced from the server.</string>
@@ -80,6 +99,17 @@
     <string name="profile_session_logout">Sign out</string>
     <string name="profile_session_revoked">Signed out that device</string>
     <string name="profile_sessions_empty">No signed-in devices</string>
+    <string name="profile_account_actions">Account actions</string>
+    <string name="profile_switch_account">Switch account</string>
+    <string name="profile_switch_account_desc">Choose or add a saved account</string>
+    <string name="profile_logout">Sign out</string>
+    <string name="profile_logout_desc">Delete this account\'s local data; the account entry stays</string>
+    <string name="profile_logout_confirm_title">Sign out?</string>
+    <string name="profile_logout_confirm_body">Signing out removes this account\'s transactions, watchlist, local caches, and pending sync queue. The account entry stays; sign in again to resync.</string>
+    <string name="profile_logout_confirm">Sign out</string>
+    <string name="profile_logout_cancel">Cancel</string>
+    <string name="profile_logout_in_progress">Signing out...</string>
+    <string name="profile_logout_error">Could not sign out. Try again.</string>
     <string name="profile_retry">Retry</string>
     <string name="profile_avatar_set">Set photo</string>
     <string name="profile_avatar_change">Change photo</string>

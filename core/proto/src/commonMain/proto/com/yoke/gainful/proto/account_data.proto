@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+import "com/yoke/gainful/proto/account_settings.proto";
+import "com/yoke/gainful/proto/watchlist.proto";
+import "com/yoke/gainful/proto/sync_state.proto";
+import "com/yoke/gainful/proto/import_state.proto";
+import "com/yoke/gainful/proto/migration_state.proto";
+
+/**
+ * All durable state owned by one account. The account id is the key in
+ * GainfulDataProto.accounts; it is intentionally not repeated here.
+ */
+message AccountDataProto {
+  AccountSettingsProto settings = 1;
+  WatchlistProto watchlist = 2;
+  SyncStateProto sync_state = 3;
+  ImportStateProto import_state = 4;
+  MigrationStateProto migration_state = 5;
+}

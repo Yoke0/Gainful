@@ -127,6 +127,40 @@ class RecentAccountsDataSourceTest {
             assertEquals(listOf("alice", "bob"), source.accounts.first().map(RecentAccount::username))
         }
 
+    @Test
+    fun record_storesUserIdAndPreservesItWhenOnlyUsernameIsRecorded() =
+        runTest {
+            val source = RecentAccountsDataSource(MemoryDataStore(GainfulDataProto()))
+
+            source.record("alice", "/avatars/alice.png", userId = "user-a")
+            val updated = source.record("alice")
+
+            assertEquals(
+                listOf(RecentAccount("alice", "/avatars/alice.png", "user-a")),
+                updated,
+            )
+        }
+
+    @Test
+    fun removeByUserId_removesMatchingEntriesButKeepsLegacyEntries() =
+        runTest {
+            val source = RecentAccountsDataSource(MemoryDataStore(GainfulDataProto()))
+            source.record("alice", "/avatars/alice.png", userId = "user-a")
+            source.record("bob", "/avatars/bob.png", userId = "user-b")
+            source.record("legacy")
+
+            source.removeByUserId("user-a")
+
+            assertEquals(
+                listOf("legacy", "bob"),
+                source.accounts.first().map(RecentAccount::username),
+            )
+            assertEquals(
+                listOf(RecentAccount("legacy"), RecentAccount("bob", "/avatars/bob.png", "user-b")),
+                source.accounts.first(),
+            )
+        }
+
     private class MemoryDataStore(initial: GainfulDataProto) : DataStore<GainfulDataProto> {
         private val state = MutableStateFlow(initial)
         override val data: Flow<GainfulDataProto> = state

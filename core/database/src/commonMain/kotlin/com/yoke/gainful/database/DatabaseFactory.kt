@@ -15,6 +15,7 @@ fun createDatabase(builder: RoomDatabase.Builder<GainfulDatabase>): GainfulDatab
             GainfulDatabase.MIGRATION_6_7,
             GainfulDatabase.MIGRATION_7_8,
             GainfulDatabase.MIGRATION_8_9,
+            GainfulDatabase.MIGRATION_9_10,
         )
         .build()
 }

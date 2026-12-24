@@ -157,17 +157,17 @@ class DefaultTransactionMigrationStoreTest {
         val local = mutableListOf<TransactionEntity>()
         private val backupRows = mutableListOf<TransactionMigrationBackupEntity>()
 
-        override suspend fun getAllTransactions(): List<TransactionEntity> = local.toList()
+        override suspend fun getAllTransactions(accountId: String): List<TransactionEntity> = local.toList()
 
-        override suspend fun getBackup(): List<TransactionMigrationBackupEntity> = backupRows.toList()
+        override suspend fun getBackup(accountId: String): List<TransactionMigrationBackupEntity> = backupRows.toList()
 
-        override suspend fun hasBackup(): Boolean = backupRows.isNotEmpty()
+        override suspend fun hasBackup(accountId: String): Boolean = backupRows.isNotEmpty()
 
-        override suspend fun deleteBackup() {
+        override suspend fun deleteBackup(accountId: String) {
             backupRows.clear()
         }
 
-        override suspend fun clearSyncedTransactions() {
+        override suspend fun clearSyncedTransactions(accountId: String) {
             local.clear()
         }
 

@@ -21,6 +21,12 @@ actual suspend fun syncWidgetData(data: PnlWidgetData) {
     triggerWidgetUpdate()
 }
 
+actual suspend fun clearWidgetData() {
+    if (!WidgetContextHolder.isInitialized()) return
+    WidgetContextHolder.getPrefs().edit().clear().apply()
+    triggerWidgetUpdate()
+}
+
 private fun triggerWidgetUpdate() {
     val context = WidgetContextHolder.getContext()
     val appWidgetManager = AppWidgetManager.getInstance(context)

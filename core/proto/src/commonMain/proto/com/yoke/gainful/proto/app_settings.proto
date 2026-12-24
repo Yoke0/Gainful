@@ -4,6 +4,8 @@ package com.yoke.gainful.proto;
 
 option java_package = "com.yoke.gainful.proto";
 
+// Legacy single-account preferences. New code stores account preferences in
+// AccountDataProto.settings and reserves this message for future device-level fields.
 message AppSettingsProto {
   int32 refresh_minutes = 1;
   // Presence distinguishes a saved midnight / zero minute from an unset default.

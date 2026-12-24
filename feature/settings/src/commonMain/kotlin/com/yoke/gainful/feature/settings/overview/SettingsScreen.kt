@@ -92,7 +92,7 @@ fun SettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val importUiState by importViewModel.uiState.collectAsState()
-    val fileUtil = rememberCsvFileUtil()
+    val fileUtil = rememberCsvFileUtil(uiState.accountId)
     val csvConfig = rememberCsvConfig()
 
     LaunchedEffect(uiState.exportRequestId, uiState.exportCsvContent) {
@@ -121,6 +121,7 @@ fun SettingsScreen(
             uiState = importUiState,
             onIntent = importViewModel::onIntent,
             csvConfig = csvConfig,
+            accountId = uiState.accountId,
             onNavigateToTransactions = onNavigateToTransactions,
         )
     }
@@ -188,19 +189,6 @@ fun SettingsScreen(
             onDismiss = { viewModel.onIntent(SettingsIntent.DismissExportSheet) },
         )
     }
-
-    if (uiState.showLogoutConfirm) {
-        LogoutSheet(
-            nickname = uiState.userNickname,
-            pendingSyncCount = uiState.pendingSyncCount,
-            pendingSyncUnknown = uiState.pendingSyncUnknown,
-            inProgress = uiState.logoutInProgress,
-            error = uiState.logoutError,
-            onSignOutOnly = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = false)) },
-            onSignOutAndClear = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = true)) },
-            onDismiss = { viewModel.onIntent(SettingsIntent.DismissLogoutConfirm) },
-        )
-    }
 }
 
 @Composable
@@ -237,7 +225,6 @@ private fun SettingsScreen(
                 isOffline = uiState.isOffline,
                 onClickLogin = onNavigateToLogin,
                 onClickProfile = onNavigateToProfile,
-                onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
             )
 
             SettingsSection(

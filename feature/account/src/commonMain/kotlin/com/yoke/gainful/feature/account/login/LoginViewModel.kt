@@ -3,6 +3,8 @@ package com.yoke.gainful.feature.account.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthRepository
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 
 class LoginViewModel(
     private val authRepository: AuthRepository,
+    private val accountSessionManager: AccountSessionManager? = null,
 ) : ViewModel() {
     private val _uiState =
         MutableStateFlow(
@@ -146,7 +149,7 @@ class LoginViewModel(
             }
             val result =
                 try {
-                    authRepository.login(state.username, state.password)
+                    loginAction(state.username, state.password)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -191,6 +194,18 @@ class LoginViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private suspend fun loginAction(
+        username: String,
+        password: String,
+    ): AuthActionResult {
+        val manager = accountSessionManager ?: return authRepository.login(username, password)
+        return when (val result = manager.enterAccount(username, password)) {
+            is AccountSessionResult.Success -> AuthActionResult.Success
+            AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
+            is AccountSessionResult.Failed -> AuthActionResult.Failed(result.failure)
         }
     }
 

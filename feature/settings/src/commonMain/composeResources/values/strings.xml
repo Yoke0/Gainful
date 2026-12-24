@@ -216,6 +216,8 @@
 
     <!-- Account -->
     <string name="settings_profile_entry">个人资料</string>
+    <string name="settings_switch_account">切换账号</string>
+    <string name="settings_switch_account_desc">选择或添加本机保存的账号</string>
     <string name="settings_login_title">登录%1$s</string>
     <string name="settings_login_action">登录</string>
     <string name="settings_user_logout">退出登录</string>
@@ -224,15 +226,15 @@
 
     <!-- Logout -->
     <string name="logout_confirm_title">退出登录？</string>
-    <string name="logout_confirm_subtitle">选择是否保留此设备上的账号数据</string>
+    <string name="logout_confirm_subtitle">退出后删除当前账号的本机数据，账号条目保留</string>
     <string name="logout_confirm_account">当前账号 · %1$s</string>
-    <string name="logout_confirm_keep_title">保留本机数据</string>
-    <string name="logout_confirm_keep_body">仅退出登录，保留本机交易、自选、本地缓存与待同步队列；使用同一账号重新登录后可继续同步。</string>
+    <string name="logout_confirm_keep_title">删除本机数据</string>
+    <string name="logout_confirm_keep_body">退出后删除当前账号的交易、自选、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
     <string name="logout_confirm_clear_title">清除账号数据</string>
     <string name="logout_confirm_clear_body">退出并删除本机交易、自选、本地缓存、待同步队列与同步进度。交易可从服务器重新同步，但自选、本地缓存和未同步记录清除后无法恢复。</string>
     <string name="logout_confirm_pending_sync">有 %1$d 条待同步记录，清除后将丢失。</string>
     <string name="logout_confirm_pending_sync_unknown">无法确认待同步记录数量，清除后未同步数据可能丢失。</string>
-    <string name="logout_confirm_sign_out_only">仅退出</string>
+    <string name="logout_confirm_sign_out_only">退出登录</string>
     <string name="logout_confirm_sign_out_clear">退出并清除账号数据</string>
     <string name="export_error">导出失败，请重试。</string>
     <string name="logout_error">退出失败，请重试。</string>

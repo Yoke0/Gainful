@@ -55,7 +55,10 @@ actual fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): Ima
 }
 
 @Composable
-actual fun rememberCameraLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher {
+actual fun rememberCameraLauncher(
+    onResult: (ImagePickResult) -> Unit,
+    accountId: String?,
+): ImagePickerLauncher {
     val context = LocalContext.current
     val currentOnResult = rememberUpdatedState(onResult)
     val scope = rememberCoroutineScope()
@@ -87,12 +90,21 @@ actual fun rememberCameraLauncher(onResult: (ImagePickResult) -> Unit): ImagePic
                 }
             }
         }
-    return remember(launcher, scope) {
+    return remember(launcher, scope, accountId) {
         object : ImagePickerLauncher {
             override fun launch() {
                 try {
                     pendingFilePath?.let(::File)?.delete()
-                    val directory = File(context.cacheDir, "avatar").apply { mkdirs() }
+                    val safeAccountId =
+                        accountId?.takeIf { id ->
+                            id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+                        }
+                    val directory =
+                        if (safeAccountId != null) {
+                            File(context.cacheDir, "accounts/$safeAccountId/avatar")
+                        } else {
+                            File(context.cacheDir, "avatar")
+                        }.apply { mkdirs() }
                     val file = File.createTempFile("avatar_", ".jpg", directory)
                     pendingFilePath = file.absolutePath
                     val uri =

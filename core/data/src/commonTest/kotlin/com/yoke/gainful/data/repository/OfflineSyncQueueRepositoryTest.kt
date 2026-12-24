@@ -82,34 +82,50 @@ class OfflineSyncQueueRepositoryTest {
         val rows = mutableListOf<SyncQueueEntity>()
         private var nextId = 1
 
-        override suspend fun getAll(): List<SyncQueueEntity> = rows.sortedBy { it.id }
+        override suspend fun getAll(accountId: String): List<SyncQueueEntity> = rows.sortedBy { it.id }
 
-        override suspend fun count(): Int = rows.size
+        override suspend fun count(accountId: String): Int = rows.size
 
-        override suspend fun countByEntity(entityType: String, entityId: String, operation: String): Int =
+        override suspend fun countByEntity(
+            entityType: String,
+            entityId: String,
+            operation: String,
+            accountId: String,
+        ): Int =
             rows.count { it.entityType == entityType && it.entityId == entityId && it.operation == operation }
 
         override suspend fun insert(item: SyncQueueEntity) {
             rows += item.copy(id = nextId++)
         }
 
-        override suspend fun deleteById(id: Int) {
+        override suspend fun deleteById(id: Int, accountId: String) {
             rows.removeAll { it.id == id }
         }
 
-        override suspend fun deleteByEntity(entityType: String, entityId: String, operation: String) {
+        override suspend fun deleteByEntity(
+            entityType: String,
+            entityId: String,
+            operation: String,
+            accountId: String,
+        ) {
             rows.removeAll { it.entityType == entityType && it.entityId == entityId && it.operation == operation }
         }
 
-        override suspend fun deleteByEntityId(entityType: String, entityId: String) {
+        override suspend fun deleteByEntityId(entityType: String, entityId: String, accountId: String) {
             rows.removeAll { it.entityType == entityType && it.entityId == entityId }
         }
 
-        override suspend fun deleteAll() {
+        override suspend fun deleteAll(accountId: String) {
             rows.clear()
         }
 
-        override suspend fun updateRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) {
+        override suspend fun updateRetry(
+            id: Int,
+            retryCount: Int,
+            nextAttemptAt: Long,
+            failedAt: Long?,
+            accountId: String,
+        ) {
             val index = rows.indexOfFirst { it.id == id }
             if (index >= 0) {
                 rows[index] =
@@ -121,7 +137,12 @@ class OfflineSyncQueueRepositoryTest {
             }
         }
 
-        override suspend fun resetRetryForEntity(entityType: String, entityId: String, operation: String) {
+        override suspend fun resetRetryForEntity(
+            entityType: String,
+            entityId: String,
+            operation: String,
+            accountId: String,
+        ) {
             for (index in rows.indices) {
                 val row = rows[index]
                 if (row.entityType == entityType && row.entityId == entityId && row.operation == operation) {
@@ -130,7 +151,7 @@ class OfflineSyncQueueRepositoryTest {
             }
         }
 
-        override suspend fun resetAllRetries() {
+        override suspend fun resetAllRetries(accountId: String) {
             for (index in rows.indices) {
                 rows[index] = rows[index].copy(retryCount = 0, nextAttemptAt = 0L, failedAt = null)
             }
