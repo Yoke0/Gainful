@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.repository
 
+import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -10,6 +11,9 @@ interface AuthRepository {
     val userState: StateFlow<UserState>
     val userProfile: StateFlow<UserProfile?>
     val notice: StateFlow<AuthNotice?>
+
+    /** Device-local recent accounts shown on the login screen. */
+    val recentAccounts: StateFlow<List<RecentAccount>>
 
     /**
      * Monotonic generation of local account-data ownership. It advances before a

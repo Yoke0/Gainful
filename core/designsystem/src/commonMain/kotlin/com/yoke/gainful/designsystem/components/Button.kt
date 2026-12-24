@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,23 +81,37 @@ fun PrimaryButton(
     contentColor: Color = MaterialTheme.colorScheme.onPrimary,
     enabled: Boolean = true,
     height: Dp = 40.dp,
+    shape: Shape = CircleShape,
+    loading: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
         modifier =
             modifier
                 .height(height)
-                .clip(CircleShape)
+                .clip(shape)
                 .background(color.copy(alpha = if (enabled) 1f else 0.4f))
-                .clickable(enabled = enabled, onClick = onClick)
+                .clickable(enabled = enabled && !loading, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = contentColor.copy(alpha = if (enabled) 1f else 0.6f),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    color = contentColor.copy(alpha = if (enabled) 1f else 0.6f),
+                    strokeWidth = 2.dp,
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                color = contentColor.copy(alpha = if (enabled) 1f else 0.6f),
+            )
+        }
     }
 }
 

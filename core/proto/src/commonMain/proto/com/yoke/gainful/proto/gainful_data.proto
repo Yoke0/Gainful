@@ -12,6 +12,7 @@ import "com/yoke/gainful/proto/import_state.proto";
 import "com/yoke/gainful/proto/account_state.proto";
 import "com/yoke/gainful/proto/migration_state.proto";
 import "com/yoke/gainful/proto/device_state.proto";
+import "com/yoke/gainful/proto/recent_accounts.proto";
 
 message GainfulDataProto {
   UserProfileProto user_profile = 1;
@@ -22,4 +23,5 @@ message GainfulDataProto {
   AccountStateProto account_state = 6;
   MigrationStateProto migration_state = 7;
   DeviceStateProto device_state = 8;
+  RecentAccountsProto recent_accounts = 9;
 }

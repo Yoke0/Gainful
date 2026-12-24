@@ -47,6 +47,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -77,11 +78,19 @@ fun rememberTextFieldStateWithCallback(
     onTextChanged: (String) -> Unit,
 ): TextFieldState {
     val state = rememberTextFieldState(initialText)
+    ReportTextFieldChanges(state, onTextChanged)
+    return state
+}
+
+@Composable
+private fun ReportTextFieldChanges(
+    state: TextFieldState,
+    onTextChanged: (String) -> Unit,
+) {
     val currentOnTextChanged by rememberUpdatedState(onTextChanged)
     LaunchedEffect(state) {
         snapshotFlow { state.text.toString() }.collectLatest { currentOnTextChanged(it) }
     }
-    return state
 }
 
 /**
@@ -220,9 +229,14 @@ fun LabeledTextField(
     onKeyboardAction: KeyboardActionHandler? = null,
     focusRequester: FocusRequester? = null,
     enabled: Boolean = true,
+    state: TextFieldState? = null,
+    shape: Shape = MaterialTheme.shapes.small,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
+    val textFieldState = state ?: rememberTextFieldState(initialText)
+    ReportTextFieldChanges(textFieldState, onTextChanged)
 
     Column(modifier = modifier) {
         Text(
@@ -238,12 +252,12 @@ fun LabeledTextField(
                 Modifier
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clip(shape)
+                    .background(containerColor)
                     .border(
                         1.dp,
                         if (isFocused) focusedBorderColor else unfocusedBorderColor,
-                        MaterialTheme.shapes.small,
+                        shape,
                     )
                     .onFocusChanged { isFocused = it.isFocused }
                     .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
@@ -256,6 +270,7 @@ fun LabeledTextField(
             onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
             enabled = enabled,
+            trailingIcon = trailingIcon,
         )
     }
 }
@@ -274,9 +289,14 @@ fun LabeledPasswordField(
     imeAction: ImeAction = ImeAction.Done,
     onKeyboardAction: KeyboardActionHandler? = null,
     focusRequester: FocusRequester? = null,
+    enabled: Boolean = true,
+    state: TextFieldState? = null,
+    shape: Shape = MaterialTheme.shapes.small,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
 ) {
     var isFocused by remember { mutableStateOf(false) }
-    val textFieldState = rememberTextFieldStateWithCallback(initialText = initialText, onTextChanged = onTextChanged)
+    val textFieldState = state ?: rememberTextFieldState(initialText)
+    ReportTextFieldChanges(textFieldState, onTextChanged)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     Column(modifier = modifier) {
@@ -293,12 +313,12 @@ fun LabeledPasswordField(
                     .bringIntoViewAboveIme(bringIntoViewRequester)
                     .fillMaxWidth()
                     .height(52.dp)
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .clip(shape)
+                    .background(containerColor)
                     .border(
                         1.dp,
                         if (isFocused) focusedBorderColor else unfocusedBorderColor,
-                        MaterialTheme.shapes.small,
+                        shape,
                     )
                     .onFocusChanged { isFocused = it.isFocused }
                     .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
@@ -309,6 +329,7 @@ fun LabeledPasswordField(
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
             onKeyboardAction = onKeyboardAction,
+            enabled = enabled,
             textObfuscationMode =
                 if (isPasswordVisible) {
                     TextObfuscationMode.Visible
@@ -335,7 +356,7 @@ fun LabeledPasswordField(
                                             if (isPasswordVisible) Res.drawable.ic_eye_closed else Res.drawable.ic_eye_open,
                                         ),
                                     contentDescription = null,
-                                    modifier = Modifier.size(24.dp).clickable { onToggleVisibility() },
+                                    modifier = Modifier.size(24.dp).clickable(enabled = enabled) { onToggleVisibility() },
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },

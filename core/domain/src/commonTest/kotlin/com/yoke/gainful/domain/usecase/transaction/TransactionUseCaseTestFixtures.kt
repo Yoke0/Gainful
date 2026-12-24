@@ -13,6 +13,7 @@ import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
+import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
@@ -48,6 +49,7 @@ internal class FakeAuthRepository(
     override val userState = MutableStateFlow(UserState())
     override val userProfile = MutableStateFlow<UserProfile?>(null)
     override val notice = MutableStateFlow<AuthNotice?>(null)
+    override val recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
     override var accountDataGeneration: Long = 0L
     override val isSessionRestored = true
     var notifySessionExpiredCalls = 0

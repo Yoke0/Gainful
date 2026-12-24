@@ -27,6 +27,7 @@ import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
+import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
 import com.yoke.gainful.model.Transaction
@@ -2244,6 +2245,7 @@ class TransactionSyncServiceTest {
         override val userState = MutableStateFlow(UserState())
         override val userProfile = MutableStateFlow<UserProfile?>(null)
         override val notice = MutableStateFlow<AuthNotice?>(null)
+        override val recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
         override var accountDataGeneration: Long = 0L
         override val isSessionRestored = true
         var notifySessionExpiredCalls = 0

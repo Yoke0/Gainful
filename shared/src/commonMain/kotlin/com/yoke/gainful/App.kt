@@ -58,6 +58,7 @@ import com.yoke.gainful.sync.SyncPromptDialog
 import com.yoke.gainful.sync.TransactionSyncService
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
+import com.yoke.gainful.ui.PrefetchUserAvatar
 import com.yoke.gainful.ui.ProvideGainLossColors
 import com.yoke.gainful.ui.failureMessageText
 import gainful.shared.generated.resources.Res
@@ -92,6 +93,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     var sessionReady by remember { mutableStateOf(authRepository.isSessionRestored) }
 
     GainfulTheme {
+        PrefetchUserAvatar((authState as? AuthState.Authenticated)?.profile?.avatarUrl)
         val snackbarHostState = remember { SnackbarHostState() }
         val serverSessionNotice = stringResource(Res.string.logout_server_session_notice)
         val accountSwitchSessionNotice = stringResource(Res.string.account_switch_server_session_notice)

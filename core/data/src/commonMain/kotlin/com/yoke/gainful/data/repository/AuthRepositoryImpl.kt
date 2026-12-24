@@ -11,7 +11,9 @@ import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
+import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -32,6 +34,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +52,7 @@ internal class AuthRepositoryImpl(
     private val sessionExpiryNotifier: SessionExpiryNotifier,
     private val userDataSource: UserDataSource,
     private val accountStateDataSource: AccountStateDataSource,
+    private val recentAccountsDataSource: RecentAccountsDataSource,
     private val accountDataChecker: AccountDataChecker,
     private val accountDataCleaner: AccountDataCleaner,
     private val syncLifecycleRegistry: SyncLifecycleRegistry,
@@ -71,6 +75,9 @@ internal class AuthRepositoryImpl(
 
     private val _notice = MutableStateFlow<AuthNotice?>(null)
     override val notice: StateFlow<AuthNotice?> = _notice.asStateFlow()
+
+    private val _recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
+    override val recentAccounts: StateFlow<List<RecentAccount>> = _recentAccounts.asStateFlow()
 
     private val sessionEpochState = MutableStateFlow(0L)
     private val pendingSwitch = MutableStateFlow<PendingAccountSwitch?>(null)
@@ -107,12 +114,14 @@ internal class AuthRepositoryImpl(
             if (isSessionRestored) return
             restoreMutex.withLock {
                 if (isSessionRestored) return@withLock
+                loadRecentAccountsBestEffort()
                 try {
                     val lastUserId = ensureLastUserIdInitialized()
                     val hasTokens = hasStoredTokens()
                     val cachedProfile = userDataSource.getProfile()
                     val hasAccountData = accountDataChecker.snapshot().hasAccountData
                     var refreshEpoch: Long? = null
+                    var restoredProfile: UserProfile? = null
                     stateMutex.withLock {
                         when {
                             hasTokens && cachedProfile != null -> {
@@ -127,6 +136,7 @@ internal class AuthRepositoryImpl(
                                     }
                                     beginAuthenticatedLocked(cachedProfile, ProfileSyncState.Refreshing)
                                     refreshEpoch = sessionEpoch
+                                    restoredProfile = cachedProfile
                                 }
                             }
 
@@ -158,6 +168,7 @@ internal class AuthRepositoryImpl(
                             }
                         }
                     }
+                    restoredProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
                     refreshEpoch?.let { epoch ->
                         backgroundScope.launch {
                             refreshProfileInternal(expectedEpoch = epoch)
@@ -324,6 +335,7 @@ internal class AuthRepositoryImpl(
                     }
                 }
             }
+            _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -570,6 +582,7 @@ internal class AuthRepositoryImpl(
         }
         clearCachedTokensBestEffort()
         beginAuthenticated(minimal, ProfileSyncState.Refreshing)
+        recordRecentAccount(username)
         return when (refreshProfileAfterActivation()) {
             ProfileRefreshOutcome.Success -> AuthActionResult.Success
 
@@ -644,6 +657,7 @@ internal class AuthRepositoryImpl(
         }
         clearCachedTokensBestEffort()
         beginAuthenticated(minimal, ProfileSyncState.Refreshing)
+        recordRecentAccount(pending.username)
         return when (refreshProfileAfterActivation()) {
             ProfileRefreshOutcome.Success -> AccountSwitchResult.Confirmed
 
@@ -696,6 +710,9 @@ internal class AuthRepositoryImpl(
     private suspend fun logoutInternal(clearLocalData: Boolean): LogoutResult {
         logoutInProgressState.value = true
         try {
+            val currentProfile =
+                (_authState.value as? AuthState.Authenticated)?.profile
+                    ?: userDataSource.getProfile()
             var serverRevoked = true
             if (pendingAccountSwitch != null) {
                 val cancelResult = cancelAccountSwitchInternal(revoke = true)
@@ -719,6 +736,7 @@ internal class AuthRepositoryImpl(
                 // may still be valid, so keep the warning instead of reporting success.
                 serverRevoked = false
             }
+            currentProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
             clearCachedTokensBestEffort()
             if (!clearLocalData) {
                 try {
@@ -837,7 +855,15 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    private suspend fun refreshProfileInternal(expectedEpoch: Long?): ProfileRefreshOutcome =
+    private suspend fun refreshProfileInternal(expectedEpoch: Long?): ProfileRefreshOutcome {
+        val outcome = refreshProfileLocked(expectedEpoch)
+        if (outcome == ProfileRefreshOutcome.Success) {
+            _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
+        }
+        return outcome
+    }
+
+    private suspend fun refreshProfileLocked(expectedEpoch: Long?): ProfileRefreshOutcome =
         profileRefreshMutex.withLock {
             val epoch = expectedEpoch ?: sessionEpoch
             if (logoutInProgress) {
@@ -943,6 +969,7 @@ internal class AuthRepositoryImpl(
         expectedSessionEpoch: Long? = null,
     ) {
         withContext(NonCancellable) {
+            var expiredProfile: UserProfile? = null
             stateMutex.withLock {
                 if (logoutInProgress) return@withLock
                 val current = _authState.value
@@ -963,9 +990,9 @@ internal class AuthRepositoryImpl(
                     } catch (_: Exception) {
                         null
                     }
-                val username =
-                    (current as? AuthState.Authenticated)?.profile?.username
-                        ?: cachedProfile?.username
+                val currentProfile = (current as? AuthState.Authenticated)?.profile ?: cachedProfile
+                val username = currentProfile?.username
+                expiredProfile = currentProfile
                 try {
                     ensureLastUserIdInitialized()
                 } catch (e: CancellationException) {
@@ -987,6 +1014,7 @@ internal class AuthRepositoryImpl(
                     ),
                 )
             }
+            expiredProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
         }
     }
 
@@ -1029,6 +1057,31 @@ internal class AuthRepositoryImpl(
             }
         }
         return lastUserId
+    }
+
+    private suspend fun loadRecentAccountsBestEffort() {
+        try {
+            _recentAccounts.value = recentAccountsDataSource.accounts.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Login history is non-critical; keep the current snapshot.
+        }
+    }
+
+    private suspend fun recordRecentAccount(
+        username: String,
+        avatarUrl: String? = null,
+    ) {
+        val trimmed = username.trim()
+        if (trimmed.isEmpty()) return
+        try {
+            _recentAccounts.value = recentAccountsDataSource.record(trimmed, avatarUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Login history must never block authentication or logout.
+        }
     }
 
     private suspend fun clearStoredAuth(clearProfile: Boolean) {

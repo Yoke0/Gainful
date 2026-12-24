@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+message RecentAccountsProto {
+  // Device-local login history. Usernames and avatar URLs only: never passwords, tokens, or emails.
+  repeated string usernames = 1;
+  map<string, string> avatar_urls = 2;
+}

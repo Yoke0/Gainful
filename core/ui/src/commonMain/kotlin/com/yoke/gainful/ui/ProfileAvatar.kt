@@ -52,7 +52,7 @@ fun ProfileAvatar(
     }
 }
 
-private fun avatarModel(avatarUrl: String): String {
+internal fun avatarModel(avatarUrl: String): String {
     if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")) {
         return avatarUrl
     }
