@@ -35,6 +35,7 @@ import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.profile_current_device
 import gainful.feature.account.generated.resources.profile_session_logout
 import gainful.feature.account.generated.resources.profile_session_meta
+import gainful.feature.account.generated.resources.profile_session_meta_active
 import gainful.feature.account.generated.resources.profile_session_unknown_device
 import gainful.feature.account.generated.resources.profile_sessions
 import gainful.feature.account.generated.resources.profile_sessions_count
@@ -116,8 +117,17 @@ private fun ProfileSessionRow(
                 ?: platformDisplayFromDeviceInfo(session.deviceInfo),
             session.device?.osVersion?.takeIf { it.isNotBlank() },
         ).joinToString(" ")
-    val time = formatSessionTimeAgo(session.createdAt)
-    val meta = stringResource(Res.string.profile_session_meta, time)
+    val lastActiveAt = session.lastActiveAt
+    val meta =
+        if (lastActiveAt != null) {
+            stringResource(
+                Res.string.profile_session_meta_active,
+                formatSessionTimeAgo(lastActiveAt),
+                formatSessionTimeAgo(session.createdAt),
+            )
+        } else {
+            stringResource(Res.string.profile_session_meta, formatSessionTimeAgo(session.createdAt))
+        }
 
     Row(
         modifier =

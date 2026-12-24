@@ -884,9 +884,9 @@ private fun formatRegistrationDate(createdAt: Long): String {
 }
 
 @Composable
-internal fun formatSessionTimeAgo(createdAt: Long): String {
-    if (createdAt <= 0L) return "—"
-    return rememberTimeAgoText(createdAt)
+internal fun formatSessionTimeAgo(epochMillis: Long): String {
+    if (epochMillis <= 0L) return "—"
+    return rememberTimeAgoText(epochMillis)
 }
 
 @Composable
