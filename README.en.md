@@ -206,7 +206,7 @@ server/
 - **Compose resources**: Each module maintains its own `src/commonMain/composeResources/values/strings.xml` (Chinese) and `values-en/strings.xml` (English)
 - **Generated resource IDs**: `gainful.<module>.generated.resources.*` (e.g., `gainful.feature.dashboard.generated.resources.*`)
 - **Format strings**: Use positional args: `%1$d`, `%2$s` (CMP requirement)
-- **Time zones and date/time**: UI reads the device zone observed by `TimeZoneMonitor` through `LocalTimeZone.current`. Pure formatting/parsing lives in `core/common`; localized display helpers live in `core/ui`. Do not assemble date/time strings manually in feature code
+- **Time zones and date/time**: UI reads the device zone observed by `TimeZoneMonitor` through `LocalTimeZone.current`. Pure formatting/parsing lives in `core/common`; localized date display helpers live in `core/ui`; relative time labels live in `core/timeago`. Do not assemble date/time strings manually in feature code
 - **Responsive navigation**: Compact windows use `BottomBar` (top-level only); widths ≥ 840dp always show `NavigationRail` (including secondary destinations). Top-level destinations are defined in `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`
 - **Bottom spacing**: Pages use a 16dp bottom tail; `Modifier.pageBottomPadding()` handles the 80dp bottom bar (compact top-level only) and the platform bottom inset; IME pages use `Modifier.platformImePadding()`
 - **Wide content width**: All pages cap at 960dp, centered via `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)`
@@ -214,7 +214,7 @@ server/
 
 ### Shared UI Components
 
-Design-system components live in `core/designsystem`; charts, pickers, and business components live in `core/ui`.
+Design-system components live in `core/designsystem`; charts, pickers, and business components live in `core/ui`; relative time labels live in `core/timeago`.
 
 #### Design System (`core/designsystem`)
 
@@ -273,6 +273,12 @@ See [docs/design-system.html](docs/design-system.html) for the visual reference 
 | `GainfulErrorPage` | `ErrorPage.kt` | Error page |
 | `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text with a MaterialTheme style |
 | `ProvideGainLossColors` | `GainLossColors.kt` | Gain/loss color context |
+
+#### Relative Time (`core/timeago`)
+
+| Component | File | Description |
+|-----------|------|-------------|
+| `rememberTimeAgoText` / `rememberTimeAgoLabel` / `formatTimeAgoLabel` | `TimeAgoText.kt` | Social-style relative time (just now / X seconds ago / ... / fixed date) with automatic refresh |
 
 ### Testing
 

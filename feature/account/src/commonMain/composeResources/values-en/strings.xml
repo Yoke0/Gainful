@@ -70,7 +70,7 @@
     <string name="profile_sessions_count">%1$d devices</string>
     <string name="profile_current_device">This device</string>
     <string name="profile_session_unknown_device">Unknown device</string>
-    <string name="profile_session_meta">Signed in %1$s</string>
+    <string name="profile_session_meta">Last sign-in: %1$s</string>
     <string name="profile_session_logout">Sign out</string>
     <string name="profile_session_revoked">Signed out that device</string>
     <string name="profile_sessions_empty">No signed-in devices</string>

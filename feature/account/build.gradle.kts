@@ -15,6 +15,7 @@ kotlin {
             api(projects.api.contract)
             implementation(projects.core.data)
             implementation(projects.core.file)
+            implementation(projects.core.timeago)
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.uiBackhandler)
         }

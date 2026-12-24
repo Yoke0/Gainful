@@ -116,7 +116,7 @@ private fun ProfileSessionRow(
                 ?: platformDisplayFromDeviceInfo(session.deviceInfo),
             session.device?.osVersion?.takeIf { it.isNotBlank() },
         ).joinToString(" ")
-    val time = formatSessionTime(session.createdAt)
+    val time = formatSessionTimeAgo(session.createdAt)
     val meta = stringResource(Res.string.profile_session_meta, time)
 
     Row(

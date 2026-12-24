@@ -206,7 +206,7 @@ server/
 - **Compose 资源**: 每个模块独立维护 `src/commonMain/composeResources/values/strings.xml`（中文）和 `values-en/strings.xml`（英文）
 - **生成的资源 ID**: `gainful.<module>.generated.resources.*`（如 `gainful.feature.dashboard.generated.resources.*`）
 - **格式化字符串**: 使用位置参数 `%1$d`、`%2$s`（CMP 要求）
-- **时区与日期时间**: 界面通过 `LocalTimeZone.current` 使用 `TimeZoneMonitor` 观察到的设备时区；纯格式化/解析放在 `core/common`，本地化显示辅助放在 `core/ui`，不要在功能代码中手工拼接日期时间字符串
+- **时区与日期时间**: 界面通过 `LocalTimeZone.current` 使用 `TimeZoneMonitor` 观察到的设备时区；纯格式化/解析放在 `core/common`，本地化日期显示辅助放在 `core/ui`，相对时间标签放在 `core/timeago`，不要在功能代码中手工拼接日期时间字符串
 - **响应式导航**: 紧凑窗口使用 `BottomBar`（仅顶层页面），宽度 ≥ 840dp 时始终显示 `NavigationRail`（含二级页面）；顶级导航项在 `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt` 中定义
 - **底部间距**: 页面尾部统一 16dp；`Modifier.pageBottomPadding()` 自动处理 80dp 底栏（仅窄屏顶层页面）和平台底部 inset；键盘页使用 `Modifier.platformImePadding()`
 - **宽屏内容宽度**: 所有页面统一最大 960dp，通过 `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)` 居中
@@ -215,7 +215,7 @@ server/
 
 ### 通用 UI 组件
 
-设计系统组件位于 `core/designsystem`，图表、选择器与业务组件位于 `core/ui`。
+设计系统组件位于 `core/designsystem`，图表、选择器与业务组件位于 `core/ui`，相对时间标签位于 `core/timeago`。
 
 #### 设计系统 (`core/designsystem`)
 
@@ -274,6 +274,12 @@ server/
 | `GainfulErrorPage` | `ErrorPage.kt` | 错误页 |
 | `AutoSizeText` | `AutoSizeText.kt` | 按 MaterialTheme 文本样式自适应字号 |
 | `ProvideGainLossColors` | `GainLossColors.kt` | 涨跌配色上下文 |
+
+#### 相对时间 (`core/timeago`)
+
+| 组件 | 文件 | 说明 |
+|------|------|------|
+| `rememberTimeAgoText` / `rememberTimeAgoLabel` / `formatTimeAgoLabel` | `TimeAgoText.kt` | Social 风格相对时间（刚刚/X秒前/.../固定日期），自动刷新 |
 
 ### 测试
 
