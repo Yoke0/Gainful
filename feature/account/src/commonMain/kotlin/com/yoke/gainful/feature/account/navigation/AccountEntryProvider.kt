@@ -68,6 +68,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             profileViewModel = profileViewModel,
             avatarEditorViewModel = avatarEditorViewModel,
             onBack = { navigator.goBack() },
+            onNavigateToAccounts = { navigator.navigate(AccountsNavKey) },
         )
     }
 }

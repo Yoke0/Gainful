@@ -18,6 +18,6 @@ val accountViewModelModule =
         }
         viewModel { AccountEntryViewModel(get(), get()) }
         viewModel { RegisterViewModel(get(), get()) }
-        viewModel { ProfileViewModel(get()) }
+        viewModel { ProfileViewModel(get(), get()) }
         viewModel { AvatarEditorViewModel(get()) }
     }

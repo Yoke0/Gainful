@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.launch
 
 class ProfileViewModel(
     private val authRepository: AuthRepository,
+    private val accountSessionManager: AccountSessionManager? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -51,6 +54,9 @@ class ProfileViewModel(
                                 sessionsError = null,
                                 sessionsErrorId = 0L,
                                 revokingSessionIds = emptySet(),
+                                showLogoutConfirm = false,
+                                logoutInProgress = false,
+                                logoutError = false,
                             )
                         }
                     }
@@ -83,6 +89,47 @@ class ProfileViewModel(
             ProfileIntent.SaveNickname -> saveNickname()
             ProfileIntent.RefreshSessions -> refreshSessions()
             is ProfileIntent.RevokeSession -> revokeSession(intent.sessionId)
+            ProfileIntent.RequestLogout -> requestLogout()
+            ProfileIntent.DismissLogout -> dismissLogout()
+            ProfileIntent.ConfirmLogout -> confirmLogout()
+        }
+    }
+
+    private fun requestLogout() {
+        if (_uiState.value.logoutInProgress) return
+        _uiState.update { it.copy(showLogoutConfirm = true, logoutError = false) }
+    }
+
+    private fun dismissLogout() {
+        if (_uiState.value.logoutInProgress) return
+        _uiState.update { it.copy(showLogoutConfirm = false, logoutError = false) }
+    }
+
+    private fun confirmLogout() {
+        val manager = accountSessionManager ?: return
+        if (_uiState.value.logoutInProgress) return
+        _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
+        viewModelScope.launch {
+            try {
+                manager.logout()
+                _uiState.update {
+                    it.copy(
+                        showLogoutConfirm = false,
+                        logoutInProgress = false,
+                        logoutError = false,
+                    )
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(logoutInProgress = false) }
+                throw e
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(
+                        logoutInProgress = false,
+                        logoutError = true,
+                    )
+                }
+            }
         }
     }
 
@@ -258,6 +305,9 @@ data class ProfileUiState(
     val sessionsError: Failure? = null,
     val sessionsErrorId: Long = 0L,
     val revokingSessionIds: Set<String> = emptySet(),
+    val showLogoutConfirm: Boolean = false,
+    val logoutInProgress: Boolean = false,
+    val logoutError: Boolean = false,
 )
 
 private val UserProfile.displayName: String

@@ -99,6 +99,17 @@
     <string name="profile_session_logout">退出</string>
     <string name="profile_session_revoked">已退出该设备</string>
     <string name="profile_sessions_empty">暂无登录设备</string>
+    <string name="profile_account_actions">账号操作</string>
+    <string name="profile_switch_account">切换账号</string>
+    <string name="profile_switch_account_desc">选择或添加本机保存的账号</string>
+    <string name="profile_logout">退出登录</string>
+    <string name="profile_logout_desc">删除当前账号的本机数据，账号条目保留</string>
+    <string name="profile_logout_confirm_title">退出登录？</string>
+    <string name="profile_logout_confirm_body">退出后删除当前账号的交易、自选、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
+    <string name="profile_logout_confirm">退出登录</string>
+    <string name="profile_logout_cancel">取消</string>
+    <string name="profile_logout_in_progress">退出中...</string>
+    <string name="profile_logout_error">退出失败，请重试</string>
     <string name="profile_retry">重试</string>
     <string name="profile_avatar_set">设置头像</string>
     <string name="profile_avatar_change">更换头像</string>

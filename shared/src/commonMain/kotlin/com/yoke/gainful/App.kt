@@ -36,7 +36,6 @@ import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.time.TimeZoneMonitor
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.theme.GainfulTheme
-import com.yoke.gainful.feature.account.navigation.AccountsNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
@@ -296,7 +295,6 @@ private fun AuthenticatedContent(sessionKey: Long?) {
                     onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
                     onNavigateToLogin = { navigator.navigate(LoginNavKey) },
                     onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
-                    onNavigateToAccounts = { navigator.navigate(AccountsNavKey) },
                 )
                 accountEntry(navigator)
             }

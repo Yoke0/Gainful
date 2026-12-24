@@ -50,7 +50,6 @@ import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.ProfileAvatar
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_chevron_right
-import gainful.core.designsystem.generated.resources.ic_logout
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
@@ -59,7 +58,6 @@ import gainful.feature.settings.generated.resources.save
 import gainful.feature.settings.generated.resources.settings_login_action
 import gainful.feature.settings.generated.resources.settings_login_title
 import gainful.feature.settings.generated.resources.settings_profile_entry
-import gainful.feature.settings.generated.resources.settings_user_logout
 import gainful.feature.settings.generated.resources.settings_user_offline
 import gainful.feature.settings.generated.resources.user_card_default_name
 import org.jetbrains.compose.resources.painterResource
@@ -240,7 +238,6 @@ internal fun SettingsUserCard(
     isOffline: Boolean,
     onClickLogin: () -> Unit,
     onClickProfile: () -> Unit,
-    onClickLogout: () -> Unit,
 ) {
     val shape = MaterialTheme.shapes.large
     if (isLoggedIn) {
@@ -291,29 +288,6 @@ internal fun SettingsUserCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                }
-            }
-            Box(
-                modifier =
-                    Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(role = Role.Button, onClick = onClickLogout),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(30.dp)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(DsRes.drawable.ic_logout),
-                        contentDescription = stringResource(Res.string.settings_user_logout),
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }
