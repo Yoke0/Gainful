@@ -3,6 +3,7 @@ package com.yoke.gainful.database.dao
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.yoke.gainful.database.GainfulDatabase
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.model.PnlCacheEntity
 import com.yoke.gainful.database.model.SyncQueueEntity
 import com.yoke.gainful.database.model.TransactionEntity
@@ -245,13 +246,88 @@ class AccountDataDaoTest {
             }
         }
 
+    @Test
+    fun accountScopedQueries_isolateTransactionsQueuesAndPnl() =
+        runTest {
+            val database = database()
+            try {
+                val transactionDao = database.transactionDao()
+                transactionDao.insert(transaction("shared-id", accountId = "a"))
+                transactionDao.insert(transaction("shared-id", accountId = "b"))
+                transactionDao.insert(transaction("only-a", accountId = "a"))
+
+                assertEquals(
+                    setOf("shared-id", "only-a"),
+                    transactionDao.getAllList("a").map { it.id }.toSet(),
+                )
+                assertEquals(listOf("shared-id"), transactionDao.getAllList("b").map { it.id })
+                assertFalse(transactionDao.hasAny("c"))
+
+                transactionDao.deleteAll("a")
+                assertFalse(transactionDao.hasAny("a"))
+                assertTrue(transactionDao.hasAny("b"))
+                assertEquals(listOf("shared-id"), transactionDao.getAllList("b").map { it.id })
+
+                val syncQueueDao = database.syncQueueDao()
+                syncQueueDao.insert(syncItem(entityId = "shared-id", operation = "CREATE", accountId = "a"))
+                syncQueueDao.insert(syncItem(entityId = "shared-id", operation = "CREATE", accountId = "b"))
+                assertEquals(1, syncQueueDao.countByEntity("transaction", "shared-id", "CREATE", "a"))
+                assertEquals(1, syncQueueDao.countByEntity("transaction", "shared-id", "CREATE", "b"))
+                syncQueueDao.deleteAll("a")
+                assertEquals(0, syncQueueDao.count("a"))
+                assertEquals(1, syncQueueDao.count("b"))
+
+                val pnlCacheDao = database.pnlCacheDao()
+                pnlCacheDao.insertAll(
+                    listOf(
+                        PnlCacheEntity(accountId = "a", date = "2026-11-03", pnl = 10.0, lastUpdated = 1L),
+                        PnlCacheEntity(accountId = "b", date = "2026-11-03", pnl = 20.0, lastUpdated = 1L),
+                    ),
+                )
+                assertEquals(10.0, pnlCacheDao.getByDateRange("2026-11-01", "2026-11-30", "a").single().pnl)
+                assertEquals(20.0, pnlCacheDao.getByDateRange("2026-11-01", "2026-11-30", "b").single().pnl)
+                pnlCacheDao.deleteAll("a")
+                assertFalse(pnlCacheDao.hasAny("a"))
+                assertTrue(pnlCacheDao.hasAny("b"))
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun backupAndClearTransactions_isAccountScoped() =
+        runTest {
+            val database = database()
+            try {
+                val transactionDao = database.transactionDao()
+                val migrationDao = database.transactionMigrationDao()
+                transactionDao.insert(transaction("shared-id", accountId = "a"))
+                transactionDao.insert(transaction("shared-id", accountId = "b"))
+
+                val backedUp = migrationDao.backupAndClearTransactions("a")
+
+                assertEquals(listOf("shared-id"), backedUp.map { it.id })
+                assertEquals("a", backedUp.single().accountId)
+                assertFalse(transactionDao.hasAny("a"))
+                assertTrue(transactionDao.hasAny("b"))
+                assertEquals(listOf("shared-id"), migrationDao.getBackup("a").map { it.id })
+                assertFalse(migrationDao.hasBackup("b"))
+            } finally {
+                database.close()
+            }
+        }
+
     private fun database(): GainfulDatabase =
         Room.inMemoryDatabaseBuilder<GainfulDatabase>()
             .setDriver(BundledSQLiteDriver())
             .build()
 
-    private fun transaction(id: String) =
+    private fun transaction(
+        id: String,
+        accountId: String = LEGACY_ACCOUNT_ID,
+    ) =
         TransactionEntity(
+            accountId = accountId,
             id = id,
             assetId = "asset-1",
             type = 0,
@@ -266,7 +342,9 @@ class AccountDataDaoTest {
     private fun syncItem(
         entityId: String,
         operation: String,
+        accountId: String = LEGACY_ACCOUNT_ID,
     ) = SyncQueueEntity(
+        accountId = accountId,
         entityType = "transaction",
         entityId = entityId,
         operation = operation,

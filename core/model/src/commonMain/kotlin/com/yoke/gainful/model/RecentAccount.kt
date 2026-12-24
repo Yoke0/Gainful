@@ -4,4 +4,5 @@ package com.yoke.gainful.model
 data class RecentAccount(
     val username: String,
     val avatarUrl: String? = null,
+    val userId: String? = null,
 )

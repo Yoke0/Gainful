@@ -52,6 +52,7 @@ fun ImportSheet(
     uiState: ImportUiState,
     onIntent: (ImportIntent) -> Unit,
     csvConfig: CsvConfig,
+    accountId: String?,
     onNavigateToTransactions: () -> Unit,
 ) {
     if (uiState.presentation == ImportPresentation.CLOSED) return
@@ -80,7 +81,7 @@ fun ImportSheet(
         },
         progress = { ImportProgress(step = uiState.progressStep) },
         overlay = {
-            val overlayFileUtil = rememberCsvFileUtil()
+            val overlayFileUtil = rememberCsvFileUtil(accountId)
             val overlayPickFile: () -> Unit = {
                 overlayFileUtil.pickFile { content, fileName ->
                     if (content != null && fileName != null) {
@@ -129,7 +130,7 @@ fun ImportSheet(
         },
     ) { _, animatedVisibilityScope ->
         // Resolve the presenter in the sheet dialog, not its already-presenting parent on iOS.
-        val fileUtil = rememberCsvFileUtil()
+        val fileUtil = rememberCsvFileUtil(accountId)
         val pickFile: () -> Unit = {
             fileUtil.pickFile { content, fileName ->
                 if (content != null && fileName != null) {

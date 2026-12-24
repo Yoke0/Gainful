@@ -6,6 +6,7 @@ import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataSnapshot
+import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
@@ -37,6 +38,7 @@ class SettingsViewModel internal constructor(
     private val accountDataSnapshot: suspend () -> AccountDataSnapshot,
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
+    private val accountSessionManager: AccountSessionManager? = null,
 ) : ViewModel() {
     constructor(
         repository: AppSettingsRepository,
@@ -44,12 +46,14 @@ class SettingsViewModel internal constructor(
         authRepository: AuthRepository,
         getTransactionsUseCase: GetTransactionsUseCase,
         accountDataChecker: AccountDataChecker,
+        accountSessionManager: AccountSessionManager? = null,
     ) : this(
         repository = repository,
         authRepository = authRepository,
         accountDataSnapshot = { accountDataChecker.snapshot() },
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
+        accountSessionManager = accountSessionManager,
     )
 
     private var exportJob: Job? = null
@@ -82,6 +86,7 @@ class SettingsViewModel internal constructor(
                         is AuthState.Authenticated -> {
                             state.copy(
                                 isLoggedIn = true,
+                                accountId = authState.profile?.id,
                                 userNickname = authState.profile?.displayName,
                                 avatarUrl = authState.profile?.avatarUrl,
                                 isOffline = authState.profileSync is ProfileSyncState.Offline,
@@ -91,6 +96,7 @@ class SettingsViewModel internal constructor(
                         is AuthState.LoggedOut, is AuthState.Expired -> {
                             state.copy(
                                 isLoggedIn = false,
+                                accountId = null,
                                 userNickname = null,
                                 avatarUrl = null,
                                 isOffline = false,
@@ -327,7 +333,11 @@ class SettingsViewModel internal constructor(
         _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
         viewModelScope.launch {
             try {
-                authRepository.logout(clearLocalData)
+                if (accountSessionManager != null) {
+                    accountSessionManager.logout()
+                } else {
+                    authRepository.logout(clearLocalData)
+                }
                 _uiState.update {
                     it.copy(
                         logoutInProgress = false,
@@ -376,6 +386,7 @@ data class SettingsUiState(
     val pendingSyncCount: Int = 0,
     val pendingSyncUnknown: Boolean = false,
     val isLoggedIn: Boolean = false,
+    val accountId: String? = null,
     val userNickname: String? = null,
     val avatarUrl: String? = null,
     val isOffline: Boolean = false,

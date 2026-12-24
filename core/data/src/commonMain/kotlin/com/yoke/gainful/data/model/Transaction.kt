@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.model
 
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.model.TransactionEntity
 import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
 import com.yoke.gainful.model.Transaction
@@ -31,8 +32,9 @@ fun TransactionEntity.toDomain(): Transaction =
         updatedAt = updatedAt,
     )
 
-fun Transaction.toEntity(): TransactionEntity =
+fun Transaction.toEntity(accountId: String = LEGACY_ACCOUNT_ID): TransactionEntity =
     TransactionEntity(
+        accountId = accountId,
         id = id,
         assetId = assetId,
         type = type.value,

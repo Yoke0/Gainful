@@ -206,6 +206,7 @@ fun ProfileScreen(
             AvatarSourceSheet(
                 hasAvatar = !profileState.profile?.avatarUrl.isNullOrBlank(),
                 cameraAvailable = cameraAvailable,
+                accountId = profileState.profile?.id,
                 onImageResult = { result ->
                     avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
                 },

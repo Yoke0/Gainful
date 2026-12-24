@@ -42,6 +42,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 internal fun AvatarSourceSheet(
     hasAvatar: Boolean,
     cameraAvailable: Boolean,
+    accountId: String?,
     onImageResult: (ImagePickResult) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -67,7 +68,7 @@ internal fun AvatarSourceSheet(
         },
     ) {
         val imagePicker = rememberImagePickerLauncher(onImageResult)
-        val cameraLauncher = rememberCameraLauncher(onImageResult)
+        val cameraLauncher = rememberCameraLauncher(onImageResult, accountId)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),

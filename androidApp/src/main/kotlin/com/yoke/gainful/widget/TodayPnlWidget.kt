@@ -30,10 +30,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import com.yoke.gainful.MainActivity
 import com.yoke.gainful.R
-import com.yoke.gainful.di.initKoin
-import com.yoke.gainful.widget.domain.GetTodayPnlUseCase
 import com.yoke.gainful.widget.model.PnlWidgetData
-import org.koin.core.context.GlobalContext
 
 private val WidgetBg = ColorProvider(Color(0xFF070B15), Color(0xFF0A0E19))
 private val TextGray = ColorProvider(Color(0xFF8A8A9A), Color(0xFF9A9AAA))
@@ -45,14 +42,12 @@ class TodayPnlWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        initKoin(context)
         if (!WidgetContextHolder.isInitialized()) {
             WidgetContextHolder.init(context)
         }
 
         val data =
             readCachedData(context)
-                ?: computeFreshData(context)
                 ?: run {
                     val title = context.getString(R.string.widget_today_pnl_title)
                     val noData = context.getString(R.string.widget_no_data)
@@ -88,15 +83,6 @@ class TodayPnlWidget : GlanceAppWidget() {
             noDataText = prefs.getString(WidgetContextHolder.KEY_NO_DATA, "") ?: "",
             holdingsCount = holdingsCount,
         )
-    }
-
-    private suspend fun computeFreshData(context: Context): PnlWidgetData? {
-        return runCatching {
-            val title = context.getString(R.string.widget_today_pnl_title)
-            val noData = context.getString(R.string.widget_no_data)
-            val useCase = GlobalContext.get().get<GetTodayPnlUseCase>()
-            useCase.compute(title, noData)
-        }.getOrNull()
     }
 }
 

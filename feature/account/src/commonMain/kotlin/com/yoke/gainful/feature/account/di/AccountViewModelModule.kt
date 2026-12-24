@@ -1,5 +1,6 @@
 package com.yoke.gainful.feature.account.di
 
+import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.feature.account.login.LoginViewModel
 import com.yoke.gainful.feature.account.profile.AvatarEditorViewModel
 import com.yoke.gainful.feature.account.profile.ProfileViewModel
@@ -12,9 +13,11 @@ val accountViewModelModule =
         viewModel {
             LoginViewModel(
                 authRepository = get(),
+                accountSessionManager = get(),
             )
         }
-        viewModel { RegisterViewModel(get()) }
+        viewModel { AccountEntryViewModel(get(), get()) }
+        viewModel { RegisterViewModel(get(), get()) }
         viewModel { ProfileViewModel(get()) }
         viewModel { AvatarEditorViewModel(get()) }
     }

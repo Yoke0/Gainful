@@ -37,7 +37,6 @@ import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.ui.toColors
 import gainful.core.designsystem.generated.resources.ic_check
-import gainful.core.designsystem.generated.resources.ic_info
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.cancel
 import gainful.feature.settings.generated.resources.color_demo_down
@@ -60,13 +59,8 @@ import gainful.feature.settings.generated.resources.export_success_saved
 import gainful.feature.settings.generated.resources.export_transactions
 import gainful.feature.settings.generated.resources.gain_loss_color_title
 import gainful.feature.settings.generated.resources.logout_confirm_account
-import gainful.feature.settings.generated.resources.logout_confirm_clear_body
-import gainful.feature.settings.generated.resources.logout_confirm_clear_title
 import gainful.feature.settings.generated.resources.logout_confirm_keep_body
 import gainful.feature.settings.generated.resources.logout_confirm_keep_title
-import gainful.feature.settings.generated.resources.logout_confirm_pending_sync
-import gainful.feature.settings.generated.resources.logout_confirm_pending_sync_unknown
-import gainful.feature.settings.generated.resources.logout_confirm_sign_out_clear
 import gainful.feature.settings.generated.resources.logout_confirm_sign_out_only
 import gainful.feature.settings.generated.resources.logout_confirm_subtitle
 import gainful.feature.settings.generated.resources.logout_confirm_title
@@ -263,12 +257,9 @@ internal fun ExportSheet(
 @Composable
 internal fun LogoutSheet(
     nickname: String?,
-    pendingSyncCount: Int,
-    pendingSyncUnknown: Boolean,
     inProgress: Boolean,
     error: Boolean,
     onSignOutOnly: () -> Unit,
-    onSignOutAndClear: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val accountName = nickname ?: stringResource(Res.string.user_card_default_name)
@@ -282,7 +273,6 @@ internal fun LogoutSheet(
             LogoutSheetFooter(
                 inProgress = inProgress,
                 onSignOutOnly = onSignOutOnly,
-                onSignOutAndClear = onSignOutAndClear,
                 onCancel = requestDismiss,
             )
         },
@@ -313,48 +303,6 @@ internal fun LogoutSheet(
                 title = stringResource(Res.string.logout_confirm_keep_title),
                 body = stringResource(Res.string.logout_confirm_keep_body),
             )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-            )
-            LogoutOptionExplanation(
-                title = stringResource(Res.string.logout_confirm_clear_title),
-                body = stringResource(Res.string.logout_confirm_clear_body),
-                titleColor = MaterialTheme.colorScheme.error,
-            )
-        }
-        if (pendingSyncUnknown || pendingSyncCount > 0) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.errorContainer)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(DsRes.drawable.ic_info),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.error,
-                )
-                Text(
-                    text =
-                        if (pendingSyncUnknown) {
-                            stringResource(Res.string.logout_confirm_pending_sync_unknown)
-                        } else {
-                            stringResource(Res.string.logout_confirm_pending_sync, pendingSyncCount)
-                        },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                )
-            }
         }
         if (error) {
             Spacer(modifier = Modifier.height(12.dp))
@@ -392,7 +340,6 @@ private fun LogoutOptionExplanation(
 private fun LogoutSheetFooter(
     inProgress: Boolean,
     onSignOutOnly: () -> Unit,
-    onSignOutAndClear: () -> Unit,
     onCancel: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -430,14 +377,6 @@ private fun LogoutSheetFooter(
             height = buttonHeight,
             enabled = !inProgress,
             onClick = onSignOutOnly,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        DangerButton(
-            label = stringResource(Res.string.logout_confirm_sign_out_clear),
-            modifier = Modifier.fillMaxWidth(),
-            enabled = !inProgress,
-            height = buttonHeight,
-            onClick = onSignOutAndClear,
         )
         Spacer(modifier = Modifier.height(8.dp))
         SecondaryButton(

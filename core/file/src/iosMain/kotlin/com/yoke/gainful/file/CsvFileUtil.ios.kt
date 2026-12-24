@@ -23,16 +23,17 @@ import platform.UniformTypeIdentifiers.UTTypeUTF8PlainText
 import platform.darwin.NSObject
 
 @Composable
-actual fun rememberCsvFileUtil(): CsvFileUtil {
+actual fun rememberCsvFileUtil(accountId: String?): CsvFileUtil {
     val viewController = LocalUIViewController.current
-    return remember(viewController) { IosFileUtil(viewController) }
+    return remember(viewController, accountId) { IosFileUtil(viewController, accountId) }
 }
 
 private class IosFileUtil(
     private val viewController: UIViewController,
+    private val accountId: String?,
 ) : CsvFileUtil {
     override fun saveFile(fileName: String, content: String, onResult: (Boolean) -> Unit) {
-        val tempDir = NSTemporaryDirectory()
+        val tempDir = accountTempDirectory(accountId)
         val filePath = "$tempDir/$fileName"
         val nsString = NSString.create(string = content)
         val success =
@@ -55,9 +56,29 @@ private class IosFileUtil(
             )
         activityVC.completionWithItemsHandler = { _, completed, _, _ ->
             // The settings success sheet must not present until the native share sheet is gone.
-            activityVC.dismissViewControllerAnimated(true) { onResult(completed) }
+            activityVC.dismissViewControllerAnimated(true) {
+                NSFileManager.defaultManager.removeItemAtPath(filePath, error = null)
+                onResult(completed)
+            }
         }
         viewController.presentViewController(activityVC, animated = true, completion = null)
+    }
+
+    private fun accountTempDirectory(accountId: String?): String {
+        val base = NSTemporaryDirectory()
+        val safeAccountId =
+            accountId?.takeIf { id ->
+                id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
+            }
+        if (safeAccountId == null) return base
+        val directory = "$base/accounts/$safeAccountId"
+        NSFileManager.defaultManager.createDirectoryAtPath(
+            path = directory,
+            withIntermediateDirectories = true,
+            attributes = null,
+            error = null,
+        )
+        return directory
     }
 
     override fun pickFile(onResult: (String?, String?) -> Unit) {

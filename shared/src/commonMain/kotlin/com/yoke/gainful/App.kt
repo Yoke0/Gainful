@@ -20,17 +20,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.account.LegacyAccountDataMigrator
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthNoticeMessage
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.time.TimeZoneMonitor
+import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.theme.GainfulTheme
+import com.yoke.gainful.feature.account.entry.AccountEntryScreen
+import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
+import com.yoke.gainful.feature.account.navigation.AccountsNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
@@ -61,6 +69,7 @@ import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.PrefetchUserAvatar
 import com.yoke.gainful.ui.ProvideGainLossColors
 import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.widget.clearWidgetData
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.account_switch_server_session_notice
 import gainful.shared.generated.resources.app_name
@@ -72,6 +81,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun App(onTitleReady: (String) -> Unit = {}) {
@@ -80,17 +90,41 @@ fun App(onTitleReady: (String) -> Unit = {}) {
 
     val transactionSyncService = koinInject<TransactionSyncService>()
     val authRepository = koinInject<AuthRepository>()
+    val accountSessionManager = koinInject<AccountSessionManager>()
+    val legacyAccountDataMigrator = koinInject<LegacyAccountDataMigrator>()
+    val localAccountRepository = koinInject<LocalAccountRepository>()
     val timeZoneMonitor = koinInject<TimeZoneMonitor>()
     val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
     val authViewModelStoreRegistry = koinInject<SessionViewModelStoreRegistry>()
     val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
 
     val authState by authRepository.authState.collectAsState()
+    val localAccounts by localAccountRepository.accounts.collectAsState(initial = emptyList())
+    val currentScope by accountSessionManager.currentScope.collectAsState()
     val syncPrompt by transactionSyncService.syncPrompt.collectAsState()
     val authenticatedSessionKey = (authState as? AuthState.Authenticated)?.sessionEpoch
-    val canStartSync = authState.canStartSync
+    val canStartSync = authState.canStartSync && currentScope != null
     var showSplash by rememberSaveable { mutableStateOf(true) }
+    var showAuthFlow by rememberSaveable { mutableStateOf(false) }
     var sessionReady by remember { mutableStateOf(authRepository.isSessionRestored) }
+    var lastAccountId by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(authState) {
+        val accountId = (authState as? AuthState.Authenticated)?.profile?.id
+        if (lastAccountId != null && lastAccountId != accountId) {
+            clearWidgetData()
+        }
+        lastAccountId = accountId
+        if (authState is AuthState.Authenticated) {
+            showAuthFlow = false
+        }
+    }
+
+    LaunchedEffect(authState, sessionReady) {
+        if (sessionReady && authState !is AuthState.Authenticated) {
+            accountSessionManager.clearSession()
+        }
+    }
 
     GainfulTheme {
         PrefetchUserAvatar((authState as? AuthState.Authenticated)?.profile?.avatarUrl)
@@ -180,7 +214,8 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                             SplashScreen(
                                 onInit = {
                                     try {
-                                        authRepository.restoreSession()
+                                        legacyAccountDataMigrator.migrate()
+                                        accountSessionManager.restore()
                                     } catch (e: CancellationException) {
                                         throw e
                                     } catch (_: Exception) {
@@ -202,15 +237,37 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                 )
                             } else {
                                 val authenticated = authState as? AuthState.Authenticated
-                                if (authenticated != null && authenticated.profile == null) {
-                                    ProfileRetryScreen(
-                                        profileSync = authenticated.profileSync,
-                                        onRetry = { authRepository.refreshProfile() },
-                                    )
+                                if (authenticated != null) {
+                                    val profile = authenticated.profile
+                                    if (profile == null) {
+                                        ProfileRetryScreen(
+                                            profileSync = authenticated.profileSync,
+                                            onRetry = { authRepository.refreshProfile() },
+                                        )
+                                    } else if (currentScope?.accountId != profile.id) {
+                                        SessionLoadingScreen()
+                                    } else {
+                                        AuthenticatedContent(sessionKey = authenticated.sessionEpoch)
+                                    }
                                 } else {
-                                    // Signed-out users keep access to local data; login is entered
-                                    // from Settings and returns to the same navigation stack.
-                                    AuthenticatedContent(sessionKey = authenticated?.sessionEpoch)
+                                    if (localAccounts.isNotEmpty() && !showAuthFlow) {
+                                        val accountEntryViewModel = koinViewModel<AccountEntryViewModel>()
+                                        AccountEntryScreen(
+                                            viewModel = accountEntryViewModel,
+                                            onAddAccount = { showAuthFlow = true },
+                                        )
+                                    } else {
+                                        AuthFlow(
+                                            authState = AuthState.LoggedOut,
+                                            snackbarHostState = snackbarHostState,
+                                            onBack =
+                                                if (localAccounts.isNotEmpty()) {
+                                                    { showAuthFlow = false }
+                                                } else {
+                                                    null
+                                                },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -266,6 +323,7 @@ private fun AuthenticatedContent(sessionKey: Long?) {
                     onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
                     onNavigateToLogin = { navigator.navigate(LoginNavKey) },
                     onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
+                    onNavigateToAccounts = { navigator.navigate(AccountsNavKey) },
                 )
                 accountEntry(navigator)
             }
@@ -284,6 +342,16 @@ private data class SyncErrorEvent(
     val id: Long,
     val failure: Failure?,
 )
+
+@Composable
+private fun SessionLoadingScreen() {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        LoadingSpinner()
+    }
+}
 
 private fun AuthNotice.toNoticeMessage(
     serverSessionNotice: String,

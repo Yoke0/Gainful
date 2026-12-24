@@ -97,7 +97,10 @@ actual fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): Ima
 
 @OptIn(ExperimentalForeignApi::class)
 @Composable
-actual fun rememberCameraLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher {
+actual fun rememberCameraLauncher(
+    onResult: (ImagePickResult) -> Unit,
+    accountId: String?,
+): ImagePickerLauncher {
     val currentOnResult = rememberUpdatedState(onResult)
     val viewController = LocalUIViewController.current
     return remember(viewController) {

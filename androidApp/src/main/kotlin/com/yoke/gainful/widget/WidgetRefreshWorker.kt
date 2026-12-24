@@ -7,9 +7,6 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.yoke.gainful.di.initKoin
-import com.yoke.gainful.widget.domain.GetTodayPnlUseCase
-import org.koin.core.context.GlobalContext
 import java.util.concurrent.TimeUnit
 
 class WidgetRefreshWorker(
@@ -21,14 +18,6 @@ class WidgetRefreshWorker(
             if (!WidgetContextHolder.isInitialized()) {
                 WidgetContextHolder.init(applicationContext)
             }
-            initKoin(applicationContext)
-
-            val title = applicationContext.getString(com.yoke.gainful.R.string.widget_today_pnl_title)
-            val noData = applicationContext.getString(com.yoke.gainful.R.string.widget_no_data)
-            val useCase = GlobalContext.get().get<GetTodayPnlUseCase>()
-            val pnl = useCase.compute(title, noData)
-            syncWidgetData(pnl)
-
             TodayPnlWidget().updateAll(applicationContext)
 
             Result.success()

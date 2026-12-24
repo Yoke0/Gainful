@@ -5,22 +5,23 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.model.TransactionEntity
 import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
 
 @Dao
 abstract class TransactionMigrationDao {
-    @Query("SELECT * FROM transactions")
-    abstract suspend fun getAllTransactions(): List<TransactionEntity>
+    @Query("SELECT * FROM transactions WHERE account_id = :accountId")
+    abstract suspend fun getAllTransactions(accountId: String = LEGACY_ACCOUNT_ID): List<TransactionEntity>
 
-    @Query("SELECT * FROM transaction_migration_backup")
-    abstract suspend fun getBackup(): List<TransactionMigrationBackupEntity>
+    @Query("SELECT * FROM transaction_migration_backup WHERE account_id = :accountId")
+    abstract suspend fun getBackup(accountId: String = LEGACY_ACCOUNT_ID): List<TransactionMigrationBackupEntity>
 
-    @Query("SELECT EXISTS(SELECT 1 FROM transaction_migration_backup)")
-    abstract suspend fun hasBackup(): Boolean
+    @Query("SELECT EXISTS(SELECT 1 FROM transaction_migration_backup WHERE account_id = :accountId)")
+    abstract suspend fun hasBackup(accountId: String = LEGACY_ACCOUNT_ID): Boolean
 
-    @Query("DELETE FROM transaction_migration_backup")
-    abstract suspend fun deleteBackup()
+    @Query("DELETE FROM transaction_migration_backup WHERE account_id = :accountId")
+    abstract suspend fun deleteBackup(accountId: String = LEGACY_ACCOUNT_ID)
 
     /**
      * Clears local transactions that have no pending sync-queue operation. A row added while the
@@ -28,10 +29,10 @@ abstract class TransactionMigrationDao {
      * push cannot lose it; it is still copied into the backup for recovery.
      */
     @Query(
-        "DELETE FROM transactions WHERE id NOT IN (" +
-            "SELECT entity_id FROM sync_queue WHERE entity_type = 'transaction')",
+        "DELETE FROM transactions WHERE account_id = :accountId AND id NOT IN (" +
+            "SELECT entity_id FROM sync_queue WHERE account_id = :accountId AND entity_type = 'transaction')",
     )
-    protected abstract suspend fun clearSyncedTransactions()
+    protected abstract suspend fun clearSyncedTransactions(accountId: String = LEGACY_ACCOUNT_ID)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     protected abstract suspend fun insertBackup(transactions: List<TransactionMigrationBackupEntity>)
@@ -42,19 +43,22 @@ abstract class TransactionMigrationDao {
      * or after it (and remain in the local table); rows with pending queue work are kept local.
      */
     @Transaction
-    open suspend fun backupAndClearTransactions(): List<TransactionEntity> {
-        val local = getAllTransactions()
-        deleteBackup()
+    open suspend fun backupAndClearTransactions(
+        accountId: String = LEGACY_ACCOUNT_ID,
+    ): List<TransactionEntity> {
+        val local = getAllTransactions(accountId)
+        deleteBackup(accountId)
         if (local.isNotEmpty()) {
             insertBackup(local.map { it.toBackupEntity() })
         }
-        clearSyncedTransactions()
+        clearSyncedTransactions(accountId)
         return local
     }
 }
 
 private fun TransactionEntity.toBackupEntity() =
     TransactionMigrationBackupEntity(
+        accountId = accountId,
         id = id,
         assetId = assetId,
         type = type,

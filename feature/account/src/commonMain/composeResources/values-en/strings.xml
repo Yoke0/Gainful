@@ -22,6 +22,25 @@
     <string name="login_error_invalid">Invalid username or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
 
+    <!-- Account entry -->
+    <string name="account_entry_title">Choose account</string>
+    <string name="account_entry_subtitle">Accounts on this device</string>
+    <string name="account_entry_add">Add account</string>
+    <string name="account_entry_verify_title">Verify %1$s</string>
+    <string name="account_entry_password_label">Password</string>
+    <string name="account_entry_password_hint">Enter password</string>
+    <string name="account_entry_submit">Sign in</string>
+    <string name="account_entry_loading">Verifying...</string>
+    <string name="account_entry_cancel">Cancel</string>
+    <string name="account_entry_remove">Remove</string>
+    <string name="account_entry_remove_title">Remove %1$s</string>
+    <string name="account_entry_remove_body">Removes this account\'s transactions, watchlist, pending queue, and settings from this device, and deletes the local account entry. Server data is not affected.</string>
+    <string name="account_entry_remove_password_label">Password</string>
+    <string name="account_entry_remove_password_hint">Enter password to confirm</string>
+    <string name="account_entry_remove_confirm">Remove account</string>
+    <string name="account_entry_remove_loading">Removing...</string>
+    <string name="account_entry_remove_cancel">Cancel</string>
+
     <!-- Account Switch -->
     <string name="account_switch_title">Switch account?</string>
     <string name="account_switch_body">Local data from the previous account (unsynced queue, watchlist, and local cache) will be permanently deleted and cannot be recovered. Transactions can be re-synced from the server.</string>

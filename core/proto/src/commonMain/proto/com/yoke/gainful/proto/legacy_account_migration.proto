@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+message LegacyAccountMigrationProto {
+  int32 state = 1;              // 0 = uninitialized, >0 = completed
+  string owner_account_id = 2;
+  int64 completed_at = 3;
+}

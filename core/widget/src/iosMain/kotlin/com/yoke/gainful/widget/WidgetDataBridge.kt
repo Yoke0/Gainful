@@ -31,4 +31,16 @@ object WidgetDataBridge {
 
         NSNotificationCenter.defaultCenter.postNotificationName(WIDGET_RELOAD_NOTIFICATION, null)
     }
+
+    fun clear() {
+        val d = getDefaults()
+        d.removeObjectForKey(KEY_GAIN_TEXT)
+        d.removeObjectForKey(KEY_PCT_TEXT)
+        d.removeObjectForKey(KEY_IS_POSITIVE)
+        d.removeObjectForKey(KEY_HAS_DATA)
+        d.removeObjectForKey(KEY_TITLE)
+        d.removeObjectForKey(KEY_NO_DATA)
+        d.removeObjectForKey(KEY_LAST_UPDATE)
+        NSNotificationCenter.defaultCenter.postNotificationName(WIDGET_RELOAD_NOTIFICATION, null)
+    }
 }

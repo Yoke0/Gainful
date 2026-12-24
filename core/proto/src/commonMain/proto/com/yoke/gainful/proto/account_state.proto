@@ -4,6 +4,8 @@ package com.yoke.gainful.proto;
 
 option java_package = "com.yoke.gainful.proto";
 
+// Legacy single-account ownership marker, read only by the migration. New code uses
+// GainfulDataProto.local_accounts.
 message AccountStateProto {
   // Independent of the auth profile so account ownership survives logout and session expiry.
   string last_user_id = 1;

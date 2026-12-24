@@ -68,7 +68,7 @@ class GainfulDatabaseMigrationTest {
     }
 
     @Test
-    fun migrationFromVersion8_opensWithRoomAndValidatesVersion9Schema() =
+    fun migrationFromVersion8_opensWithRoomAndValidatesVersion10Schema() =
         runTest {
             val dbFile = Files.createTempFile("gainful-migration-8-9", ".db").toFile()
             try {
@@ -114,14 +114,17 @@ class GainfulDatabaseMigrationTest {
                         Room.databaseBuilder<GainfulDatabase>(name = dbFile.absolutePath).setDriver(BundledSQLiteDriver()),
                     )
                 try {
-                    // Opening the database runs MIGRATION_8_9 and validates the full v9 schema.
+                    // Opening the database runs MIGRATION_8_9 and MIGRATION_9_10 and validates
+                    // the full v10 schema.
                     val legacy = database.transactionDao().getById("legacy-tx")
                     assertEquals(111L, legacy?.timestamp)
                     assertEquals(111L, legacy?.updatedAt)
                     assertEquals(111L, legacy?.tradeDate)
+                    assertEquals(LEGACY_ACCOUNT_ID, legacy?.accountId)
 
                     val queueItem = database.syncQueueDao().getAll().single()
                     assertEquals("legacy-tx", queueItem.entityId)
+                    assertEquals(LEGACY_ACCOUNT_ID, queueItem.accountId)
                     assertEquals(0, queueItem.retryCount)
                     assertEquals(0L, queueItem.nextAttemptAt)
                     assertNull(queueItem.failedAt)

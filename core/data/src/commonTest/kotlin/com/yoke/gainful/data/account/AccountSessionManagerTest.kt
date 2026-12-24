@@ -1,0 +1,282 @@
+package com.yoke.gainful.data.account
+
+import androidx.datastore.core.DataStore
+import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.repository.AccountSessionAuth
+import com.yoke.gainful.data.repository.AccountSessionResult
+import com.yoke.gainful.data.repository.AccountVerificationResult
+import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.LocalAccountRepository
+import com.yoke.gainful.data.repository.LogoutResult
+import com.yoke.gainful.data.repository.OfflineLocalAccountRepository
+import com.yoke.gainful.datastore.AccountDataStore
+import com.yoke.gainful.datastore.AccountDataStoreFactory
+import com.yoke.gainful.datastore.ActiveSessionDataSource
+import com.yoke.gainful.datastore.LocalAccountsDataSource
+import com.yoke.gainful.datastore.RecentAccountsDataSource
+import com.yoke.gainful.model.LocalAccountState
+import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.proto.GainfulDataProto
+import com.yoke.gainful.proto.WatchlistProto
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class AccountSessionManagerTest {
+    @Test
+    fun enterAccountRegistersTheAccountAndSetsTheActiveMarker() =
+        runTest {
+            val fixture = fixture()
+
+            val result = fixture.manager.enterAccount("alice", "password")
+
+            assertTrue(result is AccountSessionResult.Success)
+            val account = fixture.localAccounts.get("user-a")
+            assertEquals("alice", account?.username)
+            assertEquals(LocalAccountState.ACTIVE, account?.state)
+            assertEquals("user-a", fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
+        }
+
+    @Test
+    fun logoutDeletesAccountDataButKeepsTheRegistryAndClearsTheMarker() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+            fixture.accountData("user-a").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("600519")))
+            }
+
+            fixture.manager.logout()
+
+            assertNull(fixture.activeSession.getActiveSession())
+            assertNull(fixture.manager.currentScope.value)
+            assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
+            assertNull(fixture.accountData("user-a").data.first().watchlist)
+        }
+
+    @Test
+    fun clearSessionRemovesMarkerAndScopeButKeepsRegistry() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+
+            fixture.manager.clearSession()
+
+            assertNull(fixture.activeSession.getActiveSession())
+            assertNull(fixture.manager.currentScope.value)
+            assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
+        }
+
+    @Test
+    fun removeAccountClearsOnlyTheTargetAccount() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+            fixture.localAccounts.upsert(profile("user-b", "bob"), now = 20L, touchLastUsed = false)
+            fixture.accountData("user-a").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("a")))
+            }
+            fixture.accountData("user-b").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("b")))
+            }
+
+            val removed = fixture.manager.removeAccount("user-b", "password")
+
+            assertTrue(removed)
+            assertNull(fixture.localAccounts.get("user-b"))
+            assertNull(fixture.accountData("user-b").data.first().watchlist?.quote_ids?.takeIf { it.isNotEmpty() })
+            assertEquals("user-a", fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(
+                listOf("a"),
+                fixture.accountData("user-a").data.first().watchlist?.quote_ids,
+            )
+        }
+
+    @Test
+    fun removeCurrentAccountClearsTheMarkerAndScope() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+
+            val removed = fixture.manager.removeAccount("user-a", "password")
+
+            assertTrue(removed)
+            assertNull(fixture.activeSession.getActiveSession())
+            assertNull(fixture.manager.currentScope.value)
+            assertNull(fixture.localAccounts.get("user-a"))
+        }
+
+    @Test
+    fun restoreUsesTheStoredMarkerAndRegistry() =
+        runTest {
+            val fixture = fixture()
+            fixture.localAccounts.upsert(profile("user-a", "alice"), now = 10L, touchLastUsed = false)
+            fixture.activeSession.setActive("user-a", now = 10L)
+
+            val restored = fixture.manager.restore()
+
+            assertTrue(restored)
+            assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
+            assertTrue(fixture.auth.authState.value is AuthState.Authenticated)
+        }
+
+    @Test
+    fun removeAccountWithWrongPasswordKeepsTheAccountAndItsData() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+            fixture.localAccounts.upsert(profile("user-b", "bob"), now = 20L, touchLastUsed = false)
+            fixture.accountData("user-b").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("b")))
+            }
+
+            val removed = fixture.manager.removeAccount("user-b", "wrong")
+
+            assertFalse(removed)
+            assertEquals("bob", fixture.localAccounts.get("user-b")?.username)
+            assertEquals(
+                listOf("b"),
+                fixture.accountData("user-b").data.first().watchlist?.quote_ids,
+            )
+        }
+
+    private fun fixture(): Fixture {
+        val store = TestDataStore(GainfulDataProto())
+        val localAccounts = OfflineLocalAccountRepository(LocalAccountsDataSource(store))
+        val activeSession = ActiveSessionDataSource(store)
+        val recentAccounts = RecentAccountsDataSource(store)
+        val dataStoreFactory = AccountDataStoreFactory(store)
+        val scopeProvider = AccountDataScopeProvider()
+        val scopeFactory =
+            AccountDataScopeFactory(
+                accountDataStoreFactory = dataStoreFactory,
+                transactionDao = FakeTransactionDao(),
+                syncQueueDao = FakeSyncQueueDao(),
+                pnlCacheDao = FakePnlCacheDao(),
+                transactionMigrationDao = FakeTransactionMigrationDao(),
+            )
+        val auth = FakeAccountSessionAuth()
+        val manager =
+            AccountSessionManager(
+                auth = auth,
+                localAccounts = localAccounts,
+                activeSession = activeSession,
+                scopeFactory = scopeFactory,
+                scopeProvider = scopeProvider,
+                recentAccounts = recentAccounts,
+                now = { 100L },
+            )
+        return Fixture(
+            manager = manager,
+            auth = auth,
+            localAccounts = localAccounts,
+            activeSession = activeSession,
+            accountData = { id -> dataStoreFactory.forAccount(id) },
+        )
+    }
+
+    private fun profile(
+        id: String,
+        username: String,
+    ) = UserProfile(id = id, username = username, email = "", createdAt = 1L)
+
+    private class Fixture(
+        val manager: AccountSessionManager,
+        val auth: FakeAccountSessionAuth,
+        val localAccounts: LocalAccountRepository,
+        val activeSession: ActiveSessionDataSource,
+        val accountData: (String) -> AccountDataStore,
+    )
+
+    private class FakeAccountSessionAuth : AccountSessionAuth {
+        private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
+        override val authState: StateFlow<AuthState> = _authState
+        private val _userProfile = MutableStateFlow<UserProfile?>(null)
+        override val userProfile: StateFlow<UserProfile?> = _userProfile
+        override val isSessionRestored: Boolean = true
+        override val currentAccountId: String?
+            get() = (_authState.value as? AuthState.Authenticated)?.profile?.id
+
+        private var pending: Pair<String, String>? = null
+        private val accountIds = mapOf("alice" to "user-a", "bob" to "user-b")
+
+        override suspend fun verifyAccount(
+            username: String,
+            password: String,
+        ): AccountVerificationResult {
+            if (password != "password") {
+                return AccountVerificationResult.Failed(
+                    Failure.Transport.Unknown(IllegalStateException("Invalid credentials")),
+                )
+            }
+            val accountId = accountIds[username] ?: "user-a"
+            pending = accountId to username
+            return AccountVerificationResult.Success(accountId, username)
+        }
+
+        override suspend fun verifyRegistration(
+            username: String,
+            email: String,
+            password: String,
+        ): AccountVerificationResult {
+            val accountId = accountIds[username] ?: "user-a"
+            pending = accountId to username
+            return AccountVerificationResult.Success(accountId, username)
+        }
+
+        override suspend fun commitVerifiedAccount(): AccountSessionResult {
+            val (id, username) =
+                pending ?: return AccountSessionResult.Failed(
+                    Failure.Transport.Unknown(IllegalStateException("No verification")),
+                )
+            val profile = UserProfile(id = id, username = username, email = "")
+            _userProfile.value = profile
+            _authState.value = AuthState.Authenticated(profile = profile)
+            pending = null
+            return AccountSessionResult.Success(id)
+        }
+
+        override suspend fun cancelVerifiedAccount(): Boolean {
+            pending = null
+            return true
+        }
+
+        override suspend fun stopSync() = Unit
+
+        override suspend fun restoreAccountSession(
+            accountId: String,
+            profileSnapshot: UserProfile,
+        ): Boolean {
+            _userProfile.value = profileSnapshot
+            _authState.value = AuthState.Authenticated(profile = profileSnapshot)
+            return true
+        }
+
+        override suspend fun logoutSession(): LogoutResult {
+            _userProfile.value = null
+            _authState.value = AuthState.LoggedOut
+            return LogoutResult(serverRevoked = false, localDataCleared = false)
+        }
+    }
+
+    private class TestDataStore(initial: GainfulDataProto) : DataStore<GainfulDataProto> {
+        private val state = MutableStateFlow(initial)
+        override val data: Flow<GainfulDataProto> = state
+
+        override suspend fun updateData(
+            transform: suspend (GainfulDataProto) -> GainfulDataProto,
+        ): GainfulDataProto {
+            val updated = transform(state.value)
+            state.value = GainfulDataProto.ADAPTER.decode(GainfulDataProto.ADAPTER.encode(updated))
+            return state.value
+        }
+    }
+}

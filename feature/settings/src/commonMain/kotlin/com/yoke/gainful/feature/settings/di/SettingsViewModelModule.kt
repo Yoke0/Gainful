@@ -15,6 +15,7 @@ val settingsViewModelModule =
                 authRepository = get(),
                 getTransactionsUseCase = get(),
                 accountDataChecker = get(),
+                accountSessionManager = get(),
             )
         }
         viewModel {

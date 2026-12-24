@@ -11,6 +11,7 @@ import androidx.sqlite.execSQL
 import com.yoke.gainful.database.dao.AssetDao
 import com.yoke.gainful.database.dao.KLineCacheDao
 import com.yoke.gainful.database.dao.KLineCacheMetaDao
+import com.yoke.gainful.database.dao.LegacyAccountMigrationDao
 import com.yoke.gainful.database.dao.PnlCacheDao
 import com.yoke.gainful.database.dao.QuoteSnapshotDao
 import com.yoke.gainful.database.dao.SyncQueueDao
@@ -36,7 +37,7 @@ import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
         SyncQueueEntity::class,
         TransactionMigrationBackupEntity::class,
     ],
-    version = 9,
+    version = 10,
 )
 @TypeConverters(Converters::class)
 @ConstructedBy(GainfulDatabaseConstructor::class)
@@ -56,6 +57,8 @@ abstract class GainfulDatabase : RoomDatabase() {
     abstract fun pnlCacheDao(): PnlCacheDao
 
     abstract fun transactionMigrationDao(): TransactionMigrationDao
+
+    abstract fun legacyAccountMigrationDao(): LegacyAccountMigrationDao
 
     companion object {
         val MIGRATION_1_2 =
@@ -264,6 +267,138 @@ abstract class GainfulDatabase : RoomDatabase() {
                         "ALTER TABLE `sync_queue` ADD COLUMN `next_attempt_at` INTEGER NOT NULL DEFAULT 0",
                     )
                     connection.execSQL("ALTER TABLE `sync_queue` ADD COLUMN `failed_at` INTEGER")
+                }
+            }
+
+        val MIGRATION_9_10 =
+            object : Migration(9, 10) {
+                override fun migrate(connection: SQLiteConnection) {
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `transactions_new` (
+                            `account_id` TEXT NOT NULL,
+                            `id` TEXT NOT NULL,
+                            `asset_id` TEXT NOT NULL,
+                            `type` INTEGER NOT NULL,
+                            `quantity` REAL NOT NULL,
+                            `price` REAL NOT NULL,
+                            `amount` REAL NOT NULL,
+                            `trade_date` INTEGER NOT NULL,
+                            `timestamp` INTEGER NOT NULL,
+                            `updated_at` INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY(`account_id`, `id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `transactions_new`
+                            (`account_id`, `id`, `asset_id`, `type`, `quantity`, `price`, `amount`,
+                             `trade_date`, `timestamp`, `updated_at`)
+                        SELECT '__legacy__', `id`, `asset_id`, `type`, `quantity`, `price`, `amount`,
+                             `trade_date`, `timestamp`, `updated_at`
+                        FROM `transactions`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `transactions`")
+                    connection.execSQL("ALTER TABLE `transactions_new` RENAME TO `transactions`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_transactions_account_id_trade_date` " +
+                            "ON `transactions` (`account_id`, `trade_date`)",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_transactions_account_id_asset_id` " +
+                            "ON `transactions` (`account_id`, `asset_id`)",
+                    )
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_transactions_account_id_updated_at` " +
+                            "ON `transactions` (`account_id`, `updated_at`)",
+                    )
+
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `pnl_cache_new` (
+                            `account_id` TEXT NOT NULL,
+                            `date` TEXT NOT NULL,
+                            `pnl` REAL NOT NULL,
+                            `last_updated` INTEGER NOT NULL,
+                            PRIMARY KEY(`account_id`, `date`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `pnl_cache_new` (`account_id`, `date`, `pnl`, `last_updated`)
+                        SELECT '__legacy__', `date`, `pnl`, `last_updated`
+                        FROM `pnl_cache`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `pnl_cache`")
+                    connection.execSQL("ALTER TABLE `pnl_cache_new` RENAME TO `pnl_cache`")
+
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `sync_queue_new` (
+                            `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            `account_id` TEXT NOT NULL,
+                            `entity_type` TEXT NOT NULL,
+                            `entity_id` TEXT NOT NULL,
+                            `operation` TEXT NOT NULL,
+                            `created_at` INTEGER NOT NULL,
+                            `retry_count` INTEGER NOT NULL DEFAULT 0,
+                            `next_attempt_at` INTEGER NOT NULL DEFAULT 0,
+                            `failed_at` INTEGER
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `sync_queue_new`
+                            (`id`, `account_id`, `entity_type`, `entity_id`, `operation`, `created_at`,
+                             `retry_count`, `next_attempt_at`, `failed_at`)
+                        SELECT `id`, '__legacy__', `entity_type`, `entity_id`, `operation`, `created_at`,
+                             `retry_count`, `next_attempt_at`, `failed_at`
+                        FROM `sync_queue`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `sync_queue`")
+                    connection.execSQL("ALTER TABLE `sync_queue_new` RENAME TO `sync_queue`")
+                    connection.execSQL(
+                        "CREATE INDEX IF NOT EXISTS `index_sync_queue_account_id_id` " +
+                            "ON `sync_queue` (`account_id`, `id`)",
+                    )
+
+                    connection.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `transaction_migration_backup_new` (
+                            `account_id` TEXT NOT NULL,
+                            `id` TEXT NOT NULL,
+                            `asset_id` TEXT NOT NULL,
+                            `type` INTEGER NOT NULL,
+                            `quantity` REAL NOT NULL,
+                            `price` REAL NOT NULL,
+                            `amount` REAL NOT NULL,
+                            `trade_date` INTEGER NOT NULL,
+                            `timestamp` INTEGER NOT NULL,
+                            `updated_at` INTEGER NOT NULL DEFAULT 0,
+                            PRIMARY KEY(`account_id`, `id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    connection.execSQL(
+                        """
+                        INSERT INTO `transaction_migration_backup_new`
+                            (`account_id`, `id`, `asset_id`, `type`, `quantity`, `price`, `amount`,
+                             `trade_date`, `timestamp`, `updated_at`)
+                        SELECT '__legacy__', `id`, `asset_id`, `type`, `quantity`, `price`, `amount`,
+                             `trade_date`, `timestamp`, `updated_at`
+                        FROM `transaction_migration_backup`
+                        """.trimIndent(),
+                    )
+                    connection.execSQL("DROP TABLE `transaction_migration_backup`")
+                    connection.execSQL(
+                        "ALTER TABLE `transaction_migration_backup_new` RENAME TO `transaction_migration_backup`",
+                    )
                 }
             }
     }

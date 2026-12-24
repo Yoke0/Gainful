@@ -41,6 +41,7 @@ import org.koin.compose.viewmodel.koinViewModel
 internal fun AuthFlow(
     authState: AuthState,
     snackbarHostState: SnackbarHostState,
+    onBack: (() -> Unit)? = null,
 ) {
     val sessionKey =
         when (authState) {
@@ -81,11 +82,11 @@ internal fun AuthFlow(
                 }
                 LoginScreen(
                     viewModel = viewModel,
-                    onBack = {},
+                    onBack = { onBack?.invoke() },
                     onNavigateToRegister = { showRegister = true },
                     onLoginSuccess = {},
                     initialUsername = expired?.lastUsername.orEmpty(),
-                    showBack = false,
+                    showBack = onBack != null,
                 )
             }
 

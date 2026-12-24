@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package com.yoke.gainful.proto;
+
+option java_package = "com.yoke.gainful.proto";
+
+/**
+ * Device-local account registry entry. It stores only the display snapshot; credentials, tokens
+ * and email are deliberately not persisted here.
+ */
+message LocalAccountProto {
+  string username = 1;
+  string nickname = 2;
+  string avatar_url = 3;
+  int64 created_at = 4;
+  int64 last_used_at = 5;
+  int32 state = 6;              // 0 = active, 1 = removing
+  int64 removal_started_at = 7;
+}

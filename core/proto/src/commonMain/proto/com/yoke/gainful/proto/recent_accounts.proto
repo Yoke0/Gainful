@@ -8,4 +8,6 @@ message RecentAccountsProto {
   // Device-local login history. Usernames and avatar URLs only: never passwords, tokens, or emails.
   repeated string usernames = 1;
   map<string, string> avatar_urls = 2;
+  // Best-effort userId per username. Legacy entries may not have one.
+  map<string, string> user_ids = 3;
 }

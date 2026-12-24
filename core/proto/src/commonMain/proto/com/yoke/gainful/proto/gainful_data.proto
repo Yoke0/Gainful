@@ -13,8 +13,14 @@ import "com/yoke/gainful/proto/account_state.proto";
 import "com/yoke/gainful/proto/migration_state.proto";
 import "com/yoke/gainful/proto/device_state.proto";
 import "com/yoke/gainful/proto/recent_accounts.proto";
+import "com/yoke/gainful/proto/account_data.proto";
+import "com/yoke/gainful/proto/local_account.proto";
+import "com/yoke/gainful/proto/active_session.proto";
+import "com/yoke/gainful/proto/legacy_account_migration.proto";
 
 message GainfulDataProto {
+  // Legacy single-account fields. They are read only by the legacy migration and must not be
+  // written by new code. Their field numbers are reserved and must never be reused.
   UserProfileProto user_profile = 1;
   AppSettingsProto app_settings = 2;
   SyncStateProto sync_state = 3;
@@ -24,4 +30,10 @@ message GainfulDataProto {
   MigrationStateProto migration_state = 7;
   DeviceStateProto device_state = 8;
   RecentAccountsProto recent_accounts = 9;
+
+  map<string, AccountDataProto> accounts = 10;
+  map<string, LocalAccountProto> local_accounts = 11;
+  ActiveSessionProto active_session = 12;
+  int32 account_data_schema_version = 13;
+  LegacyAccountMigrationProto legacy_migration = 14;
 }

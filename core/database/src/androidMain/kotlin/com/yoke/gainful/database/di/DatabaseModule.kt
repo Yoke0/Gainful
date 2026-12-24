@@ -23,4 +23,5 @@ val databaseModule =
         single { get<GainfulDatabase>().pnlCacheDao() }
         single { get<GainfulDatabase>().syncQueueDao() }
         single { get<GainfulDatabase>().transactionMigrationDao() }
+        single { get<GainfulDatabase>().legacyAccountMigrationDao() }
     }

@@ -1,6 +1,7 @@
 package com.yoke.gainful.data.account
 
 import com.yoke.gainful.data.model.toDomain
+import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.dao.TransactionMigrationDao
 import com.yoke.gainful.datastore.MigrationDataSource
 import com.yoke.gainful.datastore.StoredMigrationStatus
@@ -9,6 +10,7 @@ import com.yoke.gainful.model.Transaction
 internal class DefaultTransactionMigrationStore(
     private val migrationDao: TransactionMigrationDao,
     private val migrationDataSource: MigrationDataSource,
+    private val accountId: String = LEGACY_ACCOUNT_ID,
 ) : TransactionMigrationStore {
     override suspend fun getState(): TransactionMigrationState {
         val stored = migrationDataSource.getState()
@@ -30,20 +32,20 @@ internal class DefaultTransactionMigrationStore(
         migrationDataSource.setState(StoredMigrationStatus.COMPLETED, ownerUserId)
     }
 
-    override suspend fun hasBackup(): Boolean = migrationDao.hasBackup()
+    override suspend fun hasBackup(): Boolean = migrationDao.hasBackup(accountId)
 
     override suspend fun backupAndClearTransactions(): List<Transaction> =
-        migrationDao.backupAndClearTransactions().map { it.toDomain() }
+        migrationDao.backupAndClearTransactions(accountId).map { it.toDomain() }
 
     override suspend fun getBackup(): List<Transaction> =
-        migrationDao.getBackup().map { it.toDomain() }
+        migrationDao.getBackup(accountId).map { it.toDomain() }
 
     override suspend fun deleteBackup() {
-        migrationDao.deleteBackup()
+        migrationDao.deleteBackup(accountId)
     }
 
     override suspend fun hasMigrationData(): Boolean {
-        if (migrationDao.hasBackup()) return true
+        if (migrationDao.hasBackup(accountId)) return true
         // Only pending/in-progress migrations represent account data to preserve. A COMPLETED
         // marker is account-owned metadata cleared by clearMigrationData, but it must not keep
         // hasAccountData true forever after a normal migration.
@@ -55,7 +57,7 @@ internal class DefaultTransactionMigrationStore(
 
     override suspend fun clearMigrationData() {
         migrationDataSource.clear()
-        migrationDao.deleteBackup()
+        migrationDao.deleteBackup(accountId)
     }
 }
 

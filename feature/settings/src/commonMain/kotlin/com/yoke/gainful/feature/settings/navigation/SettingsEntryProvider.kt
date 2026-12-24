@@ -11,6 +11,7 @@ fun EntryProviderScope<NavKey>.settingsEntry(
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToAccounts: () -> Unit = {},
 ) {
     entry<SettingsNavKey> {
         val viewModel = koinViewModel<SettingsViewModel>()
@@ -21,6 +22,7 @@ fun EntryProviderScope<NavKey>.settingsEntry(
             onNavigateToTransactions = onNavigateToTransactions,
             onNavigateToLogin = onNavigateToLogin,
             onNavigateToProfile = onNavigateToProfile,
+            onNavigateToAccounts = onNavigateToAccounts,
         )
     }
 }

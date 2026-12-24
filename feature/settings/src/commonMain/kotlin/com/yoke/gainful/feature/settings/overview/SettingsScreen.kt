@@ -40,6 +40,7 @@ import gainful.core.designsystem.generated.resources.ic_download
 import gainful.core.designsystem.generated.resources.ic_palette
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.core.designsystem.generated.resources.ic_upload
+import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.about_group
@@ -67,6 +68,8 @@ import gainful.feature.settings.generated.resources.set_close_time_title
 import gainful.feature.settings.generated.resources.set_open_time_title
 import gainful.feature.settings.generated.resources.settings_data_group
 import gainful.feature.settings.generated.resources.settings_preferences_group
+import gainful.feature.settings.generated.resources.settings_switch_account
+import gainful.feature.settings.generated.resources.settings_switch_account_desc
 import gainful.feature.settings.generated.resources.settings_title
 import gainful.feature.settings.generated.resources.time_picker_close_subtitle
 import gainful.feature.settings.generated.resources.time_picker_open_subtitle
@@ -89,10 +92,11 @@ fun SettingsScreen(
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToAccounts: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val importUiState by importViewModel.uiState.collectAsState()
-    val fileUtil = rememberCsvFileUtil()
+    val fileUtil = rememberCsvFileUtil(uiState.accountId)
     val csvConfig = rememberCsvConfig()
 
     LaunchedEffect(uiState.exportRequestId, uiState.exportCsvContent) {
@@ -114,6 +118,7 @@ fun SettingsScreen(
         lastImport = importUiState.lastImport,
         onNavigateToLogin = onNavigateToLogin,
         onNavigateToProfile = onNavigateToProfile,
+        onNavigateToAccounts = onNavigateToAccounts,
     )
 
     if (importUiState.presentation != ImportPresentation.CLOSED) {
@@ -121,6 +126,7 @@ fun SettingsScreen(
             uiState = importUiState,
             onIntent = importViewModel::onIntent,
             csvConfig = csvConfig,
+            accountId = uiState.accountId,
             onNavigateToTransactions = onNavigateToTransactions,
         )
     }
@@ -192,12 +198,9 @@ fun SettingsScreen(
     if (uiState.showLogoutConfirm) {
         LogoutSheet(
             nickname = uiState.userNickname,
-            pendingSyncCount = uiState.pendingSyncCount,
-            pendingSyncUnknown = uiState.pendingSyncUnknown,
             inProgress = uiState.logoutInProgress,
             error = uiState.logoutError,
             onSignOutOnly = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = false)) },
-            onSignOutAndClear = { viewModel.onIntent(SettingsIntent.Logout(clearLocalData = true)) },
             onDismiss = { viewModel.onIntent(SettingsIntent.DismissLogoutConfirm) },
         )
     }
@@ -211,6 +214,7 @@ private fun SettingsScreen(
     lastImport: LastImportSummary,
     onNavigateToLogin: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToAccounts: () -> Unit,
 ) {
     val nowMillis = rememberMinuteNow()
 
@@ -238,6 +242,19 @@ private fun SettingsScreen(
                 onClickLogin = onNavigateToLogin,
                 onClickProfile = onNavigateToProfile,
                 onClickLogout = { onIntent(SettingsIntent.ShowLogoutConfirm) },
+            )
+            SettingsRow(
+                leading = {
+                    Icon(
+                        painter = painterResource(DsRes.drawable.ic_user),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                title = stringResource(Res.string.settings_switch_account),
+                subtitle = stringResource(Res.string.settings_switch_account_desc),
+                onClick = onNavigateToAccounts,
             )
 
             SettingsSection(

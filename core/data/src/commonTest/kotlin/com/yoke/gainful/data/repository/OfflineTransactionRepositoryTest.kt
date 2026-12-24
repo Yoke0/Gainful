@@ -113,17 +113,21 @@ class OfflineTransactionRepositoryTest {
         val queuedCreates = mutableListOf<Pair<String, Long>>()
         private val state = MutableStateFlow<List<TransactionEntity>>(emptyList())
 
-        override fun getAll(): Flow<List<TransactionEntity>> = state
+        override fun getAll(accountId: String): Flow<List<TransactionEntity>> = state
 
-        override fun getByAssetId(assetId: String): Flow<List<TransactionEntity>> =
+        override fun getByAssetId(assetId: String, accountId: String): Flow<List<TransactionEntity>> =
             MutableStateFlow(rows.values.filter { it.assetId == assetId })
 
-        override suspend fun getAllList(): List<TransactionEntity> = rows.values.toList()
+        override suspend fun getAllList(accountId: String): List<TransactionEntity> = rows.values.toList()
 
-        override suspend fun getAllByDateRange(startDate: Long, endDate: Long): List<TransactionEntity> =
+        override suspend fun getAllByDateRange(
+            startDate: Long,
+            endDate: Long,
+            accountId: String,
+        ): List<TransactionEntity> =
             rows.values.filter { it.tradeDate in startDate..endDate }
 
-        override suspend fun getById(id: String): TransactionEntity? = rows[id]
+        override suspend fun getById(id: String, accountId: String): TransactionEntity? = rows[id]
 
         override suspend fun insert(transaction: TransactionEntity) {
             rows[transaction.id] = transaction
@@ -135,30 +139,30 @@ class OfflineTransactionRepositoryTest {
             publish()
         }
 
-        override suspend fun deleteById(id: String) {
+        override suspend fun deleteById(id: String, accountId: String) {
             rows.remove(id)
             publish()
         }
 
-        override suspend fun deleteByIds(ids: List<String>) {
+        override suspend fun deleteByIds(ids: List<String>, accountId: String) {
             ids.forEach { rows.remove(it) }
             publish()
         }
 
-        override suspend fun deleteAll() {
+        override suspend fun deleteAll(accountId: String) {
             rows.clear()
             publish()
         }
 
-        override suspend fun hasAny(): Boolean = rows.isNotEmpty()
+        override suspend fun hasAny(accountId: String): Boolean = rows.isNotEmpty()
 
-        override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long) {
+        override suspend fun updateServerUpdatedAt(id: String, updatedAt: Long, accountId: String) {
             val existing = rows[id] ?: return
             rows[id] = existing.copy(updatedAt = updatedAt)
             publish()
         }
 
-        override suspend fun enqueueCreate(id: String, createdAt: Long) {
+        override suspend fun enqueueCreate(id: String, createdAt: Long, accountId: String) {
             queuedCreates += id to createdAt
         }
 

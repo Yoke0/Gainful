@@ -59,7 +59,10 @@ actual fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): Ima
 }
 
 @Composable
-actual fun rememberCameraLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher {
+actual fun rememberCameraLauncher(
+    onResult: (ImagePickResult) -> Unit,
+    accountId: String?,
+): ImagePickerLauncher {
     val currentOnResult = rememberUpdatedState(onResult)
     return remember {
         object : ImagePickerLauncher {

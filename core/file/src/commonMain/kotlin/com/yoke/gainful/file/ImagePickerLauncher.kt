@@ -18,7 +18,10 @@ sealed interface ImagePickResult {
 expect fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher
 
 @Composable
-expect fun rememberCameraLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher
+expect fun rememberCameraLauncher(
+    onResult: (ImagePickResult) -> Unit,
+    accountId: String? = null,
+): ImagePickerLauncher
 
 @Composable
 expect fun isCameraAvailable(): Boolean

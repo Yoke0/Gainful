@@ -12,6 +12,8 @@ kotlin {
             implementation(projects.core.ksafe)
             implementation(projects.core.database)
             implementation(projects.core.datastore)
+            implementation(projects.core.proto)
+            implementation(libs.datastore.preferences)
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
