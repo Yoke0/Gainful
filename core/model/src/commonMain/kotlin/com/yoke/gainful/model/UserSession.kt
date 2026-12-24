@@ -6,5 +6,6 @@ data class UserSession(
     val device: UserDevice? = null,
     val ipAddress: String?,
     val createdAt: Long,
+    val lastActiveAt: Long? = null,
     val isCurrent: Boolean,
 )

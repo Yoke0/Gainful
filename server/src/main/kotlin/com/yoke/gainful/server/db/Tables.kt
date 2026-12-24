@@ -53,6 +53,7 @@ object UserSessions : Table("user_sessions") {
     val deviceInstallationId = uuid("device_installation_id").nullable()
     val ipAddress = varchar("ip_address", 45).nullable()
     val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+    val lastActiveAt = datetime("last_active_at").defaultExpression(CurrentDateTime)
     val isRevoked = bool("is_revoked").default(false)
     val expiresAt = datetime("expires_at").nullable()
     val refreshTokenVersion = integer("refresh_token_version").default(1)

@@ -295,6 +295,7 @@ class UserRoutesTest {
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
             assertTrue(body.contains("id"))
+            assertTrue(body.contains("\"lastActiveAt\""))
         }
 
     @Test

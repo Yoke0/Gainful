@@ -13,12 +13,14 @@ import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.testPasswordHash
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import org.jetbrains.exposed.v1.jdbc.update
 import java.util.Date
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -145,6 +147,12 @@ class SessionServiceTest {
         val stored = sessionRow(sessionId)
         assertEquals(session.expiresAt, stored[UserSessions.expiresAt]!!.toInstant(TimeZone.UTC))
         assertEquals(1, stored[UserSessions.refreshTokenVersion])
+        val storedLastActiveAt = stored[UserSessions.lastActiveAt]
+        assertNotNull(storedLastActiveAt)
+        assertTrue(
+            storedLastActiveAt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() in
+                before.toEpochMilliseconds()..after.toEpochMilliseconds(),
+        )
     }
 
     @Test
@@ -324,6 +332,31 @@ class SessionServiceTest {
     }
 
     @Test
+    fun `rotateRefreshToken advances last active time and keeps sign-in time and expiry`() {
+        val session = createSession()
+        val oldActive = Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.currentSystemDefault())
+        transaction {
+            UserSessions.update({ UserSessions.id eq session.id }) {
+                it[lastActiveAt] = oldActive
+            }
+        }
+        val createdAtBefore = sessionRow(session.id)[UserSessions.createdAt]
+        val expiresAtBefore = sessionRow(session.id)[UserSessions.expiresAt]
+        val refreshToken = generateRefreshToken(session.id)
+        val before = Clock.System.now().toEpochMilliseconds()
+
+        rotate(refreshToken)
+
+        val after = Clock.System.now().toEpochMilliseconds()
+        val row = sessionRow(session.id)
+        val lastActiveAt = row[UserSessions.lastActiveAt]
+        assertNotNull(lastActiveAt)
+        assertTrue(lastActiveAt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() in before..after)
+        assertEquals(createdAtBefore, row[UserSessions.createdAt])
+        assertEquals(expiresAtBefore, row[UserSessions.expiresAt])
+    }
+
+    @Test
     fun `rotateRefreshToken rejects forged token with wrong signature`() {
         val session = createSession()
         val forgedToken = generateRefreshToken(session.id, secret = "attacker-secret")
@@ -416,21 +449,25 @@ class SessionServiceTest {
     fun `rotateRefreshToken rejects revoked session`() {
         val session = createSession()
         val refreshToken = generateRefreshToken(session.id)
+        val lastActiveBefore = sessionRow(session.id)[UserSessions.lastActiveAt]
         sessionService.revokeSession(testUserId, session.id)
 
         assertFailsWith<UnauthorizedException> {
             rotate(refreshToken)
         }
+        assertEquals(lastActiveBefore, sessionRow(session.id)[UserSessions.lastActiveAt])
     }
 
     @Test
     fun `rotateRefreshToken rejects expired session`() {
         val session = createSession(expiresInMs = -1000)
         val refreshToken = generateRefreshToken(session.id)
+        val lastActiveBefore = sessionRow(session.id)[UserSessions.lastActiveAt]
 
         assertFailsWith<UnauthorizedException> {
             rotate(refreshToken)
         }
+        assertEquals(lastActiveBefore, sessionRow(session.id)[UserSessions.lastActiveAt])
     }
 
     @Test
@@ -449,11 +486,13 @@ class SessionServiceTest {
         val firstToken = generateRefreshToken(session.id, version = 1)
         val rotated = rotate(firstToken)
         val secondToken = generateRefreshToken(session.id, version = rotated.refreshTokenVersion)
+        val lastActiveBeforeReuse = sessionRow(session.id)[UserSessions.lastActiveAt]
 
         assertFailsWith<UnauthorizedException> {
             rotate(firstToken)
         }
         assertTrue(sessionRow(session.id)[UserSessions.isRevoked])
+        assertEquals(lastActiveBeforeReuse, sessionRow(session.id)[UserSessions.lastActiveAt])
         assertFailsWith<UnauthorizedException> {
             rotate(secondToken)
         }
@@ -492,13 +531,57 @@ class SessionServiceTest {
     fun `rotateRefreshToken rolls back version when token issuance fails`() {
         val session = createSession()
         val refreshToken = generateRefreshToken(session.id)
+        val lastActiveBefore = sessionRow(session.id)[UserSessions.lastActiveAt]
 
         assertFailsWith<IllegalStateException> {
             sessionService.rotateRefreshToken(refreshToken) { error("token issuance failed") }
         }
 
         assertEquals(1, sessionRow(session.id)[UserSessions.refreshTokenVersion])
+        assertEquals(lastActiveBefore, sessionRow(session.id)[UserSessions.lastActiveAt])
         assertEquals(2, rotate(refreshToken).refreshTokenVersion)
+    }
+
+    @Test
+    fun `getSessions returns lastActiveAt and orders by recent activity`() {
+        val older = createSession()
+        val newer = createSession()
+        val now = Clock.System.now()
+        val olderActive = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - 60_000)
+        transaction {
+            UserSessions.update({ UserSessions.id eq older.id }) {
+                it[lastActiveAt] = olderActive.toLocalDateTime(TimeZone.currentSystemDefault())
+            }
+            UserSessions.update({ UserSessions.id eq newer.id }) {
+                it[lastActiveAt] = now.toLocalDateTime(TimeZone.currentSystemDefault())
+            }
+        }
+
+        val sessions = sessionService.getSessions(testUserId, older.id)
+
+        assertEquals(listOf(newer.id.toString(), older.id.toString()), sessions.map { it.id })
+        assertEquals(olderActive.toEpochMilliseconds(), sessions.single { it.id == older.id.toString() }.lastActiveAt)
+        assertEquals(now.toEpochMilliseconds(), sessions.single { it.id == newer.id.toString() }.lastActiveAt)
+    }
+
+    @Test
+    fun `lastActiveAt round-trips with the system time zone`() {
+        val originalTimeZone = JvmTimeZone.getDefault()
+        try {
+            JvmTimeZone.setDefault(JvmTimeZone.getTimeZone("Asia/Shanghai"))
+            val session = createSession()
+
+            val response = sessionService.getSessions(testUserId, session.id).single()
+            val stored = sessionRow(session.id)[UserSessions.lastActiveAt]
+            assertNotNull(stored)
+
+            assertEquals(
+                stored.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                response.lastActiveAt,
+            )
+        } finally {
+            JvmTimeZone.setDefault(originalTimeZone)
+        }
     }
 
     @Test

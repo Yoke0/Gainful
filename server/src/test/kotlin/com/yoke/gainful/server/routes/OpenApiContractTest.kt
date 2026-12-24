@@ -100,6 +100,7 @@ class OpenApiContractTest {
     fun `session schema marks the current device`() {
         val properties = schema("SessionResponse")["properties"] as Map<*, *>
         assertTrue(properties.containsKey("isCurrent"))
+        assertTrue(properties.containsKey("lastActiveAt"))
     }
 
     @Test

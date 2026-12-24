@@ -35,6 +35,7 @@ class AuthRepositorySessionsTest {
                             ),
                         ipAddress = "203.0.113.10",
                         createdAt = 1_700_000_000_000L,
+                        lastActiveAt = 1_700_000_050_000L,
                         isCurrent = true,
                     ),
                     SessionResponse(
@@ -63,6 +64,7 @@ class AuthRepositorySessionsTest {
                             ),
                         ipAddress = "203.0.113.10",
                         createdAt = 1_700_000_000_000L,
+                        lastActiveAt = 1_700_000_050_000L,
                         isCurrent = true,
                     ),
                     UserSession(

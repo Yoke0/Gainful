@@ -25,6 +25,7 @@ data class SessionResponse(
     val device: DeviceInfo? = null,
     val ipAddress: String? = null,
     val createdAt: Long,
+    val lastActiveAt: Long? = null,
     val isRevoked: Boolean = false,
     val isCurrent: Boolean = false,
 )

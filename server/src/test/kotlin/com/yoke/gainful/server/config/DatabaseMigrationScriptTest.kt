@@ -15,6 +15,7 @@ import java.sql.DriverManager
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -163,6 +164,7 @@ class DatabaseMigrationScriptTest {
         }
 
         executeMigration(database, "V8__add_session_device_columns.sql")
+        executeMigration(database, "V9__add_session_last_active.sql")
 
         transaction(database) {
             val session = UserSessions.selectAll().single()
@@ -172,6 +174,42 @@ class DatabaseMigrationScriptTest {
             assertNull(session[UserSessions.deviceOsVersion])
             assertNull(session[UserSessions.deviceAppVersion])
             assertNull(session[UserSessions.deviceInstallationId])
+        }
+    }
+
+    @Test
+    fun `V9 backfills session last active time from created time`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V7__backfill_nickname.sql")
+        executeMigration(database, "V8__add_session_device_columns.sql")
+
+        val userId = Uuid.random()
+        val sessionId = Uuid.random()
+        transaction(database) {
+            Users.insert {
+                it[id] = userId
+                it[username] = "last-active-migration-user"
+                it[usernameNormalized] = "last-active-migration-user"
+                it[email] = "last-active-migration@test.com"
+                it[emailNormalized] = "last-active-migration@test.com"
+                it[passwordHash] = "hash"
+            }
+            UserSessions.insert {
+                it[id] = sessionId
+                it[UserSessions.userId] = userId
+            }
+        }
+
+        executeMigration(database, "V9__add_session_last_active.sql")
+
+        transaction(database) {
+            val session = UserSessions.selectAll().single()
+            assertNotNull(session[UserSessions.lastActiveAt])
+            assertEquals(session[UserSessions.createdAt], session[UserSessions.lastActiveAt])
         }
     }
 
@@ -335,6 +373,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
         executeMigration(database, "V7__backfill_nickname.sql")
         executeMigration(database, "V8__add_session_device_columns.sql")
+        executeMigration(database, "V9__add_session_last_active.sql")
     }
 
     private fun runV5() {

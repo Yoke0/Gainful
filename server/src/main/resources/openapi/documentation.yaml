@@ -176,6 +176,11 @@ components:
           type: "integer"
           format: "int64"
           description: "epoch milliseconds"
+        lastActiveAt:
+          type: "integer"
+          format: "int64"
+          nullable: true
+          description: "epoch milliseconds; session creation or last successful token refresh. Optional for compatibility with older servers."
         isRevoked:
           type: "boolean"
           default: false
@@ -600,6 +605,7 @@ paths:
     get:
       tags: ["Users"]
       summary: "List active sessions, including the current device"
+      description: "Returns active sessions ordered by lastActiveAt descending."
       security:
         - bearerAuth: []
       responses:

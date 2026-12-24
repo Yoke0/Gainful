@@ -49,6 +49,7 @@ class SessionService(
     ): SessionInfo {
         val now = Clock.System.now()
         val expiresAt = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + expiresInMs)
+        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
 
         transaction {
             UserSessions.insert {
@@ -63,6 +64,7 @@ class SessionService(
                     device?.installationId?.let { value -> runCatching { Uuid.parse(value) }.getOrNull() }
                 it[UserSessions.ipAddress] = ipAddress
                 it[UserSessions.expiresAt] = expiresAt.toLocalDateTime(TimeZone.UTC)
+                it[UserSessions.lastActiveAt] = nowLocal
                 it[UserSessions.refreshTokenVersion] = INITIAL_REFRESH_TOKEN_VERSION
             }
         }
@@ -93,7 +95,7 @@ class SessionService(
                     (UserSessions.isRevoked eq false) and
                     (UserSessions.expiresAt greater now)
             }.orderBy(
-                UserSessions.createdAt to SortOrder.DESC,
+                UserSessions.lastActiveAt to SortOrder.DESC,
                 UserSessions.id to SortOrder.DESC,
             ).map { row ->
                 SessionResponse(
@@ -102,6 +104,7 @@ class SessionService(
                     device = row.toDeviceInfo(),
                     ipAddress = row[UserSessions.ipAddress],
                     createdAt = row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                    lastActiveAt = row[UserSessions.lastActiveAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
                     isRevoked = row[UserSessions.isRevoked],
                     isCurrent = row[UserSessions.id] == currentSessionId,
                 )
@@ -152,7 +155,9 @@ class SessionService(
         var reuseDetected = false
         val result =
             transaction {
-                val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                val nowInstant = Clock.System.now()
+                val now = nowInstant.toLocalDateTime(TimeZone.UTC)
+                val nowLocal = nowInstant.toLocalDateTime(TimeZone.currentSystemDefault())
                 val session =
                     UserSessions.selectAll().where {
                         UserSessions.id eq claims.sessionId
@@ -207,6 +212,7 @@ class SessionService(
                                     (UserSessions.expiresAt greater now)
                             }) {
                                 it[refreshTokenVersion] = claims.version + 1
+                                it[lastActiveAt] = nowLocal
                             }
                         if (updated == 0) {
                             revokeForReuse(claims.sessionId)

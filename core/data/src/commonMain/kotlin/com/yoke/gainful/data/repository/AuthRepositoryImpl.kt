@@ -365,6 +365,7 @@ internal class AuthRepositoryImpl(
                             },
                         ipAddress = response.ipAddress,
                         createdAt = response.createdAt,
+                        lastActiveAt = response.lastActiveAt,
                         isCurrent = response.isCurrent,
                     )
                 }

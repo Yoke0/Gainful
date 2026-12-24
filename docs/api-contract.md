@@ -81,13 +81,17 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
   returns `401`.
 - Sessions have an absolute expiry (default 30 days). Refreshing does not extend it; the new
   refresh token never expires after the session.
+- `SessionResponse.createdAt` is the sign-in/session creation time. `SessionResponse.lastActiveAt`
+  is initialized when the session is created and updated after each successful token refresh;
+  refreshing does not change `createdAt` or extend the absolute expiry. `lastActiveAt` is optional
+  for compatibility with older servers.
 - `DELETE /api/users/sessions` revokes the current session and signs the user out.
 - Revoking a session invalidates refresh immediately. Access tokens remain valid until their
   short TTL expires (known trade-off of stateless access tokens).
-- `GET /api/users/sessions` returns active sessions, including the current device marked by
-  `isCurrent`; `DELETE /api/users/sessions/{sessionId}` revokes one of the caller's other
-  sessions. Revoking the current session through this endpoint returns `400 VALIDATION_ERROR`;
-  clients must use `DELETE /api/users/sessions` to sign out.
+- `GET /api/users/sessions` returns active sessions ordered by `lastActiveAt` descending,
+  including the current device marked by `isCurrent`; `DELETE /api/users/sessions/{sessionId}`
+  revokes one of the caller's other sessions. Revoking the current session through this endpoint
+  returns `400 VALIDATION_ERROR`; clients must use `DELETE /api/users/sessions` to sign out.
 - `SessionResponse.isRevoked` is always `false` in v1 because the list only contains active
   sessions. A malformed session id returns `400`; a missing session returns `404`; revoking
   another user's session returns `403`.
@@ -124,7 +128,7 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
 
 All API timestamps are **epoch milliseconds** (`Long` / JSON integer). This includes
 `tradeDate`, `createdAt`, `updatedAt`, and `deletedAt` on transactions, and `createdAt` on
-users and sessions.
+users and sessions, plus `lastActiveAt` on sessions.
 
 The server stores timestamps as `timestamp without time zone` and converts them to epoch
 milliseconds using the JVM time zone of the server runtime environment. There is no
