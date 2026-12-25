@@ -66,6 +66,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -133,6 +134,193 @@ class TransactionSyncServiceTest {
             runCurrent()
 
             assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `startPeriodicSync skips a fresh initial sync and still repeats on the interval`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope, periodicInterval = 1.seconds)
+            fixture.syncDataSource.setLastSyncAt(fixture.now - 10_000L)
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `triggerSyncIfStale skips fresh data and runs when stale`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.syncDataSource.setLastSyncAt(fixture.now - 10_000L)
+
+            fixture.service.triggerSyncIfStale()
+            runCurrent()
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+
+            fixture.syncDataSource.setLastSyncAt(fixture.now - 31_000L)
+            fixture.service.triggerSyncIfStale()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `triggerSyncIfStale runs for pending queue work even when data is fresh`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            fixture.syncDataSource.setLastSyncAt(fixture.now)
+            fixture.syncQueueRepository.seed(entityId = "tx-1", operation = "DELETE")
+
+            fixture.service.triggerSyncIfStale()
+            runCurrent()
+
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `periodic sync retries pull failures with exponential backoff`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    periodicInterval = 5.minutes,
+                    retryPolicy =
+                        SyncRetryPolicy(
+                            maxAttempts = 5,
+                            baseDelayMillis = 30_000L,
+                            maxDelayMillis = 5.minutes.inWholeMilliseconds,
+                        ),
+                )
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.getFailure = Failure.Transport.Network()
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(30_000)
+            runCurrent()
+            assertEquals(2, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(60_000)
+            runCurrent()
+            assertEquals(3, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(120_000)
+            runCurrent()
+            assertEquals(4, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(240_000)
+            runCurrent()
+            assertEquals(5, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(300_000)
+            runCurrent()
+            assertEquals(6, fixture.transactionApi.getTransactionsCalls)
+
+            assertEquals(1, errors.size)
+        }
+
+    @Test
+    fun `terminal sync failures are reported at most once per five minutes`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.getFailure = Failure.Transport.Network()
+
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, errors.size)
+
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, errors.size)
+
+            fixture.now += 5.minutes.inWholeMilliseconds
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(2, errors.size)
+        }
+
+    @Test
+    fun `retrySync resets failure reporting`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope)
+            val errors = collectSyncErrors(fixture.service)
+            fixture.transactionApi.getFailure = Failure.Transport.Network()
+
+            fixture.service.sync()
+            runCurrent()
+            assertEquals(1, errors.size)
+
+            fixture.service.retrySync()
+            runCurrent()
+            assertEquals(2, errors.size)
+        }
+
+    @Test
+    fun `pausePeriodicSync stops polling but preserves a pending prompt`() =
+        runTest {
+            val fixture =
+                Fixture(scope = backgroundScope, migrationState = TransactionMigrationState())
+            fixture.transactionRepository.insertTransaction(sampleTransaction("legacy-1"))
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            val callsBeforePause = fixture.transactionApi.getTransactionsCalls
+
+            fixture.service.pausePeriodicSync()
+            advanceTimeBy(5_000)
+            runCurrent()
+
+            assertEquals(callsBeforePause, fixture.transactionApi.getTransactionsCalls)
+            assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+
+            fixture.service.stopPeriodicSync()
+            assertNull(fixture.service.syncPrompt.value)
+        }
+
+    @Test
+    fun `resuming after pause respects data freshness`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope, periodicInterval = 1.seconds)
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+
+            fixture.service.pausePeriodicSync()
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(2, fixture.transactionApi.getTransactionsCalls)
+        }
+
+    @Test
+    fun `a trigger after stop consumes the forced initial sync`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope, periodicInterval = 1.seconds)
+
+            fixture.service.stopPeriodicSync()
+            fixture.service.triggerSyncIfStale()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+
+            fixture.service.startPeriodicSync()
+            runCurrent()
+            assertEquals(1, fixture.transactionApi.getTransactionsCalls)
+
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(2, fixture.transactionApi.getTransactionsCalls)
         }
 
     @Test

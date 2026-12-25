@@ -34,8 +34,9 @@ internal class DefaultAccountDataManager(
             hasWatchlist = watchlistDataSource.quoteIds.first().isNotEmpty(),
             hasPnlCache = pnlCacheDao.hasAny(accountId),
             hasImportSummary = importDataSource.lastImport.first().at > 0,
-            // A cursor or legacy boundary marks resumable account data. lastSyncAt is display-only
-            // metadata and must not make an empty synced account look like it owns local data.
+            // A cursor or legacy boundary marks resumable account data. lastSyncAt is only used
+            // for foreground freshness checks and must not make an empty synced account look like
+            // it owns local data.
             hasSyncCursor =
                 syncDataSource.getTransactionCursor() != null ||
                     syncDataSource.getLegacyLastTransactionSyncTime() > 0,
