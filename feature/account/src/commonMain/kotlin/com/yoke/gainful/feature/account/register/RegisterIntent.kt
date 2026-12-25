@@ -23,6 +23,8 @@ sealed interface RegisterIntent {
 
     data object BackToForm : RegisterIntent
 
+    data object EditRegistration : RegisterIntent
+
     data object EnterApp : RegisterIntent
 
     data object ClearError : RegisterIntent

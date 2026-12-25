@@ -3,6 +3,7 @@ package com.yoke.gainful.server.service
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
 import com.yoke.gainful.server.TEST_JWT_SECRET
 import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
@@ -299,8 +300,11 @@ class AuthServiceTest {
     }
 
     @Test
-    fun `register treats normalized username and email duplicates generically`() {
+    fun `register start reports normalized username and email conflicts before sending a code`() {
         registerVerified("TestUser", "Test@Test.com", "12345678")
+        val intentsBefore = registrationIntentCount()
+        val challengesBefore = verificationChallengeCount()
+        val outboxBefore = emailOutboxCount()
 
         val usernameConflict =
             assertFailsWith<ConflictException> {
@@ -313,10 +317,114 @@ class AuthServiceTest {
 
         assertEquals("Username or email already exists", usernameConflict.message)
         assertEquals(usernameConflict.message, emailConflict.message)
+        assertEquals(
+            RegistrationConflictDetails(emailRegistered = false, usernameRegistered = true),
+            usernameConflict.conflict,
+        )
+        assertEquals(
+            RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+            emailConflict.conflict,
+        )
+        assertEquals(intentsBefore, registrationIntentCount())
+        assertEquals(challengesBefore, verificationChallengeCount())
+        assertEquals(outboxBefore, emailOutboxCount())
     }
 
     @Test
-    fun `concurrent duplicate registration returns a generic conflict`() {
+    fun `register start reports both conflicts without creating registration state`() {
+        registerVerified("testuser", "test@test.com", "12345678")
+
+        val conflict =
+            assertFailsWith<ConflictException> {
+                authService.registerStart(
+                    username = "testuser",
+                    email = "test@test.com",
+                    password = "12345678",
+                    device = null,
+                    userAgent = null,
+                    ipAddress = "127.0.0.1",
+                )
+            }
+
+        assertEquals(
+            RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+            conflict.conflict,
+        )
+        assertEquals(1, registrationIntentCount())
+        assertEquals(1, verificationChallengeCount())
+        assertEquals(1, emailOutboxCount())
+    }
+
+    @Test
+    fun `register verify reports a conflict when another account wins the race`() {
+        val start =
+            authService.registerStart(
+                username = "raceuser",
+                email = "race@test.com",
+                password = "12345678",
+                device = null,
+                userAgent = null,
+                ipAddress = "127.0.0.1",
+            )
+        transaction(database) {
+            Users.insert {
+                it[id] = Uuid.random()
+                it[username] = "winner"
+                it[usernameNormalized] = "winner"
+                it[email] = "race@test.com"
+                it[emailNormalized] = "race@test.com"
+                it[passwordHash] = TEST_PASSWORD_UTILS.hashPassword("12345678")
+            }
+        }
+
+        val conflict =
+            assertFailsWith<ConflictException> {
+                authService.registerVerify(Uuid.parse(start.challengeId), TEST_VERIFICATION_CODE)
+            }
+
+        assertEquals(
+            RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+            conflict.conflict,
+        )
+        assertEquals(1, userCount())
+    }
+
+    @Test
+    fun `register verify reports a username race conflict`() {
+        val start =
+            authService.registerStart(
+                username = "raceuser",
+                email = "race@test.com",
+                password = "12345678",
+                device = null,
+                userAgent = null,
+                ipAddress = "127.0.0.1",
+            )
+        transaction(database) {
+            Users.insert {
+                it[id] = Uuid.random()
+                it[username] = "raceuser"
+                it[usernameNormalized] = "raceuser"
+                it[email] = "winner@test.com"
+                it[emailNormalized] = "winner@test.com"
+                it[passwordHash] = TEST_PASSWORD_UTILS.hashPassword("12345678")
+            }
+        }
+
+        val conflict =
+            assertFailsWith<ConflictException> {
+                authService.registerVerify(Uuid.parse(start.challengeId), TEST_VERIFICATION_CODE)
+            }
+
+        assertEquals(
+            RegistrationConflictDetails(emailRegistered = false, usernameRegistered = true),
+            conflict.conflict,
+        )
+        assertEquals(1, userCount())
+    }
+
+    @Test
+    fun `concurrent duplicate registration reports a username conflict`() {
         val attempts = 2
         val executor = Executors.newFixedThreadPool(attempts)
         val ready = CountDownLatch(attempts)
@@ -334,6 +442,8 @@ class AuthServiceTest {
                             successes.incrementAndGet()
                         } catch (cause: ConflictException) {
                             assertEquals("Username or email already exists", cause.message)
+                            assertEquals(false, cause.conflict?.emailRegistered)
+                            assertEquals(true, cause.conflict?.usernameRegistered)
                             conflicts.incrementAndGet()
                         }
                     }
@@ -382,8 +492,18 @@ class AuthServiceTest {
         assertFailsWith<UnauthorizedException> {
             service.login("missing", "wrong", device = null, userAgent = null, ipAddress = "127.0.0.1")
         }
+        assertFailsWith<UnauthorizedException> {
+            service.login("missing@example.com", "wrong", device = null, userAgent = null, ipAddress = "127.0.0.1")
+        }
 
-        verify(exactly = 1) { passwordUtils.verifyDummy("wrong") }
+        verify(exactly = 2) { passwordUtils.verifyDummy("wrong") }
+    }
+
+    @Test
+    fun `login log identifiers are masked for usernames and emails`() {
+        assertEquals("Al••••", authService.maskIdentifier("  Alice  "))
+        assertEquals("••••", authService.maskIdentifier("al"))
+        assertEquals("ali••••@example.com", authService.maskIdentifier("alice@example.com"))
     }
 
     @Test
@@ -429,6 +549,82 @@ class AuthServiceTest {
         val response = authService.login("  legacy.name  ", "123456", device = null, userAgent = null, ipAddress = "127.0.0.1")
 
         assertEquals("Legacy.Name", response.username)
+    }
+
+    @Test
+    fun `login accepts email as the identifier and returns the canonical username`() {
+        registerVerified("emailuser", "Email@Example.com", "12345678")
+
+        val response =
+            authService.login(
+                "  EMAIL@example.com  ",
+                "12345678",
+                device = null,
+                userAgent = null,
+                ipAddress = "127.0.0.1",
+            )
+
+        assertEquals("emailuser", response.username)
+    }
+
+    @Test
+    fun `login prefers email over a colliding legacy username and falls back to username`() {
+        registerVerified("emailowner", "shared@test.com", "12345678")
+        transaction(database) {
+            Users.insert {
+                it[id] = Uuid.random()
+                it[username] = "shared@test.com"
+                it[usernameNormalized] = "shared@test.com"
+                it[email] = "legacy-owner@test.com"
+                it[emailNormalized] = "legacy-owner@test.com"
+                it[passwordHash] = TEST_PASSWORD_UTILS.hashPassword("123456")
+            }
+            Users.insert {
+                it[id] = Uuid.random()
+                it[username] = "onlylegacy@test.com"
+                it[usernameNormalized] = "onlylegacy@test.com"
+                it[email] = "onlylegacy-owner@test.com"
+                it[emailNormalized] = "onlylegacy-owner@test.com"
+                it[passwordHash] = TEST_PASSWORD_UTILS.hashPassword("123456")
+            }
+        }
+
+        val emailWinner =
+            authService.login(
+                "shared@test.com",
+                "12345678",
+                device = null,
+                userAgent = null,
+                ipAddress = "127.0.0.1",
+            )
+        val legacyFallback =
+            authService.login(
+                "onlylegacy@test.com",
+                "123456",
+                device = null,
+                userAgent = null,
+                ipAddress = "127.0.0.1",
+            )
+
+        assertEquals("emailowner", emailWinner.username)
+        assertEquals("onlylegacy@test.com", legacyFallback.username)
+    }
+
+    @Test
+    fun `login lockout is shared between username and email`() {
+        registerVerified("lockuser", "lock@test.com", "12345678")
+        val ipAddress = "127.0.0.1"
+
+        repeat(DEFAULT_TEST_RATE_LIMIT_CONFIG.login.maxFailures) { index ->
+            val identifier = if (index % 2 == 0) "lockuser" else "lock@test.com"
+            assertFailsWith<UnauthorizedException> {
+                authService.login(identifier, "wrong", device = null, userAgent = null, ipAddress = ipAddress)
+            }
+        }
+
+        assertFailsWith<RateLimitedException> {
+            authService.login("lock@test.com", "12345678", device = null, userAgent = null, ipAddress = ipAddress)
+        }
     }
 
     @Test
@@ -593,5 +789,25 @@ class AuthServiceTest {
             LoginAttempts.selectAll()
                 .where { LoginAttempts.scope eq "login_ip" }
                 .single()[LoginAttempts.failureCount]
+        }
+
+    private fun registrationIntentCount(): Int =
+        transaction(database) {
+            RegistrationIntents.selectAll().count().toInt()
+        }
+
+    private fun verificationChallengeCount(): Int =
+        transaction(database) {
+            EmailVerificationChallenges.selectAll().count().toInt()
+        }
+
+    private fun emailOutboxCount(): Int =
+        transaction(database) {
+            EmailOutbox.selectAll().count().toInt()
+        }
+
+    private fun userCount(): Int =
+        transaction(database) {
+            Users.selectAll().count().toInt()
         }
 }

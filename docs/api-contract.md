@@ -34,8 +34,11 @@ All non-2xx responses use the same JSON shape:
   raw exception message.
 - `requestId` matches the `X-Request-Id` response header.
 - Verification failures may also include `attemptsRemaining`, the number of code attempts left.
-- Error bodies contain no field-level `details`; clients map `code` (or the HTTP status) to
-  localized copy.
+- `409 REGISTRATION_CONFLICT` may also include a `conflict` object with `emailRegistered` and
+  `usernameRegistered`. It is returned either before a verification code is sent (when
+  `register/start` detects a duplicate) or after verification as a concurrency fallback.
+- Other error bodies contain no field-level `details`; clients map `code` (or the HTTP status)
+  to localized copy.
 
 Standard codes:
 
@@ -89,10 +92,12 @@ clients must update before registering.
 ## Authentication
 
 `POST /api/auth/register/verify` and `POST /api/auth/login` return an access token and a refresh
-token. Registration is two-phase: `POST /api/auth/register/start` sends a verification code
-without creating a user or session, and `POST /api/auth/register/verify` creates the account and
-issues the session. The legacy `POST /api/auth/register` endpoint is disabled and returns `410
-CLIENT_UPDATE_REQUIRED`.
+token. Registration is two-phase: `POST /api/auth/register/start` checks email/username
+availability, then sends a verification code without creating a user or session, and `POST
+/api/auth/register/verify` creates the account and issues the session. If the email or username
+is already registered, `register/start` returns `409 REGISTRATION_CONFLICT` before sending a
+code; `register/verify` keeps the same 409 response as a fallback for races. The legacy `POST
+/api/auth/register` endpoint is disabled and returns `410 CLIENT_UPDATE_REQUIRED`.
 
 The access token is a short-lived stateless JWT (default 10 minutes, configured for 5–15
 minutes). Send it as `Authorization: Bearer <accessToken>`.
@@ -180,8 +185,9 @@ and lowercasing while preserving the display value. Emails are trimmed and lower
 at most 100 characters. New passwords are 8–128 characters; login accepts legacy shorter
 passwords but enforces the 128-character maximum. A new account's `nickname` defaults to its
 username; legacy accounts without a nickname are backfilled to their username. Duplicate
-normalized usernames or emails are reported only after the registration verification code is
-accepted, as `409 REGISTRATION_CONFLICT`.
+normalized usernames or emails are reported by `POST /api/auth/register/start` before a code is
+sent, and by `POST /api/auth/register/verify` as a race fallback, as `409 REGISTRATION_CONFLICT`
+with `conflict.emailRegistered` and `conflict.usernameRegistered`.
 
 `UserResponse` now includes:
 
@@ -209,8 +215,9 @@ accepted, as `409 REGISTRATION_CONFLICT`.
   - `VERIFICATION_LOCKED` (400): attempt limit reached; request a new code.
   - `EMAIL_UNAVAILABLE` (409): new email is taken; returned only after the new-email code is
     verified.
-  - `REGISTRATION_CONFLICT` (409): username/email conflict; returned only after the
-    registration code is verified.
+  - `REGISTRATION_CONFLICT` (409): username/email conflict; returned by `register/start` before
+    sending a code, or by `register/verify` as a race fallback. Includes `conflict` with
+    `emailRegistered` and `usernameRegistered`.
   - `RESET_TICKET_INVALID` (400): reset ticket missing, expired, or already used.
   - `CURRENT_PASSWORD_INVALID` (400): current-password check failed; counted as a login
     failure.
@@ -224,8 +231,8 @@ accepted, as `409 REGISTRATION_CONFLICT`.
 
 | Endpoint | Auth | Request | Success | Notes |
 |---|---|---|---|---|
-| `POST /api/auth/register/start` | No | `RegisterStartRequest` | `202` `RegisterStartResponse` | Creates only a registration intent and challenge; no user or session |
-| `POST /api/auth/register/verify` | No | `VerifyCodeRequest` | `201` `AuthResponse` | Creates the user, sets `emailVerifiedAt`, and issues a session |
+| `POST /api/auth/register/start` | No | `RegisterStartRequest` | `202` `RegisterStartResponse` | Prechecks email/username; creates only a registration intent and challenge; no user or session; returns `409 REGISTRATION_CONFLICT` on duplicate |
+| `POST /api/auth/register/verify` | No | `VerifyCodeRequest` | `201` `AuthResponse` | Creates the user, sets `emailVerifiedAt`, and issues a session; returns `409 REGISTRATION_CONFLICT` on race |
 | `POST /api/auth/register/resend` | No | `ResendCodeRequest` | `202` `RegisterStartResponse` | Allowed until the 30-minute registration intent expires |
 | `POST /api/auth/register` | No | — | — | Returns `410 CLIENT_UPDATE_REQUIRED` |
 | `POST /api/users/me/email/start` | Yes | `EmailChangeStartRequest` | `202` `EmailChangeStartResponse` | Verified accounts receive an old-email code; legacy accounts receive a new-email code |
@@ -246,6 +253,15 @@ as the former registration request. `EmailChangeStartResponse.nextStep` is
 `VERIFY_OLD_EMAIL` or `VERIFY_NEW_EMAIL`; `EmailChangeStartResponse.maskedEmail` identifies the
 address that received the current code. OTP screens should display the masked address returned
 by the server.
+
+### Login identifier
+
+`POST /api/auth/login` accepts either a username or an email in `LoginRequest.username` (the
+field name is retained for backward compatibility). The server trims the value and resolves an
+email first when the input contains `@`, falling back to username lookup; otherwise it looks up
+by username. Login does not apply registration email/username validation rules, so legacy
+accounts remain signable in. Responses and errors keep the canonical `username` and the generic
+`401` message.
 
 ### Session behavior
 
@@ -432,10 +448,12 @@ The watchlist is one ordered snapshot per user, stored as a single row with a mo
 - Refresh: 30 requests per minute per IP.
 - General API: 120 requests per minute per authenticated user; unauthenticated or invalid-token
   requests fall back to 60 requests per minute per IP.
-- Login: 5 failed attempts for the same IP + normalized username in 15 minutes lock that pair
-  for 15 minutes; 30 failed attempts from one IP in 15 minutes block login for that IP until the
-  window ends. Locked requests return `429` with `Retry-After` and do not verify passwords or add
-  to the failure count. A successful login resets the account counter but not the IP total.
+- Login: 5 failed attempts for the same IP + account in 15 minutes lock that pair for 15
+  minutes; username and email identifiers for the same account share the account key. Unknown
+  identifiers use the normalized submitted value. 30 failed attempts from one IP in 15 minutes
+  block login for that IP until the window ends. Locked requests return `429` with `Retry-After`
+  and do not verify passwords or add to the failure count. A successful login resets the
+  account counter but not the IP total.
 - Rate limiting is in-process and intended for the single-instance deployment. Move limit
   storage to Redis or the gateway before scaling out.
 - CORS is denied by default; only configured origins are allowed. `X-Forwarded-For` is ignored

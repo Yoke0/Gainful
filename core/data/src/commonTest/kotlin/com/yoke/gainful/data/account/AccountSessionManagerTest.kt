@@ -263,7 +263,7 @@ class AccountSessionManagerTest {
         private val accountIds = mapOf("alice" to "user-a", "bob" to "user-b")
 
         override suspend fun verifyAccount(
-            username: String,
+            identifier: String,
             password: String,
         ): AccountVerificationResult {
             if (password != "password") {
@@ -271,9 +271,9 @@ class AccountSessionManagerTest {
                     Failure.Transport.Unknown(IllegalStateException("Invalid credentials")),
                 )
             }
-            val accountId = accountIds[username] ?: "user-a"
-            pending = accountId to username
-            return AccountVerificationResult.Success(accountId, username)
+            val accountId = accountIds[identifier] ?: "user-a"
+            pending = accountId to identifier
+            return AccountVerificationResult.Success(accountId, identifier)
         }
 
         override suspend fun verifyRegistration(

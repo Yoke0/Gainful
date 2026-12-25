@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -92,6 +93,13 @@ internal fun AuthFieldError(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.error,
-        modifier = modifier.fillMaxWidth().padding(top = 6.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .semantics {
+                    liveRegion = LiveRegionMode.Assertive
+                    error(text)
+                },
     )
 }

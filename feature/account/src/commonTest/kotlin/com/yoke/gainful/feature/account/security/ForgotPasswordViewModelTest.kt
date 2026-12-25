@@ -3,6 +3,8 @@ package com.yoke.gainful.feature.account.security
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.ForgotPasswordResponse
 import com.yoke.gainful.feature.account.TestAuthRepository
+import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
+import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,8 +48,18 @@ class ForgotPasswordViewModelTest {
         }
 
     @Test
-    fun `reset success clears the local session and moves to success`() =
-        withViewModel { viewModel, repository ->
+    fun `reset success defers the current session logout until completion`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "alice",
+                            email = "alice@example.com",
+                        )
+                },
+        ) { viewModel, repository ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -57,8 +69,131 @@ class ForgotPasswordViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(ForgotPasswordStep.SUCCESS, state.step)
             assertNull(state.error)
+            assertEquals(true, state.currentAccountReset)
+            assertEquals(false, state.completed)
+            assertEquals(0, repository.logoutCalls)
+            assertEquals(1, repository.refreshProfileIfStaleCalls)
+
+            viewModel.onIntent(ForgotPasswordIntent.Complete)
+            runCurrent()
+
+            assertEquals(true, viewModel.uiState.value.completed)
             assertEquals(1, repository.logoutCalls)
             assertEquals(false, repository.lastLogoutClearLocalData)
+        }
+
+    @Test
+    fun `reset success keeps the current session when resetting another account`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "bob",
+                            email = "bob@example.com",
+                        )
+                },
+        ) { viewModel, repository ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SubmitNewPassword)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(ForgotPasswordStep.SUCCESS, state.step)
+            assertEquals(false, state.currentAccountReset)
+            assertEquals(0, repository.logoutCalls)
+
+            viewModel.onIntent(ForgotPasswordIntent.Complete)
+            runCurrent()
+
+            assertEquals(true, viewModel.uiState.value.completed)
+            assertEquals(0, repository.logoutCalls)
+        }
+
+    @Test
+    fun `reset success does not log out when there is no current profile`() =
+        withViewModel { viewModel, repository ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SubmitNewPassword)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(ForgotPasswordStep.SUCCESS, state.step)
+            assertEquals(false, state.currentAccountReset)
+            assertEquals(0, repository.logoutCalls)
+
+            viewModel.onIntent(ForgotPasswordIntent.Complete)
+            runCurrent()
+
+            assertEquals(true, viewModel.uiState.value.completed)
+            assertEquals(0, repository.logoutCalls)
+        }
+
+    @Test
+    fun `blank current profile email forces a refresh before reset`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "alice",
+                            email = "",
+                        )
+                },
+        ) { viewModel, repository ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SubmitNewPassword)
+            runCurrent()
+
+            assertEquals(1, repository.refreshProfileCalls)
+            assertEquals(false, viewModel.uiState.value.currentAccountReset)
+        }
+
+    @Test
+    fun `completing a current account reset requests login with the target email`() {
+        val coordinator = AuthEntryCoordinator()
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "alice",
+                            email = "alice@example.com",
+                        )
+                },
+            coordinator = coordinator,
+        ) { viewModel, repository ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SubmitNewPassword)
+            runCurrent()
+            viewModel.onIntent(ForgotPasswordIntent.Complete)
+            runCurrent()
+
+            assertEquals(1, repository.logoutCalls)
+            assertEquals("alice@example.com", coordinator.pendingLoginEmail.value)
+        }
+    }
+
+    @Test
+    fun `initial email is applied only when the field is empty`() =
+        withViewModel { viewModel, _ ->
+            viewModel.onIntent(ForgotPasswordIntent.SetInitialEmail("alice@example.com"))
+            assertEquals("alice@example.com", viewModel.uiState.value.email)
+
+            viewModel.onIntent(ForgotPasswordIntent.SetEmail("bob@example.com"))
+            viewModel.onIntent(ForgotPasswordIntent.SetInitialEmail("alice@example.com"))
+            assertEquals("bob@example.com", viewModel.uiState.value.email)
         }
 
     @Test
@@ -138,11 +273,12 @@ class ForgotPasswordViewModelTest {
 
     private fun withViewModel(
         repository: TestAuthRepository = TestAuthRepository(),
+        coordinator: AuthEntryCoordinator? = null,
         block: suspend TestScope.(ForgotPasswordViewModel, TestAuthRepository) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val viewModel = ForgotPasswordViewModel(repository)
+            val viewModel = ForgotPasswordViewModel(repository, coordinator)
             runCurrent()
             block(viewModel, repository)
         } finally {

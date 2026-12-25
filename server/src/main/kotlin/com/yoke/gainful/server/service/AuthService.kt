@@ -6,6 +6,7 @@ import com.yoke.gainful.api.ForgotPasswordResponse
 import com.yoke.gainful.api.PasswordResetVerifyResponse
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.server.config.PasswordConfig
 import com.yoke.gainful.server.db.PasswordResetTickets
 import com.yoke.gainful.server.db.RegistrationIntents
@@ -20,6 +21,7 @@ import com.yoke.gainful.server.security.token.TokenClaim
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
 import com.yoke.gainful.server.util.DeviceInfoNormalizer
+import com.yoke.gainful.server.util.EmailMasking
 import com.yoke.gainful.server.util.PasswordStrengthEvaluator
 import com.yoke.gainful.server.util.PasswordUtils
 import com.yoke.gainful.server.util.UserValidation
@@ -31,7 +33,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -70,6 +71,20 @@ class AuthService(
         val normalizedUsername = UserValidation.normalizeUsername(username)
         val normalizedEmail = UserValidation.validateEmail(email)
         validateRegistrationPassword(password)
+
+        val conflict =
+            transaction {
+                queryRegistrationConflict(normalizedUsername, normalizedEmail)
+            }
+        if (conflict != null) {
+            logRegistrationConflict("start", conflict, ipAddress)
+            throw ConflictException(
+                "Username or email already exists",
+                code = "REGISTRATION_CONFLICT",
+                conflict = conflict,
+            )
+        }
+
         verificationService.assertCanSend(normalizedEmail)
 
         val normalizedDevice = DeviceInfoNormalizer.normalize(device)
@@ -148,23 +163,25 @@ class AuthService(
 
         val conflict =
             transaction {
-                val exists =
-                    Users
-                        .selectAll()
-                        .where {
-                            (Users.usernameNormalized eq intent[RegistrationIntents.usernameNormalized]) or
-                                (Users.emailNormalized eq intent[RegistrationIntents.emailNormalized])
-                        }.limit(1)
-                        .any()
-                if (exists) {
+                val details =
+                    queryRegistrationConflict(
+                        usernameNormalized = intent[RegistrationIntents.usernameNormalized],
+                        emailNormalized = intent[RegistrationIntents.emailNormalized],
+                    )
+                if (details != null) {
                     RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
                         it[RegistrationIntents.consumedAt] = nowUtc
                     }
                 }
-                exists
+                details
             }
-        if (conflict) {
-            throw ConflictException("Username or email already exists", code = "REGISTRATION_CONFLICT")
+        if (conflict != null) {
+            logRegistrationConflict("verify", conflict, intent[RegistrationIntents.requestIp])
+            throw ConflictException(
+                "Username or email already exists",
+                code = "REGISTRATION_CONFLICT",
+                conflict = conflict,
+            )
         }
 
         val userId = Uuid.random()
@@ -200,12 +217,24 @@ class AuthService(
             }
         } catch (cause: ExposedSQLException) {
             if (cause.sqlState == UNIQUE_VIOLATION_SQL_STATE) {
-                transaction {
-                    RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
-                        it[RegistrationIntents.consumedAt] = nowUtc
+                val conflict =
+                    transaction {
+                        RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
+                            it[RegistrationIntents.consumedAt] = nowUtc
+                        }
+                        queryRegistrationConflict(
+                            usernameNormalized = intent[RegistrationIntents.usernameNormalized],
+                            emailNormalized = intent[RegistrationIntents.emailNormalized],
+                        )
                     }
+                if (conflict != null) {
+                    logRegistrationConflict("verify", conflict, intent[RegistrationIntents.requestIp])
                 }
-                throw ConflictException("Username or email already exists", code = "REGISTRATION_CONFLICT")
+                throw ConflictException(
+                    "Username or email already exists",
+                    code = "REGISTRATION_CONFLICT",
+                    conflict = conflict,
+                )
             }
             throw cause
         }
@@ -217,7 +246,7 @@ class AuthService(
             "Registration verified (userId={}, sessionId={}, username={}, ip={})",
             userId,
             sessionId,
-            logValue(intent[RegistrationIntents.username]),
+            maskIdentifier(intent[RegistrationIntents.username]),
             intent[RegistrationIntents.requestIp],
         )
         return AuthResponse(
@@ -413,29 +442,97 @@ class AuthService(
         )
     }
 
+    private fun queryRegistrationConflict(
+        usernameNormalized: String,
+        emailNormalized: String,
+    ): RegistrationConflictDetails? {
+        val emailRegistered =
+            Users
+                .selectAll()
+                .where { Users.emailNormalized eq emailNormalized }
+                .singleOrNull() != null
+        val usernameRegistered =
+            Users
+                .selectAll()
+                .where { Users.usernameNormalized eq usernameNormalized }
+                .singleOrNull() != null
+        return if (emailRegistered || usernameRegistered) {
+            RegistrationConflictDetails(
+                emailRegistered = emailRegistered,
+                usernameRegistered = usernameRegistered,
+            )
+        } else {
+            null
+        }
+    }
+
+    private fun logRegistrationConflict(
+        stage: String,
+        conflict: RegistrationConflictDetails,
+        ipAddress: String?,
+    ) {
+        log.warn(
+            "Registration conflict (stage={}, emailRegistered={}, usernameRegistered={}, ip={})",
+            stage,
+            conflict.emailRegistered,
+            conflict.usernameRegistered,
+            ipAddress,
+        )
+    }
+
+    internal fun maskIdentifier(value: String): String {
+        val sanitized = logValue(value.trim())
+        return when {
+            sanitized.contains('@') -> EmailMasking.mask(sanitized)
+            sanitized.length <= 2 -> "••••"
+            else -> sanitized.take(2) + "••••"
+        }
+    }
+
     fun login(
-        username: String,
+        identifier: String,
         password: String,
         device: DeviceInfo?,
         userAgent: String?,
         ipAddress: String?,
     ): AuthResponse =
         loginAttemptService.withLoginIpLock(ipAddress) {
-            loginWithIpLockHeld(username, password, device, userAgent, ipAddress)
+            loginWithIpLockHeld(identifier, password, device, userAgent, ipAddress)
         }
 
     private fun loginWithIpLockHeld(
-        username: String,
+        identifier: String,
         password: String,
         device: DeviceInfo?,
         userAgent: String?,
         ipAddress: String?,
     ): AuthResponse {
-        val decision = loginAttemptService.checkLoginAllowed(ipAddress, username)
+        val trimmedIdentifier = identifier.trim()
+        val normalizedUsername = UserValidation.normalizeUsername(trimmedIdentifier)
+        val normalizedEmail = UserValidation.normalizeEmail(trimmedIdentifier)
+        val user =
+            transaction {
+                val emailUser =
+                    if (trimmedIdentifier.contains('@')) {
+                        Users
+                            .selectAll()
+                            .where { Users.emailNormalized eq normalizedEmail }
+                            .singleOrNull()
+                    } else {
+                        null
+                    }
+                emailUser
+                    ?: Users
+                        .selectAll()
+                        .where { Users.usernameNormalized eq normalizedUsername }
+                        .singleOrNull()
+            }
+        val attemptKey = user?.get(Users.usernameNormalized) ?: normalizedUsername
+        val decision = loginAttemptService.checkLoginAllowed(ipAddress, attemptKey)
         if (decision.isLocked) {
             log.warn(
-                "Login blocked: too many attempts (username={}, ip={}, retryAfterSeconds={})",
-                logValue(username),
+                "Login blocked: too many attempts (identifier={}, ip={}, retryAfterSeconds={})",
+                maskIdentifier(trimmedIdentifier),
                 ipAddress,
                 decision.retryAfterSeconds,
             )
@@ -443,25 +540,21 @@ class AuthService(
         }
 
         if (password.length > passwordConfig.maxLength) {
-            loginAttemptService.recordFailure(ipAddress, username)
+            loginAttemptService.recordFailure(ipAddress, attemptKey)
             log.warn("Login failed: password exceeds maximum length (ip={})", ipAddress)
             throw ValidationException("Password must be at most ${passwordConfig.maxLength} characters")
         }
 
-        val normalizedUsername = UserValidation.normalizeUsername(username)
-        val user =
-            transaction {
-                Users.selectAll().where { Users.usernameNormalized eq normalizedUsername }.singleOrNull()
-            } ?: run {
-                passwordUtils.verifyDummy(password)
-                loginAttemptService.recordFailure(ipAddress, username)
-                log.warn("Login failed: invalid credentials (ip={})", ipAddress)
-                throw UnauthorizedException(INVALID_CREDENTIALS_MESSAGE)
-            }
+        if (user == null) {
+            passwordUtils.verifyDummy(password)
+            loginAttemptService.recordFailure(ipAddress, attemptKey)
+            log.warn("Login failed: invalid credentials (ip={})", ipAddress)
+            throw UnauthorizedException(INVALID_CREDENTIALS_MESSAGE)
+        }
 
         val storedHash = user[Users.passwordHash]
         if (!passwordUtils.verifyPassword(password, storedHash)) {
-            loginAttemptService.recordFailure(ipAddress, username)
+            loginAttemptService.recordFailure(ipAddress, attemptKey)
             log.warn("Login failed: wrong password (userId={}, ip={})", user[Users.id], ipAddress)
             throw UnauthorizedException(INVALID_CREDENTIALS_MESSAGE)
         }
@@ -493,7 +586,7 @@ class AuthService(
             )
         val refreshToken = generateRefreshToken(user[Users.id], session)
         val accessToken = generateAccessToken(user[Users.id], session.id, user[Users.username])
-        loginAttemptService.recordSuccess(ipAddress, username)
+        loginAttemptService.recordSuccess(ipAddress, attemptKey)
 
         log.info(
             "Login success (userId={}, sessionId={}, device={}, ip={})",

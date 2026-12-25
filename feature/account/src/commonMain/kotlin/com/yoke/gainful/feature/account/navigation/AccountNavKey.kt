@@ -22,7 +22,10 @@ data object AccountSecurityNavKey : NavKey
 data object ChangePasswordNavKey : NavKey
 
 @Serializable
-data object ForgotPasswordNavKey : NavKey
+data class ForgotPasswordNavKey(
+    val initialEmail: String = "",
+    val exitRegistration: Boolean = false,
+) : NavKey
 
 @Serializable
 data object ChangeEmailNavKey : NavKey
@@ -31,4 +34,8 @@ data object ChangeEmailNavKey : NavKey
 data object VerifyEmailNavKey : NavKey
 
 @Serializable
-data class LoginWithUsernameNavKey(val username: String, val sessionExpired: Boolean = false) : NavKey
+data class LoginWithIdentifierNavKey(
+    val identifier: String,
+    val sessionExpired: Boolean = false,
+    val exitRegistration: Boolean = false,
+) : NavKey

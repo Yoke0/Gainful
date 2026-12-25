@@ -2377,7 +2377,7 @@ class TransactionSyncServiceTest {
         override suspend fun restoreSession() = Unit
 
         override suspend fun login(
-            username: String,
+            identifier: String,
             password: String,
         ): AuthActionResult = AuthActionResult.Success
 

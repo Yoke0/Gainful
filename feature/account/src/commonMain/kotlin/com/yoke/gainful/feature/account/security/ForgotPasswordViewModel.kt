@@ -5,7 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
+import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.feature.account.register.PasswordStrength
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,7 @@ import kotlin.time.Clock
 
 class ForgotPasswordViewModel(
     private val authRepository: AuthRepository,
+    private val authEntryCoordinator: AuthEntryCoordinator? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ForgotPasswordUiState())
     val uiState: StateFlow<ForgotPasswordUiState> = _uiState.asStateFlow()
@@ -25,6 +28,16 @@ class ForgotPasswordViewModel(
         when (intent) {
             is ForgotPasswordIntent.SetEmail -> {
                 _uiState.update { it.copy(email = intent.value, error = null) }
+            }
+
+            is ForgotPasswordIntent.SetInitialEmail -> {
+                _uiState.update { state ->
+                    if (intent.value.isBlank() || state.email.isNotBlank()) {
+                        state
+                    } else {
+                        state.copy(email = intent.value, error = null)
+                    }
+                }
             }
 
             ForgotPasswordIntent.SubmitEmail -> {
@@ -77,6 +90,10 @@ class ForgotPasswordViewModel(
 
             ForgotPasswordIntent.SubmitNewPassword -> {
                 submitNewPassword()
+            }
+
+            ForgotPasswordIntent.Complete -> {
+                complete()
             }
 
             ForgotPasswordIntent.ClearError -> {
@@ -241,6 +258,7 @@ class ForgotPasswordViewModel(
         }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
+            val resetCurrentAccount = isCurrentAccountAfterRefresh(state.email)
             val result =
                 try {
                     authRepository.resetPassword(resetTicket, state.newPassword)
@@ -251,18 +269,13 @@ class ForgotPasswordViewModel(
                 }
             result.fold(
                 onSuccess = {
-                    try {
-                        authRepository.logout(clearLocalData = false)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // The server already revoked all sessions; the local auth state is still cleared.
-                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             error = null,
                             step = ForgotPasswordStep.SUCCESS,
+                            currentAccountReset = resetCurrentAccount,
+                            completed = false,
                         )
                     }
                 },
@@ -278,6 +291,46 @@ class ForgotPasswordViewModel(
         }
     }
 
+    private fun complete() {
+        val state = _uiState.value
+        if (state.step != ForgotPasswordStep.SUCCESS || state.isLoading || state.completed) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (state.currentAccountReset) {
+                authEntryCoordinator?.requestLogin(state.email)
+                try {
+                    authRepository.logout(clearLocalData = false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The server already revoked all sessions; the local auth state is still cleared.
+                }
+                if (authRepository.authState.value is AuthState.Authenticated) {
+                    authEntryCoordinator?.consumeLoginRequest()
+                }
+            }
+            _uiState.update { it.copy(isLoading = false, completed = true) }
+        }
+    }
+
+    private suspend fun isCurrentAccountAfterRefresh(targetEmail: String): Boolean {
+        val cached = authRepository.userProfile.value?.email
+        try {
+            if (cached.isNullOrBlank()) {
+                authRepository.refreshProfile()
+            } else {
+                authRepository.refreshProfileIfStale()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Fall back to the cached profile when the refresh cannot complete.
+        }
+        val currentEmail = authRepository.userProfile.value?.email
+        return !currentEmail.isNullOrBlank() &&
+            AccountRules.normalizeEmail(currentEmail) == AccountRules.normalizeEmail(targetEmail)
+    }
+
     private fun backToEmail() {
         if (_uiState.value.isLoading) return
         _uiState.update {
@@ -291,6 +344,8 @@ class ForgotPasswordViewModel(
                 resetTicket = null,
                 resetTicketExpiresAt = null,
                 error = null,
+                currentAccountReset = false,
+                completed = false,
             )
         }
     }
@@ -313,6 +368,8 @@ data class ForgotPasswordUiState(
     val passwordStrength: PasswordStrength = PasswordStrength.WEAK,
     val isLoading: Boolean = false,
     val error: ForgotPasswordError? = null,
+    val currentAccountReset: Boolean = false,
+    val completed: Boolean = false,
 )
 
 enum class ForgotPasswordStep {
@@ -324,6 +381,8 @@ enum class ForgotPasswordStep {
 
 sealed interface ForgotPasswordIntent {
     data class SetEmail(val value: String) : ForgotPasswordIntent
+
+    data class SetInitialEmail(val value: String) : ForgotPasswordIntent
 
     data object SubmitEmail : ForgotPasswordIntent
 
@@ -344,6 +403,8 @@ sealed interface ForgotPasswordIntent {
     data object ToggleConfirmVisibility : ForgotPasswordIntent
 
     data object SubmitNewPassword : ForgotPasswordIntent
+
+    data object Complete : ForgotPasswordIntent
 
     data object ClearError : ForgotPasswordIntent
 }

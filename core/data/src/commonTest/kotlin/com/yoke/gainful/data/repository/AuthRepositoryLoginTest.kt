@@ -61,6 +61,17 @@ class AuthRepositoryLoginTest {
         }
 
     @Test
+    fun `login sends an email identifier through the username wire field`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+
+            val result = env.repository.login("alice@example.com", "password1")
+
+            assertEquals(AuthActionResult.Success, result)
+            assertEquals("alice@example.com", env.publicApi.lastLoginRequest?.username)
+        }
+
+    @Test
     fun `login maps and persists profile createdAt`() =
         runTest {
             val env = createTestEnv(backgroundScope)

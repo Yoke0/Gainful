@@ -3,6 +3,7 @@ package com.yoke.gainful.feature.account.register
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -80,9 +83,12 @@ import gainful.feature.account.generated.resources.register_email_label
 import gainful.feature.account.generated.resources.register_enter_app
 import gainful.feature.account.generated.resources.register_entering_app
 import gainful.feature.account.generated.resources.register_error_conflict
+import gainful.feature.account.generated.resources.register_error_conflict_edit_first
 import gainful.feature.account.generated.resources.register_error_email_invalid
+import gainful.feature.account.generated.resources.register_error_email_taken
 import gainful.feature.account.generated.resources.register_error_empty
 import gainful.feature.account.generated.resources.register_error_session_expired
+import gainful.feature.account.generated.resources.register_error_username_taken
 import gainful.feature.account.generated.resources.register_has_account
 import gainful.feature.account.generated.resources.register_hero_subtitle
 import gainful.feature.account.generated.resources.register_hero_title
@@ -127,7 +133,9 @@ private const val PRIVACY_URL = "https://gainful.app/privacy"
 fun RegisterScreen(
     viewModel: RegisterViewModel,
     onBack: () -> Unit,
-    onNavigateToLogin: () -> Unit,
+    onNavigateToLogin: (String?) -> Unit,
+    onNavigateToForgotPassword: (String) -> Unit,
+    onReturnToCurrentAccount: () -> Unit,
     onRegisterSuccess: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -143,6 +151,8 @@ fun RegisterScreen(
         onIntent = viewModel::onIntent,
         onBack = onBack,
         onNavigateToLogin = onNavigateToLogin,
+        onNavigateToForgotPassword = onNavigateToForgotPassword,
+        onReturnToCurrentAccount = onReturnToCurrentAccount,
     )
 }
 
@@ -152,14 +162,18 @@ private fun RegisterScreen(
     uiState: RegisterUiState,
     onIntent: (RegisterIntent) -> Unit,
     onBack: () -> Unit,
-    onNavigateToLogin: () -> Unit,
+    onNavigateToLogin: (String?) -> Unit,
+    onNavigateToForgotPassword: (String) -> Unit,
+    onReturnToCurrentAccount: () -> Unit,
 ) {
     val uriHandler = LocalUriHandler.current
+    val focusManager = LocalFocusManager.current
     val usernameFocus = remember { FocusRequester() }
     val emailFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val confirmPasswordFocus = remember { FocusRequester() }
     val otpFocus = remember { FocusRequester() }
+    val conflictFocus = remember { FocusRequester() }
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     LaunchedEffect(Unit) {
@@ -169,8 +183,31 @@ private fun RegisterScreen(
         }
     }
     LaunchedEffect(uiState.step) {
-        if (uiState.step == RegisterStep.VERIFY) {
-            otpFocus.requestFocus()
+        when (uiState.step) {
+            RegisterStep.FORM -> {
+                val conflict = uiState.error as? RegisterError.Conflict
+                if (conflict != null) {
+                    val details = conflict.details
+                    if (details?.usernameRegistered == true && details.emailRegistered != true) {
+                        usernameFocus.requestFocus()
+                    } else {
+                        emailFocus.requestFocus()
+                    }
+                }
+            }
+
+            RegisterStep.VERIFY -> {
+                otpFocus.requestFocus()
+            }
+
+            RegisterStep.CONFLICT -> {
+                focusManager.clearFocus()
+                conflictFocus.requestFocus()
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
     BackHandler(enabled = uiState.step != RegisterStep.FORM) {
@@ -179,13 +216,16 @@ private fun RegisterScreen(
 
     val error = uiState.error
     val emptyFields = error == RegisterError.EmptyFields
+    val conflictDetails = (error as? RegisterError.Conflict)?.details
+    val conflictEmailInvalid = error is RegisterError.Conflict && conflictDetails?.emailRegistered == true
+    val conflictUsernameInvalid = error is RegisterError.Conflict && conflictDetails?.usernameRegistered == true
     val usernameInvalid =
         error == RegisterError.UsernameInvalid ||
-            error == RegisterError.Conflict ||
+            conflictUsernameInvalid ||
             (emptyFields && uiState.username.isBlank())
     val emailInvalid =
         error == RegisterError.EmailInvalid ||
-            error == RegisterError.Conflict ||
+            conflictEmailInvalid ||
             (emptyFields && uiState.email.isBlank())
     val passwordInvalid =
         error == RegisterError.PasswordTooShort ||
@@ -196,8 +236,34 @@ private fun RegisterScreen(
             (emptyFields && uiState.confirmPassword.isBlank())
     val agreementInvalid = error == RegisterError.AgreementRequired
 
-    val usernameError = if (error == RegisterError.UsernameInvalid) stringResource(Res.string.error_username_invalid) else null
-    val emailError = if (error == RegisterError.EmailInvalid) stringResource(Res.string.register_error_email_invalid) else null
+    val usernameError =
+        when {
+            error == RegisterError.UsernameInvalid -> {
+                stringResource(Res.string.error_username_invalid)
+            }
+
+            conflictUsernameInvalid -> {
+                stringResource(Res.string.register_error_username_taken)
+            }
+
+            else -> {
+                null
+            }
+        }
+    val emailError =
+        when {
+            error == RegisterError.EmailInvalid -> {
+                stringResource(Res.string.register_error_email_invalid)
+            }
+
+            conflictEmailInvalid -> {
+                stringResource(Res.string.register_error_email_taken)
+            }
+
+            else -> {
+                null
+            }
+        }
     val passwordError =
         when (error) {
             RegisterError.PasswordTooShort -> {
@@ -215,25 +281,33 @@ private fun RegisterScreen(
     val confirmError = if (error == RegisterError.PasswordMismatch) stringResource(Res.string.error_password_mismatch) else null
     val agreementError = if (error == RegisterError.AgreementRequired) stringResource(Res.string.error_agreement_required) else null
     val formErrorText =
-        when (error) {
-            RegisterError.EmptyFields -> {
-                stringResource(Res.string.register_error_empty)
-            }
+        if (uiState.conflictEditRequired) {
+            stringResource(Res.string.register_error_conflict_edit_first)
+        } else {
+            when (error) {
+                RegisterError.EmptyFields -> {
+                    stringResource(Res.string.register_error_empty)
+                }
 
-            RegisterError.Conflict -> {
-                stringResource(Res.string.register_error_conflict)
-            }
+                is RegisterError.Conflict -> {
+                    if (conflictDetails == null) {
+                        stringResource(Res.string.register_error_conflict)
+                    } else {
+                        null
+                    }
+                }
 
-            RegisterError.SessionExpired -> {
-                stringResource(Res.string.register_error_session_expired)
-            }
+                RegisterError.SessionExpired -> {
+                    stringResource(Res.string.register_error_session_expired)
+                }
 
-            is RegisterError.Failed -> {
-                failureMessageText(error.failure)
-            }
+                is RegisterError.Failed -> {
+                    failureMessageText(error.failure)
+                }
 
-            else -> {
-                null
+                else -> {
+                    null
+                }
             }
         }
 
@@ -252,14 +326,6 @@ private fun RegisterScreen(
 
             RegisterError.UsernameInvalid -> {
                 if (uiState.step == RegisterStep.FORM) usernameFocus.requestFocus()
-            }
-
-            RegisterError.Conflict -> {
-                when (uiState.step) {
-                    RegisterStep.FORM -> usernameFocus.requestFocus()
-                    RegisterStep.VERIFY -> otpFocus.requestFocus()
-                    RegisterStep.SUCCESS -> Unit
-                }
             }
 
             RegisterError.EmailInvalid -> {
@@ -294,6 +360,7 @@ private fun RegisterScreen(
         when (uiState.step) {
             RegisterStep.FORM -> stringResource(Res.string.register_title)
             RegisterStep.VERIFY -> stringResource(Res.string.register_otp_step_title)
+            RegisterStep.CONFLICT -> stringResource(Res.string.register_title)
             RegisterStep.SUCCESS -> stringResource(Res.string.register_success_step_title)
         }
     val navigationIcon: (@Composable () -> Unit)? =
@@ -303,6 +370,15 @@ private fun RegisterScreen(
             }
 
             RegisterStep.VERIFY -> {
+                {
+                    BackNavigationIcon(
+                        onClick = { onIntent(RegisterIntent.BackToForm) },
+                        enabled = !uiState.isLoading,
+                    )
+                }
+            }
+
+            RegisterStep.CONFLICT -> {
                 {
                     BackNavigationIcon(
                         onClick = { onIntent(RegisterIntent.BackToForm) },
@@ -611,7 +687,7 @@ private fun RegisterScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier =
                                     Modifier
-                                        .clickable(enabled = !uiState.isLoading) { onNavigateToLogin() }
+                                        .clickable(enabled = !uiState.isLoading) { onNavigateToLogin(null) }
                                         .padding(start = 4.dp),
                             )
                         }
@@ -624,6 +700,20 @@ private fun RegisterScreen(
                         now = now,
                         otpFocus = otpFocus,
                         onIntent = onIntent,
+                    )
+                }
+
+                RegisterStep.CONFLICT -> {
+                    RegisterConflictStep(
+                        uiState = uiState,
+                        onIntent = onIntent,
+                        onNavigateToLogin = onNavigateToLogin,
+                        onNavigateToForgotPassword = onNavigateToForgotPassword,
+                        onReturnToCurrentAccount = onReturnToCurrentAccount,
+                        modifier =
+                            Modifier
+                                .focusRequester(conflictFocus)
+                                .focusable(),
                     )
                 }
 
@@ -756,7 +846,7 @@ private fun otpErrorText(error: RegisterError?): String? =
             stringResource(Res.string.register_otp_locked)
         }
 
-        RegisterError.Conflict -> {
+        is RegisterError.Conflict -> {
             stringResource(Res.string.register_error_conflict)
         }
 

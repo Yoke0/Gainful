@@ -8,4 +8,5 @@ data class FailureResponse(
     val message: String,
     val requestId: String,
     val attemptsRemaining: Int? = null,
+    val conflict: RegistrationConflictDetails? = null,
 )

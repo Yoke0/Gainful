@@ -41,11 +41,13 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             viewModel = viewModel,
             onBack = { navigator.goBack() },
             onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
-            onNavigateToForgotPassword = { navigator.navigate(ForgotPasswordNavKey) },
+            onNavigateToForgotPassword = { initialEmail ->
+                navigator.navigate(ForgotPasswordNavKey(initialEmail = initialEmail.orEmpty()))
+            },
             onLoginSuccess = { navigator.goBack() },
         )
     }
-    entry<LoginWithUsernameNavKey> { key ->
+    entry<LoginWithIdentifierNavKey> { key ->
         val viewModel = koinViewModel<LoginViewModel>()
         LaunchedEffect(key.sessionExpired) {
             if (key.sessionExpired) {
@@ -54,11 +56,24 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
         }
         LoginScreen(
             viewModel = viewModel,
-            initialUsername = key.username,
+            initialIdentifier = key.identifier,
             onBack = { navigator.goBack() },
             onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
-            onNavigateToForgotPassword = { navigator.navigate(ForgotPasswordNavKey) },
-            onLoginSuccess = { navigator.goBack() },
+            onNavigateToForgotPassword = { initialEmail ->
+                navigator.navigate(
+                    ForgotPasswordNavKey(
+                        initialEmail = initialEmail.orEmpty(),
+                        exitRegistration = key.exitRegistration,
+                    ),
+                )
+            },
+            onLoginSuccess = {
+                if (key.exitRegistration) {
+                    navigator.resetSubStackTo(navigator.state.currentTopLevelKey)
+                } else {
+                    navigator.goBack()
+                }
+            },
         )
     }
     entry<RegisterNavKey> {
@@ -66,7 +81,19 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
         RegisterScreen(
             viewModel = viewModel,
             onBack = { navigator.goBack() },
-            onNavigateToLogin = { navigator.goBack() },
+            onNavigateToLogin = { identifier ->
+                if (identifier != null) {
+                    navigator.navigate(LoginWithIdentifierNavKey(identifier, exitRegistration = true))
+                } else {
+                    navigator.goBack()
+                }
+            },
+            onNavigateToForgotPassword = { email ->
+                navigator.navigate(ForgotPasswordNavKey(initialEmail = email, exitRegistration = true))
+            },
+            onReturnToCurrentAccount = {
+                navigator.resetSubStackTo(navigator.state.currentTopLevelKey)
+            },
             onRegisterSuccess = {},
         )
     }
@@ -99,12 +126,28 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             onComplete = { navigator.goBack() },
         )
     }
-    entry<ForgotPasswordNavKey> {
+    entry<ForgotPasswordNavKey> { key ->
         val viewModel = koinViewModel<ForgotPasswordViewModel>()
         ForgotPasswordScreen(
             viewModel = viewModel,
+            initialEmail = key.initialEmail,
             onBack = { navigator.goBack() },
-            onDone = { navigator.resetSubStackTo(LoginNavKey) },
+            onNavigateToLogin = { email ->
+                navigator.navigate(
+                    LoginWithIdentifierNavKey(
+                        identifier = email,
+                        exitRegistration = key.exitRegistration,
+                    ),
+                )
+            },
+            onDone = { email ->
+                navigator.resetSubStackTo(
+                    LoginWithIdentifierNavKey(
+                        identifier = email,
+                        exitRegistration = key.exitRegistration,
+                    ),
+                )
+            },
         )
     }
     entry<ChangeEmailNavKey> {

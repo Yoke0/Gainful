@@ -2,8 +2,10 @@ package com.yoke.gainful.feature.account.register
 
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.feature.account.TestAuthRepository
+import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,6 +96,11 @@ class RegisterViewModelTest {
                                 status = HttpStatusCode.Conflict,
                                 message = "Conflict",
                                 code = "REGISTRATION_CONFLICT",
+                                conflict =
+                                    RegistrationConflictDetails(
+                                        emailRegistered = true,
+                                        usernameRegistered = false,
+                                    ),
                             ),
                         )
                 },
@@ -102,7 +109,436 @@ class RegisterViewModelTest {
             viewModel.onIntent(RegisterIntent.Submit)
             runCurrent()
 
-            assertEquals(RegisterError.Conflict, viewModel.uiState.value.error)
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertNull(state.error)
+            assertEquals(RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false), state.conflict)
+        }
+
+    @Test
+    fun `start conflict enters conflict state without otp challenge`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = false, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertNull(state.challengeId)
+            assertNull(state.maskedEmail)
+            assertNull(state.error)
+            assertEquals(RegistrationConflictDetails(emailRegistered = false, usernameRegistered = true), state.conflict)
+        }
+
+    @Test
+    fun `verify race conflict clears otp state and enters conflict`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    verifyRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            startVerification(viewModel)
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            viewModel.onIntent(RegisterIntent.SubmitOtp)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertNull(state.challengeId)
+            assertNull(state.error)
+            assertEquals("", state.code)
+            assertEquals(RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true), state.conflict)
+        }
+
+    @Test
+    fun `unknown conflict still enters conflict state`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            Failure.Http(
+                                status = HttpStatusCode.Conflict,
+                                message = "Username or email already exists",
+                                code = "REGISTRATION_CONFLICT",
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertNull(state.conflict)
+        }
+
+    @Test
+    fun `non registration conflict is not treated as registration conflict`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            Failure.Http(
+                                status = HttpStatusCode.Conflict,
+                                message = "Email unavailable",
+                                code = "EMAIL_UNAVAILABLE",
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.FORM, state.step)
+            assertTrue(state.error is RegisterError.Failed)
+        }
+
+    @Test
+    fun `edit registration returns to form with precise conflict details`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel, username = "taken_user", email = "taken@test.com")
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.FORM, state.step)
+            assertEquals("taken_user", state.username)
+            assertEquals("taken@test.com", state.email)
+            assertNull(state.conflict)
+            assertEquals(
+                RegisterError.Conflict(
+                    RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                ),
+                state.error,
+            )
+        }
+
+    @Test
+    fun `back to form from conflict clears conflict state and preserves fields`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.BackToForm)
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.FORM, state.step)
+            assertNull(state.conflict)
+            assertNull(state.error)
+            assertEquals("testuser", state.username)
+            assertEquals("test@test.com", state.email)
+        }
+
+    @Test
+    fun `re-reporting unchanged fields preserves conflict field errors`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+            val form = viewModel.uiState.value
+
+            viewModel.onIntent(RegisterIntent.SetUsername(form.username))
+            viewModel.onIntent(RegisterIntent.SetEmail(form.email))
+            viewModel.onIntent(RegisterIntent.SetPassword(form.password))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword(form.confirmPassword))
+
+            assertEquals(
+                RegisterError.Conflict(
+                    RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                ),
+                viewModel.uiState.value.error,
+            )
+        }
+
+    @Test
+    fun `editing one conflicting field keeps the other conflict error`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+
+            viewModel.onIntent(RegisterIntent.SetUsername("new_user"))
+
+            assertEquals(
+                RegisterError.Conflict(
+                    RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                ),
+                viewModel.uiState.value.error,
+            )
+
+            viewModel.onIntent(RegisterIntent.SetEmail("new@test.com"))
+            assertNull(viewModel.uiState.value.error)
+        }
+
+    @Test
+    fun `editing non-conflicting fields keeps conflict errors`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+
+            viewModel.onIntent(RegisterIntent.SetPassword("Another@123"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("Another@123"))
+
+            assertEquals(
+                RegisterError.Conflict(
+                    RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                ),
+                viewModel.uiState.value.error,
+            )
+        }
+
+    @Test
+    fun `resend conflict enters conflict state`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    resendRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, _ ->
+            startVerification(viewModel)
+            viewModel.onIntent(RegisterIntent.ResendOtp)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertEquals(
+                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                state.conflict,
+            )
+            assertNull(state.challengeId)
+        }
+
+    @Test
+    fun `submit without resolving conflict is blocked`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, repository ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(1, repository.startRegistrationCalls)
+            assertEquals(RegisterStep.FORM, state.step)
+            assertTrue(state.conflictEditRequired)
+            assertEquals(
+                RegisterError.Conflict(
+                    RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                ),
+                state.error,
+            )
+        }
+
+    @Test
+    fun `submit after resolving all conflict fields retries start`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = true),
+                            ),
+                        )
+                },
+        ) { viewModel, repository ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+            viewModel.onIntent(RegisterIntent.SetUsername("new_user"))
+            viewModel.onIntent(RegisterIntent.SetEmail("new@test.com"))
+            repository.startRegistrationResult =
+                Result.success(
+                    RegisterStartResponse(
+                        challengeId = "challenge-2",
+                        maskedEmail = "n••••@test.com",
+                        expiresAt = 1_700_000_600_000L,
+                        resendAfterSeconds = 60,
+                    ),
+                )
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(2, repository.startRegistrationCalls)
+            assertEquals(RegisterStep.VERIFY, state.step)
+            assertFalse(state.conflictEditRequired)
+            assertNull(state.conflictSnapshot)
+        }
+
+    @Test
+    fun `editing only a non-conflicting field does not resolve conflict`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, repository ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+            viewModel.onIntent(RegisterIntent.SetPassword("Another@123"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("Another@123"))
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            assertEquals(1, repository.startRegistrationCalls)
+            assertTrue(viewModel.uiState.value.conflictEditRequired)
+        }
+
+    @Test
+    fun `email conflict matching the current account is detected`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "testuser",
+                            email = "test@test.com",
+                        )
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, repository ->
+            fillValidForm(viewModel, email = "Test@Test.com")
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertEquals(RegisterStep.CONFLICT, state.step)
+            assertTrue(state.conflictMatchesCurrentEmail)
+            assertEquals(1, repository.refreshProfileIfStaleCalls)
+        }
+
+    @Test
+    fun `blank current profile email forces a refresh before conflict detection`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    userProfile.value =
+                        UserProfile(
+                            id = "user-1",
+                            username = "testuser",
+                            email = "",
+                        )
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, repository ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            assertEquals(1, repository.refreshProfileCalls)
+            assertEquals(false, viewModel.uiState.value.conflictMatchesCurrentEmail)
         }
 
     @Test
@@ -344,6 +780,14 @@ class RegisterViewModelTest {
         viewModel.onIntent(RegisterIntent.SetConfirmPassword(password))
         viewModel.onIntent(RegisterIntent.ToggleAgreement)
     }
+
+    private fun conflictFailure(details: RegistrationConflictDetails): Failure.Http =
+        Failure.Http(
+            status = HttpStatusCode.Conflict,
+            message = "Username or email already exists",
+            code = "REGISTRATION_CONFLICT",
+            conflict = details,
+        )
 
     private fun withViewModel(
         repository: TestAuthRepository = TestAuthRepository(),

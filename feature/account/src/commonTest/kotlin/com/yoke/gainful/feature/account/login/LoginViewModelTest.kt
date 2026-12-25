@@ -83,6 +83,21 @@ class LoginViewModelTest {
         }
 
     @Test
+    fun `email identifier is forwarded to the repository`() =
+        runWithMain {
+            val repository = TestAuthRepository()
+            val viewModel = LoginViewModel(repository)
+
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice@example.com"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.loginSuccess)
+            assertEquals("alice@example.com", repository.lastLoginIdentifier)
+        }
+
+    @Test
     fun `session expired result maps to session expired error`() =
         runWithMain {
             val repository =
@@ -289,7 +304,7 @@ class LoginViewModelTest {
             assertFalse(state.accountSwitchInProgress)
             assertFalse(state.loginSuccess)
             assertNull(state.error)
-            assertEquals("alice", state.username)
+            assertEquals("alice", state.identifier)
             assertEquals("password1", state.password)
             assertEquals(1, repository.cancelAccountSwitchCalls)
         }
@@ -442,10 +457,10 @@ class LoginViewModelTest {
             )
             assertNull(viewModel.uiState.value.selectedAccount)
 
-            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
             assertEquals("alice", viewModel.uiState.value.selectedAccount)
 
-            viewModel.onIntent(LoginIntent.SetUsername("charlie"))
+            viewModel.onIntent(LoginIntent.SetIdentifier("charlie"))
             assertNull(viewModel.uiState.value.selectedAccount)
         }
 
@@ -460,13 +475,30 @@ class LoginViewModelTest {
             runCurrent()
             viewModel.showSessionExpired()
 
-            viewModel.onIntent(LoginIntent.SetInitialUsername("alice"))
-            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+            viewModel.onIntent(LoginIntent.SetInitialIdentifier("alice"))
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
 
             val state = viewModel.uiState.value
-            assertEquals("alice", state.username)
+            assertEquals("alice", state.identifier)
             assertEquals("alice", state.selectedAccount)
             assertEquals(LoginError.SessionExpired, state.error)
+        }
+
+    @Test
+    fun `initial email prefill does not select a recent account`() =
+        runWithMain {
+            val repository =
+                TestAuthRepository().apply {
+                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
+                }
+            val viewModel = LoginViewModel(repository)
+            runCurrent()
+
+            viewModel.onIntent(LoginIntent.SetInitialIdentifier("alice@example.com"))
+
+            val state = viewModel.uiState.value
+            assertEquals("alice@example.com", state.identifier)
+            assertNull(state.selectedAccount)
         }
 
     @Test
@@ -484,7 +516,7 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.SelectAccount("alice"))
 
             val state = viewModel.uiState.value
-            assertEquals("alice", state.username)
+            assertEquals("alice", state.identifier)
             assertEquals("", state.password)
             assertEquals("alice", state.selectedAccount)
             assertNull(state.error)
@@ -522,7 +554,7 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.SelectNewAccount)
 
             val state = viewModel.uiState.value
-            assertEquals("", state.username)
+            assertEquals("", state.identifier)
             assertEquals("", state.password)
             assertNull(state.selectedAccount)
         }
@@ -539,10 +571,10 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.SelectAccount("alice"))
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
 
-            viewModel.onIntent(LoginIntent.ClearUsername)
+            viewModel.onIntent(LoginIntent.ClearIdentifier)
 
             val state = viewModel.uiState.value
-            assertEquals("", state.username)
+            assertEquals("", state.identifier)
             assertEquals("password1", state.password)
             assertNull(state.selectedAccount)
         }
@@ -567,11 +599,11 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
             assertEquals(
-                setOf(LoginField.Username, LoginField.Password),
+                setOf(LoginField.Identifier, LoginField.Password),
                 viewModel.uiState.value.invalidFields,
             )
 
-            viewModel.onIntent(LoginIntent.SetUsername("alice"))
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
             assertEquals(setOf(LoginField.Password), viewModel.uiState.value.invalidFields)
@@ -582,13 +614,13 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
             assertEquals(
-                setOf(LoginField.Username, LoginField.Password),
+                setOf(LoginField.Identifier, LoginField.Password),
                 viewModel.uiState.value.invalidFields,
             )
         }
 
     private fun fillCredentials(viewModel: LoginViewModel) {
-        viewModel.onIntent(LoginIntent.SetUsername("alice"))
+        viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
         viewModel.onIntent(LoginIntent.SetPassword("password1"))
     }
 
