@@ -118,6 +118,9 @@ class AccountSessionManager(
 
     suspend fun cancelVerification(): Boolean = auth.cancelVerifiedAccount()
 
+    /** Commits a staged verification (for example after the registration OTP step). */
+    suspend fun commitVerifiedAccount(): AccountSessionResult = commitAndActivate()
+
     suspend fun logout(): LogoutResult =
         withContext(NonCancellable) {
             val marker = activeSession.getActiveSession()
@@ -187,7 +190,13 @@ class AccountSessionManager(
             activeSession.setActive(result.accountId, now())
             setCurrentScope(result.accountId)
         } else {
-            activateLocalMode()
+            val currentAccountId = auth.currentAccountId
+            if (currentAccountId != null) {
+                activeSession.setActive(currentAccountId, now())
+                setCurrentScope(currentAccountId)
+            } else {
+                activateLocalMode()
+            }
         }
         return result
     }

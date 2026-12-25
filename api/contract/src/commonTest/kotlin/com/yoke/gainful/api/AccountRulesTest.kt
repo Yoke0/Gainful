@@ -64,6 +64,10 @@ class AccountRulesTest {
             "a@b@c.com",
             "a@b.com".repeat(20),
             "user@example.com\u0000",
+            "a,b@example.com",
+            "<a@example.com>",
+            "a;b@example.com",
+            "\"a\"@example.com",
         ).forEach { email ->
             assertFalse(AccountRules.isValidEmail(email), email)
         }

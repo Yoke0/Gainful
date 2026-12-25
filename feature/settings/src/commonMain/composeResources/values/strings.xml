@@ -219,6 +219,7 @@
     <string name="settings_switch_account">切换账号</string>
     <string name="settings_switch_account_desc">选择或添加本机保存的账号</string>
     <string name="settings_login_title">登录%1$s</string>
+    <string name="settings_login_subtitle">登录后同步你的交易数据</string>
     <string name="settings_login_action">登录</string>
     <string name="settings_user_logout">退出登录</string>
     <string name="settings_user_offline">离线</string>

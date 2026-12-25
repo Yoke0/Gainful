@@ -7,4 +7,7 @@ data class UserProfile(
     val nickname: String? = null,
     val avatarUrl: String? = null,
     val createdAt: Long = 0L,
+    val emailVerifiedAt: Long? = null,
+    val passwordUpdatedAt: Long? = null,
+    val passwordStrength: String? = null,
 )

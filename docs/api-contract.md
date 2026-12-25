@@ -10,6 +10,7 @@ describes wire behavior only; deployment and migration procedures live in
 - TLS is terminated by a reverse proxy or gateway. Do not expose the application port directly
   to the public internet.
 - Requests and responses use JSON (`Content-Type: application/json`) unless noted otherwise.
+- Email templates are localized from the `Accept-Language` request header: `en` selects English; all other values use Chinese.
 - JSON request bodies are limited to 256 KB by default; avatar multipart requests are limited to
   the 2 MB file limit plus 64 KB of multipart overhead. Oversized requests return `413`.
 
@@ -32,6 +33,7 @@ All non-2xx responses use the same JSON shape:
 - `message` is a safe, user-displayable message. It is never a stack trace, SQL statement, or
   raw exception message.
 - `requestId` matches the `X-Request-Id` response header.
+- Verification failures may also include `attemptsRemaining`, the number of code attempts left.
 - Error bodies contain no field-level `details`; clients map `code` (or the HTTP status) to
   localized copy.
 
@@ -39,12 +41,13 @@ Standard codes:
 
 | HTTP status | `code` |
 |---|---|
-| 400 | `BAD_REQUEST` (malformed request) or `VALIDATION_ERROR` (field/query validation) |
+| 400 | `BAD_REQUEST` (malformed request), `VALIDATION_ERROR` (field/query validation), `VERIFICATION_INVALID`, `VERIFICATION_EXPIRED`, `VERIFICATION_LOCKED`, `RESET_TICKET_INVALID`, or `CURRENT_PASSWORD_INVALID` |
 | 401 | `UNAUTHORIZED` |
 | 403 | `FORBIDDEN` |
 | 404 | `NOT_FOUND` |
 | 405 | `METHOD_NOT_ALLOWED` |
-| 409 | `CONFLICT` |
+| 409 | `CONFLICT`, `REGISTRATION_CONFLICT`, or `EMAIL_UNAVAILABLE` |
+| 410 | `CLIENT_UPDATE_REQUIRED` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 415 | `UNSUPPORTED_MEDIA_TYPE` |
 | 429 | `RATE_LIMITED` |
@@ -57,9 +60,20 @@ include `Retry-After` in seconds.
 
 | Endpoint | Success response |
 |---|---|
-| `POST /api/auth/register`, `POST /api/auth/login` | `200` `AuthResponse` (`accessToken`, `refreshToken`, `userId`, `username`) |
+| `POST /api/auth/register/verify`, `POST /api/auth/login` | `201`/`200` `AuthResponse` (`accessToken`, `refreshToken`, `userId`, `username`) |
+| `POST /api/auth/register/start`, `POST /api/auth/register/resend` | `202` `RegisterStartResponse` |
+| `POST /api/auth/password/forgot`, `POST /api/auth/password/reset/resend` | `202` `ForgotPasswordResponse` |
+| `POST /api/auth/password/reset/verify` | `200` `PasswordResetVerifyResponse` |
+| `POST /api/auth/password/reset` | `204` |
 | `POST /api/auth/refresh` | `200` `RefreshTokenResponse` |
 | `GET /api/users/me`, `PUT /api/users/me` | `200` `UserResponse` |
+| `POST /api/users/me/email/start` | `202` `EmailChangeStartResponse` |
+| `POST /api/users/me/email/verify-old` | `200` `EmailChangeStartResponse` |
+| `POST /api/users/me/email/verify-new` | `200` `UserResponse` |
+| `POST /api/users/me/email/resend` | `202` `EmailChangeStartResponse` |
+| `POST /api/users/me/email/verify/start`, `POST /api/users/me/email/verify/resend` | `202` `VerifyCurrentEmailStartResponse` |
+| `POST /api/users/me/email/verify` | `200` `UserResponse` |
+| `POST /api/users/me/password` | `204` |
 | `POST /api/users/avatar` | `200` `AvatarResponse` (`avatarUrl`) |
 | `GET /api/users/sessions` | `200` bare array of `SessionResponse` |
 | `DELETE /api/users/sessions`, `DELETE /api/users/sessions/{sessionId}` | `200` `{ "message": "Session revoked" }` |
@@ -68,9 +82,17 @@ include `Retry-After` in seconds.
 | `GET /api/transactions/{id}`, `PUT /api/transactions/{id}` | `200` `TransactionResponse` |
 | `DELETE /api/transactions/{id}` | `200` `{ "message": "Transaction deleted" }` |
 
+`POST /api/auth/register` is permanently disabled and returns `410 CLIENT_UPDATE_REQUIRED`; old
+clients must update before registering.
+
 ## Authentication
 
-`POST /api/auth/register` and `POST /api/auth/login` return an access token and a refresh token.
+`POST /api/auth/register/verify` and `POST /api/auth/login` return an access token and a refresh
+token. Registration is two-phase: `POST /api/auth/register/start` sends a verification code
+without creating a user or session, and `POST /api/auth/register/verify` creates the account and
+issues the session. The legacy `POST /api/auth/register` endpoint is disabled and returns `410
+CLIENT_UPDATE_REQUIRED`.
+
 The access token is a short-lived stateless JWT (default 10 minutes, configured for 5–15
 minutes). Send it as `Authorization: Bearer <accessToken>`.
 
@@ -98,7 +120,7 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
 
 ### Device metadata
 
-`POST /api/auth/login` and `POST /api/auth/register` accept an optional `device` object:
+`POST /api/auth/login` and `POST /api/auth/register/start` accept an optional `device` object:
 
 ```json
 {
@@ -127,8 +149,8 @@ minutes). Send it as `Authorization: Bearer <accessToken>`.
 ## Time fields
 
 All API timestamps are **epoch milliseconds** (`Long` / JSON integer). This includes
-`tradeDate`, `createdAt`, `updatedAt`, and `deletedAt` on transactions, and `createdAt` on
-users and sessions, plus `lastActiveAt` on sessions.
+`tradeDate`, `createdAt`, `updatedAt`, and `deletedAt` on transactions, and `createdAt`,
+`emailVerifiedAt`, and `passwordUpdatedAt` on users, plus `lastActiveAt` on sessions.
 
 The server stores timestamps as `timestamp without time zone` and converts them to epoch
 milliseconds using the JVM time zone of the server runtime environment. There is no
@@ -136,10 +158,16 @@ application-level time zone setting; keep the JVM time zone stable because chang
 reinterprets existing `timestamp without time zone` data. Clients use the device's local time
 zone only for display. Sync boundaries use server-issued cursors, never the device clock.
 
+User columns (`createdAt`, `updatedAt`, `emailVerifiedAt`, `passwordUpdatedAt`) and session
+`createdAt`/`lastActiveAt` are stored as local wall-clock time. Internal session `expiresAt`,
+verification challenge, registration intent, password-reset ticket, and email-outbox deadlines
+are stored in UTC and compared in UTC.
+
 ## Users
 
 - `GET /api/users/me` — current profile.
-- `PUT /api/users/me` — update nickname and/or email.
+- `PUT /api/users/me` — update nickname only. A non-null `email` is rejected with `400
+  VALIDATION_ERROR`; email changes must use the verified email-change flow.
 - `POST /api/users/avatar` — upload a JPEG, PNG, or WebP avatar. The multipart body must contain
   exactly one file part named `file`; a wrong part name or multiple file parts return `400`,
   and a missing file part returns `415`. The declared content type must match the detected file
@@ -149,9 +177,103 @@ zone only for display. Sync boundaries use server-issued cursors, never the devi
 Registration usernames are 2–20 Unicode letters, digits, `_`, or `-`, matched after trimming
 and lowercasing while preserving the display value. Emails are trimmed and lowercased and are
 at most 100 characters. New passwords are 8–128 characters; login accepts legacy shorter
-passwords but enforces the 128-character maximum. Duplicate normalized usernames or emails
-return a generic `409 CONFLICT`. A new account's `nickname` defaults to its username; legacy
-accounts without a nickname are backfilled to their username.
+passwords but enforces the 128-character maximum. A new account's `nickname` defaults to its
+username; legacy accounts without a nickname are backfilled to their username. Duplicate
+normalized usernames or emails are reported only after the registration verification code is
+accepted, as `409 REGISTRATION_CONFLICT`.
+
+`UserResponse` now includes:
+
+- `emailVerifiedAt` — epoch milliseconds, or `null` for legacy accounts that have not verified
+  their email. Existing accounts are not backfilled as verified and are not locked out.
+- `passwordUpdatedAt` — epoch milliseconds of the last password set/change; legacy accounts are
+  backfilled from `createdAt`.
+- `passwordStrength` — coarse enum (`WEAK`, `FAIR`, `MEDIUM`, `STRONG`) computed by the server
+  when a password is set or changed. It is display metadata only.
+
+## Account verification and recovery
+
+### Verification codes
+
+- Codes are 6 digits, valid for 10 minutes, allow 5 attempts, and may be resent after 60 seconds.
+- Challenge rows store `HMAC-SHA256(server secret, challengeId + code)`, never the plaintext
+  code. Codes are single-use; a resend replaces the code and resets the attempt count.
+- The email outbox stores an encrypted code payload, not plaintext. The logging sender can
+  render the message for local testing only when `email.loggingIncludeBody` is enabled; it must
+  be disabled in production. Production uses `email.provider=smtp` with SMTP credentials
+  supplied from the environment/secret store.
+- Failed verification responses include `attemptsRemaining`. Stable codes are:
+  - `VERIFICATION_INVALID` (400): wrong code, unknown challenge, or already consumed.
+  - `VERIFICATION_EXPIRED` (400): code or parent registration/reset flow expired.
+  - `VERIFICATION_LOCKED` (400): attempt limit reached; request a new code.
+  - `EMAIL_UNAVAILABLE` (409): new email is taken; returned only after the new-email code is
+    verified.
+  - `REGISTRATION_CONFLICT` (409): username/email conflict; returned only after the
+    registration code is verified.
+  - `RESET_TICKET_INVALID` (400): reset ticket missing, expired, or already used.
+  - `CURRENT_PASSWORD_INVALID` (400): current-password check failed; counted as a login
+    failure.
+  - `CLIENT_UPDATE_REQUIRED` (410): legacy registration endpoint is disabled.
+  - `RATE_LIMITED` (429): includes `Retry-After`.
+- Rate limits: register start 3/hour per IP; verification 60/minute per IP; password reset
+  10/15 minutes per IP; authenticated API 120/minute per user. New challenges are additionally
+  limited to 5 per email per 15 minutes; resends respect the 60-second interval.
+
+### Endpoints
+
+| Endpoint | Auth | Request | Success | Notes |
+|---|---|---|---|---|
+| `POST /api/auth/register/start` | No | `RegisterStartRequest` | `202` `RegisterStartResponse` | Creates only a registration intent and challenge; no user or session |
+| `POST /api/auth/register/verify` | No | `VerifyCodeRequest` | `201` `AuthResponse` | Creates the user, sets `emailVerifiedAt`, and issues a session |
+| `POST /api/auth/register/resend` | No | `ResendCodeRequest` | `202` `RegisterStartResponse` | Allowed until the 30-minute registration intent expires |
+| `POST /api/auth/register` | No | — | — | Returns `410 CLIENT_UPDATE_REQUIRED` |
+| `POST /api/users/me/email/start` | Yes | `EmailChangeStartRequest` | `202` `EmailChangeStartResponse` | Verified accounts receive an old-email code; legacy accounts receive a new-email code |
+| `POST /api/users/me/email/verify-old` | Yes | `VerifyCodeRequest` | `200` `EmailChangeStartResponse` | Starts the new-email challenge |
+| `POST /api/users/me/email/verify-new` | Yes | `VerifyCodeRequest` | `200` `UserResponse` | Updates email, sets `emailVerifiedAt`, revokes other sessions, notifies the old email |
+| `POST /api/users/me/email/resend` | Yes | `ResendCodeRequest` | `202` `EmailChangeStartResponse` | Resends the current step's code |
+| `POST /api/users/me/email/verify/start` | Yes | — | `202` `VerifyCurrentEmailStartResponse` | Sends a code to the current email for legacy accounts |
+| `POST /api/users/me/email/verify` | Yes | `VerifyCodeRequest` | `200` `UserResponse` | Sets `emailVerifiedAt` |
+| `POST /api/users/me/email/verify/resend` | Yes | `ResendCodeRequest` | `202` `VerifyCurrentEmailStartResponse` | Resends the current-email verification code |
+| `POST /api/users/me/password` | Yes | `ChangePasswordRequest` | `204` | Verifies current password, revokes other sessions, notifies the email |
+| `POST /api/auth/password/forgot` | No | `ForgotPasswordRequest` | `202` `ForgotPasswordResponse` | Always the same response for known and unknown emails |
+| `POST /api/auth/password/reset/verify` | No | `VerifyCodeRequest` | `200` `PasswordResetVerifyResponse` | Issues a 5-minute single-use reset ticket |
+| `POST /api/auth/password/reset` | No | `PasswordResetRequest` | `204` | Updates password and revokes all sessions |
+| `POST /api/auth/password/reset/resend` | No | `ResendCodeRequest` | `202` `ForgotPasswordResponse` | Unknown-email placeholder challenges do not send mail |
+
+`RegisterStartRequest` carries the same `username`, `email`, `password`, and optional `device`
+as the former registration request. `EmailChangeStartResponse.nextStep` is
+`VERIFY_OLD_EMAIL` or `VERIFY_NEW_EMAIL`; `EmailChangeStartResponse.maskedEmail` identifies the
+address that received the current code. OTP screens should display the masked address returned
+by the server.
+
+### Session behavior
+
+| Operation | Session behavior | Notification |
+|---|---|---|
+| Registration verification | Creates the first session | None |
+| Email change | Revokes other sessions, keeps the current session | Old email receives a security notice |
+| Password change | Revokes other sessions, keeps the current session | Account email receives a security notice |
+| Password reset | Revokes all sessions | Account email receives a security notice |
+| Verify current email | Unchanged | None |
+
+Access tokens are stateless JWTs; a revoked session's access token can remain valid until its
+short TTL expires. Refresh tokens are revoked immediately. This is the existing security
+trade-off.
+
+### Legacy accounts
+
+Existing accounts keep `emailVerifiedAt = null` and can still sign in. Account security shows
+them as pending verification and offers "verify current email" and "change email" paths. A
+successful password reset also sets `emailVerifiedAt` because the reset code proves email
+ownership. A legacy account can skip the old-email code when changing email because the old
+email has no established trust; the new email must still be verified.
+
+### Password metadata
+
+Registration, password change, and password reset compute a coarse `PasswordStrength` and store
+it with `passwordUpdatedAt`. The server never stores plaintext passwords or strength details
+derived from the plaintext beyond this enum. Legacy accounts have `passwordStrength = null`
+until their password is changed or reset.
 
 ## Transactions
 

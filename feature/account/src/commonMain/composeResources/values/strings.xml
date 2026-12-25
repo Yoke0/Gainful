@@ -8,16 +8,17 @@
     <string name="login_recent_accounts">最近账号</string>
     <string name="login_new_account">新账号</string>
     <string name="login_clear_username">清空用户名</string>
-    <string name="login_username_label">用户名 / 邮箱</string>
-    <string name="login_username_hint">请输入用户名或邮箱</string>
+    <string name="login_username_label">用户名</string>
+    <string name="login_username_hint">请输入用户名</string>
     <string name="login_password_label">密码</string>
     <string name="login_password_hint">请输入密码</string>
     <string name="login_submit">登 录</string>
     <string name="login_loading">登录中...</string>
+    <string name="login_forgot_password">忘记密码？</string>
     <string name="login_no_account">还没有账号？</string>
     <string name="login_register_link">立即注册</string>
     <string name="login_error_empty">请输入用户名和密码</string>
-    <string name="login_error_username_required">请输入用户名或邮箱</string>
+    <string name="login_error_username_required">请输入用户名</string>
     <string name="login_error_password_required">请输入密码</string>
     <string name="login_error_invalid">用户名或密码错误</string>
     <string name="login_error_session_expired">登录已过期，请重新登录</string>
@@ -56,23 +57,176 @@
     <!-- Register -->
     <string name="register_title">注册</string>
     <string name="register_hero_title">创建账号</string>
-    <string name="register_hero_subtitle">注册后开始记录你的每一笔交易</string>
+    <string name="register_hero_subtitle">先验证邮箱，再开始记录你的每一笔交易</string>
     <string name="register_nickname_label">用户名</string>
     <string name="register_nickname_hint">2-20 位字母、数字、_ 或 -</string>
     <string name="register_email_label">邮箱</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">密码</string>
-    <string name="register_password_hint">至少 8 位，含字母和数字</string>
+    <string name="register_password_hint">至少 8 位</string>
     <string name="register_confirm_password_label">确认密码</string>
     <string name="register_confirm_password_hint">再次输入密码</string>
-    <string name="register_submit">注 册</string>
-    <string name="register_loading">注册中...</string>
+    <string name="register_submit">发送验证码</string>
+    <string name="register_loading">发送中...</string>
     <string name="register_has_account">已有账号？</string>
     <string name="register_login_link">去登录</string>
     <string name="register_error_empty">请填写所有必填项</string>
     <string name="register_error_email_invalid">请输入有效的邮箱地址</string>
     <string name="register_error_conflict">用户名或邮箱已被注册</string>
     <string name="register_error_session_expired">登录状态已过期，请重新登录</string>
+
+
+    <!-- Registration verification -->
+    <string name="register_username_meta">2–20 位</string>
+    <string name="register_password_meta">8–128 位</string>
+    <string name="register_otp_step_title">验证邮箱</string>
+    <string name="register_success_step_title">注册完成</string>
+    <string name="register_otp_title">输入验证码</string>
+    <string name="register_otp_subtitle">验证码已发送至 %1$s</string>
+    <string name="register_otp_label">6 位验证码</string>
+    <string name="register_otp_expires">%1$s 后失效</string>
+    <string name="register_otp_expired">验证码已过期</string>
+    <string name="register_otp_incomplete">请输入 6 位验证码</string>
+    <string name="register_otp_invalid">验证码不正确</string>
+    <string name="register_otp_invalid_attempts">验证码不正确，还可尝试 %1$d 次</string>
+    <string name="register_otp_locked">尝试次数过多，请重新发送验证码</string>
+    <string name="register_otp_info">验证通过后才会创建账号并登录。验证码错误超过 5 次需要重新发送。</string>
+    <string name="register_otp_resend_hint">没有收到？</string>
+    <string name="register_resend">重新发送</string>
+    <string name="register_resend_waiting">重新发送（%1$ds）</string>
+    <string name="register_resend_now">重新发送验证码</string>
+    <string name="register_otp_change_email">修改邮箱</string>
+    <string name="register_otp_verify">验证并创建账号</string>
+    <string name="register_otp_verifying">验证中...</string>
+    <string name="register_code_content_description">6 位验证码</string>
+    <string name="register_success_title">邮箱已验证</string>
+    <string name="register_success_message">账号已创建。现在可以开始记录你的投资轨迹。</string>
+    <string name="register_success_status">状态</string>
+    <string name="register_enter_app">进入盈迹</string>
+    <string name="register_entering_app">进入中...</string>
+
+
+    <string name="account_session_expired">登录已过期，请重新登录</string>
+
+    <!-- Change password -->
+    <string name="change_password_success_step_title">密码已更新</string>
+    <string name="change_password_title">修改密码</string>
+    <string name="change_password_hero_title">设置新密码</string>
+    <string name="change_password_hero_subtitle">更新后，其他设备将退出登录</string>
+    <string name="change_password_current_label">当前密码</string>
+    <string name="change_password_current_hint">请输入当前密码</string>
+    <string name="change_password_new_label">新密码</string>
+    <string name="change_password_new_hint">至少 8 位</string>
+    <string name="change_password_confirm_label">确认新密码</string>
+    <string name="change_password_confirm_hint">再次输入新密码</string>
+    <string name="change_password_hint">不能与当前密码相同 · 建议混合大小写、数字和符号</string>
+    <string name="change_password_info">修改后，其他设备会退出登录，当前设备保持登录。我们会向邮箱发送安全提醒。</string>
+    <string name="change_password_submit">保存新密码</string>
+    <string name="change_password_submitting">保存中...</string>
+    <string name="change_password_error_current_required">请输入当前密码</string>
+    <string name="change_password_error_current_invalid">当前密码不正确</string>
+    <string name="change_password_error_same">新密码不能与当前密码相同</string>
+    <string name="change_password_success_title">修改成功</string>
+    <string name="change_password_success_message">其他设备已退出登录。下次登录请使用新密码。</string>
+    <string name="change_password_success_current">当前设备</string>
+    <string name="change_password_success_current_value">保持登录</string>
+    <string name="change_password_success_other">其他设备</string>
+    <string name="change_password_success_other_value">已退出登录</string>
+    <string name="change_password_success_notice">安全提醒</string>
+    <string name="change_password_success_notice_value">已发送至邮箱</string>
+    <string name="change_password_done">完成</string>
+
+    <!-- Forgot password -->
+    <string name="forgot_password_success_step_title">密码已重置</string>
+    <string name="forgot_password_title">找回密码</string>
+    <string name="forgot_password_email_hero_title">输入注册邮箱</string>
+    <string name="forgot_password_email_hero_subtitle">输入注册邮箱，我们会发送验证码</string>
+    <string name="forgot_password_email_label">邮箱</string>
+    <string name="forgot_password_email_hint">your@email.com</string>
+    <string name="forgot_password_email_info">如果该邮箱已注册，你会收到验证码。为了安全，我们不会提示邮箱是否存在。</string>
+    <string name="forgot_password_email_submit">发送验证码</string>
+    <string name="forgot_password_email_submitting">发送中...</string>
+    <string name="forgot_password_remember">想起密码了？</string>
+    <string name="forgot_password_go_login">去登录</string>
+    <string name="forgot_password_error_email_required">请输入邮箱</string>
+    <string name="forgot_password_otp_hero_title">输入验证码</string>
+    <string name="forgot_password_otp_hero_subtitle">验证码已发送至 %1$s</string>
+    <string name="forgot_password_otp_info">验证通过后，你会获得 5 分钟有效的重置凭证。</string>
+    <string name="forgot_password_otp_verify">验证</string>
+    <string name="forgot_password_otp_verifying">验证中...</string>
+    <string name="forgot_password_otp_change_email">更换邮箱</string>
+    <string name="forgot_password_new_hero_title">创建新密码</string>
+    <string name="forgot_password_new_hero_subtitle">重置后，所有设备将退出登录</string>
+    <string name="forgot_password_new_label">新密码</string>
+    <string name="forgot_password_new_hint">至少 8 位</string>
+    <string name="forgot_password_confirm_label">确认新密码</string>
+    <string name="forgot_password_confirm_hint">再次输入新密码</string>
+    <string name="forgot_password_new_info">重置后，所有设备将退出登录。请使用新密码重新登录。</string>
+    <string name="forgot_password_new_submit">重置密码</string>
+    <string name="forgot_password_new_submitting">重置中...</string>
+    <string name="forgot_password_success_title">重置成功</string>
+    <string name="forgot_password_success_message">所有设备已退出登录。请使用新密码重新登录。</string>
+    <string name="forgot_password_success_email">账号</string>
+    <string name="forgot_password_success_session">会话</string>
+    <string name="forgot_password_success_session_value">全部退出</string>
+    <string name="forgot_password_success_notice">安全提醒</string>
+    <string name="forgot_password_success_notice_value">已发送至邮箱</string>
+    <string name="forgot_password_back_login">返回登录</string>
+    <string name="forgot_password_error_ticket_invalid">重置凭证已失效，请重新验证邮箱</string>
+
+    <!-- Change email -->
+    <string name="change_email_otp_old_step_title">验证当前邮箱</string>
+    <string name="change_email_otp_new_step_title">验证新邮箱</string>
+    <string name="change_email_success_step_title">邮箱已更新</string>
+    <string name="change_email_error_email_required">请输入新邮箱</string>
+    <string name="change_email_title">修改邮箱</string>
+    <string name="change_email_hero_title">更换邮箱</string>
+    <string name="change_email_hero_subtitle">先验证当前邮箱，再验证新邮箱</string>
+    <string name="change_email_current_label">当前邮箱</string>
+    <string name="change_email_new_label">新邮箱</string>
+    <string name="change_email_new_hint">new@email.com</string>
+    <string name="change_email_password_label">当前密码</string>
+    <string name="change_email_password_hint">请输入当前密码</string>
+    <string name="change_email_info">为了确认是你本人，我们会先向当前邮箱发送验证码；通过后再向新邮箱发送验证码。</string>
+    <string name="change_email_continue">继续</string>
+    <string name="change_email_continuing">发送中...</string>
+    <string name="change_email_cancel">取消</string>
+    <string name="change_email_error_current_password">当前密码不正确</string>
+    <string name="change_email_error_same">新邮箱不能与当前邮箱相同</string>
+    <string name="change_email_error_email_unavailable">该邮箱已被使用</string>
+    <string name="change_email_error_password_required">请输入当前密码</string>
+    <string name="change_email_otp_old_hero_title">确认是你本人</string>
+    <string name="change_email_otp_old_hero_subtitle">验证码已发送至 %1$s</string>
+    <string name="change_email_otp_old_info">当前邮箱验证通过后，我们才会向新邮箱发送验证码。</string>
+    <string name="change_email_otp_old_verify">验证并继续</string>
+    <string name="change_email_otp_old_verifying">验证中...</string>
+    <string name="change_email_otp_old_change">更换新邮箱</string>
+    <string name="change_email_otp_new_hero_title">确认新地址</string>
+    <string name="change_email_otp_new_hero_subtitle">验证码已发送至 %1$s</string>
+    <string name="change_email_otp_new_info">更新后，旧邮箱会收到安全提醒，其他设备将退出登录。</string>
+    <string name="change_email_otp_new_verify">验证并更新</string>
+    <string name="change_email_otp_new_verifying">验证中...</string>
+    <string name="change_email_otp_new_back">返回修改</string>
+    <string name="change_email_success_title">修改成功</string>
+    <string name="change_email_success_message">新邮箱已生效，账号恢复通道同步更新。</string>
+    <string name="change_email_success_old">旧邮箱</string>
+    <string name="change_email_success_new">新邮箱</string>
+    <string name="change_email_success_other">其他设备</string>
+    <string name="change_email_success_other_value">已退出登录</string>
+    <string name="change_email_success_info">安全提醒已发送至旧邮箱。如果这不是你本人操作，请立即重置密码。</string>
+    <string name="change_email_success_done">完成</string>
+
+    <!-- Verify email -->
+    <string name="verify_email_retry">重试</string>
+    <string name="verify_email_title">验证当前邮箱</string>
+    <string name="verify_email_hero_title">验证当前邮箱</string>
+    <string name="verify_email_hero_subtitle">验证码已发送至 %1$s</string>
+    <string name="verify_email_info">验证通过后，当前邮箱会标记为已验证，可用于找回密码和安全提醒。</string>
+    <string name="verify_email_verify">验证并保存</string>
+    <string name="verify_email_verifying">验证中...</string>
+    <string name="verify_email_success_title">邮箱已验证</string>
+    <string name="verify_email_success_message">当前邮箱已标记为已验证。</string>
+    <string name="verify_email_done">完成</string>
 
     <!-- Password Strength -->
     <string name="strength_label">密码强度：</string>
@@ -94,8 +248,7 @@
     <string name="profile_sessions_count">%1$d 台设备</string>
     <string name="profile_current_device">当前设备</string>
     <string name="profile_session_unknown_device">未知设备</string>
-    <string name="profile_session_meta">最近登录：%1$s</string>
-    <string name="profile_session_meta_active">最近活跃：%1$s · 登录：%2$s</string>
+    <string name="profile_session_meta_active">最近活跃：%1$s</string>
     <string name="profile_session_logout">退出</string>
     <string name="profile_session_revoked">已退出该设备</string>
     <string name="profile_sessions_empty">暂无登录设备</string>
@@ -125,7 +278,29 @@
     <string name="profile_nickname_error_empty">昵称不能为空</string>
     <string name="profile_nickname_error_too_long">昵称最多 %1$d 个字符</string>
     <string name="profile_nickname_error_invalid">昵称包含无效字符</string>
+    <string name="profile_account_security_section">账号安全</string>
+    <string name="profile_account_security">账号与安全</string>
+    <string name="profile_account_security_desc">邮箱、密码与登录设备</string>
+    <string name="profile_email_verified">已验证</string>
+    <string name="profile_email_pending">待验证</string>
 
+
+    <!-- Account security -->
+    <string name="account_security_title">账号与安全</string>
+    <string name="account_security_protection">账号保护</string>
+    <string name="account_security_password">密码</string>
+    <string name="account_security_password_updated">上次修改：%1$s</string>
+    <string name="account_security_strength_weak">强度弱</string>
+    <string name="account_security_strength_fair">强度较弱</string>
+    <string name="account_security_strength_medium">强度中等</string>
+    <string name="account_security_strength_strong">强度良好</string>
+    <string name="account_security_email_options_title">邮箱</string>
+    <string name="account_security_email_options_subtitle">选择要执行的操作</string>
+    <string name="account_security_verify_email">验证当前邮箱</string>
+    <string name="account_security_verify_email_desc">验证码将发送至当前邮箱</string>
+    <string name="account_security_change_email">修改邮箱</string>
+    <string name="account_security_change_email_desc">验证旧邮箱和新邮箱后更新</string>
+    <string name="account_security_cancel">取消</string>
     <!-- Avatar -->
     <string name="avatar_source_title_change">更换头像</string>
     <string name="avatar_source_title_set">设置头像</string>

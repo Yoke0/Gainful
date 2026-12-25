@@ -14,6 +14,9 @@ object Users : Table("users") {
     val passwordHash = varchar("password_hash", 255)
     val nickname = varchar("nickname", 50).nullable()
     val avatarUrl = varchar("avatar_url", 500).nullable()
+    val emailVerifiedAt = datetime("email_verified_at").nullable()
+    val passwordUpdatedAt = datetime("password_updated_at").nullable()
+    val passwordStrength = varchar("password_strength", 16).nullable()
     val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
     val updatedAt = datetime("updated_at").defaultExpression(CurrentDateTime)
 
@@ -73,4 +76,97 @@ object LoginAttempts : Table("login_attempts") {
     val lockedUntil = datetime("locked_until").nullable()
 
     override val primaryKey = PrimaryKey(scope, key)
+}
+
+object RegistrationIntents : Table("registration_intents") {
+    val id = uuid("id")
+    val username = varchar("username", 50)
+    val usernameNormalized = varchar("username_normalized", 200)
+    val emailNormalized = varchar("email_normalized", 400)
+    val passwordHash = varchar("password_hash", 255)
+    val passwordStrength = varchar("password_strength", 16)
+    val expiresAt = datetime("expires_at")
+    val consumedAt = datetime("consumed_at").nullable()
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+    val requestIp = varchar("request_ip", 45).nullable()
+    val deviceInfo = varchar("device_info", 500).nullable()
+    val devicePlatform = varchar("device_platform", 16).nullable()
+    val deviceModel = varchar("device_model", 64).nullable()
+    val deviceOsVersion = varchar("device_os_version", 32).nullable()
+    val deviceAppVersion = varchar("device_app_version", 32).nullable()
+    val deviceInstallationId = uuid("device_installation_id").nullable()
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, emailNormalized)
+        index(false, usernameNormalized)
+        index(false, expiresAt)
+    }
+}
+
+object EmailVerificationChallenges : Table("email_verification_challenges") {
+    val id = uuid("id")
+    val purpose = varchar("purpose", 32)
+    val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE).nullable()
+    val registrationIntentId =
+        reference("registration_intent_id", RegistrationIntents.id, onDelete = ReferenceOption.CASCADE).nullable()
+    val targetEmailNormalized = varchar("target_email_normalized", 400)
+    val newEmailNormalized = varchar("new_email_normalized", 400).nullable()
+    val sessionId = uuid("session_id").nullable()
+    val codeHash = varchar("code_hash", 128)
+    val expiresAt = datetime("expires_at")
+    val attempts = integer("attempts").default(0)
+    val consumedAt = datetime("consumed_at").nullable()
+    val invalidatedAt = datetime("invalidated_at").nullable()
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+    val lastSentAt = datetime("last_sent_at").defaultExpression(CurrentDateTime)
+    val resendCount = integer("resend_count").default(0)
+    val requestIp = varchar("request_ip", 45).nullable()
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, userId)
+        index(false, registrationIntentId)
+        index(false, targetEmailNormalized)
+        index(false, purpose)
+    }
+}
+
+object PasswordResetTickets : Table("password_reset_tickets") {
+    val id = uuid("id")
+    val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)
+    val challengeId =
+        reference("challenge_id", EmailVerificationChallenges.id, onDelete = ReferenceOption.CASCADE)
+    val expiresAt = datetime("expires_at")
+    val consumedAt = datetime("consumed_at").nullable()
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, userId)
+        index(false, challengeId)
+    }
+}
+
+object EmailOutbox : Table("email_outbox") {
+    val id = uuid("id")
+    val toEmail = varchar("to_email", 400)
+    val template = varchar("template", 64)
+    val payload = text("payload")
+    val status = varchar("status", 16).default("PENDING")
+    val attempts = integer("attempts").default(0)
+    val nextAttemptAt = datetime("next_attempt_at").defaultExpression(CurrentDateTime)
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+    val sentAt = datetime("sent_at").nullable()
+    val lastError = varchar("last_error", 500).nullable()
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, status, nextAttemptAt)
+        index(false, toEmail)
+    }
 }

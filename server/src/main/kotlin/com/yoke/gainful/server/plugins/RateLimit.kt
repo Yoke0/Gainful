@@ -24,6 +24,8 @@ import kotlin.uuid.Uuid
 
 internal val AuthRegisterRateLimit = RateLimitName("auth-register")
 internal val AuthRefreshRateLimit = RateLimitName("auth-refresh")
+internal val AuthVerificationRateLimit = RateLimitName("auth-verification")
+internal val AuthPasswordResetRateLimit = RateLimitName("auth-password-reset")
 internal val ApiRateLimit = RateLimitName("api")
 
 private val TrustedProxiesKey = AttributeKey<Set<String>>("GainfulTrustedProxies")
@@ -41,6 +43,20 @@ fun Application.configureRateLimits(rateLimitConfig: RateLimitConfig, tokenConfi
             rateLimiter(
                 limit = rateLimitConfig.refresh.limit,
                 refillPeriod = rateLimitConfig.refresh.windowMillis.milliseconds,
+            )
+            requestKey { call -> IpRateLimitKey(call.clientIp()) }
+        }
+        register(AuthVerificationRateLimit) {
+            rateLimiter(
+                limit = rateLimitConfig.verification.limit,
+                refillPeriod = rateLimitConfig.verification.windowMillis.milliseconds,
+            )
+            requestKey { call -> IpRateLimitKey(call.clientIp()) }
+        }
+        register(AuthPasswordResetRateLimit) {
+            rateLimiter(
+                limit = rateLimitConfig.passwordReset.limit,
+                refillPeriod = rateLimitConfig.passwordReset.windowMillis.milliseconds,
             )
             requestKey { call -> IpRateLimitKey(call.clientIp()) }
         }

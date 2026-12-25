@@ -55,7 +55,7 @@ import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.cancel
 import gainful.feature.settings.generated.resources.save
-import gainful.feature.settings.generated.resources.settings_login_action
+import gainful.feature.settings.generated.resources.settings_login_subtitle
 import gainful.feature.settings.generated.resources.settings_login_title
 import gainful.feature.settings.generated.resources.settings_profile_entry
 import gainful.feature.settings.generated.resources.settings_user_offline
@@ -234,6 +234,7 @@ internal fun SettingsRow(
 internal fun SettingsUserCard(
     isLoggedIn: Boolean,
     nickname: String?,
+    username: String?,
     avatarUrl: String?,
     isOffline: Boolean,
     onClickLogin: () -> Unit,
@@ -269,6 +270,16 @@ internal fun SettingsUserCard(
                     minFontSize = 12.sp,
                     textAlign = TextAlign.Start,
                 )
+                if (!username.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "@$username",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (isOffline) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Row(
@@ -290,6 +301,12 @@ internal fun SettingsUserCard(
                     }
                 }
             }
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     } else {
         Row(
@@ -319,22 +336,32 @@ internal fun SettingsUserCard(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Text(
-                text =
-                    stringResource(
-                        Res.string.settings_login_title,
-                        stringResource(Res.string.about_app_name),
-                    ),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            PrimaryButton(
-                label = stringResource(Res.string.settings_login_action),
-                height = 32.dp,
-                onClick = onClickLogin,
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text =
+                        stringResource(
+                            Res.string.settings_login_title,
+                            stringResource(Res.string.about_app_name),
+                        ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(Res.string.settings_login_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_chevron_right),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

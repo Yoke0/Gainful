@@ -60,7 +60,6 @@ internal class DefaultSessionTokens(
         refreshToken: String,
     ): Boolean =
         mutex.withLock {
-            if (pending.value != null) return@withLock false
             if (persistentStorage.refreshToken != expectedRefreshToken) return@withLock false
             persistentStorage.saveTokens(accessToken, refreshToken)
             true

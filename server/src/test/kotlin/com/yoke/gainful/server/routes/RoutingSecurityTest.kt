@@ -1,11 +1,17 @@
 package com.yoke.gainful.server.routes
 
-import com.yoke.gainful.api.AUTH_REGISTER
+import com.yoke.gainful.api.AUTH_REGISTER_START
+import com.yoke.gainful.api.AUTH_REGISTER_VERIFY
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
+import com.yoke.gainful.server.TEST_VERIFICATION_CODE
 import com.yoke.gainful.server.config.AppEnv
 import com.yoke.gainful.server.config.CorsConfig
+import com.yoke.gainful.server.db.EmailOutbox
+import com.yoke.gainful.server.db.EmailVerificationChallenges
 import com.yoke.gainful.server.db.LoginAttempts
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
@@ -47,14 +53,32 @@ class RoutingSecurityTest {
     fun setup() {
         database = Database.connect("jdbc:h2:mem:routing_security_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.create(
+                Users,
+                Transactions,
+                UserSessions,
+                LoginAttempts,
+                RegistrationIntents,
+                EmailVerificationChallenges,
+                PasswordResetTickets,
+                EmailOutbox,
+            )
         }
     }
 
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.drop(
+                EmailOutbox,
+                PasswordResetTickets,
+                EmailVerificationChallenges,
+                RegistrationIntents,
+                LoginAttempts,
+                UserSessions,
+                Transactions,
+                Users,
+            )
         }
     }
 
@@ -194,7 +218,7 @@ class RoutingSecurityTest {
 
             repeat(2) { index ->
                 assertEquals(
-                    HttpStatusCode.OK,
+                    HttpStatusCode.Created,
                     client.registerUser("default-proxy-$index", forwardedFor = "203.0.113.$index").status,
                 )
             }
@@ -218,12 +242,12 @@ class RoutingSecurityTest {
 
             repeat(2) { index ->
                 assertEquals(
-                    HttpStatusCode.OK,
+                    HttpStatusCode.Created,
                     client.registerUser("trusted-proxy-$index", forwardedFor = "203.0.113.1").status,
                 )
             }
             val otherClient = client.registerUser("trusted-proxy-2", forwardedFor = "203.0.113.2")
-            assertEquals(HttpStatusCode.OK, otherClient.status)
+            assertEquals(HttpStatusCode.Created, otherClient.status)
 
             val limited = client.registerUser("trusted-proxy-3", forwardedFor = "203.0.113.1")
             assertEquals(HttpStatusCode.TooManyRequests, limited.status)
@@ -244,7 +268,7 @@ class RoutingSecurityTest {
 
             repeat(2) { index ->
                 assertEquals(
-                    HttpStatusCode.OK,
+                    HttpStatusCode.Created,
                     client.registerUser("untrusted-proxy-$index", forwardedFor = "203.0.113.$index").status,
                 )
             }
@@ -267,7 +291,7 @@ class RoutingSecurityTest {
             }
 
             assertEquals(
-                HttpStatusCode.OK,
+                HttpStatusCode.Created,
                 client.registerUser("xff-port-0", forwardedFor = "203.0.113.1:1111").status,
             )
             val limited = client.registerUser("xff-port-1", forwardedFor = "203.0.113.1:2222")
@@ -289,7 +313,7 @@ class RoutingSecurityTest {
             }
 
             assertEquals(
-                HttpStatusCode.OK,
+                HttpStatusCode.Created,
                 client.registerUser("xff-ipv6-0", forwardedFor = "2001:db8::1").status,
             )
             val limited = client.registerUser("xff-ipv6-1", forwardedFor = "2001:db8:0:0:0:0:0:1")
@@ -311,7 +335,7 @@ class RoutingSecurityTest {
             }
 
             assertEquals(
-                HttpStatusCode.OK,
+                HttpStatusCode.Created,
                 client.registerUser("xff-invalid-0", forwardedFor = "a".repeat(300)).status,
             )
             val limited = client.registerUser("xff-invalid-1", forwardedFor = "not-an-ip")
@@ -334,7 +358,7 @@ class RoutingSecurityTest {
 
             repeat(2) { index ->
                 assertEquals(
-                    HttpStatusCode.OK,
+                    HttpStatusCode.Created,
                     client.registerUser(
                         "xff-multi-$index",
                         forwardedForHeaders = listOf("198.51.100.$index", "203.0.113.9"),
@@ -428,15 +452,31 @@ class RoutingSecurityTest {
         username: String,
         forwardedFor: String? = null,
         forwardedForHeaders: List<String> = emptyList(),
-    ): HttpResponse =
-        post(AUTH_REGISTER) {
+    ): HttpResponse {
+        val start =
+            post(AUTH_REGISTER_START) {
+                contentType(ContentType.Application.Json)
+                if (forwardedFor != null) {
+                    header("X-Forwarded-For", forwardedFor)
+                }
+                forwardedForHeaders.forEach { value -> header("X-Forwarded-For", value) }
+                setBody("""{"username":"$username","email":"$username@test.com","password":"12345678"}""")
+            }
+        if (start.status != HttpStatusCode.Accepted) return start
+        val challengeId =
+            Json.parseToJsonElement(start.bodyAsText())
+                .jsonObject["challengeId"]!!
+                .jsonPrimitive
+                .content
+        return post(AUTH_REGISTER_VERIFY) {
             contentType(ContentType.Application.Json)
             if (forwardedFor != null) {
                 header("X-Forwarded-For", forwardedFor)
             }
             forwardedForHeaders.forEach { value -> header("X-Forwarded-For", value) }
-            setBody("""{"username":"$username","email":"$username@test.com","password":"12345678"}""")
+            setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
         }
+    }
 
     private suspend fun HttpResponse.accessToken(): String =
         Json.parseToJsonElement(bodyAsText())

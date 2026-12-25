@@ -38,6 +38,7 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.ktor.server.swagger)
     implementation(libs.ktor.server.openapi)
+    implementation(libs.jakarta.mail)
 
     compileOnly(libs.flyway.core)
 

@@ -15,6 +15,16 @@ sealed interface RegisterIntent {
 
     data object Submit : RegisterIntent
 
+    data class SetOtp(val value: String) : RegisterIntent
+
+    data object SubmitOtp : RegisterIntent
+
+    data object ResendOtp : RegisterIntent
+
+    data object BackToForm : RegisterIntent
+
+    data object EnterApp : RegisterIntent
+
     data object ClearError : RegisterIntent
 
     data object ConfirmAccountSwitch : RegisterIntent

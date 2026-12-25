@@ -6,9 +6,13 @@ import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RefreshTokenResponse
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.RegisterStartRequest
+import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.ResendCodeRequest
 import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
+import com.yoke.gainful.api.VerifyCodeRequest
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.AccountDataSnapshot
@@ -270,6 +274,17 @@ internal class FakePublicApi(
     var registerResponse: AuthResponse? = AuthResponse("access", "refresh", "user-2", "bob")
     var loginFailure: Throwable? = null
     var registerFailure: Throwable? = null
+    var startRegistrationResponse =
+        RegisterStartResponse(
+            challengeId = "challenge-1",
+            maskedEmail = "b••••@example.com",
+            expiresAt = 1_700_000_600_000L,
+            resendAfterSeconds = 60,
+        )
+    var startRegistrationFailure: Throwable? = null
+    var verifyRegistrationResponse = AuthResponse("reg-access", "reg-refresh", "user-2", "bob")
+    var verifyRegistrationFailure: Throwable? = null
+    var resendRegistrationFailure: Throwable? = null
     var loginCalls = 0
         private set
     var registerCalls = 0
@@ -280,6 +295,12 @@ internal class FakePublicApi(
         private set
     var lastRegisterRequest: RegisterRequest? = null
         private set
+    var startRegistrationCalls = 0
+        private set
+    var verifyRegistrationCalls = 0
+        private set
+    var resendRegistrationCalls = 0
+        private set
 
     override suspend fun register(request: RegisterRequest): AuthResponse {
         registerCalls++
@@ -288,6 +309,26 @@ internal class FakePublicApi(
         val response = checkNotNull(registerResponse)
         sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
         return response
+    }
+
+    override suspend fun startRegistration(request: RegisterStartRequest): RegisterStartResponse {
+        startRegistrationCalls++
+        startRegistrationFailure?.let { throw it }
+        return startRegistrationResponse
+    }
+
+    override suspend fun verifyRegistration(request: VerifyCodeRequest): AuthResponse {
+        verifyRegistrationCalls++
+        verifyRegistrationFailure?.let { throw it }
+        val response = verifyRegistrationResponse
+        sessionTokens.savePendingTokens(response.accessToken, response.refreshToken)
+        return response
+    }
+
+    override suspend fun resendRegistration(request: ResendCodeRequest): RegisterStartResponse {
+        resendRegistrationCalls++
+        resendRegistrationFailure?.let { throw it }
+        return startRegistrationResponse
     }
 
     override suspend fun login(request: LoginRequest): AuthResponse {

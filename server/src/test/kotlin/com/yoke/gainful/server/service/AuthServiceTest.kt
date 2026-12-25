@@ -2,11 +2,18 @@ package com.yoke.gainful.server.service
 
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
+import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
+import com.yoke.gainful.server.TEST_JWT_SECRET
 import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
+import com.yoke.gainful.server.TEST_VERIFICATION_CODE
 import com.yoke.gainful.server.config.PasswordConfig
+import com.yoke.gainful.server.db.EmailOutbox
+import com.yoke.gainful.server.db.EmailVerificationChallenges
 import com.yoke.gainful.server.db.LoginAttempts
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
@@ -16,6 +23,7 @@ import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.security.token.JwtTokenService
 import com.yoke.gainful.server.security.token.TokenConfig
+import com.yoke.gainful.server.util.CodeCipher
 import com.yoke.gainful.server.util.PasswordUtils
 import io.mockk.every
 import io.mockk.mockk
@@ -44,12 +52,16 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import java.util.TimeZone as JvmTimeZone
 
 class AuthServiceTest {
     private lateinit var database: Database
     private lateinit var authService: AuthService
     private lateinit var sessionService: SessionService
+    private lateinit var emailOutboxService: EmailOutboxService
+    private lateinit var verificationService: VerificationService
 
     private val tokenConfig =
         TokenConfig(
@@ -65,26 +77,83 @@ class AuthServiceTest {
     fun setup() {
         database = Database.connect("jdbc:h2:mem:test_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.create(
+                Users,
+                Transactions,
+                UserSessions,
+                LoginAttempts,
+                RegistrationIntents,
+                EmailVerificationChallenges,
+                PasswordResetTickets,
+                EmailOutbox,
+            )
         }
 
         sessionService = SessionService(tokenConfig)
-        authService =
-            AuthService(
-                tokenConfig,
-                sessionService,
-                JwtTokenService(),
-                LoginAttemptService(DEFAULT_TEST_RATE_LIMIT_CONFIG.login),
-                TEST_PASSWORD_UTILS,
-                TEST_PASSWORD_CONFIG,
+        emailOutboxService =
+            EmailOutboxService(
+                codeCipher = CodeCipher(TEST_JWT_SECRET),
+                sentRetentionDays = 7,
+                failedRetentionDays = 30,
             )
+        verificationService =
+            VerificationService(
+                tokenConfig = tokenConfig,
+                emailOutboxService = emailOutboxService,
+                codeGenerator = { TEST_VERIFICATION_CODE },
+            )
+        authService =
+            newAuthService()
     }
 
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.drop(
+                EmailOutbox,
+                PasswordResetTickets,
+                EmailVerificationChallenges,
+                RegistrationIntents,
+                LoginAttempts,
+                UserSessions,
+                Transactions,
+                Users,
+            )
         }
+    }
+
+    private fun newAuthService(
+        passwordUtils: PasswordUtils = TEST_PASSWORD_UTILS,
+        passwordConfig: PasswordConfig = TEST_PASSWORD_CONFIG,
+        clock: () -> Instant = { Clock.System.now() },
+    ): AuthService =
+        AuthService(
+            tokenConfig = tokenConfig,
+            sessionService = sessionService,
+            tokenService = JwtTokenService(),
+            loginAttemptService = LoginAttemptService(DEFAULT_TEST_RATE_LIMIT_CONFIG.login),
+            verificationService = verificationService,
+            emailOutboxService = emailOutboxService,
+            passwordUtils = passwordUtils,
+            passwordConfig = passwordConfig,
+            clock = clock,
+        )
+
+    private fun registerVerified(
+        username: String,
+        email: String,
+        password: String = "12345678",
+    ): AuthResponse {
+        val start =
+            authService.registerStart(
+                username = username,
+                email = email,
+                password = password,
+                device = null,
+                userAgent = null,
+                ipAddress = null,
+            )
+        return authService.registerVerify(Uuid.parse(start.challengeId), TEST_VERIFICATION_CODE)
     }
 
     private fun verifier() =
@@ -96,7 +165,7 @@ class AuthServiceTest {
 
     @Test
     fun `register creates user successfully`() {
-        val response = authService.register("testuser", "test@test.com", "12345678")
+        val response = registerVerified("testuser", "test@test.com", "12345678")
         assertNotNull(response.accessToken)
         assertTrue(response.accessToken.isNotEmpty())
         assertTrue(response.refreshToken.isNotEmpty())
@@ -104,8 +173,34 @@ class AuthServiceTest {
     }
 
     @Test
+    fun `registration writes user timestamps as the same epoch read by profile`() {
+        val originalTimeZone = JvmTimeZone.getDefault()
+        try {
+            JvmTimeZone.setDefault(JvmTimeZone.getTimeZone("Asia/Shanghai"))
+            val fixedNow = Instant.parse("2026-02-03T04:05:06Z")
+            val service = newAuthService(clock = { fixedNow })
+            val start =
+                service.registerStart(
+                    username = "epochuser",
+                    email = "epoch@test.com",
+                    password = "12345678",
+                    device = null,
+                    userAgent = null,
+                    ipAddress = null,
+                )
+            val response = service.registerVerify(Uuid.parse(start.challengeId), TEST_VERIFICATION_CODE)
+
+            val profile = UserService().getProfile(Uuid.parse(response.userId))
+            assertEquals(fixedNow.toEpochMilliseconds(), profile.emailVerifiedAt)
+            assertEquals(fixedNow.toEpochMilliseconds(), profile.passwordUpdatedAt)
+        } finally {
+            JvmTimeZone.setDefault(originalTimeZone)
+        }
+    }
+
+    @Test
     fun `register defaults nickname to username`() {
-        val response = authService.register("TestUser", "test@test.com", "12345678")
+        val response = registerVerified("TestUser", "test@test.com", "12345678")
 
         val row =
             transaction(database) {
@@ -117,7 +212,7 @@ class AuthServiceTest {
 
     @Test
     fun `register issues typed tokens with sid and version`() {
-        val response = authService.register("testuser", "test@test.com", "12345678")
+        val response = registerVerified("testuser", "test@test.com", "12345678")
 
         val access = verifier().verify(response.accessToken)
         assertEquals("access", access.getClaim("type").asString())
@@ -133,38 +228,38 @@ class AuthServiceTest {
 
     @Test
     fun `register with duplicate username throws ConflictException`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
         assertFailsWith<ConflictException> {
-            authService.register("testuser", "other@test.com", "12345678")
+            registerVerified("testuser", "other@test.com", "12345678")
         }
     }
 
     @Test
     fun `register with duplicate email throws ConflictException`() {
-        authService.register("user1", "test@test.com", "12345678")
+        registerVerified("user1", "test@test.com", "12345678")
         assertFailsWith<ConflictException> {
-            authService.register("user2", "test@test.com", "12345678")
+            registerVerified("user2", "test@test.com", "12345678")
         }
     }
 
     @Test
     fun `register with short password throws ValidationException`() {
         assertFailsWith<ValidationException> {
-            authService.register("testuser", "test@test.com", "123")
+            registerVerified("testuser", "test@test.com", "123")
         }
     }
 
     @Test
     fun `register enforces password length bounds`() {
         assertFailsWith<ValidationException> {
-            authService.register("shortpw", "short@test.com", "1234567")
+            registerVerified("shortpw", "short@test.com", "1234567")
         }
         assertFailsWith<ValidationException> {
-            authService.register("longpw", "long@test.com", "a".repeat(129))
+            registerVerified("longpw", "long@test.com", "a".repeat(129))
         }
 
-        authService.register("minpw", "min@test.com", "12345678")
-        authService.register("maxpw", "max@test.com", "a".repeat(128))
+        registerVerified("minpw", "min@test.com", "12345678")
+        registerVerified("maxpw", "max@test.com", "a".repeat(128))
     }
 
     @Test
@@ -180,18 +275,18 @@ class AuthServiceTest {
             )
         invalidUsernames.forEachIndexed { index, username ->
             assertFailsWith<ValidationException> {
-                authService.register(username, "invalid$index@test.com", "12345678")
+                registerVerified(username, "invalid$index@test.com", "12345678")
             }
         }
 
         val invalidEmails = listOf("not-an-email", "a@b", "a b@c.com", "a@b.com".repeat(20))
         invalidEmails.forEachIndexed { index, email ->
             assertFailsWith<ValidationException> {
-                authService.register("emailuser$index", email, "12345678")
+                registerVerified("emailuser$index", email, "12345678")
             }
         }
 
-        val response = authService.register("张三", "  User@Example.COM  ", "12345678")
+        val response = registerVerified("张三", "  User@Example.COM  ", "12345678")
         assertEquals("张三", response.username)
         val row =
             transaction(database) {
@@ -205,15 +300,15 @@ class AuthServiceTest {
 
     @Test
     fun `register treats normalized username and email duplicates generically`() {
-        authService.register("TestUser", "Test@Test.com", "12345678")
+        registerVerified("TestUser", "Test@Test.com", "12345678")
 
         val usernameConflict =
             assertFailsWith<ConflictException> {
-                authService.register("testuser", "other@test.com", "12345678")
+                registerVerified("testuser", "other@test.com", "12345678")
             }
         val emailConflict =
             assertFailsWith<ConflictException> {
-                authService.register("otheruser", " test@test.com ", "12345678")
+                registerVerified("otheruser", " test@test.com ", "12345678")
             }
 
         assertEquals("Username or email already exists", usernameConflict.message)
@@ -235,7 +330,7 @@ class AuthServiceTest {
                         ready.countDown()
                         start.await()
                         try {
-                            authService.register("raceuser", "race$index@test.com", "12345678")
+                            registerVerified("raceuser", "race$index@test.com", "12345678")
                             successes.incrementAndGet()
                         } catch (cause: ConflictException) {
                             assertEquals("Username or email already exists", cause.message)
@@ -257,7 +352,7 @@ class AuthServiceTest {
 
     @Test
     fun `login with valid credentials returns token`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
         val response = authService.login("testuser", "12345678", device = null, userAgent = "TestDevice", ipAddress = "127.0.0.1")
         assertTrue(response.accessToken.isNotEmpty())
         assertEquals("testuser", response.username)
@@ -265,7 +360,7 @@ class AuthServiceTest {
 
     @Test
     fun `login with wrong password throws UnauthorizedException`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
         assertFailsWith<UnauthorizedException> {
             authService.login("testuser", "wrong", device = null, userAgent = null, ipAddress = null)
         }
@@ -282,15 +377,7 @@ class AuthServiceTest {
     fun `login verifies a dummy hash for missing users`() {
         val passwordUtils = mockk<PasswordUtils>()
         every { passwordUtils.verifyDummy(any()) } returns false
-        val service =
-            AuthService(
-                tokenConfig,
-                sessionService,
-                JwtTokenService(),
-                LoginAttemptService(DEFAULT_TEST_RATE_LIMIT_CONFIG.login),
-                passwordUtils,
-                TEST_PASSWORD_CONFIG,
-            )
+        val service = newAuthService(passwordUtils = passwordUtils)
 
         assertFailsWith<UnauthorizedException> {
             service.login("missing", "wrong", device = null, userAgent = null, ipAddress = "127.0.0.1")
@@ -301,7 +388,7 @@ class AuthServiceTest {
 
     @Test
     fun `login uses the same unauthorized message for missing user and wrong password`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
 
         val wrongPassword =
             assertFailsWith<UnauthorizedException> {
@@ -318,7 +405,7 @@ class AuthServiceTest {
 
     @Test
     fun `login matches normalized username and preserves display name`() {
-        authService.register("TestUser", "test@test.com", "12345678")
+        registerVerified("TestUser", "test@test.com", "12345678")
 
         val response = authService.login("  testuser  ", "12345678", device = null, userAgent = null, ipAddress = "127.0.0.1")
 
@@ -346,7 +433,7 @@ class AuthServiceTest {
 
     @Test
     fun `login rejects passwords over the maximum length`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
 
         assertFailsWith<ValidationException> {
             authService.login("testuser", "a".repeat(129), device = null, userAgent = null, ipAddress = "127.0.0.1")
@@ -357,13 +444,9 @@ class AuthServiceTest {
     fun `login accepts legacy six character password and rehashes old hash`() {
         val currentPasswordUtils = PasswordUtils(2_000)
         val service =
-            AuthService(
-                tokenConfig,
-                sessionService,
-                JwtTokenService(),
-                LoginAttemptService(DEFAULT_TEST_RATE_LIMIT_CONFIG.login),
-                currentPasswordUtils,
-                PasswordConfig(iterations = 2_000),
+            newAuthService(
+                passwordUtils = currentPasswordUtils,
+                passwordConfig = PasswordConfig(iterations = 2_000),
             )
         val userId = Uuid.random()
         val oldHash = PasswordUtils(1_000).hashPassword("123456")
@@ -392,7 +475,7 @@ class AuthServiceTest {
 
     @Test
     fun `concurrent login failures stop at the lockout threshold`() {
-        authService.register("testuser", "test@test.com", "12345678")
+        registerVerified("testuser", "test@test.com", "12345678")
         val attempts = 20
         val executor = Executors.newFixedThreadPool(attempts)
         val ready = CountDownLatch(attempts)
@@ -430,7 +513,7 @@ class AuthServiceTest {
 
     @Test
     fun `refresh returns new access and refresh tokens`() {
-        val registered = authService.register("testuser", "test@test.com", "12345678")
+        val registered = registerVerified("testuser", "test@test.com", "12345678")
 
         val refreshed = authService.refreshAccessToken(registered.refreshToken)
 
@@ -442,7 +525,7 @@ class AuthServiceTest {
 
     @Test
     fun `refresh token expiry does not exceed session absolute expiry`() {
-        val registered = authService.register("testuser", "test@test.com", "12345678")
+        val registered = registerVerified("testuser", "test@test.com", "12345678")
         val firstRefresh = verifier().verify(registered.refreshToken)
         val sessionId = Uuid.parse(firstRefresh.getClaim("sid").asString()!!)
         val sessionExpiresAt =
@@ -459,7 +542,7 @@ class AuthServiceTest {
 
     @Test
     fun `refresh with old token after rotation revokes session`() {
-        val registered = authService.register("testuser", "test@test.com", "12345678")
+        val registered = registerVerified("testuser", "test@test.com", "12345678")
         val refreshed = authService.refreshAccessToken(registered.refreshToken)
 
         assertFailsWith<UnauthorizedException> {
@@ -472,7 +555,7 @@ class AuthServiceTest {
 
     @Test
     fun `refresh after session revocation fails`() {
-        val registered = authService.register("testuser", "test@test.com", "12345678")
+        val registered = registerVerified("testuser", "test@test.com", "12345678")
         val userId = Uuid.parse(registered.userId)
         val session = sessionService.getSessions(userId, Uuid.random()).single()
         sessionService.revokeSession(userId, Uuid.parse(session.id))
@@ -484,7 +567,7 @@ class AuthServiceTest {
 
     @Test
     fun `refresh after session expiry fails`() {
-        val registered = authService.register("testuser", "test@test.com", "12345678")
+        val registered = registerVerified("testuser", "test@test.com", "12345678")
         val userId = Uuid.parse(registered.userId)
         val session = sessionService.getSessions(userId, Uuid.random()).single()
         transaction {

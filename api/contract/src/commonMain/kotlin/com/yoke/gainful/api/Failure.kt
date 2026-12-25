@@ -6,6 +6,7 @@ sealed class Failure(
     override val message: String,
     val requestId: String? = null,
     val retryAfter: Long? = null,
+    val attemptsRemaining: Int? = null,
     cause: Throwable? = null,
 ) : Exception(message, cause) {
     abstract val status: HttpStatusCode?
@@ -16,13 +17,14 @@ sealed class Failure(
         val code: String? = null,
         requestId: String? = null,
         retryAfter: Long? = null,
+        attemptsRemaining: Int? = null,
         cause: Throwable? = null,
-    ) : Failure(message, requestId, retryAfter, cause)
+    ) : Failure(message, requestId, retryAfter, attemptsRemaining, cause)
 
     sealed class Transport(
         message: String,
         cause: Throwable? = null,
-    ) : Failure(message, null, null, cause) {
+    ) : Failure(message, null, null, null, cause) {
         override val status: HttpStatusCode? = null
 
         class Network(

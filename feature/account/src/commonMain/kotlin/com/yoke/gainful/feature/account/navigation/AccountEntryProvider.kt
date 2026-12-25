@@ -12,6 +12,16 @@ import com.yoke.gainful.feature.account.profile.ProfileScreen
 import com.yoke.gainful.feature.account.profile.ProfileViewModel
 import com.yoke.gainful.feature.account.register.RegisterScreen
 import com.yoke.gainful.feature.account.register.RegisterViewModel
+import com.yoke.gainful.feature.account.security.AccountSecurityScreen
+import com.yoke.gainful.feature.account.security.AccountSecurityViewModel
+import com.yoke.gainful.feature.account.security.ChangeEmailScreen
+import com.yoke.gainful.feature.account.security.ChangeEmailViewModel
+import com.yoke.gainful.feature.account.security.ChangePasswordScreen
+import com.yoke.gainful.feature.account.security.ChangePasswordViewModel
+import com.yoke.gainful.feature.account.security.ForgotPasswordScreen
+import com.yoke.gainful.feature.account.security.ForgotPasswordViewModel
+import com.yoke.gainful.feature.account.security.VerifyEmailScreen
+import com.yoke.gainful.feature.account.security.VerifyEmailViewModel
 import com.yoke.gainful.navigation.Navigator
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -31,6 +41,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             viewModel = viewModel,
             onBack = { navigator.goBack() },
             onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
+            onNavigateToForgotPassword = { navigator.navigate(ForgotPasswordNavKey) },
             onLoginSuccess = { navigator.goBack() },
         )
     }
@@ -46,6 +57,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             initialUsername = key.username,
             onBack = { navigator.goBack() },
             onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
+            onNavigateToForgotPassword = { navigator.navigate(ForgotPasswordNavKey) },
             onLoginSuccess = { navigator.goBack() },
         )
     }
@@ -55,10 +67,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             viewModel = viewModel,
             onBack = { navigator.goBack() },
             onNavigateToLogin = { navigator.goBack() },
-            onRegisterSuccess = {
-                navigator.goBack()
-                navigator.goBack()
-            },
+            onRegisterSuccess = {},
         )
     }
     entry<ProfileNavKey> {
@@ -69,6 +78,49 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             avatarEditorViewModel = avatarEditorViewModel,
             onBack = { navigator.goBack() },
             onNavigateToAccounts = { navigator.navigate(AccountsNavKey) },
+            onNavigateToAccountSecurity = { navigator.navigate(AccountSecurityNavKey) },
+        )
+    }
+    entry<AccountSecurityNavKey> {
+        val viewModel = koinViewModel<AccountSecurityViewModel>()
+        AccountSecurityScreen(
+            viewModel = viewModel,
+            onBack = { navigator.goBack() },
+            onChangeEmail = { navigator.navigate(ChangeEmailNavKey) },
+            onChangePassword = { navigator.navigate(ChangePasswordNavKey) },
+            onVerifyEmail = { navigator.navigate(VerifyEmailNavKey) },
+        )
+    }
+    entry<ChangePasswordNavKey> {
+        val viewModel = koinViewModel<ChangePasswordViewModel>()
+        ChangePasswordScreen(
+            viewModel = viewModel,
+            onBack = { navigator.goBack() },
+            onComplete = { navigator.goBack() },
+        )
+    }
+    entry<ForgotPasswordNavKey> {
+        val viewModel = koinViewModel<ForgotPasswordViewModel>()
+        ForgotPasswordScreen(
+            viewModel = viewModel,
+            onBack = { navigator.goBack() },
+            onDone = { navigator.resetSubStackTo(LoginNavKey) },
+        )
+    }
+    entry<ChangeEmailNavKey> {
+        val viewModel = koinViewModel<ChangeEmailViewModel>()
+        ChangeEmailScreen(
+            viewModel = viewModel,
+            onBack = { navigator.goBack() },
+            onComplete = { navigator.goBack() },
+        )
+    }
+    entry<VerifyEmailNavKey> {
+        val viewModel = koinViewModel<VerifyEmailViewModel>()
+        VerifyEmailScreen(
+            viewModel = viewModel,
+            onBack = { navigator.goBack() },
+            onDone = { navigator.goBack() },
         )
     }
 }

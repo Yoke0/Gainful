@@ -14,4 +14,7 @@ message UserProfileProto {
   string nickname = 5;
   string avatar_url = 6;
   int64 created_at = 7;
+  int64 email_verified_at = 8;
+  int64 password_updated_at = 9;
+  string password_strength = 10;
 }

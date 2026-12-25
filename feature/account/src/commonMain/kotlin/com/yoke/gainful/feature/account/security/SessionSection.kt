@@ -1,4 +1,4 @@
-package com.yoke.gainful.feature.account.profile
+package com.yoke.gainful.feature.account.security
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,7 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.theme.Green
+import com.yoke.gainful.feature.account.components.AccountDivider
+import com.yoke.gainful.feature.account.components.AccountSection
+import com.yoke.gainful.feature.account.components.AccountStatusBadge
+import com.yoke.gainful.feature.account.components.AccountStatusTone
+import com.yoke.gainful.feature.account.components.formatAccountTimeAgo
 import com.yoke.gainful.model.UserSession
 import gainful.core.designsystem.generated.resources.ic_desktop
 import gainful.core.designsystem.generated.resources.ic_phone
@@ -34,11 +38,9 @@ import gainful.core.designsystem.generated.resources.ic_unknown_device
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.profile_current_device
 import gainful.feature.account.generated.resources.profile_session_logout
-import gainful.feature.account.generated.resources.profile_session_meta
 import gainful.feature.account.generated.resources.profile_session_meta_active
 import gainful.feature.account.generated.resources.profile_session_unknown_device
 import gainful.feature.account.generated.resources.profile_sessions
-import gainful.feature.account.generated.resources.profile_sessions_count
 import gainful.feature.account.generated.resources.profile_sessions_empty
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
@@ -46,25 +48,14 @@ import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
-internal fun ProfileSessionSection(
+internal fun SessionSection(
     sessions: List<UserSession>,
     loading: Boolean,
     revokingSessionIds: Set<String>,
     onRevoke: (String) -> Unit,
 ) {
     val hasCurrent = sessions.any { it.isCurrent }
-    ProfileSection(
-        title = stringResource(Res.string.profile_sessions),
-        trailing = {
-            if (loading) {
-                LoadingDots(size = 4.dp, spacing = 4.dp)
-            } else {
-                ProfilePill(
-                    text = stringResource(Res.string.profile_sessions_count, sessions.size),
-                )
-            }
-        },
-    ) {
+    AccountSection(title = stringResource(Res.string.profile_sessions)) {
         if (sessions.isEmpty()) {
             if (loading) {
                 Row(
@@ -85,7 +76,7 @@ internal fun ProfileSessionSection(
         } else {
             sessions.forEachIndexed { index, session ->
                 key(session.id) {
-                    ProfileSessionRow(
+                    SessionRow(
                         session = session,
                         canRevoke = hasCurrent && !session.isCurrent,
                         revoking = session.id in revokingSessionIds,
@@ -93,7 +84,7 @@ internal fun ProfileSessionSection(
                     )
                 }
                 if (index < sessions.lastIndex) {
-                    ProfileDivider()
+                    AccountDivider()
                 }
             }
         }
@@ -101,7 +92,7 @@ internal fun ProfileSessionSection(
 }
 
 @Composable
-private fun ProfileSessionRow(
+private fun SessionRow(
     session: UserSession,
     canRevoke: Boolean,
     revoking: Boolean,
@@ -117,17 +108,12 @@ private fun ProfileSessionRow(
                 ?: platformDisplayFromDeviceInfo(session.deviceInfo),
             session.device?.osVersion?.takeIf { it.isNotBlank() },
         ).joinToString(" ")
-    val lastActiveAt = session.lastActiveAt
+    val activeAt = session.lastActiveAt ?: session.createdAt
     val meta =
-        if (lastActiveAt != null) {
-            stringResource(
-                Res.string.profile_session_meta_active,
-                formatSessionTimeAgo(lastActiveAt),
-                formatSessionTimeAgo(session.createdAt),
-            )
-        } else {
-            stringResource(Res.string.profile_session_meta, formatSessionTimeAgo(session.createdAt))
-        }
+        stringResource(
+            Res.string.profile_session_meta_active,
+            formatAccountTimeAgo(activeAt),
+        )
 
     Row(
         modifier =
@@ -170,28 +156,10 @@ private fun ProfileSessionRow(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (session.isCurrent) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .clip(CircleShape)
-                                .background(Green.copy(alpha = 0.1f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .size(4.dp)
-                                    .clip(CircleShape)
-                                    .background(Green),
-                        )
-                        Text(
-                            text = stringResource(Res.string.profile_current_device),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Green,
-                        )
-                    }
+                    AccountStatusBadge(
+                        text = stringResource(Res.string.profile_current_device),
+                        tone = AccountStatusTone.SUCCESS,
+                    )
                 } else if (platformLabel.isNotEmpty()) {
                     Text(
                         text = platformLabel,

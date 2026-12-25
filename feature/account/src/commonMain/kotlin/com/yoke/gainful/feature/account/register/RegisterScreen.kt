@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -26,9 +25,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -43,14 +46,21 @@ import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
-import com.yoke.gainful.designsystem.theme.Green
+import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
 import com.yoke.gainful.feature.account.components.AuthFieldError
+import com.yoke.gainful.feature.account.components.AuthHero
+import com.yoke.gainful.feature.account.components.AuthSuccessScreen
+import com.yoke.gainful.feature.account.components.AuthSummaryCard
+import com.yoke.gainful.feature.account.components.AuthSummaryRow
+import com.yoke.gainful.feature.account.components.OtpVerificationContent
+import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
 import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_check
+import gainful.core.designsystem.generated.resources.ic_mail
 import gainful.core.designsystem.generated.resources.ic_user_add
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.error_agreement_required
@@ -58,12 +68,17 @@ import gainful.feature.account.generated.resources.error_password_mismatch
 import gainful.feature.account.generated.resources.error_password_too_long
 import gainful.feature.account.generated.resources.error_password_too_short
 import gainful.feature.account.generated.resources.error_username_invalid
+import gainful.feature.account.generated.resources.profile_email
+import gainful.feature.account.generated.resources.profile_email_verified
+import gainful.feature.account.generated.resources.profile_username
 import gainful.feature.account.generated.resources.register_agreement_and
 import gainful.feature.account.generated.resources.register_agreement_prefix
 import gainful.feature.account.generated.resources.register_confirm_password_hint
 import gainful.feature.account.generated.resources.register_confirm_password_label
 import gainful.feature.account.generated.resources.register_email_hint
 import gainful.feature.account.generated.resources.register_email_label
+import gainful.feature.account.generated.resources.register_enter_app
+import gainful.feature.account.generated.resources.register_entering_app
 import gainful.feature.account.generated.resources.register_error_conflict
 import gainful.feature.account.generated.resources.register_error_email_invalid
 import gainful.feature.account.generated.resources.register_error_empty
@@ -75,19 +90,34 @@ import gainful.feature.account.generated.resources.register_loading
 import gainful.feature.account.generated.resources.register_login_link
 import gainful.feature.account.generated.resources.register_nickname_hint
 import gainful.feature.account.generated.resources.register_nickname_label
+import gainful.feature.account.generated.resources.register_otp_change_email
+import gainful.feature.account.generated.resources.register_otp_expired
+import gainful.feature.account.generated.resources.register_otp_incomplete
+import gainful.feature.account.generated.resources.register_otp_info
+import gainful.feature.account.generated.resources.register_otp_invalid
+import gainful.feature.account.generated.resources.register_otp_invalid_attempts
+import gainful.feature.account.generated.resources.register_otp_locked
+import gainful.feature.account.generated.resources.register_otp_step_title
+import gainful.feature.account.generated.resources.register_otp_subtitle
+import gainful.feature.account.generated.resources.register_otp_title
+import gainful.feature.account.generated.resources.register_otp_verify
+import gainful.feature.account.generated.resources.register_otp_verifying
 import gainful.feature.account.generated.resources.register_password_hint
 import gainful.feature.account.generated.resources.register_password_label
+import gainful.feature.account.generated.resources.register_password_meta
 import gainful.feature.account.generated.resources.register_privacy_policy
 import gainful.feature.account.generated.resources.register_submit
+import gainful.feature.account.generated.resources.register_success_message
+import gainful.feature.account.generated.resources.register_success_status
+import gainful.feature.account.generated.resources.register_success_step_title
+import gainful.feature.account.generated.resources.register_success_title
 import gainful.feature.account.generated.resources.register_terms_of_service
 import gainful.feature.account.generated.resources.register_title
-import gainful.feature.account.generated.resources.strength_fair
-import gainful.feature.account.generated.resources.strength_label
-import gainful.feature.account.generated.resources.strength_medium
-import gainful.feature.account.generated.resources.strength_strong
-import gainful.feature.account.generated.resources.strength_weak
+import gainful.feature.account.generated.resources.register_username_meta
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private const val TERMS_URL = "https://gainful.app/terms"
@@ -116,6 +146,7 @@ fun RegisterScreen(
     )
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun RegisterScreen(
     uiState: RegisterUiState,
@@ -128,6 +159,23 @@ private fun RegisterScreen(
     val emailFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val confirmPasswordFocus = remember { FocusRequester() }
+    val otpFocus = remember { FocusRequester() }
+    var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            now = Clock.System.now().toEpochMilliseconds()
+            delay(1000)
+        }
+    }
+    LaunchedEffect(uiState.step) {
+        if (uiState.step == RegisterStep.VERIFY) {
+            otpFocus.requestFocus()
+        }
+    }
+    BackHandler(enabled = uiState.step != RegisterStep.FORM) {
+        onIntent(RegisterIntent.BackToForm)
+    }
 
     val error = uiState.error
     val emptyFields = error == RegisterError.EmptyFields
@@ -189,35 +237,51 @@ private fun RegisterScreen(
             }
         }
 
-    LaunchedEffect(error) {
+    LaunchedEffect(error, uiState.step) {
         when (error) {
             RegisterError.EmptyFields -> {
-                when {
-                    uiState.username.isBlank() -> usernameFocus.requestFocus()
-                    uiState.email.isBlank() -> emailFocus.requestFocus()
-                    uiState.password.isBlank() -> passwordFocus.requestFocus()
-                    uiState.confirmPassword.isBlank() -> confirmPasswordFocus.requestFocus()
+                if (uiState.step == RegisterStep.FORM) {
+                    when {
+                        uiState.username.isBlank() -> usernameFocus.requestFocus()
+                        uiState.email.isBlank() -> emailFocus.requestFocus()
+                        uiState.password.isBlank() -> passwordFocus.requestFocus()
+                        uiState.confirmPassword.isBlank() -> confirmPasswordFocus.requestFocus()
+                    }
                 }
             }
 
-            RegisterError.UsernameInvalid,
-            RegisterError.Conflict,
-            -> {
-                usernameFocus.requestFocus()
+            RegisterError.UsernameInvalid -> {
+                if (uiState.step == RegisterStep.FORM) usernameFocus.requestFocus()
+            }
+
+            RegisterError.Conflict -> {
+                when (uiState.step) {
+                    RegisterStep.FORM -> usernameFocus.requestFocus()
+                    RegisterStep.VERIFY -> otpFocus.requestFocus()
+                    RegisterStep.SUCCESS -> Unit
+                }
             }
 
             RegisterError.EmailInvalid -> {
-                emailFocus.requestFocus()
+                if (uiState.step == RegisterStep.FORM) emailFocus.requestFocus()
             }
 
             RegisterError.PasswordTooShort,
             RegisterError.PasswordTooLong,
             -> {
-                passwordFocus.requestFocus()
+                if (uiState.step == RegisterStep.FORM) passwordFocus.requestFocus()
             }
 
             RegisterError.PasswordMismatch -> {
-                confirmPasswordFocus.requestFocus()
+                if (uiState.step == RegisterStep.FORM) confirmPasswordFocus.requestFocus()
+            }
+
+            RegisterError.OtpIncomplete,
+            is RegisterError.OtpInvalid,
+            RegisterError.OtpExpired,
+            RegisterError.OtpLocked,
+            -> {
+                if (uiState.step == RegisterStep.VERIFY) otpFocus.requestFocus()
             }
 
             else -> {
@@ -226,17 +290,38 @@ private fun RegisterScreen(
         }
     }
 
+    val stepTitle =
+        when (uiState.step) {
+            RegisterStep.FORM -> stringResource(Res.string.register_title)
+            RegisterStep.VERIFY -> stringResource(Res.string.register_otp_step_title)
+            RegisterStep.SUCCESS -> stringResource(Res.string.register_success_step_title)
+        }
+    val navigationIcon: (@Composable () -> Unit)? =
+        when (uiState.step) {
+            RegisterStep.FORM -> {
+                { BackNavigationIcon(onClick = onBack, enabled = !uiState.isLoading) }
+            }
+
+            RegisterStep.VERIFY -> {
+                {
+                    BackNavigationIcon(
+                        onClick = { onIntent(RegisterIntent.BackToForm) },
+                        enabled = !uiState.isLoading,
+                    )
+                }
+            }
+
+            RegisterStep.SUCCESS -> {
+                null
+            }
+        }
+
     GainfulScaffold(
         contentMaxWidth = AuthContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
-                title = stringResource(Res.string.register_title),
-                navigationIcon = {
-                    BackNavigationIcon(
-                        onClick = onBack,
-                        enabled = !uiState.isLoading,
-                    )
-                },
+                title = stepTitle,
+                navigationIcon = navigationIcon,
             )
         },
     ) {
@@ -250,303 +335,302 @@ private fun RegisterScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
-                                CircleShape,
-                            ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painter = painterResource(DsRes.drawable.ic_user_add),
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp),
-                        tint = MaterialTheme.colorScheme.primary,
+            when (uiState.step) {
+                RegisterStep.FORM -> {
+                    AuthHero(
+                        icon = DsRes.drawable.ic_user_add,
+                        title = stringResource(Res.string.register_hero_title),
+                        subtitle = stringResource(Res.string.register_hero_subtitle),
                     )
-                }
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = stringResource(Res.string.register_hero_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = stringResource(Res.string.register_hero_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
 
-            AuthCard {
-                LabeledTextField(
-                    initialText = uiState.username,
-                    onTextChanged = { onIntent(RegisterIntent.SetUsername(it)) },
-                    label = stringResource(Res.string.register_nickname_label),
-                    placeholder = stringResource(Res.string.register_nickname_hint),
-                    modifier = Modifier.fillMaxWidth(),
-                    focusedBorderColor =
-                        if (usernameInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    unfocusedBorderColor =
-                        if (usernameInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    imeAction = ImeAction.Next,
-                    onKeyboardAction = KeyboardActionHandler { emailFocus.requestFocus() },
-                    focusRequester = usernameFocus,
-                    enabled = !uiState.isLoading,
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-                if (usernameError != null) {
-                    AuthFieldError(text = usernameError)
-                }
+                    AuthCard {
+                        LabeledTextField(
+                            initialText = uiState.username,
+                            onTextChanged = { onIntent(RegisterIntent.SetUsername(it)) },
+                            label = stringResource(Res.string.register_nickname_label),
+                            placeholder = stringResource(Res.string.register_nickname_hint),
+                            labelTrailing = {
+                                Text(
+                                    text = stringResource(Res.string.register_username_meta),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            focusedBorderColor =
+                                if (usernameInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            unfocusedBorderColor =
+                                if (usernameInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            imeAction = ImeAction.Next,
+                            onKeyboardAction = KeyboardActionHandler { emailFocus.requestFocus() },
+                            focusRequester = usernameFocus,
+                            enabled = !uiState.isLoading,
+                            shape = MaterialTheme.shapes.medium,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        if (usernameError != null) {
+                            AuthFieldError(text = usernameError)
+                        }
 
-                LabeledTextField(
-                    initialText = uiState.email,
-                    onTextChanged = { onIntent(RegisterIntent.SetEmail(it)) },
-                    label = stringResource(Res.string.register_email_label),
-                    placeholder = stringResource(Res.string.register_email_hint),
-                    modifier = Modifier.fillMaxWidth(),
-                    focusedBorderColor =
-                        if (emailInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    unfocusedBorderColor =
-                        if (emailInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    imeAction = ImeAction.Next,
-                    focusRequester = emailFocus,
-                    onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
-                    enabled = !uiState.isLoading,
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-                if (emailError != null) {
-                    AuthFieldError(text = emailError)
-                }
+                        LabeledTextField(
+                            initialText = uiState.email,
+                            onTextChanged = { onIntent(RegisterIntent.SetEmail(it)) },
+                            label = stringResource(Res.string.register_email_label),
+                            placeholder = stringResource(Res.string.register_email_hint),
+                            modifier = Modifier.fillMaxWidth(),
+                            focusedBorderColor =
+                                if (emailInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            unfocusedBorderColor =
+                                if (emailInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            imeAction = ImeAction.Next,
+                            focusRequester = emailFocus,
+                            onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
+                            enabled = !uiState.isLoading,
+                            shape = MaterialTheme.shapes.medium,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        if (emailError != null) {
+                            AuthFieldError(text = emailError)
+                        }
 
-                LabeledPasswordField(
-                    initialText = uiState.password,
-                    onTextChanged = { onIntent(RegisterIntent.SetPassword(it)) },
-                    label = stringResource(Res.string.register_password_label),
-                    placeholder = stringResource(Res.string.register_password_hint),
-                    isPasswordVisible = uiState.isPasswordVisible,
-                    onToggleVisibility = { onIntent(RegisterIntent.TogglePasswordVisibility) },
-                    modifier = Modifier.fillMaxWidth(),
-                    focusedBorderColor =
-                        if (passwordInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    unfocusedBorderColor =
-                        if (passwordInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    imeAction = ImeAction.Next,
-                    focusRequester = passwordFocus,
-                    onKeyboardAction = KeyboardActionHandler { confirmPasswordFocus.requestFocus() },
-                    enabled = !uiState.isLoading,
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-                if (uiState.password.isNotEmpty()) {
-                    PasswordStrengthIndicator(strength = uiState.passwordStrength)
-                }
-                if (passwordError != null) {
-                    AuthFieldError(text = passwordError)
-                }
+                        LabeledPasswordField(
+                            initialText = uiState.password,
+                            onTextChanged = { onIntent(RegisterIntent.SetPassword(it)) },
+                            label = stringResource(Res.string.register_password_label),
+                            placeholder = stringResource(Res.string.register_password_hint),
+                            labelTrailing = {
+                                Text(
+                                    text = stringResource(Res.string.register_password_meta),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            },
+                            isPasswordVisible = uiState.isPasswordVisible,
+                            onToggleVisibility = { onIntent(RegisterIntent.TogglePasswordVisibility) },
+                            modifier = Modifier.fillMaxWidth(),
+                            focusedBorderColor =
+                                if (passwordInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            unfocusedBorderColor =
+                                if (passwordInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            imeAction = ImeAction.Next,
+                            focusRequester = passwordFocus,
+                            onKeyboardAction = KeyboardActionHandler { confirmPasswordFocus.requestFocus() },
+                            enabled = !uiState.isLoading,
+                            shape = MaterialTheme.shapes.medium,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        if (uiState.password.isNotEmpty()) {
+                            PasswordStrengthMeter(strength = uiState.passwordStrength)
+                        }
+                        if (passwordError != null) {
+                            AuthFieldError(text = passwordError)
+                        }
 
-                LabeledPasswordField(
-                    initialText = uiState.confirmPassword,
-                    onTextChanged = { onIntent(RegisterIntent.SetConfirmPassword(it)) },
-                    label = stringResource(Res.string.register_confirm_password_label),
-                    placeholder = stringResource(Res.string.register_confirm_password_hint),
-                    isPasswordVisible = uiState.isPasswordVisible,
-                    onToggleVisibility = { onIntent(RegisterIntent.TogglePasswordVisibility) },
-                    modifier = Modifier.fillMaxWidth(),
-                    focusedBorderColor =
-                        if (confirmInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    unfocusedBorderColor =
-                        if (confirmInvalid) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    imeAction = ImeAction.Done,
-                    focusRequester = confirmPasswordFocus,
-                    onKeyboardAction =
-                        KeyboardActionHandler { performDefaultAction ->
-                            performDefaultAction()
-                            if (!uiState.isLoading) {
-                                onIntent(RegisterIntent.Submit)
+                        LabeledPasswordField(
+                            initialText = uiState.confirmPassword,
+                            onTextChanged = { onIntent(RegisterIntent.SetConfirmPassword(it)) },
+                            label = stringResource(Res.string.register_confirm_password_label),
+                            placeholder = stringResource(Res.string.register_confirm_password_hint),
+                            isPasswordVisible = uiState.isPasswordVisible,
+                            onToggleVisibility = { onIntent(RegisterIntent.TogglePasswordVisibility) },
+                            modifier = Modifier.fillMaxWidth(),
+                            focusedBorderColor =
+                                if (confirmInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                            unfocusedBorderColor =
+                                if (confirmInvalid) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            imeAction = ImeAction.Done,
+                            focusRequester = confirmPasswordFocus,
+                            onKeyboardAction =
+                                KeyboardActionHandler { performDefaultAction ->
+                                    performDefaultAction()
+                                    if (!uiState.isLoading) {
+                                        onIntent(RegisterIntent.Submit)
+                                    }
+                                },
+                            enabled = !uiState.isLoading,
+                            shape = MaterialTheme.shapes.medium,
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        )
+                        if (confirmError != null) {
+                            AuthFieldError(text = confirmError)
+                        }
+
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable(enabled = !uiState.isLoading) {
+                                        onIntent(RegisterIntent.ToggleAgreement)
+                                    }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(24.dp)
+                                        .clip(MaterialTheme.shapes.extraSmall)
+                                        .background(
+                                            if (uiState.agreedToTerms) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                Color.Transparent
+                                            },
+                                        ).border(
+                                            width = 1.dp,
+                                            color =
+                                                when {
+                                                    agreementInvalid -> MaterialTheme.colorScheme.error
+                                                    uiState.agreedToTerms -> MaterialTheme.colorScheme.primary
+                                                    else -> MaterialTheme.colorScheme.outlineVariant
+                                                },
+                                            shape = MaterialTheme.shapes.extraSmall,
+                                        ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (uiState.agreedToTerms) {
+                                    Icon(
+                                        painter = painterResource(DsRes.drawable.ic_check),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                }
                             }
-                        },
-                    enabled = !uiState.isLoading,
-                    shape = MaterialTheme.shapes.medium,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                )
-                if (confirmError != null) {
-                    AuthFieldError(text = confirmError)
-                }
-
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable(enabled = !uiState.isLoading) {
-                                onIntent(RegisterIntent.ToggleAgreement)
-                            }.padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(24.dp)
-                                .clip(MaterialTheme.shapes.extraSmall)
-                                .background(
-                                    if (uiState.agreedToTerms) {
-                                        MaterialTheme.colorScheme.primary
-                                    } else {
-                                        Color.Transparent
-                                    },
-                                ).border(
-                                    width = 1.dp,
-                                    color =
-                                        when {
-                                            agreementInvalid -> MaterialTheme.colorScheme.error
-                                            uiState.agreedToTerms -> MaterialTheme.colorScheme.primary
-                                            else -> MaterialTheme.colorScheme.outlineVariant
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.register_agreement_prefix),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.register_terms_of_service),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline,
+                                    modifier =
+                                        Modifier.clickable(enabled = !uiState.isLoading) {
+                                            uriHandler.openUri(TERMS_URL)
                                         },
-                                    shape = MaterialTheme.shapes.extraSmall,
-                                ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (uiState.agreedToTerms) {
-                            Icon(
-                                painter = painterResource(DsRes.drawable.ic_check),
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.register_agreement_and),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    text = stringResource(Res.string.register_privacy_policy),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    textDecoration = TextDecoration.Underline,
+                                    modifier =
+                                        Modifier.clickable(enabled = !uiState.isLoading) {
+                                            uriHandler.openUri(PRIVACY_URL)
+                                        },
+                                )
+                            }
+                        }
+                        if (agreementError != null) {
+                            AuthFieldError(text = agreementError)
+                        }
+
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 18.dp),
+                        ) {
+                            if (formErrorText != null) {
+                                AuthErrorRow(text = formErrorText)
+                            }
+                        }
+
+                        PrimaryButton(
+                            label =
+                                if (uiState.isLoading) {
+                                    stringResource(Res.string.register_loading)
+                                } else {
+                                    stringResource(Res.string.register_submit)
+                                },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !uiState.isLoading,
+                            height = 48.dp,
+                            shape = MaterialTheme.shapes.medium,
+                            loading = uiState.isLoading,
+                            onClick = { onIntent(RegisterIntent.Submit) },
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.register_has_account),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(Res.string.register_login_link),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier =
+                                    Modifier
+                                        .clickable(enabled = !uiState.isLoading) { onNavigateToLogin() }
+                                        .padding(start = 4.dp),
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.register_agreement_prefix),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(Res.string.register_terms_of_service),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline,
-                            modifier =
-                                Modifier.clickable(enabled = !uiState.isLoading) {
-                                    uriHandler.openUri(TERMS_URL)
-                                },
-                        )
-                        Text(
-                            text = stringResource(Res.string.register_agreement_and),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = stringResource(Res.string.register_privacy_policy),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            textDecoration = TextDecoration.Underline,
-                            modifier =
-                                Modifier.clickable(enabled = !uiState.isLoading) {
-                                    uriHandler.openUri(PRIVACY_URL)
-                                },
-                        )
-                    }
-                }
-                if (agreementError != null) {
-                    AuthFieldError(text = agreementError)
                 }
 
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 18.dp),
-                ) {
-                    if (formErrorText != null) {
-                        AuthErrorRow(text = formErrorText)
-                    }
-                }
-
-                PrimaryButton(
-                    label =
-                        if (uiState.isLoading) {
-                            stringResource(Res.string.register_loading)
-                        } else {
-                            stringResource(Res.string.register_submit)
-                        },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !uiState.isLoading,
-                    height = 48.dp,
-                    shape = MaterialTheme.shapes.medium,
-                    loading = uiState.isLoading,
-                    onClick = { onIntent(RegisterIntent.Submit) },
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.register_has_account),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                RegisterStep.VERIFY -> {
+                    RegisterOtpStep(
+                        uiState = uiState,
+                        now = now,
+                        otpFocus = otpFocus,
+                        onIntent = onIntent,
                     )
-                    Text(
-                        text = stringResource(Res.string.register_login_link),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier =
-                            Modifier
-                                .clickable(enabled = !uiState.isLoading) { onNavigateToLogin() }
-                                .padding(start = 4.dp),
+                }
+
+                RegisterStep.SUCCESS -> {
+                    RegisterSuccessStep(
+                        uiState = uiState,
+                        onIntent = onIntent,
                     )
                 }
             }
@@ -571,48 +655,120 @@ private fun RegisterScreen(
 }
 
 @Composable
-private fun PasswordStrengthIndicator(strength: PasswordStrength) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            repeat(4) { index ->
-                Box(
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .height(3.dp)
-                            .clip(MaterialTheme.shapes.extraSmall)
-                            .background(
-                                if (index < strength.level) {
-                                    when (strength) {
-                                        PasswordStrength.WEAK -> MaterialTheme.colorScheme.error
-                                        PasswordStrength.FAIR -> MaterialTheme.colorScheme.error
-                                        PasswordStrength.MEDIUM -> MaterialTheme.colorScheme.primary
-                                        PasswordStrength.STRONG -> Green
-                                    }
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant
-                                },
-                            ),
-                )
-            }
+private fun RegisterOtpStep(
+    uiState: RegisterUiState,
+    now: Long,
+    otpFocus: FocusRequester,
+    onIntent: (RegisterIntent) -> Unit,
+) {
+    val codeInvalid =
+        uiState.error == RegisterError.OtpIncomplete ||
+            uiState.error == RegisterError.OtpExpired ||
+            uiState.error == RegisterError.OtpLocked ||
+            uiState.error is RegisterError.OtpInvalid
+    OtpVerificationContent(
+        heroIcon = DsRes.drawable.ic_mail,
+        heroTitle = stringResource(Res.string.register_otp_title),
+        heroSubtitle =
+            stringResource(
+                Res.string.register_otp_subtitle,
+                uiState.email,
+            ),
+        code = uiState.code,
+        onCodeChange = { onIntent(RegisterIntent.SetOtp(it)) },
+        errorText = otpErrorText(uiState.error),
+        codeInvalid = codeInvalid,
+        expiresAt = uiState.expiresAt,
+        resendAvailableAt = uiState.resendAvailableAt,
+        now = now,
+        isLoading = uiState.isLoading,
+        verifyLabel = stringResource(Res.string.register_otp_verify),
+        verifyingLabel = stringResource(Res.string.register_otp_verifying),
+        onVerify = { onIntent(RegisterIntent.SubmitOtp) },
+        onResend = { onIntent(RegisterIntent.ResendOtp) },
+        changeLabel = stringResource(Res.string.register_otp_change_email),
+        onChange = { onIntent(RegisterIntent.BackToForm) },
+        infoText = stringResource(Res.string.register_otp_info),
+        focusRequester = otpFocus,
+    )
+}
+
+@Composable
+private fun RegisterSuccessStep(
+    uiState: RegisterUiState,
+    onIntent: (RegisterIntent) -> Unit,
+) {
+    AuthSuccessScreen(
+        title = stringResource(Res.string.register_success_title),
+        message = stringResource(Res.string.register_success_message),
+        actionLabel =
+            if (uiState.isLoading) {
+                stringResource(Res.string.register_entering_app)
+            } else {
+                stringResource(Res.string.register_enter_app)
+            },
+        onAction = { onIntent(RegisterIntent.EnterApp) },
+        actionEnabled = !uiState.isLoading,
+    ) {
+        AuthSummaryCard {
+            AuthSummaryRow(
+                label = stringResource(Res.string.profile_username),
+                value = uiState.username,
+            )
+            AccountDivider()
+            AuthSummaryRow(
+                label = stringResource(Res.string.profile_email),
+                value = uiState.email,
+            )
+            AccountDivider()
+            AuthSummaryRow(
+                label = stringResource(Res.string.register_success_status),
+                value = stringResource(Res.string.profile_email_verified),
+            )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text =
-                stringResource(Res.string.strength_label) +
-                    stringResource(
-                        when (strength) {
-                            PasswordStrength.WEAK -> Res.string.strength_weak
-                            PasswordStrength.FAIR -> Res.string.strength_fair
-                            PasswordStrength.MEDIUM -> Res.string.strength_medium
-                            PasswordStrength.STRONG -> Res.string.strength_strong
-                        },
-                    ),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        uiState.error?.let { error ->
+            otpErrorText(error)?.let { text -> AuthErrorRow(text = text) }
+        }
     }
 }
+
+@Composable
+private fun otpErrorText(error: RegisterError?): String? =
+    when (error) {
+        RegisterError.OtpIncomplete -> {
+            stringResource(Res.string.register_otp_incomplete)
+        }
+
+        is RegisterError.OtpInvalid -> {
+            val attempts = error.attemptsRemaining
+            when {
+                attempts == null -> stringResource(Res.string.register_otp_invalid)
+                attempts <= 0 -> stringResource(Res.string.register_otp_locked)
+                else -> stringResource(Res.string.register_otp_invalid_attempts, attempts)
+            }
+        }
+
+        RegisterError.OtpExpired -> {
+            stringResource(Res.string.register_otp_expired)
+        }
+
+        RegisterError.OtpLocked -> {
+            stringResource(Res.string.register_otp_locked)
+        }
+
+        RegisterError.Conflict -> {
+            stringResource(Res.string.register_error_conflict)
+        }
+
+        RegisterError.SessionExpired -> {
+            stringResource(Res.string.register_error_session_expired)
+        }
+
+        is RegisterError.Failed -> {
+            failureMessageText(error.failure)
+        }
+
+        else -> {
+            null
+        }
+    }

@@ -25,6 +25,7 @@ flyway = "13.15.0"
 glance = "1.2.0"
 h2 = "2.5.252"
 icu4j = "79.1"
+jakarta-mail = "2.0.1"
 jetbrains-lifecycle = "2.11.0"
 junit = "4.13.2"
 koin = "4.2.2"
@@ -86,6 +87,7 @@ flyway-database-postgresql = { module = "org.flywaydb:flyway-database-postgresql
 flyway-core = { module = "org.flywaydb:flyway-core", version.ref = "flyway" }
 h2-driver = { module = "com.h2database:h2", version.ref = "h2" }
 icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
+jakarta-mail = { module = "com.sun.mail:jakarta.mail", version.ref = "jakarta-mail" }
 jetbrains-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "multiplatform-nav3-ui" }
 junit = { module = "junit:junit", version.ref = "junit" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }

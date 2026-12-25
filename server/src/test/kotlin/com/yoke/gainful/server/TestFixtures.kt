@@ -9,6 +9,9 @@ import com.yoke.gainful.server.config.RateLimitConfig
 import com.yoke.gainful.server.config.RateLimitRule
 import com.yoke.gainful.server.config.RequestBodyConfig
 import com.yoke.gainful.server.config.UploadConfig
+import com.yoke.gainful.server.email.EmailMessage
+import com.yoke.gainful.server.email.EmailSender
+import com.yoke.gainful.server.email.EmailTemplateRenderer
 import com.yoke.gainful.server.plugins.RoutingConfig
 import com.yoke.gainful.server.plugins.configureRequestId
 import com.yoke.gainful.server.plugins.configureRouting
@@ -17,12 +20,19 @@ import com.yoke.gainful.server.plugins.configureStatusPages
 import com.yoke.gainful.server.security.token.JwtTokenService
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
+import com.yoke.gainful.server.service.AccountSecurityService
 import com.yoke.gainful.server.service.AuthService
 import com.yoke.gainful.server.service.AvatarService
+import com.yoke.gainful.server.service.EmailOutboxService
+import com.yoke.gainful.server.service.EmailOutboxWorker
+import com.yoke.gainful.server.service.EmailOutboxWorkerConfig
 import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.service.VerificationConfig
+import com.yoke.gainful.server.service.VerificationService
+import com.yoke.gainful.server.util.CodeCipher
 import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -38,6 +48,7 @@ internal const val TEST_ISSUER = "test-issuer"
 internal const val TEST_AUDIENCE = "test-audience"
 internal const val TEST_REALM = "test-realm"
 internal const val TEST_PASSWORD_ITERATIONS = 1_000
+internal const val TEST_VERIFICATION_CODE = "123456"
 internal val TEST_PASSWORD_UTILS = PasswordUtils(TEST_PASSWORD_ITERATIONS)
 internal val TEST_PASSWORD_CONFIG = PasswordConfig(iterations = TEST_PASSWORD_ITERATIONS)
 
@@ -65,6 +76,8 @@ internal val DEFAULT_TEST_RATE_LIMIT_CONFIG =
             ),
         register = RateLimitRule(limit = 3, windowMillis = 3_600_000),
         refresh = RateLimitRule(limit = 30, windowMillis = 60_000),
+        verification = RateLimitRule(limit = 60, windowMillis = 60_000),
+        passwordReset = RateLimitRule(limit = 10, windowMillis = 900_000),
         api =
             ApiRateLimitConfig(
                 authenticated = RateLimitRule(limit = 120, windowMillis = 60_000),
@@ -91,6 +104,9 @@ internal fun Application.installTestServer(
     routingConfig: RoutingConfig = testRoutingConfig(),
     uploadConfig: UploadConfig = UploadConfig("test-uploads", 2 * 1024 * 1024),
     clock: () -> Instant = { Clock.System.now() },
+    emailSender: EmailSender = RecordingEmailSender(),
+    verificationCode: String = TEST_VERIFICATION_CODE,
+    verificationConfig: VerificationConfig = VerificationConfig(),
 ) {
     install(ContentNegotiation) { json() }
     configureRequestId()
@@ -103,8 +119,66 @@ internal fun Application.installTestServer(
                 single { TEST_TOKEN_CONFIG }
                 single { TEST_PASSWORD_CONFIG }
                 single { TEST_PASSWORD_UTILS }
+                single { CodeCipher(TEST_JWT_SECRET) }
+                single { EmailTemplateRenderer() }
+                single<EmailSender> { emailSender }
+                single {
+                    EmailOutboxService(
+                        codeCipher = get(),
+                        sentRetentionDays = 7,
+                        failedRetentionDays = 30,
+                    )
+                }
+                single {
+                    EmailOutboxWorker(
+                        outboxService = get(),
+                        sender = get(),
+                        renderer = get(),
+                        fromAddress = "noreply@test.com",
+                        config =
+                            EmailOutboxWorkerConfig(
+                                pollIntervalMillis = 1_000,
+                                retryDelayMillis = 60_000,
+                                maxAttempts = 10,
+                                batchSize = 20,
+                            ),
+                    )
+                }
+                single {
+                    VerificationService(
+                        tokenConfig = get(),
+                        emailOutboxService = get(),
+                        config = verificationConfig,
+                        clock = clock,
+                        codeGenerator = { verificationCode },
+                    )
+                }
                 single { LoginAttemptService(routingConfig.rateLimit.login, clock) }
-                single { AuthService(get(), get(), get(), get(), get(), get()) }
+                single {
+                    AuthService(
+                        tokenConfig = get(),
+                        sessionService = get(),
+                        tokenService = get(),
+                        loginAttemptService = get(),
+                        verificationService = get(),
+                        emailOutboxService = get(),
+                        passwordUtils = get(),
+                        passwordConfig = get(),
+                        clock = clock,
+                    )
+                }
+                single {
+                    AccountSecurityService(
+                        sessionService = get(),
+                        loginAttemptService = get(),
+                        passwordUtils = get(),
+                        passwordConfig = get(),
+                        verificationService = get(),
+                        emailOutboxService = get(),
+                        userService = get(),
+                        clock = clock,
+                    )
+                }
                 single { UserService() }
                 single { SessionService(get()) }
                 single { TransactionService() }
@@ -114,4 +188,12 @@ internal fun Application.installTestServer(
     }
     configureSecurity(TEST_TOKEN_CONFIG)
     configureRouting(routingConfig)
+}
+
+internal class RecordingEmailSender : EmailSender {
+    val messages = mutableListOf<EmailMessage>()
+
+    override suspend fun send(message: EmailMessage) {
+        messages += message
+    }
 }

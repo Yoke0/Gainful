@@ -7,4 +7,5 @@ data class FailureResponse(
     val code: String,
     val message: String,
     val requestId: String,
+    val attemptsRemaining: Int? = null,
 )

@@ -4,6 +4,7 @@ import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.FailureResponse
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
+import com.yoke.gainful.network.platformLanguageTag
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.NoTransformationFoundException
 import io.ktor.client.network.sockets.ConnectTimeoutException
@@ -20,6 +21,7 @@ import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.header
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
@@ -86,6 +88,7 @@ internal fun HttpClientConfig<*>.configureServerClient(
     }
     defaultRequest {
         url.takeFrom(baseUrl)
+        header(HttpHeaders.AcceptLanguage, platformLanguageTag())
     }
 }
 
@@ -196,6 +199,7 @@ private suspend fun HttpResponse.toFailure(
         code = error?.code,
         requestId = requestId ?: error?.requestId,
         retryAfter = retryAfter,
+        attemptsRemaining = error?.attemptsRemaining,
         cause = cause,
     )
 }

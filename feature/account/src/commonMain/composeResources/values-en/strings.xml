@@ -8,16 +8,17 @@
     <string name="login_recent_accounts">Recent accounts</string>
     <string name="login_new_account">New account</string>
     <string name="login_clear_username">Clear username</string>
-    <string name="login_username_label">Username / Email</string>
-    <string name="login_username_hint">Enter username or email</string>
+    <string name="login_username_label">Username</string>
+    <string name="login_username_hint">Enter username</string>
     <string name="login_password_label">Password</string>
     <string name="login_password_hint">Enter password</string>
     <string name="login_submit">Login</string>
     <string name="login_loading">Logging in...</string>
+    <string name="login_forgot_password">Forgot password?</string>
     <string name="login_no_account">Don\'t have an account? </string>
     <string name="login_register_link">Sign up</string>
     <string name="login_error_empty">Please enter username and password</string>
-    <string name="login_error_username_required">Enter your username or email</string>
+    <string name="login_error_username_required">Enter your username</string>
     <string name="login_error_password_required">Enter your password</string>
     <string name="login_error_invalid">Invalid username or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
@@ -56,23 +57,176 @@
     <!-- Register -->
     <string name="register_title">Register</string>
     <string name="register_hero_title">Create Account</string>
-    <string name="register_hero_subtitle">Start recording every transaction after registration</string>
+    <string name="register_hero_subtitle">Verify your email before recording every transaction</string>
     <string name="register_nickname_label">Username</string>
     <string name="register_nickname_hint">2-20 letters, digits, _ or -</string>
     <string name="register_email_label">Email</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">Password</string>
-    <string name="register_password_hint">At least 8 characters, with letters and numbers</string>
+    <string name="register_password_hint">At least 8 characters</string>
     <string name="register_confirm_password_label">Confirm Password</string>
     <string name="register_confirm_password_hint">Enter password again</string>
-    <string name="register_submit">Register</string>
-    <string name="register_loading">Registering...</string>
+    <string name="register_submit">Send code</string>
+    <string name="register_loading">Sending...</string>
     <string name="register_has_account">Already have an account? </string>
     <string name="register_login_link">Login</string>
     <string name="register_error_empty">Please fill in all required fields</string>
     <string name="register_error_email_invalid">Enter a valid email address</string>
     <string name="register_error_conflict">Username or email is already registered</string>
     <string name="register_error_session_expired">Session expired, please login again</string>
+
+
+    <!-- Registration verification -->
+    <string name="register_username_meta">2–20 chars</string>
+    <string name="register_password_meta">8–128 chars</string>
+    <string name="register_otp_step_title">Verify email</string>
+    <string name="register_success_step_title">Registration complete</string>
+    <string name="register_otp_title">Enter verification code</string>
+    <string name="register_otp_subtitle">Code sent to %1$s</string>
+    <string name="register_otp_label">6-digit code</string>
+    <string name="register_otp_expires">Expires in %1$s</string>
+    <string name="register_otp_expired">Code expired</string>
+    <string name="register_otp_incomplete">Enter the 6-digit code</string>
+    <string name="register_otp_invalid">Incorrect code</string>
+    <string name="register_otp_invalid_attempts">Incorrect code, %1$d attempts left</string>
+    <string name="register_otp_locked">Too many attempts. Request a new code.</string>
+    <string name="register_otp_info">Your account is created only after verification. Request a new code after 5 failed attempts.</string>
+    <string name="register_otp_resend_hint">Didn\'t get it?</string>
+    <string name="register_resend">Resend</string>
+    <string name="register_resend_waiting">Resend in %1$ds</string>
+    <string name="register_resend_now">Resend code</string>
+    <string name="register_otp_change_email">Change email</string>
+    <string name="register_otp_verify">Verify and create account</string>
+    <string name="register_otp_verifying">Verifying...</string>
+    <string name="register_code_content_description">6-digit verification code</string>
+    <string name="register_success_title">Email verified</string>
+    <string name="register_success_message">Your account is ready. Start recording your investment journey.</string>
+    <string name="register_success_status">Status</string>
+    <string name="register_enter_app">Enter Gainful</string>
+    <string name="register_entering_app">Entering...</string>
+
+
+    <string name="account_session_expired">Session expired, please login again</string>
+
+    <!-- Change password -->
+    <string name="change_password_success_step_title">Password updated</string>
+    <string name="change_password_title">Change password</string>
+    <string name="change_password_hero_title">Set new password</string>
+    <string name="change_password_hero_subtitle">Other devices will be signed out</string>
+    <string name="change_password_current_label">Current password</string>
+    <string name="change_password_current_hint">Enter current password</string>
+    <string name="change_password_new_label">New password</string>
+    <string name="change_password_new_hint">At least 8 characters</string>
+    <string name="change_password_confirm_label">Confirm new password</string>
+    <string name="change_password_confirm_hint">Enter new password again</string>
+    <string name="change_password_hint">Must differ from the current password · Mix upper/lowercase, numbers, and symbols</string>
+    <string name="change_password_info">Other devices will be signed out; this device stays signed in. We will send a security notice to your email.</string>
+    <string name="change_password_submit">Save new password</string>
+    <string name="change_password_submitting">Saving...</string>
+    <string name="change_password_error_current_required">Enter your current password</string>
+    <string name="change_password_error_current_invalid">Current password is incorrect</string>
+    <string name="change_password_error_same">New password must differ from the current password</string>
+    <string name="change_password_success_title">Password changed</string>
+    <string name="change_password_success_message">Other devices are signed out. Use the new password next time.</string>
+    <string name="change_password_success_current">This device</string>
+    <string name="change_password_success_current_value">Stays signed in</string>
+    <string name="change_password_success_other">Other devices</string>
+    <string name="change_password_success_other_value">Signed out</string>
+    <string name="change_password_success_notice">Security notice</string>
+    <string name="change_password_success_notice_value">Sent to email</string>
+    <string name="change_password_done">Done</string>
+
+    <!-- Forgot password -->
+    <string name="forgot_password_success_step_title">Password reset</string>
+    <string name="forgot_password_title">Reset password</string>
+    <string name="forgot_password_email_hero_title">Enter your email</string>
+    <string name="forgot_password_email_hero_subtitle">Enter the email you registered with and we will send a code</string>
+    <string name="forgot_password_email_label">Email</string>
+    <string name="forgot_password_email_hint">your@email.com</string>
+    <string name="forgot_password_email_info">If the email is registered, you will receive a code. For security, we will not reveal whether it exists.</string>
+    <string name="forgot_password_email_submit">Send code</string>
+    <string name="forgot_password_email_submitting">Sending...</string>
+    <string name="forgot_password_remember">Remembered your password?</string>
+    <string name="forgot_password_go_login">Login</string>
+    <string name="forgot_password_error_email_required">Enter your email</string>
+    <string name="forgot_password_otp_hero_title">Enter verification code</string>
+    <string name="forgot_password_otp_hero_subtitle">Code sent to %1$s</string>
+    <string name="forgot_password_otp_info">After verification, you will get a 5-minute reset ticket.</string>
+    <string name="forgot_password_otp_verify">Verify</string>
+    <string name="forgot_password_otp_verifying">Verifying...</string>
+    <string name="forgot_password_otp_change_email">Change email</string>
+    <string name="forgot_password_new_hero_title">Create new password</string>
+    <string name="forgot_password_new_hero_subtitle">All devices will be signed out</string>
+    <string name="forgot_password_new_label">New password</string>
+    <string name="forgot_password_new_hint">At least 8 characters</string>
+    <string name="forgot_password_confirm_label">Confirm new password</string>
+    <string name="forgot_password_confirm_hint">Enter new password again</string>
+    <string name="forgot_password_new_info">All devices will be signed out. Sign in again with the new password.</string>
+    <string name="forgot_password_new_submit">Reset password</string>
+    <string name="forgot_password_new_submitting">Resetting...</string>
+    <string name="forgot_password_success_title">Password reset</string>
+    <string name="forgot_password_success_message">All devices are signed out. Sign in with your new password.</string>
+    <string name="forgot_password_success_email">Account</string>
+    <string name="forgot_password_success_session">Sessions</string>
+    <string name="forgot_password_success_session_value">All signed out</string>
+    <string name="forgot_password_success_notice">Security notice</string>
+    <string name="forgot_password_success_notice_value">Sent to email</string>
+    <string name="forgot_password_back_login">Back to login</string>
+    <string name="forgot_password_error_ticket_invalid">Reset ticket expired. Verify your email again.</string>
+
+    <!-- Change email -->
+    <string name="change_email_otp_old_step_title">Verify current email</string>
+    <string name="change_email_otp_new_step_title">Verify new email</string>
+    <string name="change_email_success_step_title">Email updated</string>
+    <string name="change_email_error_email_required">Enter the new email</string>
+    <string name="change_email_title">Change email</string>
+    <string name="change_email_hero_title">Change email</string>
+    <string name="change_email_hero_subtitle">Verify your current email, then the new one</string>
+    <string name="change_email_current_label">Current email</string>
+    <string name="change_email_new_label">New email</string>
+    <string name="change_email_new_hint">new@email.com</string>
+    <string name="change_email_password_label">Current password</string>
+    <string name="change_email_password_hint">Enter current password</string>
+    <string name="change_email_info">To confirm it is you, we will send a code to your current email first, then to the new email.</string>
+    <string name="change_email_continue">Continue</string>
+    <string name="change_email_continuing">Sending...</string>
+    <string name="change_email_cancel">Cancel</string>
+    <string name="change_email_error_current_password">Current password is incorrect</string>
+    <string name="change_email_error_same">New email must differ from the current one</string>
+    <string name="change_email_error_email_unavailable">That email is already in use</string>
+    <string name="change_email_error_password_required">Enter your current password</string>
+    <string name="change_email_otp_old_hero_title">Confirm it is you</string>
+    <string name="change_email_otp_old_hero_subtitle">Code sent to %1$s</string>
+    <string name="change_email_otp_old_info">We will send a code to the new email only after verifying your current email.</string>
+    <string name="change_email_otp_old_verify">Verify and continue</string>
+    <string name="change_email_otp_old_verifying">Verifying...</string>
+    <string name="change_email_otp_old_change">Change new email</string>
+    <string name="change_email_otp_new_hero_title">Confirm new address</string>
+    <string name="change_email_otp_new_hero_subtitle">Code sent to %1$s</string>
+    <string name="change_email_otp_new_info">After updating, your old email gets a security notice and other devices are signed out.</string>
+    <string name="change_email_otp_new_verify">Verify and update</string>
+    <string name="change_email_otp_new_verifying">Verifying...</string>
+    <string name="change_email_otp_new_back">Back to edit</string>
+    <string name="change_email_success_title">Email changed</string>
+    <string name="change_email_success_message">Your new email is active and your recovery channel is updated.</string>
+    <string name="change_email_success_old">Old email</string>
+    <string name="change_email_success_new">New email</string>
+    <string name="change_email_success_other">Other devices</string>
+    <string name="change_email_success_other_value">Signed out</string>
+    <string name="change_email_success_info">A security notice was sent to your old email. If this was not you, reset your password immediately.</string>
+    <string name="change_email_success_done">Done</string>
+
+    <!-- Verify email -->
+    <string name="verify_email_retry">Retry</string>
+    <string name="verify_email_title">Verify current email</string>
+    <string name="verify_email_hero_title">Verify current email</string>
+    <string name="verify_email_hero_subtitle">Code sent to %1$s</string>
+    <string name="verify_email_info">After verification, this email is marked verified for recovery and security notices.</string>
+    <string name="verify_email_verify">Verify and save</string>
+    <string name="verify_email_verifying">Verifying...</string>
+    <string name="verify_email_success_title">Email verified</string>
+    <string name="verify_email_success_message">Your current email is now verified.</string>
+    <string name="verify_email_done">Done</string>
 
     <!-- Password Strength -->
     <string name="strength_label">Password strength: </string>
@@ -94,8 +248,7 @@
     <string name="profile_sessions_count">%1$d devices</string>
     <string name="profile_current_device">This device</string>
     <string name="profile_session_unknown_device">Unknown device</string>
-    <string name="profile_session_meta">Last sign-in: %1$s</string>
-    <string name="profile_session_meta_active">Last active: %1$s · Signed in: %2$s</string>
+    <string name="profile_session_meta_active">Last active: %1$s</string>
     <string name="profile_session_logout">Sign out</string>
     <string name="profile_session_revoked">Signed out that device</string>
     <string name="profile_sessions_empty">No signed-in devices</string>
@@ -125,7 +278,29 @@
     <string name="profile_nickname_error_empty">Name can\'t be empty</string>
     <string name="profile_nickname_error_too_long">Name can be at most %1$d characters</string>
     <string name="profile_nickname_error_invalid">Name contains invalid characters</string>
+    <string name="profile_account_security_section">Account security</string>
+    <string name="profile_account_security">Account &amp; security</string>
+    <string name="profile_account_security_desc">Email, password, and devices</string>
+    <string name="profile_email_verified">Verified</string>
+    <string name="profile_email_pending">Pending</string>
 
+
+    <!-- Account security -->
+    <string name="account_security_title">Account &amp; security</string>
+    <string name="account_security_protection">Account protection</string>
+    <string name="account_security_password">Password</string>
+    <string name="account_security_password_updated">Last changed: %1$s</string>
+    <string name="account_security_strength_weak">Weak</string>
+    <string name="account_security_strength_fair">Fair</string>
+    <string name="account_security_strength_medium">Medium</string>
+    <string name="account_security_strength_strong">Good</string>
+    <string name="account_security_email_options_title">Email</string>
+    <string name="account_security_email_options_subtitle">Choose an action</string>
+    <string name="account_security_verify_email">Verify current email</string>
+    <string name="account_security_verify_email_desc">We will send a code to your current email</string>
+    <string name="account_security_change_email">Change email</string>
+    <string name="account_security_change_email_desc">Verify both the current and new email</string>
+    <string name="account_security_cancel">Cancel</string>
     <!-- Avatar -->
     <string name="avatar_source_title_change">Change photo</string>
     <string name="avatar_source_title_set">Set photo</string>

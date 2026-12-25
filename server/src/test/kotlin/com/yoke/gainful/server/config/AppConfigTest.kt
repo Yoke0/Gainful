@@ -4,6 +4,8 @@ import io.ktor.server.config.MapApplicationConfig
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class AppConfigTest {
     private fun config(
@@ -21,6 +23,24 @@ class AppConfigTest {
         passwordIterations: Int = 600_000,
         transactionsDefaultPageSize: Int = 100,
         transactionsMaxPageSize: Int = 500,
+        emailProvider: String = "smtp",
+        emailFrom: String? = "noreply@test.com",
+        emailLoggingIncludeBody: Boolean = false,
+        emailAssetsBaseUrl: String = "https://assets.test.com/email",
+        emailOutboxPollIntervalMillis: Long = 1_000,
+        emailOutboxRetryDelayMillis: Long = 60_000,
+        emailOutboxMaxAttempts: Int = 10,
+        emailOutboxBatchSize: Int = 20,
+        emailOutboxSentRetentionDays: Int = 7,
+        emailOutboxFailedRetentionDays: Int = 30,
+        smtpHost: String = "smtp.test.com",
+        smtpPort: Int = 465,
+        smtpUsername: String = "user",
+        smtpPassword: String = "password",
+        smtpSecurity: String = "ssl",
+        smtpConnectionTimeoutMillis: Long = 10_000,
+        smtpTimeoutMillis: Long = 30_000,
+        smtpWriteTimeoutMillis: Long = 30_000,
     ): MapApplicationConfig {
         val values =
             mutableListOf(
@@ -47,6 +67,10 @@ class AppConfigTest {
                 "rateLimit.register.windowMillis" to "3600000",
                 "rateLimit.refresh.limit" to "30",
                 "rateLimit.refresh.windowMillis" to "60000",
+                "rateLimit.verification.limit" to "60",
+                "rateLimit.verification.windowMillis" to "60000",
+                "rateLimit.passwordReset.limit" to "10",
+                "rateLimit.passwordReset.windowMillis" to "900000",
                 "rateLimit.api.authenticated.limit" to "120",
                 "rateLimit.api.authenticated.windowMillis" to "60000",
                 "rateLimit.api.unauthenticated.limit" to "60",
@@ -57,9 +81,29 @@ class AppConfigTest {
                 "password.iterations" to passwordIterations.toString(),
                 "transactions.defaultPageSize" to transactionsDefaultPageSize.toString(),
                 "transactions.maxPageSize" to transactionsMaxPageSize.toString(),
+                "email.provider" to emailProvider,
+                "email.loggingIncludeBody" to emailLoggingIncludeBody.toString(),
+                "email.assetsBaseUrl" to emailAssetsBaseUrl,
+                "email.outbox.pollIntervalMillis" to emailOutboxPollIntervalMillis.toString(),
+                "email.outbox.retryDelayMillis" to emailOutboxRetryDelayMillis.toString(),
+                "email.outbox.maxAttempts" to emailOutboxMaxAttempts.toString(),
+                "email.outbox.batchSize" to emailOutboxBatchSize.toString(),
+                "email.outbox.sentRetentionDays" to emailOutboxSentRetentionDays.toString(),
+                "email.outbox.failedRetentionDays" to emailOutboxFailedRetentionDays.toString(),
+                "email.smtp.host" to smtpHost,
+                "email.smtp.port" to smtpPort.toString(),
+                "email.smtp.username" to smtpUsername,
+                "email.smtp.password" to smtpPassword,
+                "email.smtp.security" to smtpSecurity,
+                "email.smtp.connectionTimeoutMillis" to smtpConnectionTimeoutMillis.toString(),
+                "email.smtp.timeoutMillis" to smtpTimeoutMillis.toString(),
+                "email.smtp.writeTimeoutMillis" to smtpWriteTimeoutMillis.toString(),
             )
         if (secret != null) {
             values += "jwt.secret" to secret
+        }
+        if (emailFrom != null) {
+            values += "email.from" to emailFrom
         }
         if (env != null) {
             values += "app.env" to env
@@ -197,6 +241,10 @@ class AppConfigTest {
         assertEquals(3_600_000, rateLimit.register.windowMillis)
         assertEquals(30, rateLimit.refresh.limit)
         assertEquals(60_000, rateLimit.refresh.windowMillis)
+        assertEquals(60, rateLimit.verification.limit)
+        assertEquals(60_000, rateLimit.verification.windowMillis)
+        assertEquals(10, rateLimit.passwordReset.limit)
+        assertEquals(900_000, rateLimit.passwordReset.windowMillis)
         assertEquals(120, rateLimit.api.authenticated.limit)
         assertEquals(60_000, rateLimit.api.authenticated.windowMillis)
         assertEquals(60, rateLimit.api.unauthenticated.limit)
@@ -337,6 +385,197 @@ class AppConfigTest {
         }
         assertFailsWith<IllegalArgumentException> {
             loadConfig(config(transactionsDefaultPageSize = 501, transactionsMaxPageSize = 500))
+        }
+    }
+
+    @Test
+    fun `email delivery config defaults and validation`() {
+        val defaults = loadConfig(config()).email
+        assertEquals("smtp", defaults.provider)
+        assertEquals("noreply@test.com", defaults.from)
+        assertFalse(defaults.loggingIncludeBody)
+        assertEquals(1_000, defaults.outbox.pollIntervalMillis)
+        assertEquals(60_000, defaults.outbox.retryDelayMillis)
+        assertEquals(10, defaults.outbox.maxAttempts)
+        assertEquals(20, defaults.outbox.batchSize)
+        assertEquals(7, defaults.outbox.sentRetentionDays)
+        assertEquals(30, defaults.outbox.failedRetentionDays)
+        assertEquals("smtp.test.com", defaults.smtp.host)
+        assertEquals(465, defaults.smtp.port)
+        assertEquals(SmtpSecurity.SSL, defaults.smtp.security)
+        assertEquals("https://assets.test.com/email", defaults.assetsBaseUrl)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailProvider = "logging"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailAssetsBaseUrl = ""))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailAssetsBaseUrl = "http://assets.test.com/email"))
+        }
+        val developmentHttpAssets =
+            loadConfig(
+                config(
+                    env = "development",
+                    emailProvider = "logging",
+                    emailAssetsBaseUrl = "http://assets.test.com/email/",
+                ),
+            ).email
+        assertEquals("http://assets.test.com/email", developmentHttpAssets.assetsBaseUrl)
+        val development =
+            loadConfig(
+                config(
+                    env = "development",
+                    emailProvider = "logging",
+                    emailLoggingIncludeBody = true,
+                ),
+            ).email
+        assertTrue(development.loggingIncludeBody)
+        val developmentExample =
+            loadConfig(
+                config(
+                    env = "development",
+                    emailProvider = "logging",
+                    emailFrom = "no-reply@example.com",
+                ),
+            ).email
+        assertEquals("no-reply@example.com", developmentExample.from)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailLoggingIncludeBody = true))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailFrom = null))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailFrom = "not-an-email"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailProvider = "sendgrid"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailFrom = "no-reply@example.com"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                    smtpPort = 0,
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                    smtpSecurity = "tls",
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.example.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxPollIntervalMillis = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxRetryDelayMillis = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxMaxAttempts = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxBatchSize = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxSentRetentionDays = 0))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(emailOutboxFailedRetentionDays = 0))
+        }
+    }
+
+    @Test
+    fun `smtp provider validates host credentials and security`() {
+        val smtp =
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                    smtpSecurity = "starttls",
+                ),
+            ).email.smtp
+        assertEquals("smtp.test.com", smtp.host)
+        assertEquals("user", smtp.username)
+        assertEquals(SmtpSecurity.STARTTLS, smtp.security)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "",
+                    smtpPassword = "password",
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "",
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                    smtpConnectionTimeoutMillis = 0,
+                ),
+            )
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(
+                config(
+                    emailProvider = "smtp",
+                    smtpHost = "smtp.test.com",
+                    smtpUsername = "user",
+                    smtpPassword = "password",
+                    smtpSecurity = "none",
+                ),
+            )
         }
     }
 }

@@ -3,31 +3,32 @@ package com.yoke.gainful.server.routes
 import com.yoke.gainful.api.AvatarResponse
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
+import com.yoke.gainful.api.USERS_ME_EMAIL_START
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_NEW
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_OLD
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_START
+import com.yoke.gainful.api.USERS_ME_PASSWORD
 import com.yoke.gainful.api.USERS_SESSIONS
-import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
+import com.yoke.gainful.server.TEST_VERIFICATION_CODE
 import com.yoke.gainful.server.config.UploadConfig
+import com.yoke.gainful.server.db.EmailOutbox
+import com.yoke.gainful.server.db.EmailVerificationChallenges
 import com.yoke.gainful.server.db.LoginAttempts
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.installTestServer
 import com.yoke.gainful.server.plugins.REQUEST_ID_HEADER
 import com.yoke.gainful.server.plugins.RoutingConfig
-import com.yoke.gainful.server.plugins.configureRequestId
-import com.yoke.gainful.server.plugins.configureRouting
-import com.yoke.gainful.server.plugins.configureSecurity
-import com.yoke.gainful.server.plugins.configureStatusPages
 import com.yoke.gainful.server.security.token.JwtTokenService
 import com.yoke.gainful.server.security.token.TokenClaim
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
-import com.yoke.gainful.server.service.AuthService
-import com.yoke.gainful.server.service.AvatarService
-import com.yoke.gainful.server.service.LoginAttemptService
-import com.yoke.gainful.server.service.SessionService
-import com.yoke.gainful.server.service.TransactionService
-import com.yoke.gainful.server.service.UserService
 import com.yoke.gainful.server.testPasswordHash
 import com.yoke.gainful.server.testRoutingConfig
 import io.ktor.client.request.delete
@@ -46,19 +47,20 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
-import io.ktor.server.application.install
-import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.testing.testApplication
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.koin.dsl.module
-import org.koin.ktor.plugin.Koin
+import org.jetbrains.exposed.v1.jdbc.update
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -67,10 +69,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
+import java.util.TimeZone as JvmTimeZone
 
 class UserRoutesTest {
     private val json = Json { ignoreUnknownKeys = true }
+    private var now: Instant = Clock.System.now()
 
     private lateinit var database: Database
     private lateinit var tokenService: TokenService
@@ -82,9 +88,19 @@ class UserRoutesTest {
 
     @BeforeTest
     fun setup() {
+        now = Clock.System.now()
         database = Database.connect("jdbc:h2:mem:test_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.create(
+                Users,
+                Transactions,
+                UserSessions,
+                LoginAttempts,
+                RegistrationIntents,
+                EmailVerificationChallenges,
+                PasswordResetTickets,
+                EmailOutbox,
+            )
         }
 
         tokenConfig = TEST_TOKEN_CONFIG
@@ -133,36 +149,26 @@ class UserRoutesTest {
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.drop(
+                EmailOutbox,
+                PasswordResetTickets,
+                EmailVerificationChallenges,
+                RegistrationIntents,
+                LoginAttempts,
+                UserSessions,
+                Transactions,
+                Users,
+            )
         }
         uploadDir.deleteRecursively()
     }
 
     private fun Application.testModule(routingConfig: RoutingConfig = testRoutingConfig()) {
-        val sessionService = SessionService(TEST_TOKEN_CONFIG)
-
-        install(ContentNegotiation) { json() }
-        configureRequestId()
-        configureStatusPages(TEST_TOKEN_CONFIG.realm)
-        install(Koin) {
-            modules(
-                module {
-                    single { UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024) }
-                    single<TokenService> { JwtTokenService() }
-                    single { TEST_TOKEN_CONFIG }
-                    single { TEST_PASSWORD_CONFIG }
-                    single { TEST_PASSWORD_UTILS }
-                    single { LoginAttemptService(routingConfig.rateLimit.login) }
-                    single { AuthService(get(), get(), get(), get(), get(), get()) }
-                    single { UserService() }
-                    single { sessionService }
-                    single { TransactionService() }
-                    single { AvatarService(get()) }
-                },
-            )
-        }
-        configureSecurity(TEST_TOKEN_CONFIG)
-        configureRouting(routingConfig)
+        installTestServer(
+            routingConfig = routingConfig,
+            uploadConfig = UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024),
+            clock = { now },
+        )
     }
 
     @Test
@@ -208,27 +214,25 @@ class UserRoutesTest {
         }
 
     @Test
-    fun `PUT users me normalizes email and validates profile fields`() =
+    fun `PUT users me rejects email updates and validates nickname`() =
         testApplication {
             application { testModule() }
 
-            val normalized =
+            val emailUpdate =
                 client.put(USERS_ME) {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
                     contentType(ContentType.Application.Json)
                     setBody("""{"email":"  New@Test.COM  "}""")
                 }
-            assertEquals(HttpStatusCode.OK, normalized.status)
-            assertTrue(normalized.bodyAsText().contains("new@test.com"))
-
-            val invalidEmail =
-                client.put(USERS_ME) {
-                    header(HttpHeaders.Authorization, "Bearer $testToken")
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"email":"not-an-email"}""")
-                }
-            assertEquals(HttpStatusCode.BadRequest, invalidEmail.status)
-            assertTrue(invalidEmail.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+            assertEquals(HttpStatusCode.BadRequest, emailUpdate.status)
+            assertTrue(emailUpdate.bodyAsText().contains("\"code\":\"VALIDATION_ERROR\""))
+            assertTrue(emailUpdate.bodyAsText().contains("Email cannot be updated here"))
+            transaction(database) {
+                assertEquals(
+                    "test@test.com",
+                    Users.selectAll().where { Users.id eq testUserId }.single()[Users.email],
+                )
+            }
 
             val invalidNickname =
                 client.put(USERS_ME) {
@@ -241,29 +245,391 @@ class UserRoutesTest {
         }
 
     @Test
-    fun `PUT users me returns generic conflict for normalized duplicate email`() =
+    fun `POST users me email start verifies old and new email and revokes other sessions`() =
+        testApplication {
+            application { testModule() }
+            val otherSessionId = Uuid.random()
+            transaction(database) {
+                Users.update({ Users.id eq testUserId }) {
+                    it[Users.emailVerifiedAt] = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                }
+                UserSessions.insert {
+                    it[id] = otherSessionId
+                    it[userId] = testUserId
+                    it[expiresAt] = Clock.System.now().plus(1.days).toLocalDateTime(TimeZone.UTC)
+                }
+            }
+
+            val start =
+                client.post(USERS_ME_EMAIL_START) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"12345678","newEmail":"new@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val startJson = Json.parseToJsonElement(start.bodyAsText()).jsonObject
+            assertEquals("VERIFY_OLD_EMAIL", startJson["nextStep"]?.jsonPrimitive?.content)
+            val oldChallengeId = startJson["challengeId"]!!.jsonPrimitive.content
+
+            val verifyOld =
+                client.post(USERS_ME_EMAIL_VERIFY_OLD) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$oldChallengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verifyOld.status)
+            val verifyOldJson = Json.parseToJsonElement(verifyOld.bodyAsText()).jsonObject
+            assertEquals("VERIFY_NEW_EMAIL", verifyOldJson["nextStep"]?.jsonPrimitive?.content)
+            val newChallengeId = verifyOldJson["challengeId"]!!.jsonPrimitive.content
+
+            val verifyNew =
+                client.post(USERS_ME_EMAIL_VERIFY_NEW) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$newChallengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verifyNew.status)
+            assertTrue(verifyNew.bodyAsText().contains("new@test.com"))
+            assertEquals(
+                now.toEpochMilliseconds(),
+                Json.parseToJsonElement(verifyNew.bodyAsText())
+                    .jsonObject["emailVerifiedAt"]
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.toLong(),
+            )
+
+            transaction(database) {
+                val user = Users.selectAll().where { Users.id eq testUserId }.single()
+                assertEquals("new@test.com", user[Users.email])
+                assertEquals("new@test.com", user[Users.emailNormalized])
+                assertTrue(user[Users.emailVerifiedAt] != null)
+                assertTrue(
+                    UserSessions.selectAll().where { UserSessions.id eq otherSessionId }.single()[UserSessions.isRevoked],
+                )
+                assertEquals(
+                    false,
+                    UserSessions.selectAll().where { UserSessions.id eq testSessionId }.single()[UserSessions.isRevoked],
+                )
+            }
+        }
+
+    @Test
+    fun `email change invalidates pending password reset challenges and tickets`() =
+        testApplication {
+            application { testModule() }
+            val resetChallengeId = Uuid.random()
+            val resetTicketId = Uuid.random()
+            transaction(database) {
+                Users.update({ Users.id eq testUserId }) {
+                    it[Users.emailVerifiedAt] = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+                }
+                EmailVerificationChallenges.insert {
+                    it[id] = resetChallengeId
+                    it[purpose] = "RESET_PASSWORD"
+                    it[userId] = testUserId
+                    it[targetEmailNormalized] = "test@test.com"
+                    it[codeHash] = "unused"
+                    it[expiresAt] = now.plus(10.minutes).toLocalDateTime(TimeZone.UTC)
+                }
+                PasswordResetTickets.insert {
+                    it[id] = resetTicketId
+                    it[userId] = testUserId
+                    it[challengeId] = resetChallengeId
+                    it[expiresAt] = now.plus(5.minutes).toLocalDateTime(TimeZone.UTC)
+                }
+            }
+
+            val start =
+                client.post(USERS_ME_EMAIL_START) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"12345678","newEmail":"new@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verifyOld =
+                client.post(USERS_ME_EMAIL_VERIFY_OLD) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verifyOld.status)
+            val newChallengeId =
+                Json.parseToJsonElement(verifyOld.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verifyNew =
+                client.post(USERS_ME_EMAIL_VERIFY_NEW) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$newChallengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verifyNew.status)
+
+            transaction(database) {
+                assertTrue(
+                    EmailVerificationChallenges.selectAll()
+                        .where { EmailVerificationChallenges.id eq resetChallengeId }
+                        .single()[EmailVerificationChallenges.invalidatedAt] != null,
+                )
+                assertTrue(
+                    PasswordResetTickets.selectAll()
+                        .where { PasswordResetTickets.id eq resetTicketId }
+                        .single()[PasswordResetTickets.consumedAt] != null,
+                )
+            }
+        }
+
+    @Test
+    fun `POST users me email start skips old email for unverified legacy account`() =
+        testApplication {
+            application { testModule() }
+
+            val start =
+                client.post(USERS_ME_EMAIL_START) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"12345678","newEmail":"legacy-new@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val startJson = Json.parseToJsonElement(start.bodyAsText()).jsonObject
+            assertEquals("VERIFY_NEW_EMAIL", startJson["nextStep"]?.jsonPrimitive?.content)
+            val challengeId = startJson["challengeId"]!!.jsonPrimitive.content
+
+            val verifyNew =
+                client.post(USERS_ME_EMAIL_VERIFY_NEW) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verifyNew.status)
+            assertEquals(
+                now.toEpochMilliseconds(),
+                Json.parseToJsonElement(verifyNew.bodyAsText())
+                    .jsonObject["emailVerifiedAt"]
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.toLong(),
+            )
+            transaction(database) {
+                val user = Users.selectAll().where { Users.id eq testUserId }.single()
+                assertEquals("legacy-new@test.com", user[Users.email])
+                assertTrue(user[Users.emailVerifiedAt] != null)
+            }
+        }
+
+    @Test
+    fun `POST users me email verify verifies current email`() =
+        testApplication {
+            application { testModule() }
+
+            val start =
+                client.post(USERS_ME_EMAIL_VERIFY_START) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verify =
+                client.post(USERS_ME_EMAIL_VERIFY) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verify.status)
+            assertTrue(verify.bodyAsText().contains("\"emailVerifiedAt\""))
+            assertEquals(
+                now.toEpochMilliseconds(),
+                Json.parseToJsonElement(verify.bodyAsText())
+                    .jsonObject["emailVerifiedAt"]
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.toLong(),
+            )
+            transaction(database) {
+                assertTrue(
+                    Users.selectAll().where { Users.id eq testUserId }.single()[Users.emailVerifiedAt] != null,
+                )
+            }
+        }
+
+    @Test
+    fun `POST users me password changes password and revokes other sessions`() =
+        testApplication {
+            application { testModule() }
+            val otherSessionId = Uuid.random()
+            transaction(database) {
+                UserSessions.insert {
+                    it[id] = otherSessionId
+                    it[userId] = testUserId
+                    it[expiresAt] = Clock.System.now().plus(1.days).toLocalDateTime(TimeZone.UTC)
+                }
+            }
+
+            val response =
+                client.post(USERS_ME_PASSWORD) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"12345678","newPassword":"NewPass@123"}""")
+                }
+            assertEquals(HttpStatusCode.NoContent, response.status)
+            val profileResponse =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.OK, profileResponse.status)
+            assertEquals(
+                now.toEpochMilliseconds(),
+                Json.parseToJsonElement(profileResponse.bodyAsText())
+                    .jsonObject["passwordUpdatedAt"]
+                    ?.jsonPrimitive
+                    ?.content
+                    ?.toLong(),
+            )
+            transaction(database) {
+                val user = Users.selectAll().where { Users.id eq testUserId }.single()
+                assertTrue(TEST_PASSWORD_UTILS.verifyPassword("NewPass@123", user[Users.passwordHash]))
+                assertTrue(user[Users.passwordUpdatedAt] != null)
+                assertEquals("STRONG", user[Users.passwordStrength])
+                assertTrue(
+                    UserSessions.selectAll().where { UserSessions.id eq otherSessionId }.single()[UserSessions.isRevoked],
+                )
+                assertEquals(
+                    false,
+                    UserSessions.selectAll().where { UserSessions.id eq testSessionId }.single()[UserSessions.isRevoked],
+                )
+            }
+        }
+
+    @Test
+    fun `POST users me password rejects wrong current password`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_ME_PASSWORD) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"wrong","newPassword":"NewPass@123"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"CURRENT_PASSWORD_INVALID\""))
+            transaction(database) {
+                assertTrue(
+                    TEST_PASSWORD_UTILS.verifyPassword(
+                        "12345678",
+                        Users.selectAll().where { Users.id eq testUserId }.single()[Users.passwordHash],
+                    ),
+                )
+            }
+        }
+
+    @Test
+    fun `profile password timestamp round-trips with the system time zone`() {
+        val originalTimeZone = JvmTimeZone.getDefault()
+        try {
+            JvmTimeZone.setDefault(JvmTimeZone.getTimeZone("Asia/Shanghai"))
+            testApplication {
+                application { testModule() }
+
+                val response =
+                    client.post(USERS_ME_PASSWORD) {
+                        header(HttpHeaders.Authorization, "Bearer $testToken")
+                        contentType(ContentType.Application.Json)
+                        setBody("""{"currentPassword":"12345678","newPassword":"NewPass@123"}""")
+                    }
+                assertEquals(HttpStatusCode.NoContent, response.status)
+
+                val profileResponse =
+                    client.get(USERS_ME) {
+                        header(HttpHeaders.Authorization, "Bearer $testToken")
+                    }
+                assertEquals(HttpStatusCode.OK, profileResponse.status)
+                assertEquals(
+                    now.toEpochMilliseconds(),
+                    Json.parseToJsonElement(profileResponse.bodyAsText())
+                        .jsonObject["passwordUpdatedAt"]
+                        ?.jsonPrimitive
+                        ?.content
+                        ?.toLong(),
+                )
+            }
+        } finally {
+            JvmTimeZone.setDefault(originalTimeZone)
+        }
+    }
+
+    @Test
+    fun `POST users me email start rejects wrong current password`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(USERS_ME_EMAIL_START) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"currentPassword":"wrong","newEmail":"new@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            assertTrue(response.bodyAsText().contains("\"code\":\"CURRENT_PASSWORD_INVALID\""))
+            transaction(database) {
+                assertEquals(
+                    "test@test.com",
+                    Users.selectAll().where { Users.id eq testUserId }.single()[Users.email],
+                )
+            }
+        }
+
+    @Test
+    fun `POST users me email change reports unavailable email only after verification`() =
         testApplication {
             application { testModule() }
             transaction(database) {
                 Users.insert {
                     it[id] = Uuid.random()
-                    it[username] = "other"
-                    it[usernameNormalized] = "other"
-                    it[email] = "other@test.com"
-                    it[emailNormalized] = "other@test.com"
+                    it[username] = "taken"
+                    it[usernameNormalized] = "taken"
+                    it[email] = "taken@test.com"
+                    it[emailNormalized] = "taken@test.com"
                     it[passwordHash] = testPasswordHash()
                 }
             }
 
-            val response =
-                client.put(USERS_ME) {
+            val start =
+                client.post(USERS_ME_EMAIL_START) {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
                     contentType(ContentType.Application.Json)
-                    setBody("""{"email":" OTHER@TEST.COM "}""")
+                    setBody("""{"currentPassword":"12345678","newEmail":"taken@test.com"}""")
                 }
-
-            assertEquals(HttpStatusCode.Conflict, response.status)
-            assertTrue(response.bodyAsText().contains("\"code\":\"CONFLICT\""))
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verify =
+                client.post(USERS_ME_EMAIL_VERIFY_NEW) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.Conflict, verify.status)
+            assertTrue(verify.bodyAsText().contains("\"code\":\"EMAIL_UNAVAILABLE\""))
+            transaction(database) {
+                assertEquals(
+                    "test@test.com",
+                    Users.selectAll().where { Users.id eq testUserId }.single()[Users.email],
+                )
+            }
         }
 
     @Test

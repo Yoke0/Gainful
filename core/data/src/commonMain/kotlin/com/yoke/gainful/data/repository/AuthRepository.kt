@@ -1,5 +1,11 @@
 package com.yoke.gainful.data.repository
 
+import com.yoke.gainful.api.EmailChangeStartResponse
+import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.ForgotPasswordResponse
+import com.yoke.gainful.api.PasswordResetVerifyResponse
+import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -38,6 +44,79 @@ interface AuthRepository {
         password: String,
     ): AuthActionResult
 
+    /** Starts the two-phase registration flow and returns the OTP challenge metadata. */
+    suspend fun startRegistration(
+        username: String,
+        email: String,
+        password: String,
+    ): Result<RegisterStartResponse> = Result.failure(unsupportedVerification())
+
+    /** Verifies the registration code and stages the session without activating it. */
+    suspend fun verifyRegistration(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> = Result.failure(unsupportedVerification())
+
+    suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse> =
+        Result.failure(unsupportedVerification())
+
+    /** Activates the staged registration session, including the account-switch confirmation. */
+    suspend fun commitRegistration(): AuthActionResult =
+        AuthActionResult.Failed(Failure.Transport.Unknown(UnsupportedOperationException("Registration is not supported")))
+
+    /** Revokes/discards a staged registration session. */
+    suspend fun cancelPendingRegistration(): Boolean = false
+
+    suspend fun startEmailChange(
+        currentPassword: String,
+        newEmail: String,
+    ): Result<EmailChangeStartResponse> = Result.failure(unsupportedVerification())
+
+    suspend fun verifyEmailChangeOld(
+        challengeId: String,
+        code: String,
+    ): Result<EmailChangeStartResponse> = Result.failure(unsupportedVerification())
+
+    suspend fun verifyEmailChangeNew(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> = Result.failure(unsupportedVerification())
+
+    suspend fun resendEmailChange(challengeId: String): Result<EmailChangeStartResponse> =
+        Result.failure(unsupportedVerification())
+
+    suspend fun startVerifyCurrentEmail(): Result<VerifyCurrentEmailStartResponse> =
+        Result.failure(unsupportedVerification())
+
+    suspend fun verifyCurrentEmail(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> = Result.failure(unsupportedVerification())
+
+    suspend fun resendVerifyCurrentEmail(challengeId: String): Result<VerifyCurrentEmailStartResponse> =
+        Result.failure(unsupportedVerification())
+
+    suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    ): Result<Unit> = Result.failure(unsupportedVerification())
+
+    suspend fun forgotPassword(email: String): Result<ForgotPasswordResponse> =
+        Result.failure(unsupportedVerification())
+
+    suspend fun verifyPasswordReset(
+        challengeId: String,
+        code: String,
+    ): Result<PasswordResetVerifyResponse> = Result.failure(unsupportedVerification())
+
+    suspend fun resetPassword(
+        resetTicket: String,
+        newPassword: String,
+    ): Result<Unit> = Result.failure(unsupportedVerification())
+
+    suspend fun resendPasswordReset(challengeId: String): Result<ForgotPasswordResponse> =
+        Result.failure(unsupportedVerification())
+
     /**
      * Completes a pending account switch. [clearLocalData] must be true for data owned by a
      * different account; unowned local data (no last user) may also be kept and adopted.
@@ -73,4 +152,7 @@ interface AuthRepository {
 
     /** Consumes the current notice, or only [noticeId] when provided. */
     fun consumeNotice(noticeId: Long? = null)
+
+    private fun unsupportedVerification(): Throwable =
+        UnsupportedOperationException("Account verification is not supported")
 }

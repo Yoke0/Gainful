@@ -46,6 +46,22 @@ class AccountSessionManagerTest {
         }
 
     @Test
+    fun commitVerifiedAccountRegistersTheAccountAndSetsTheActiveMarker() =
+        runTest {
+            val fixture = fixture()
+            fixture.auth.verifyAccount("alice", "password")
+
+            val result = fixture.manager.commitVerifiedAccount()
+
+            assertTrue(result is AccountSessionResult.Success)
+            val account = fixture.localAccounts.get("user-a")
+            assertEquals("alice", account?.username)
+            assertEquals(LocalAccountState.ACTIVE, account?.state)
+            assertEquals("user-a", fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
+        }
+
+    @Test
     fun logoutDeletesAccountDataButKeepsTheRegistryAndReturnsToLocalMode() =
         runTest {
             val fixture = fixture()
