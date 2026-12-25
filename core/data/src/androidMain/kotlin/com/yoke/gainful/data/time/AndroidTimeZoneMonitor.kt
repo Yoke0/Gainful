@@ -1,4 +1,4 @@
-package com.yoke.gainful.time
+package com.yoke.gainful.data.time
 
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import com.yoke.gainful.common.Logger
-import com.yoke.gainful.data.time.TimeZoneMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,7 +15,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.datetime.TimeZone
 
-class AndroidTimeZoneMonitor(context: Context) : TimeZoneMonitor {
+internal class AndroidTimeZoneMonitor(context: Context) : TimeZoneMonitor {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 

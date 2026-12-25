@@ -1,4 +1,4 @@
-package com.yoke.gainful.time
+package com.yoke.gainful.data.time
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

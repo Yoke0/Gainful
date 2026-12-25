@@ -1,9 +1,12 @@
 plugins {
-    alias(libs.plugins.gainful.kmp.library)
+    alias(libs.plugins.gainful.kmp.android.library)
 }
 
 kotlin {
     sourceSets {
+        androidMain.dependencies {
+            implementation(libs.androidx.core.ktx)
+        }
         commonMain.dependencies {
             api(projects.api.contract)
             api(projects.core.model)

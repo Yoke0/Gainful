@@ -1,8 +1,7 @@
 @file:OptIn(ExperimentalForeignApi::class)
 
-package com.yoke.gainful.time
+package com.yoke.gainful.data.time
 
-import com.yoke.gainful.data.time.TimeZoneMonitor
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +14,7 @@ import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSystemTimeZoneDidChangeNotification
 
-class IosTimeZoneMonitor : TimeZoneMonitor {
+internal class IosTimeZoneMonitor : TimeZoneMonitor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val currentTimeZone: Flow<TimeZone> =
