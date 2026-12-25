@@ -1,4 +1,4 @@
-package com.yoke.gainful
+package com.yoke.gainful.session
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -34,7 +34,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 private const val MIN_SPLASH_DURATION_MS = 1500L
 
 @Composable
-fun SplashScreen(
+internal fun SplashScreen(
     onInit: (suspend () -> Unit)? = null,
     onSplashFinished: () -> Unit,
 ) {
