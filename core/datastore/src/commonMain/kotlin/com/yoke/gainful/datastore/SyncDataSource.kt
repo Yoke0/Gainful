@@ -15,7 +15,10 @@ data class StoredTransactionCursor(
 
 class SyncDataSource(
     private val dataStore: DataStore<GainfulDataProto>,
-) {
+) : TransactionSyncDataSource {
+    /** The legacy store is single-account; the auth session is the account authority here. */
+    override fun isAccountActive(accountId: String): Boolean = true
+
     val transactionCursor: Flow<StoredTransactionCursor?> =
         dataStore.data.map { data ->
             val sync = data.sync_state ?: return@map null
@@ -38,10 +41,10 @@ class SyncDataSource(
             data.sync_state?.last_sync_at ?: 0L
         }
 
-    suspend fun getTransactionCursor(): StoredTransactionCursor? = transactionCursor.first()
+    override suspend fun getTransactionCursor(): StoredTransactionCursor? = transactionCursor.first()
 
     /** Stores the cursor and its owning user id in one update so they can never diverge. */
-    suspend fun setTransactionCursor(
+    override suspend fun setTransactionCursor(
         userId: String,
         cursor: String,
     ) {
@@ -57,7 +60,7 @@ class SyncDataSource(
         }
     }
 
-    suspend fun clearTransactionCursor() {
+    override suspend fun clearTransactionCursor() {
         dataStore.updateData { data ->
             val sync = data.sync_state ?: SyncStateProto()
             data.copy(
@@ -71,19 +74,19 @@ class SyncDataSource(
     }
 
     /** Legacy device-clock sync boundary, kept only so the migration can detect legacy data. */
-    suspend fun getLegacyLastTransactionSyncTime(): Long =
+    override suspend fun getLegacyLastTransactionSyncTime(): Long =
         dataStore.data.first().sync_state?.last_transaction_sync_time ?: 0L
 
-    suspend fun clearLegacyLastTransactionSyncTime() {
+    override suspend fun clearLegacyLastTransactionSyncTime() {
         dataStore.updateData { data ->
             val sync = data.sync_state ?: SyncStateProto()
             data.copy(sync_state = sync.copy(last_transaction_sync_time = 0L))
         }
     }
 
-    suspend fun getLastSyncAt(): Long = lastSyncAt.first()
+    override suspend fun getLastSyncAt(): Long = lastSyncAt.first()
 
-    suspend fun setLastSyncAt(time: Long) {
+    override suspend fun setLastSyncAt(time: Long) {
         dataStore.updateData { data ->
             val sync = data.sync_state ?: SyncStateProto()
             data.copy(sync_state = sync.copy(last_sync_at = time))

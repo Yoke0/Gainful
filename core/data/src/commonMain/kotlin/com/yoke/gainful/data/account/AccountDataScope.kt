@@ -31,6 +31,7 @@ import com.yoke.gainful.datastore.AccountWatchlistDataSource
 class AccountDataScope(
     val accountId: String,
     val dataStore: AccountDataStore,
+    val sync: AccountSyncDataSource,
     val settings: AccountSettingsRepository,
     val watchlist: WatchlistRepository,
     val imports: ImportRepository,
@@ -71,6 +72,7 @@ class AccountDataScopeFactory(
         return AccountDataScope(
             accountId = accountId,
             dataStore = dataStore,
+            sync = syncSource,
             settings = OfflineAccountSettingsRepository(settingsSource),
             watchlist = OfflineAccountWatchlistRepository(watchlistSource),
             imports = OfflineAccountImportRepository(importSource),

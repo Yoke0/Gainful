@@ -20,8 +20,11 @@ import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
+import com.yoke.gainful.datastore.AccountDataStoreFactory
+import com.yoke.gainful.datastore.AccountSyncDataSource
 import com.yoke.gainful.datastore.StoredTransactionCursor
 import com.yoke.gainful.datastore.SyncDataSource
+import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
@@ -497,6 +500,85 @@ class TransactionSyncServiceTest {
         }
 
     @Test
+    fun `account cursor survives a cold start after the legacy sync state is cleared`() =
+        runTest {
+            val fixture = Fixture(scope = backgroundScope, useAccountCursor = true)
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(listOf(null, "c1"), fixture.transactionApi.cursorRequests)
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.accountSyncDataSource.getTransactionCursor(),
+            )
+
+            // Simulate the next cold start: the legacy migrator clears the global sync state.
+            fixture.legacySyncDataSource.clearSyncState()
+            assertNull(fixture.legacySyncDataSource.getTransactionCursor())
+            fixture.transactionApi.cursorRequests.clear()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(listOf<String?>("c1"), fixture.transactionApi.cursorRequests)
+            assertEquals(
+                StoredTransactionCursor(cursor = "c1", userId = "user-1"),
+                fixture.accountSyncDataSource.getTransactionCursor(),
+            )
+            assertNull(fixture.legacySyncDataSource.getTransactionCursor())
+        }
+
+    @Test
+    fun `sync aborts before pull when the active account scope belongs to another account`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    useAccountCursor = true,
+                    accountId = "user-2",
+                )
+            fixture.transactionApi.pageResponses[null] =
+                page(listOf(serverTransaction("s-1")), nextCursor = "c1")
+            fixture.transactionApi.pageResponses["c1"] = emptyPage()
+
+            fixture.service.sync()
+            runCurrent()
+
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertTrue(fixture.transactionRepository.merged.isEmpty())
+            assertNull(fixture.accountSyncDataSource.getTransactionCursor())
+        }
+
+    @Test
+    fun `retrySync does not touch the queue when the active account scope belongs to another account`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    useAccountCursor = true,
+                    accountId = "user-2",
+                )
+            fixture.syncQueueRepository.seed(
+                entityId = "tx-1",
+                operation = "CREATE",
+                retryCount = 3,
+                failedAt = fixture.now,
+            )
+
+            fixture.service.retrySync()
+            runCurrent()
+
+            assertEquals(0, fixture.syncQueueRepository.resetRetriesCalls)
+            assertEquals(1, fixture.syncQueueRepository.items.size)
+            assertEquals(3, fixture.syncQueueRepository.items.single().retryCount)
+            assertEquals(0, fixture.transactionApi.createRequests.size)
+        }
+
+    @Test
     fun `tombstones delete local rows and drop queued work for the deleted entity`() =
         runTest {
             val fixture = Fixture(scope = backgroundScope)
@@ -871,6 +953,27 @@ class TransactionSyncServiceTest {
             assertEquals(0, prompt.transactionCount)
             assertEquals(0, fixture.transactionApi.getTransactionsCalls)
             assertEquals(500L, fixture.syncDataSource.getLegacyLastTransactionSyncTime())
+        }
+
+    @Test
+    fun `account-scoped legacy boundary without local transactions still prompts migration`() =
+        runTest {
+            val fixture =
+                Fixture(
+                    scope = backgroundScope,
+                    useAccountCursor = true,
+                    migrationState = TransactionMigrationState(),
+                )
+            fixture.seedAccountBoundary(500L)
+
+            fixture.service.sync()
+            runCurrent()
+
+            val prompt = assertIs<TransactionSyncPrompt.MigrationConfirm>(fixture.service.syncPrompt.value)
+            assertEquals(0, prompt.transactionCount)
+            assertEquals(0, fixture.transactionApi.getTransactionsCalls)
+            assertEquals(500L, fixture.accountSyncDataSource.getLegacyLastTransactionSyncTime())
+            assertEquals(0L, fixture.legacySyncDataSource.getLegacyLastTransactionSyncTime())
         }
 
     @Test
@@ -1862,6 +1965,8 @@ class TransactionSyncServiceTest {
             SyncRetryPolicy(maxAttempts = 5, baseDelayMillis = 1_000L, maxDelayMillis = 8_000L),
         migrationState: TransactionMigrationState =
             TransactionMigrationState(TransactionMigrationStatus.COMPLETED, "user-1"),
+        useAccountCursor: Boolean = false,
+        private val accountId: String = "user-1",
     ) {
         val events = mutableListOf<String>()
         var now = 1_000_000L
@@ -1870,7 +1975,11 @@ class TransactionSyncServiceTest {
         val transactionRepository = FakeTransactionRepository(events)
         val syncQueueRepository = FakeSyncQueueRepository(events)
         val dataStore = MemoryDataStore(GainfulDataProto())
-        val syncDataSource = SyncDataSource(dataStore)
+        val legacySyncDataSource = SyncDataSource(dataStore)
+        val accountSyncDataSource =
+            AccountSyncDataSource(AccountDataStoreFactory(dataStore).forAccount(accountId))
+        val syncDataSource: TransactionSyncDataSource =
+            if (useAccountCursor) accountSyncDataSource else legacySyncDataSource
         val assetRepository = FakeAssetRepository()
         val migrationStore =
             FakeTransactionMigrationStore(transactionRepository, events).also {
@@ -1894,6 +2003,17 @@ class TransactionSyncServiceTest {
 
         suspend fun seedLegacyCursor(time: Long) {
             dataStore.updateData { data ->
+                data.copy(
+                    sync_state =
+                        (data.sync_state ?: SyncStateProto()).copy(
+                            last_transaction_sync_time = time,
+                        ),
+                )
+            }
+        }
+
+        suspend fun seedAccountBoundary(time: Long) {
+            AccountDataStoreFactory(dataStore).forAccount(accountId).update { data ->
                 data.copy(
                     sync_state =
                         (data.sync_state ?: SyncStateProto()).copy(
