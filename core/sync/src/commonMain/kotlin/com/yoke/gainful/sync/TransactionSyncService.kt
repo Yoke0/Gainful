@@ -52,13 +52,15 @@ import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Incremental transaction sync with cursor pagination, tombstones, and a local outbox.
  *
  * Pulls server pages with a per-account keyset cursor, applies tombstones, uploads the local
  * operation queue with bounded retries, and runs the one-time legacy local-data migration.
- * Device clocks are never used as a sync boundary; the stored last-sync time is display-only.
+ * Device clocks are never used as a sync boundary; the stored last-sync time only decides
+ * whether a foreground trigger should skip an already-fresh pull.
  */
 class TransactionSyncService(
     private val transactionApi: TransactionApi,
@@ -92,6 +94,15 @@ class TransactionSyncService(
     @Volatile
     private var pausedSessionEpoch: Long? = null
 
+    @Volatile
+    private var consecutiveSyncFailures = 0
+
+    @Volatile
+    private var lastSyncErrorAtMillis: Long? = null
+
+    @Volatile
+    private var forceInitialSync = false
+
     /** Failed queue items already surfaced through [syncErrors] for this service instance. */
     private val reportedFailedQueueItemIds = mutableSetOf<Int>()
 
@@ -105,10 +116,36 @@ class TransactionSyncService(
         periodicSyncJob?.cancel()
         periodicSyncJob =
             scope.launch {
+                var firstIteration = true
                 while (isActive && authRepository.authState.first().canStartSync) {
-                    // Run immediately so startup/login restores sync without waiting a full interval.
-                    sync()
-                    delay(periodicInterval)
+                    if (firstIteration) {
+                        val forceSync = forceInitialSync
+                        forceInitialSync = false
+                        if (forceSync) {
+                            if (triggeredSyncJob?.isActive == true) {
+                                // Another trigger is already running; let it finish and only pull if stale.
+                                syncLocked(resetRetries = false, onlyIfStale = FOREGROUND_STALE_AFTER)
+                            } else {
+                                // A full stop (login, re-auth, account switch) always refreshes.
+                                sync()
+                            }
+                        } else {
+                            // Foreground starts sync immediately unless the data is already fresh.
+                            syncLocked(resetRetries = false, onlyIfStale = FOREGROUND_STALE_AFTER)
+                        }
+                        firstIteration = false
+                    } else {
+                        sync()
+                    }
+                    val delayMillis =
+                        if (consecutiveSyncFailures > 0) {
+                            retryPolicy
+                                .backoffDelayMillis(consecutiveSyncFailures)
+                                .coerceAtMost(periodicInterval.inWholeMilliseconds)
+                        } else {
+                            periodicInterval.inWholeMilliseconds
+                        }
+                    delay(delayMillis)
                 }
             }
     }
@@ -123,6 +160,23 @@ class TransactionSyncService(
         promptActionJob?.cancel()
         promptActionJob = null
         _syncPrompt.value = null
+        consecutiveSyncFailures = 0
+        lastSyncErrorAtMillis = null
+        forceInitialSync = true
+    }
+
+    /**
+     * Pauses foreground polling while preserving a pending migration or cursor prompt. The loop
+     * and in-flight syncs are cancelled; a user-confirmed prompt action is allowed to finish so
+     * backgrounding does not abort a migration that is already running.
+     */
+    fun pausePeriodicSync() {
+        periodicSyncJob?.cancel()
+        periodicSyncJob = null
+        triggeredSyncJob?.cancel()
+        triggeredSyncJob = null
+        activeSyncJob?.cancel()
+        activeSyncJob = null
     }
 
     override suspend fun stopAndAwait() {
@@ -137,6 +191,15 @@ class TransactionSyncService(
      * through the same mutex.
      */
     fun triggerSync(): Job = launchTriggeredSync(resetRetries = false)
+
+    /**
+     * Runs a sync only when the data is stale or local queue work is waiting. Reuses an
+     * in-flight triggered sync so foreground and screen-entry triggers do not cancel each other.
+     */
+    fun triggerSyncIfStale(maxAge: Duration = FOREGROUND_STALE_AFTER): Job {
+        triggeredSyncJob?.takeIf { it.isActive }?.let { return it }
+        return launchTriggeredSync(resetRetries = false, onlyIfStale = maxAge)
+    }
 
     /**
      * User-initiated retry from the sync error snackbar: clears persisted retry/backoff state so
@@ -196,7 +259,7 @@ class TransactionSyncService(
         syncLocked(resetRetries = false)
     }
 
-    private suspend fun syncLocked(resetRetries: Boolean) {
+    private suspend fun syncLocked(resetRetries: Boolean, onlyIfStale: Duration? = null) {
         syncMutex.withLock {
             val authState = authRepository.authState.first()
             if (!authState.canStartSync) return
@@ -211,6 +274,8 @@ class TransactionSyncService(
                 if (resetRetries) {
                     val ownerUserId = authenticated.profile?.id ?: return
                     ensureSyncAccount(ownerUserId)
+                    consecutiveSyncFailures = 0
+                    lastSyncErrorAtMillis = null
                     try {
                         syncQueueRepository.resetRetries()
                     } catch (e: CancellationException) {
@@ -219,12 +284,15 @@ class TransactionSyncService(
                         Logger.error(TAG, "Failed to reset sync retries", e)
                     }
                 }
-                performSync(sessionEpoch, dataGeneration, authenticated)
+                performSync(sessionEpoch, dataGeneration, authenticated, onlyIfStale)
+                consecutiveSyncFailures = 0
+                lastSyncErrorAtMillis = null
             } catch (e: CancellationException) {
                 throw e
             } catch (_: SyncAborted) {
                 // The session or account-data generation changed; stop writing without an error.
             } catch (e: Throwable) {
+                consecutiveSyncFailures += 1
                 handleTerminalSyncFailure(e, sessionEpoch)
             } finally {
                 if (activeSyncJob === currentJob) {
@@ -234,11 +302,11 @@ class TransactionSyncService(
         }
     }
 
-    private fun launchTriggeredSync(resetRetries: Boolean): Job {
+    private fun launchTriggeredSync(resetRetries: Boolean, onlyIfStale: Duration? = null): Job {
         triggeredSyncJob?.cancel()
         val job =
             scope.launch {
-                syncLocked(resetRetries)
+                syncLocked(resetRetries, onlyIfStale)
             }
         triggeredSyncJob = job
         job.invokeOnCompletion {
@@ -274,13 +342,18 @@ class TransactionSyncService(
         sessionEpoch: Long,
         dataGeneration: Long,
         authenticated: AuthState.Authenticated,
+        onlyIfStale: Duration?,
     ) {
         val ownerUserId = authenticated.profile?.id ?: return
         ensureSyncAccount(ownerUserId)
-        Logger.info(TAG, "Starting sync for user=$ownerUserId")
 
         // 1. One-time legacy local-data migration gate.
         if (!resolveMigration(sessionEpoch, dataGeneration, ownerUserId)) return
+
+        if (onlyIfStale != null && !isStale(onlyIfStale)) return
+
+        forceInitialSync = false
+        Logger.info(TAG, "Starting sync for user=$ownerUserId")
 
         // 2. Incremental pull driven by the per-account server cursor (never the device clock).
         val storedCursor = syncDataSource.getTransactionCursor()
@@ -311,6 +384,12 @@ class TransactionSyncService(
         // 3. Upload pending local operations.
         processSyncQueue(sessionEpoch, dataGeneration)
         Logger.info(TAG, "Sync completed")
+    }
+
+    private suspend fun isStale(maxAge: Duration): Boolean {
+        val lastSyncAt = syncDataSource.getLastSyncAt()
+        if (lastSyncAt <= 0L || nowMillis() - lastSyncAt >= maxAge.inWholeMilliseconds) return true
+        return syncQueueRepository.getAll().any { it.failedAt == null }
     }
 
     /**
@@ -974,7 +1053,13 @@ class TransactionSyncService(
         } else {
             val failure = e.toFailure()
             Logger.warn(TAG, "Sync failed: ${failure.message}")
-            emitSyncError(failure)
+            val now = nowMillis()
+            val lastReported = lastSyncErrorAtMillis
+            if (lastReported == null || now - lastReported >= ERROR_REPORT_INTERVAL_MILLIS) {
+                if (emitSyncError(failure)) {
+                    lastSyncErrorAtMillis = now
+                }
+            }
         }
     }
 
@@ -1094,5 +1179,7 @@ class TransactionSyncService(
         private const val TRANSACTION_ENTITY_TYPE = "transaction"
         private const val OPERATION_CREATE = "CREATE"
         private const val OPERATION_DELETE = "DELETE"
+        private val FOREGROUND_STALE_AFTER = 30.seconds
+        private const val ERROR_REPORT_INTERVAL_MILLIS = 5 * 60_000L
     }
 }

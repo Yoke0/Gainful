@@ -23,6 +23,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.data.account.AccountSessionManager
@@ -114,6 +118,13 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     var showSplash by rememberSaveable { mutableStateOf(true) }
     var sessionReady by remember { mutableStateOf(authRepository.isSessionRestored) }
     var lastAccountId by remember { mutableStateOf<String?>(null) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isForeground by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { isForeground = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { isForeground = false }
 
     LaunchedEffect(authState) {
         val accountId = (authState as? AuthState.Authenticated)?.profile?.id
@@ -186,11 +197,12 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                 )
 
                 ProvideGainLossColors(scheme = appSettings.gainLossColorScheme) {
-                    LaunchedEffect(sessionReady, showSplash, canStartSync) {
-                        if (sessionReady && !showSplash && canStartSync) {
-                            syncCoordinator.startPeriodicSync()
-                        } else {
-                            syncCoordinator.stopPeriodicSync()
+                    LaunchedEffect(sessionReady, showSplash, canStartSync, isForeground) {
+                        when {
+                            !sessionReady || showSplash -> syncCoordinator.pausePeriodicSync()
+                            !canStartSync -> syncCoordinator.stopPeriodicSync()
+                            isForeground -> syncCoordinator.startPeriodicSync()
+                            else -> syncCoordinator.pausePeriodicSync()
                         }
                     }
 
@@ -242,11 +254,15 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                 } else if (currentScope?.accountId != profile.id) {
                                     SessionLoadingScreen()
                                 } else {
-                                    AuthenticatedContent(sessionKey = authenticated.sessionEpoch)
+                                    AuthenticatedContent(
+                                        sessionKey = authenticated.sessionEpoch,
+                                        isForeground = isForeground,
+                                    )
                                 }
                             } else if (currentScope?.accountId == LOCAL_ACCOUNT_ID) {
                                 AuthenticatedContent(
                                     sessionKey = LOCAL_SESSION_KEY,
+                                    isForeground = isForeground,
                                     pendingLoginEmail = pendingLoginEmail,
                                     onPendingLoginConsumed = authEntryCoordinator::consumeLoginRequest,
                                 )
@@ -277,11 +293,13 @@ fun App(onTitleReady: (String) -> Unit = {}) {
 @Composable
 private fun AuthenticatedContent(
     sessionKey: Long?,
+    isForeground: Boolean,
     pendingLoginEmail: String? = null,
     onPendingLoginConsumed: () -> Unit = {},
 ) {
     key(sessionKey) {
         val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
+        val syncCoordinator = koinInject<SyncCoordinator>()
         viewModelStoreRegistry.beginSession(sessionKey)
         val navigationState =
             rememberNavigationState(
@@ -290,6 +308,12 @@ private fun AuthenticatedContent(
                 configuration = serializersConfig,
             )
         val navigator = remember { Navigator(navigationState) }
+        val currentKey = navigationState.currentKey
+        LaunchedEffect(currentKey, isForeground) {
+            if (isForeground && currentKey.isTransactionDataDestination()) {
+                syncCoordinator.requestTransactionSyncIfStale()
+            }
+        }
         LaunchedEffect(pendingLoginEmail) {
             val email = pendingLoginEmail
             if (!email.isNullOrBlank()) {
@@ -332,6 +356,12 @@ private fun AuthenticatedContent(
         }
     }
 }
+
+private fun NavKey.isTransactionDataDestination(): Boolean =
+    this is DashboardNavKey ||
+        this is HoldingsNavKey ||
+        this is TransactionsNavKey ||
+        this is StockDetailNavKey
 
 private data class SyncErrorEvent(
     val id: Long,

@@ -23,6 +23,11 @@ class SyncCoordinator(
         watchlistSync.stopPeriodicSync()
     }
 
+    fun pausePeriodicSync() {
+        transactionSync.pausePeriodicSync()
+        watchlistSync.pausePeriodicSync()
+    }
+
     override suspend fun stopAndAwait() {
         coroutineScope {
             launch { transactionSync.stopAndAwait() }
@@ -33,6 +38,10 @@ class SyncCoordinator(
     fun retrySync() {
         transactionSync.retrySync()
         watchlistSync.retrySync()
+    }
+
+    fun requestTransactionSyncIfStale() {
+        transactionSync.triggerSyncIfStale()
     }
 
     val syncErrors = merge(transactionSync.syncErrors, watchlistSync.syncErrors)

@@ -119,6 +119,10 @@ class WatchlistSyncService(
     }
 
     override fun stopPeriodicSync() {
+        pausePeriodicSync()
+    }
+
+    fun pausePeriodicSync() {
         periodicJob?.cancel()
         periodicJob = null
         triggerJob?.cancel()
