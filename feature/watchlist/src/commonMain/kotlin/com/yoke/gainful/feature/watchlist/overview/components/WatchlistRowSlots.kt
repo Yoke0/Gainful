@@ -4,9 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,17 +18,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.model.WatchlistItem
-import com.yoke.gainful.timeago.rememberTimeAgoText
 import gainful.core.designsystem.generated.resources.ic_drag_handle
 import gainful.core.designsystem.generated.resources.ic_minus
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.drag_handle_description
 import gainful.feature.watchlist.generated.resources.holding_badge
 import gainful.feature.watchlist.generated.resources.remove_description
-import gainful.feature.watchlist.generated.resources.watchlist_followed_ago
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -62,35 +57,6 @@ internal fun WatchlistHoldingBadge() {
             Modifier
                 .clip(MaterialTheme.shapes.extraSmall)
                 .background(MaterialTheme.colorScheme.primaryContainer)
-                .padding(horizontal = 8.dp),
-    )
-}
-
-@Composable
-internal fun WatchlistBadges(item: WatchlistItem) {
-    if (!item.isHolding && item.followedAt <= 0L) return
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (item.isHolding) WatchlistHoldingBadge()
-        if (item.followedAt > 0L) WatchlistFollowedBadge(item.followedAt)
-    }
-}
-
-@Composable
-internal fun WatchlistFollowedBadge(followedAt: Long) {
-    if (followedAt <= 0L) return
-    Text(
-        text = stringResource(Res.string.watchlist_followed_ago, rememberTimeAgoText(followedAt)),
-        style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-            Modifier
-                .clip(MaterialTheme.shapes.extraSmall)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(horizontal = 8.dp),
     )
 }
