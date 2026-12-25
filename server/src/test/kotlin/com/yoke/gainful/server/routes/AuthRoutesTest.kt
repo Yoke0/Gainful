@@ -505,11 +505,14 @@ class AuthRoutesTest {
         }
 
     @Test
-    fun `POST register returns generic conflict for normalized duplicates`() =
+    fun `POST register start returns field conflict details for normalized duplicates`() =
         testApplication {
             application { testModule() }
 
             assertEquals(HttpStatusCode.Created, client.registerUser("TestUser", email = "Test@Test.com").status)
+            val intentsBefore = registrationIntentCount()
+            val challengesBefore = verificationChallengeCount()
+            val outboxBefore = emailOutboxCount()
 
             val usernameConflict = client.registerUser("testuser", email = "other@test.com")
             val emailConflict = client.registerUser("otheruser", email = " test@test.com ")
@@ -522,6 +525,68 @@ class AuthRoutesTest {
             val emailMessage = emailConflict.apiError()["message"]?.jsonPrimitive?.content
             assertEquals("Username or email already exists", usernameMessage)
             assertEquals(usernameMessage, emailMessage)
+            val usernameDetails = usernameConflict.apiError()["conflict"]?.jsonObject
+            assertEquals(false, usernameDetails?.get("emailRegistered")?.jsonPrimitive?.content?.toBoolean())
+            assertEquals(true, usernameDetails?.get("usernameRegistered")?.jsonPrimitive?.content?.toBoolean())
+            val emailDetails = emailConflict.apiError()["conflict"]?.jsonObject
+            assertEquals(true, emailDetails?.get("emailRegistered")?.jsonPrimitive?.content?.toBoolean())
+            assertEquals(false, emailDetails?.get("usernameRegistered")?.jsonPrimitive?.content?.toBoolean())
+            assertEquals(intentsBefore, registrationIntentCount())
+            assertEquals(challengesBefore, verificationChallengeCount())
+            assertEquals(outboxBefore, emailOutboxCount())
+        }
+
+    @Test
+    fun `POST login accepts email as identifier`() =
+        testApplication {
+            application { testModule() }
+            assertEquals(HttpStatusCode.Created, client.registerUser("emailuser", email = "Email@Example.com").status)
+
+            val response = client.login("  EMAIL@example.com  ", "12345678")
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            val body = Json.parseToJsonElement(response.bodyAsText()).jsonObject
+            assertEquals("emailuser", body["username"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `POST register verify returns conflict details when another account wins the race`() =
+        testApplication {
+            application { testModule() }
+            val start =
+                client.post(AUTH_REGISTER_START) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"raceuser","email":"race@test.com","password":"12345678"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, start.status)
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            transaction(database) {
+                Users.insert {
+                    it[id] = Uuid.random()
+                    it[username] = "winner"
+                    it[usernameNormalized] = "winner"
+                    it[email] = "race@test.com"
+                    it[emailNormalized] = "race@test.com"
+                    it[passwordHash] = TEST_PASSWORD_UTILS.hashPassword("12345678")
+                }
+            }
+
+            val verify =
+                client.post(AUTH_REGISTER_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+
+            assertEquals(HttpStatusCode.Conflict, verify.status)
+            val error = verify.apiError()
+            assertEquals("REGISTRATION_CONFLICT", error["code"]?.jsonPrimitive?.content)
+            val conflict = error["conflict"]?.jsonObject
+            assertEquals(true, conflict?.get("emailRegistered")?.jsonPrimitive?.content?.toBoolean())
+            assertEquals(false, conflict?.get("usernameRegistered")?.jsonPrimitive?.content?.toBoolean())
         }
 
     @Test
@@ -922,5 +987,20 @@ class AuthRoutesTest {
                 .where { LoginAttempts.scope eq "login_account" }
                 .toList()
                 .sumOf { it[LoginAttempts.failureCount] }
+        }
+
+    private fun registrationIntentCount(): Int =
+        transaction(database) {
+            RegistrationIntents.selectAll().count().toInt()
+        }
+
+    private fun verificationChallengeCount(): Int =
+        transaction(database) {
+            EmailVerificationChallenges.selectAll().count().toInt()
+        }
+
+    private fun emailOutboxCount(): Int =
+        transaction(database) {
+            EmailOutbox.selectAll().count().toInt()
         }
 }

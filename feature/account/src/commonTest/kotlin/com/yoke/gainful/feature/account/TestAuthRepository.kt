@@ -118,6 +118,7 @@ internal class TestAuthRepository : AuthRepository {
     var restoreSessionCalls = 0
         private set
     var loginCalls = 0
+    var lastLoginIdentifier: String? = null
         private set
     var registerCalls = 0
         private set
@@ -195,10 +196,11 @@ internal class TestAuthRepository : AuthRepository {
     }
 
     override suspend fun login(
-        username: String,
+        identifier: String,
         password: String,
     ): AuthActionResult {
         loginCalls++
+        lastLoginIdentifier = identifier
         loginGate?.await()
         return loginResult
     }

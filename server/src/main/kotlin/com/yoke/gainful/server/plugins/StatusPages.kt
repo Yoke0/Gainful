@@ -2,6 +2,7 @@ package com.yoke.gainful.server.plugins
 
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.FailureResponse
+import com.yoke.gainful.api.RegistrationConflictDetails
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
@@ -25,7 +26,8 @@ class NotFoundException(message: String) : Failure.Http(HttpStatusCode.NotFound,
 class ConflictException(
     message: String,
     code: String? = null,
-) : Failure.Http(HttpStatusCode.Conflict, message, code = code)
+    conflict: RegistrationConflictDetails? = null,
+) : Failure.Http(HttpStatusCode.Conflict, message, code = code, conflict = conflict)
 
 class UnauthorizedException(message: String) : Failure.Http(HttpStatusCode.Unauthorized, message)
 
@@ -79,6 +81,7 @@ fun Application.configureStatusPages(realm: String) {
                         validation = true,
                         code = cause.code,
                         attemptsRemaining = cause.attemptsRemaining,
+                        conflict = cause.conflict,
                     )
                 }
 
@@ -93,6 +96,7 @@ fun Application.configureStatusPages(realm: String) {
                         cause.message,
                         code = cause.code,
                         attemptsRemaining = cause.attemptsRemaining,
+                        conflict = cause.conflict,
                     )
                 }
             }
@@ -158,6 +162,7 @@ internal suspend fun ApplicationCall.respondFailure(
     validation: Boolean = false,
     code: String? = null,
     attemptsRemaining: Int? = null,
+    conflict: RegistrationConflictDetails? = null,
 ) {
     val requestId = requestId()
     attributes.put(FailureRespondedKey, Unit)
@@ -169,6 +174,7 @@ internal suspend fun ApplicationCall.respondFailure(
             message = message,
             requestId = requestId,
             attemptsRemaining = attemptsRemaining,
+            conflict = conflict,
         ),
     )
 }

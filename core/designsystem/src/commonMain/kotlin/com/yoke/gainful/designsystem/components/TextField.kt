@@ -86,10 +86,18 @@ fun rememberTextFieldStateWithCallback(
 private fun ReportTextFieldChanges(
     state: TextFieldState,
     onTextChanged: (String) -> Unit,
+    reportInitialValue: Boolean = true,
 ) {
     val currentOnTextChanged by rememberUpdatedState(onTextChanged)
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collectLatest { currentOnTextChanged(it) }
+    LaunchedEffect(state, reportInitialValue) {
+        var skipInitialValue = !reportInitialValue
+        snapshotFlow { state.text.toString() }.collectLatest { value ->
+            if (skipInitialValue) {
+                skipInitialValue = false
+            } else {
+                currentOnTextChanged(value)
+            }
+        }
     }
 }
 
@@ -231,6 +239,7 @@ fun LabeledTextField(
     enabled: Boolean = true,
     readOnly: Boolean = false,
     state: TextFieldState? = null,
+    reportInitialValue: Boolean = true,
     shape: Shape = MaterialTheme.shapes.small,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailingIcon: (@Composable () -> Unit)? = null,
@@ -238,7 +247,7 @@ fun LabeledTextField(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = state ?: rememberTextFieldState(initialText)
-    ReportTextFieldChanges(textFieldState, onTextChanged)
+    ReportTextFieldChanges(textFieldState, onTextChanged, reportInitialValue)
 
     Column(modifier = modifier) {
         Row(

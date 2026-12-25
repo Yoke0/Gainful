@@ -34,7 +34,7 @@ interface AuthRepository {
     suspend fun restoreSession()
 
     suspend fun login(
-        username: String,
+        identifier: String,
         password: String,
     ): AuthActionResult
 

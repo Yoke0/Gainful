@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +27,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
@@ -104,14 +107,22 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 @Composable
 fun ForgotPasswordScreen(
     viewModel: ForgotPasswordViewModel,
+    initialEmail: String = "",
     onBack: () -> Unit,
-    onDone: () -> Unit,
+    onNavigateToLogin: (String) -> Unit,
+    onDone: (String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    LaunchedEffect(initialEmail) {
+        if (initialEmail.isNotBlank()) {
+            viewModel.onIntent(ForgotPasswordIntent.SetInitialEmail(initialEmail))
+        }
+    }
     ForgotPasswordContent(
         uiState = uiState,
         onIntent = viewModel::onIntent,
         onBack = onBack,
+        onNavigateToLogin = onNavigateToLogin,
         onDone = onDone,
     )
 }
@@ -122,11 +133,31 @@ private fun ForgotPasswordContent(
     uiState: ForgotPasswordUiState,
     onIntent: (ForgotPasswordIntent) -> Unit,
     onBack: () -> Unit,
-    onDone: () -> Unit,
+    onNavigateToLogin: (String) -> Unit,
+    onDone: (String) -> Unit,
 ) {
     val otpFocus = remember { FocusRequester() }
+    val emailState = rememberTextFieldState(uiState.email)
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
+    var syncInitialized by remember { mutableStateOf(false) }
 
+    LaunchedEffect(uiState.email) {
+        val target = uiState.email
+        val current = emailState.text.toString()
+        if (!syncInitialized) {
+            syncInitialized = true
+            if (current.isNotBlank() && current != target) {
+                onIntent(ForgotPasswordIntent.SetEmail(current))
+                return@LaunchedEffect
+            }
+        }
+        if (current != target) {
+            emailState.edit {
+                replace(0, length, target)
+                selection = TextRange(target.length)
+            }
+        }
+    }
     LaunchedEffect(Unit) {
         while (true) {
             now = Clock.System.now().toEpochMilliseconds()
@@ -138,13 +169,18 @@ private fun ForgotPasswordContent(
             otpFocus.requestFocus()
         }
     }
+    LaunchedEffect(uiState.completed) {
+        if (uiState.completed) {
+            onDone(uiState.email.trim())
+        }
+    }
     BackHandler(enabled = uiState.step != ForgotPasswordStep.EMAIL) {
         when (uiState.step) {
             ForgotPasswordStep.OTP,
             ForgotPasswordStep.NEW_PASSWORD,
             -> onIntent(ForgotPasswordIntent.BackToEmail)
 
-            ForgotPasswordStep.SUCCESS -> onDone()
+            ForgotPasswordStep.SUCCESS -> onIntent(ForgotPasswordIntent.Complete)
 
             ForgotPasswordStep.EMAIL -> Unit
         }
@@ -223,6 +259,8 @@ private fun ForgotPasswordContent(
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
                             enabled = !uiState.isLoading,
+                            state = emailState,
+                            reportInitialValue = false,
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
@@ -258,7 +296,9 @@ private fun ForgotPasswordContent(
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier =
                                     Modifier
-                                        .clickable(enabled = !uiState.isLoading) { onBack() }
+                                        .clickable(enabled = !uiState.isLoading) {
+                                            onNavigateToLogin(emailState.text.toString().trim())
+                                        }
                                         .padding(start = 4.dp),
                             )
                         }
@@ -390,7 +430,8 @@ private fun ForgotPasswordContent(
                         title = stringResource(Res.string.forgot_password_success_title),
                         message = stringResource(Res.string.forgot_password_success_message),
                         actionLabel = stringResource(Res.string.forgot_password_back_login),
-                        onAction = onDone,
+                        onAction = { onIntent(ForgotPasswordIntent.Complete) },
+                        actionEnabled = !uiState.isLoading,
                     ) {
                         AuthSummaryCard {
                             AuthSummaryRow(

@@ -68,6 +68,7 @@ private val AccountTileWidth = 70.dp
 internal fun RecentAccountsRail(
     accounts: List<RecentAccount>,
     selectedUsername: String?,
+    newAccountSelected: Boolean,
     newAccountLabel: String,
     contentDescription: String,
     onSelectionChanged: (String?) -> Unit,
@@ -161,7 +162,7 @@ internal fun RecentAccountsRail(
             ) { page ->
                 val account = if (page == 0) null else accounts.getOrNull(page - 1)
                 val username = account?.username
-                val selected = page == pagerState.currentPage
+                val selected = page == pagerState.currentPage && (page != 0 || newAccountSelected)
                 val currentPosition = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 AccountRailItem(
                     label = if (page == 0) newAccountLabel else username.orEmpty(),

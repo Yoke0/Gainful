@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.account.di
 
 import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.feature.account.login.LoginViewModel
+import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.feature.account.profile.AvatarEditorViewModel
 import com.yoke.gainful.feature.account.profile.ProfileViewModel
 import com.yoke.gainful.feature.account.register.RegisterViewModel
@@ -15,6 +16,7 @@ import org.koin.dsl.module
 
 val accountViewModelModule =
     module {
+        single { AuthEntryCoordinator() }
         viewModel {
             LoginViewModel(
                 authRepository = get(),
@@ -26,7 +28,7 @@ val accountViewModelModule =
         viewModel { ProfileViewModel(get(), get(), get()) }
         viewModel { AccountSecurityViewModel(get()) }
         viewModel { ChangePasswordViewModel(get()) }
-        viewModel { ForgotPasswordViewModel(get()) }
+        viewModel { ForgotPasswordViewModel(get(), get()) }
         viewModel { ChangeEmailViewModel(get()) }
         viewModel { VerifyEmailViewModel(get()) }
         viewModel { AvatarEditorViewModel(get()) }

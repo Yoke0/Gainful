@@ -130,7 +130,7 @@ fun Route.authRoutes() {
 
         val response =
             authService.login(
-                username = request.username,
+                identifier = request.username,
                 password = request.password,
                 device = request.device,
                 userAgent = userAgent,

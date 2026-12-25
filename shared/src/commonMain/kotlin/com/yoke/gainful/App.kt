@@ -37,7 +37,9 @@ import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.time.TimeZoneMonitor
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.designsystem.theme.GainfulTheme
+import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
+import com.yoke.gainful.feature.account.navigation.LoginWithIdentifierNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.feature.account.navigation.accountEntry
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
@@ -90,12 +92,14 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     val syncCoordinator = koinInject<SyncCoordinator>()
     val authRepository = koinInject<AuthRepository>()
     val accountSessionManager = koinInject<AccountSessionManager>()
+    val authEntryCoordinator = koinInject<AuthEntryCoordinator>()
     val legacyAccountDataMigrator = koinInject<LegacyAccountDataMigrator>()
     val timeZoneMonitor = koinInject<TimeZoneMonitor>()
     val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
     val currentTimeZone by timeZoneMonitor.currentTimeZone.collectAsState(initial = TimeZone.currentSystemDefault())
 
     val authState by authRepository.authState.collectAsState()
+    val pendingLoginEmail by authEntryCoordinator.pendingLoginEmail.collectAsState()
     val currentScope by accountSessionManager.currentScope.collectAsState()
     val syncPrompt by transactionSyncService.syncPrompt.collectAsState()
     val authenticatedSessionKey = (authState as? AuthState.Authenticated)?.sessionEpoch
@@ -241,7 +245,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                                     AuthenticatedContent(sessionKey = authenticated.sessionEpoch)
                                 }
                             } else if (currentScope?.accountId == LOCAL_ACCOUNT_ID) {
-                                AuthenticatedContent(sessionKey = LOCAL_SESSION_KEY)
+                                AuthenticatedContent(
+                                    sessionKey = LOCAL_SESSION_KEY,
+                                    pendingLoginEmail = pendingLoginEmail,
+                                    onPendingLoginConsumed = authEntryCoordinator::consumeLoginRequest,
+                                )
                             } else {
                                 SessionLoadingScreen()
                             }
@@ -267,7 +275,11 @@ fun App(onTitleReady: (String) -> Unit = {}) {
 }
 
 @Composable
-private fun AuthenticatedContent(sessionKey: Long?) {
+private fun AuthenticatedContent(
+    sessionKey: Long?,
+    pendingLoginEmail: String? = null,
+    onPendingLoginConsumed: () -> Unit = {},
+) {
     key(sessionKey) {
         val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
         viewModelStoreRegistry.beginSession(sessionKey)
@@ -278,6 +290,13 @@ private fun AuthenticatedContent(sessionKey: Long?) {
                 configuration = serializersConfig,
             )
         val navigator = remember { Navigator(navigationState) }
+        LaunchedEffect(pendingLoginEmail) {
+            val email = pendingLoginEmail
+            if (!email.isNullOrBlank()) {
+                navigator.navigate(LoginWithIdentifierNavKey(email, exitRegistration = true))
+                onPendingLoginConsumed()
+            }
+        }
 
         HoldingsFeatureHost(
             isHoldingsActive = navigationState.currentKey == HoldingsNavKey,

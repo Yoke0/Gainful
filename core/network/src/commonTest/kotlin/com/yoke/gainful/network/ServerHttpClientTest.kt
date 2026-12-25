@@ -2,6 +2,7 @@ package com.yoke.gainful.network
 
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.api.FailureResponse
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.api.canRetry
 import com.yoke.gainful.network.server.ServerClientTimeouts
 import com.yoke.gainful.network.server.ServerRetryPolicy
@@ -107,6 +108,40 @@ class ServerHttpClientTest {
             assertEquals(HttpStatusCode.BadRequest, http.status)
             assertEquals("VALIDATION_ERROR", http.code)
             assertEquals("req-validation", http.requestId)
+        }
+
+    @Test
+    fun `maps registration conflict details from error responses`() =
+        runTest {
+            val conflict =
+                RegistrationConflictDetails(
+                    emailRegistered = true,
+                    usernameRegistered = false,
+                )
+            val client =
+                createClient(
+                    MockEngine { _ ->
+                        respond(
+                            content =
+                                json.encodeToString(
+                                    FailureResponse(
+                                        code = "REGISTRATION_CONFLICT",
+                                        message = "Username or email already exists",
+                                        requestId = "req-conflict",
+                                        conflict = conflict,
+                                    ),
+                                ),
+                            status = HttpStatusCode.Conflict,
+                            headers = jsonHeaders("req-conflict"),
+                        )
+                    },
+                )
+
+            val failure = assertFailsWith<Failure> { client.get("/test") }
+
+            val http = assertIs<Failure.Http>(failure)
+            assertEquals("REGISTRATION_CONFLICT", http.code)
+            assertEquals(conflict, http.conflict)
         }
 
     @Test

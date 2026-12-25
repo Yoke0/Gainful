@@ -237,7 +237,7 @@ components:
       properties:
         username:
           type: "string"
-          description: "Matched after trimming and lowercasing. Existing usernames are not subject to registration rules."
+          description: "Username or email. Trimmed and lowercased; email is matched first when the value contains '@', otherwise username lookup is used. Existing identifiers are not subject to registration rules."
         password:
           type: "string"
           maxLength: 128
@@ -572,6 +572,21 @@ components:
           type: "integer"
           nullable: true
           description: "Remaining verification-code attempts when a verification attempt fails"
+        conflict:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/RegistrationConflictDetails"
+
+    RegistrationConflictDetails:
+      type: "object"
+      required: ["emailRegistered", "usernameRegistered"]
+      properties:
+        emailRegistered:
+          type: "boolean"
+          description: "True when the normalized email already belongs to an account"
+        usernameRegistered:
+          type: "boolean"
+          description: "True when the normalized username already belongs to an account"
 
   responses:
     TooManyRequests:
@@ -641,6 +656,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
+        "409":
+          description: "Username or email already exists; no code was sent and no registration state was created. Includes conflict details."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "413":
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
@@ -670,7 +691,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
         "409":
-          description: "Username or email already exists; only revealed after verification"
+          description: "Username or email already exists (race fallback after a code was issued); includes conflict details."
           content:
             application/json:
               schema:
@@ -883,7 +904,7 @@ paths:
   /api/auth/login:
     post:
       tags: ["Auth"]
-      summary: "Login and get JWT token"
+      summary: "Login with username or email and get JWT token"
       requestBody:
         required: true
         content:

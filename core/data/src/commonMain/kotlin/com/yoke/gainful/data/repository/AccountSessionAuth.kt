@@ -41,7 +41,7 @@ interface AccountSessionAuth {
     suspend fun stopSync()
 
     suspend fun verifyAccount(
-        username: String,
+        identifier: String,
         password: String,
     ): AccountVerificationResult
 

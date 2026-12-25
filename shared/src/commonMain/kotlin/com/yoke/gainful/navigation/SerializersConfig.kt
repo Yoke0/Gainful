@@ -8,7 +8,7 @@ import com.yoke.gainful.feature.account.navigation.ChangeEmailNavKey
 import com.yoke.gainful.feature.account.navigation.ChangePasswordNavKey
 import com.yoke.gainful.feature.account.navigation.ForgotPasswordNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
-import com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey
+import com.yoke.gainful.feature.account.navigation.LoginWithIdentifierNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.feature.account.navigation.RegisterNavKey
 import com.yoke.gainful.feature.account.navigation.VerifyEmailNavKey
@@ -36,7 +36,7 @@ val serializersConfig =
                     subclass(AddTransactionNavKey::class, AddTransactionNavKey.serializer())
                     subclass(StockDetailNavKey::class, StockDetailNavKey.serializer())
                     subclass(LoginNavKey::class, LoginNavKey.serializer())
-                    subclass(LoginWithUsernameNavKey::class, LoginWithUsernameNavKey.serializer())
+                    subclass(LoginWithIdentifierNavKey::class, LoginWithIdentifierNavKey.serializer())
                     subclass(RegisterNavKey::class, RegisterNavKey.serializer())
                     subclass(ProfileNavKey::class, ProfileNavKey.serializer())
                     subclass(AccountsNavKey::class, AccountsNavKey.serializer())

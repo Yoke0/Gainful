@@ -45,12 +45,12 @@ class LoginViewModel(
 
     fun onIntent(intent: LoginIntent) {
         when (intent) {
-            is LoginIntent.SetUsername -> {
+            is LoginIntent.SetIdentifier -> {
                 _uiState.update { state ->
-                    if (state.username == intent.value) {
+                    if (state.identifier == intent.value) {
                         state
                     } else {
-                        state.copy(username = intent.value, error = null)
+                        state.copy(identifier = intent.value, error = null)
                     }
                 }
             }
@@ -65,21 +65,21 @@ class LoginViewModel(
                 }
             }
 
-            is LoginIntent.SetInitialUsername -> {
+            is LoginIntent.SetInitialIdentifier -> {
                 _uiState.update { state ->
-                    if (intent.value.isBlank() || state.username.isNotBlank()) {
+                    if (intent.value.isBlank() || state.identifier.isNotBlank()) {
                         state
                     } else {
-                        state.copy(username = intent.value)
+                        state.copy(identifier = intent.value)
                     }
                 }
             }
 
             is LoginIntent.SelectAccount -> {
                 _uiState.update { state ->
-                    val sameAccount = state.username.trim().equals(intent.username, ignoreCase = true)
+                    val sameAccount = state.identifier.trim().equals(intent.username, ignoreCase = true)
                     state.copy(
-                        username = intent.username,
+                        identifier = intent.username,
                         password = if (sameAccount) state.password else "",
                         isPasswordVisible = if (sameAccount) state.isPasswordVisible else false,
                         error = null,
@@ -90,7 +90,7 @@ class LoginViewModel(
             LoginIntent.SelectNewAccount -> {
                 _uiState.update {
                     it.copy(
-                        username = "",
+                        identifier = "",
                         password = "",
                         isPasswordVisible = false,
                         error = null,
@@ -98,8 +98,8 @@ class LoginViewModel(
                 }
             }
 
-            LoginIntent.ClearUsername -> {
-                _uiState.update { it.copy(username = "", error = null) }
+            LoginIntent.ClearIdentifier -> {
+                _uiState.update { it.copy(identifier = "", error = null) }
             }
 
             is LoginIntent.TogglePasswordVisibility -> {
@@ -133,7 +133,7 @@ class LoginViewModel(
         if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress || state.loginSuccess) {
             return
         }
-        if (state.username.isBlank() || state.password.isBlank()) {
+        if (state.identifier.isBlank() || state.password.isBlank()) {
             _uiState.update { it.copy(error = LoginError.EmptyFields) }
             return
         }
@@ -149,7 +149,7 @@ class LoginViewModel(
             }
             val result =
                 try {
-                    loginAction(state.username, state.password)
+                    loginAction(state.identifier, state.password)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -198,11 +198,11 @@ class LoginViewModel(
     }
 
     private suspend fun loginAction(
-        username: String,
+        identifier: String,
         password: String,
     ): AuthActionResult {
-        val manager = accountSessionManager ?: return authRepository.login(username, password)
-        return when (val result = manager.enterAccount(username, password)) {
+        val manager = accountSessionManager ?: return authRepository.login(identifier, password)
+        return when (val result = manager.enterAccount(identifier, password)) {
             is AccountSessionResult.Success -> AuthActionResult.Success
             AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
             is AccountSessionResult.Failed -> AuthActionResult.Failed(result.failure)
@@ -296,7 +296,7 @@ class LoginViewModel(
 }
 
 data class LoginUiState(
-    val username: String = "",
+    val identifier: String = "",
     val password: String = "",
     val recentAccounts: List<RecentAccount> = emptyList(),
     val isPasswordVisible: Boolean = false,
@@ -310,7 +310,7 @@ data class LoginUiState(
     val selectedAccount: String?
         get() =
             recentAccounts
-                .firstOrNull { it.username.equals(username.trim(), ignoreCase = true) }
+                .firstOrNull { it.username.equals(identifier.trim(), ignoreCase = true) }
                 ?.username
 
     val invalidFields: Set<LoginField>
@@ -318,13 +318,13 @@ data class LoginUiState(
             when (error) {
                 LoginError.EmptyFields -> {
                     buildSet {
-                        if (username.isBlank()) add(LoginField.Username)
+                        if (identifier.isBlank()) add(LoginField.Identifier)
                         if (password.isBlank()) add(LoginField.Password)
                     }
                 }
 
                 LoginError.InvalidCredentials -> {
-                    setOf(LoginField.Username, LoginField.Password)
+                    setOf(LoginField.Identifier, LoginField.Password)
                 }
 
                 else -> {
@@ -334,7 +334,7 @@ data class LoginUiState(
 }
 
 enum class LoginField {
-    Username,
+    Identifier,
     Password,
 }
 

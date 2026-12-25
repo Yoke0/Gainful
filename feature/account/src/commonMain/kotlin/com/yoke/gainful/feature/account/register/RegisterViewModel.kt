@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
@@ -56,7 +57,19 @@ class RegisterViewModel(
                     if (state.step != RegisterStep.FORM || state.username == intent.value) {
                         state
                     } else {
-                        state.copy(username = intent.value, error = null)
+                        val changed =
+                            AccountRules.normalizeUsername(state.username) !=
+                                AccountRules.normalizeUsername(intent.value)
+                        state.copy(
+                            username = intent.value,
+                            error =
+                                if (changed) {
+                                    state.error.afterFieldEdit(RegisterConflictField.Username)
+                                } else {
+                                    state.error
+                                },
+                            conflictEditRequired = if (changed) false else state.conflictEditRequired,
+                        )
                     }
                 }
             }
@@ -66,7 +79,19 @@ class RegisterViewModel(
                     if (state.step != RegisterStep.FORM || state.email == intent.value) {
                         state
                     } else {
-                        state.copy(email = intent.value, error = null)
+                        val changed =
+                            AccountRules.normalizeEmail(state.email) !=
+                                AccountRules.normalizeEmail(intent.value)
+                        state.copy(
+                            email = intent.value,
+                            error =
+                                if (changed) {
+                                    state.error.afterFieldEdit(RegisterConflictField.Email)
+                                } else {
+                                    state.error
+                                },
+                            conflictEditRequired = if (changed) false else state.conflictEditRequired,
+                        )
                     }
                 }
             }
@@ -75,7 +100,12 @@ class RegisterViewModel(
                 val state = _uiState.value
                 if (state.step != RegisterStep.FORM || state.password == intent.value) return
                 val changed = state.password != intent.value
-                _uiState.update { it.copy(password = intent.value, error = null) }
+                _uiState.update {
+                    it.copy(
+                        password = intent.value,
+                        error = it.error.preserveConflict(),
+                    )
+                }
                 if (changed) updatePasswordStrength(intent.value)
             }
 
@@ -84,7 +114,10 @@ class RegisterViewModel(
                     if (state.step != RegisterStep.FORM || state.confirmPassword == intent.value) {
                         state
                     } else {
-                        state.copy(confirmPassword = intent.value, error = null)
+                        state.copy(
+                            confirmPassword = intent.value,
+                            error = state.error.preserveConflict(),
+                        )
                     }
                 }
             }
@@ -98,7 +131,10 @@ class RegisterViewModel(
                     if (state.step != RegisterStep.FORM) {
                         state
                     } else {
-                        state.copy(agreedToTerms = !state.agreedToTerms, error = null)
+                        state.copy(
+                            agreedToTerms = !state.agreedToTerms,
+                            error = state.error.preserveConflict(),
+                        )
                     }
                 }
             }
@@ -130,6 +166,10 @@ class RegisterViewModel(
 
             RegisterIntent.BackToForm -> {
                 backToForm()
+            }
+
+            RegisterIntent.EditRegistration -> {
+                editRegistration()
             }
 
             RegisterIntent.EnterApp -> {
@@ -175,31 +215,36 @@ class RegisterViewModel(
             state.password.isBlank() ||
             state.confirmPassword.isBlank()
         ) {
-            _uiState.update { it.copy(error = RegisterError.EmptyFields) }
+            _uiState.update { it.copy(error = RegisterError.EmptyFields, conflictEditRequired = false) }
             return
         }
         if (!AccountRules.isValidRegistrationUsername(state.username)) {
-            _uiState.update { it.copy(error = RegisterError.UsernameInvalid) }
+            _uiState.update { it.copy(error = RegisterError.UsernameInvalid, conflictEditRequired = false) }
             return
         }
         if (!AccountRules.isValidEmail(state.email)) {
-            _uiState.update { it.copy(error = RegisterError.EmailInvalid) }
+            _uiState.update { it.copy(error = RegisterError.EmailInvalid, conflictEditRequired = false) }
             return
         }
         if (state.password.length < AccountRules.PASSWORD_MIN_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PasswordTooShort) }
+            _uiState.update { it.copy(error = RegisterError.PasswordTooShort, conflictEditRequired = false) }
             return
         }
         if (state.password.length > AccountRules.PASSWORD_MAX_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PasswordTooLong) }
+            _uiState.update { it.copy(error = RegisterError.PasswordTooLong, conflictEditRequired = false) }
             return
         }
         if (state.password != state.confirmPassword) {
-            _uiState.update { it.copy(error = RegisterError.PasswordMismatch) }
+            _uiState.update { it.copy(error = RegisterError.PasswordMismatch, conflictEditRequired = false) }
             return
         }
         if (!state.agreedToTerms) {
-            _uiState.update { it.copy(error = RegisterError.AgreementRequired) }
+            _uiState.update { it.copy(error = RegisterError.AgreementRequired, conflictEditRequired = false) }
+            return
+        }
+        val conflictSnapshot = state.conflictSnapshot
+        if (conflictSnapshot != null && !state.hasResolvedConflict(conflictSnapshot)) {
+            _uiState.update { it.copy(conflictEditRequired = true) }
             return
         }
 
@@ -208,6 +253,8 @@ class RegisterViewModel(
                 it.copy(
                     isLoading = true,
                     error = null,
+                    conflictSnapshot = null,
+                    conflictEditRequired = false,
                     accountSwitch = null,
                     accountSwitchInProgress = false,
                     accountSwitchFailure = null,
@@ -228,6 +275,10 @@ class RegisterViewModel(
                             isLoading = false,
                             error = null,
                             step = RegisterStep.VERIFY,
+                            conflict = null,
+                            conflictMatchesCurrentEmail = false,
+                            conflictSnapshot = null,
+                            conflictEditRequired = false,
                             challengeId = response.challengeId,
                             maskedEmail = response.maskedEmail,
                             expiresAt = response.expiresAt,
@@ -239,11 +290,16 @@ class RegisterViewModel(
                     }
                 },
                 onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = error.toFailure().toRegisterError(),
-                        )
+                    val mapped = error.toFailure().toRegisterError()
+                    if (mapped is RegisterError.Conflict) {
+                        enterConflict(mapped.details)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = mapped,
+                            )
+                        }
                     }
                 },
             )
@@ -283,18 +339,26 @@ class RegisterViewModel(
                             isLoading = false,
                             error = null,
                             step = RegisterStep.SUCCESS,
+                            conflict = null,
+                            conflictMatchesCurrentEmail = false,
+                            conflictSnapshot = null,
+                            conflictEditRequired = false,
                             registerSuccess = false,
                         )
                     }
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toRegisterError()
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = mapped,
-                            code = if (mapped is RegisterError.OtpInvalid) "" else it.code,
-                        )
+                    if (mapped is RegisterError.Conflict) {
+                        enterConflict(mapped.details)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = mapped,
+                                code = if (mapped is RegisterError.OtpInvalid) "" else it.code,
+                            )
+                        }
                     }
                 },
             )
@@ -333,11 +397,16 @@ class RegisterViewModel(
                     }
                 },
                 onFailure = { error ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = error.toFailure().toRegisterError(),
-                        )
+                    val mapped = error.toFailure().toRegisterError()
+                    if (mapped is RegisterError.Conflict) {
+                        enterConflict(mapped.details)
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = mapped,
+                            )
+                        }
                     }
                 },
             )
@@ -415,6 +484,28 @@ class RegisterViewModel(
     private fun backToForm() {
         val state = _uiState.value
         if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress) return
+        if (state.step == RegisterStep.CONFLICT) {
+            _uiState.update {
+                it.copy(
+                    step = RegisterStep.FORM,
+                    conflict = null,
+                    conflictMatchesCurrentEmail = false,
+                    error = null,
+                    conflictSnapshot = null,
+                    conflictEditRequired = false,
+                    challengeId = null,
+                    maskedEmail = null,
+                    expiresAt = null,
+                    resendAvailableAt = null,
+                    code = "",
+                    registerSuccess = false,
+                    accountSwitch = null,
+                    accountSwitchInProgress = false,
+                    accountSwitchFailure = null,
+                )
+            }
+            return
+        }
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             try {
@@ -438,6 +529,8 @@ class RegisterViewModel(
                     code = "",
                     error = null,
                     isLoading = false,
+                    conflictSnapshot = null,
+                    conflictEditRequired = false,
                     registerSuccess = false,
                     accountSwitch = null,
                     accountSwitchInProgress = false,
@@ -445,6 +538,76 @@ class RegisterViewModel(
                 )
             }
         }
+    }
+
+    private fun editRegistration() {
+        val state = _uiState.value
+        if (state.isLoading || state.step != RegisterStep.CONFLICT) return
+        val details = state.conflict
+        _uiState.update {
+            it.copy(
+                step = RegisterStep.FORM,
+                conflict = null,
+                conflictMatchesCurrentEmail = false,
+                error = RegisterError.Conflict(details),
+                conflictEditRequired = false,
+                challengeId = null,
+                maskedEmail = null,
+                expiresAt = null,
+                resendAvailableAt = null,
+                code = "",
+                registerSuccess = false,
+                accountSwitch = null,
+                accountSwitchInProgress = false,
+                accountSwitchFailure = null,
+            )
+        }
+    }
+
+    private suspend fun enterConflict(details: RegistrationConflictDetails?) {
+        val state = _uiState.value
+        val currentEmail = currentAccountEmail()
+        val matchesCurrentEmail =
+            details?.emailRegistered == true &&
+                !currentEmail.isNullOrBlank() &&
+                AccountRules.normalizeEmail(state.email) == AccountRules.normalizeEmail(currentEmail)
+        _uiState.update {
+            it.copy(
+                isLoading = false,
+                step = RegisterStep.CONFLICT,
+                conflict = details,
+                conflictMatchesCurrentEmail = matchesCurrentEmail,
+                conflictSnapshot =
+                    RegisterConflictSnapshot(
+                        username = state.username,
+                        email = state.email,
+                        details = details,
+                    ),
+                conflictEditRequired = false,
+                error = null,
+                challengeId = null,
+                maskedEmail = null,
+                expiresAt = null,
+                resendAvailableAt = null,
+                code = "",
+            )
+        }
+    }
+
+    private suspend fun currentAccountEmail(): String? {
+        val cached = authRepository.userProfile.value?.email
+        try {
+            if (cached.isNullOrBlank()) {
+                authRepository.refreshProfile()
+            } else {
+                authRepository.refreshProfileIfStale()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Fall back to the cached profile when the refresh cannot complete.
+        }
+        return authRepository.userProfile.value?.email
     }
 
     private fun confirmAccountSwitch(clearLocalData: Boolean) {
@@ -535,6 +698,8 @@ class RegisterViewModel(
                     accountSwitchInProgress = false,
                     registerSuccess = false,
                     error = null,
+                    conflictSnapshot = null,
+                    conflictEditRequired = false,
                 )
             }
         }
@@ -557,15 +722,26 @@ data class RegisterUiState(
     val code: String = "",
     val isLoading: Boolean = false,
     val error: RegisterError? = null,
+    val conflict: RegistrationConflictDetails? = null,
+    val conflictMatchesCurrentEmail: Boolean = false,
+    val conflictSnapshot: RegisterConflictSnapshot? = null,
+    val conflictEditRequired: Boolean = false,
     val registerSuccess: Boolean = false,
     val accountSwitch: AccountSwitchPrompt? = null,
     val accountSwitchInProgress: Boolean = false,
     val accountSwitchFailure: Failure? = null,
 )
 
+data class RegisterConflictSnapshot(
+    val username: String,
+    val email: String,
+    val details: RegistrationConflictDetails?,
+)
+
 enum class RegisterStep {
     FORM,
     VERIFY,
+    CONFLICT,
     SUCCESS,
 }
 
@@ -591,7 +767,7 @@ sealed interface RegisterError {
 
     data object AgreementRequired : RegisterError
 
-    data object Conflict : RegisterError
+    data class Conflict(val details: RegistrationConflictDetails? = null) : RegisterError
 
     data object SessionExpired : RegisterError
 
@@ -622,8 +798,8 @@ internal fun Failure.toRegisterError(): RegisterError =
             RegisterError.OtpLocked
         }
 
-        this is Failure.Http && (code == "REGISTRATION_CONFLICT" || status == HttpStatusCode.Conflict) -> {
-            RegisterError.Conflict
+        this is Failure.Http && code == "REGISTRATION_CONFLICT" -> {
+            RegisterError.Conflict(conflict)
         }
 
         this is Failure.Http && status == HttpStatusCode.Unauthorized -> {
@@ -634,3 +810,38 @@ internal fun Failure.toRegisterError(): RegisterError =
             RegisterError.Failed(this)
         }
     }
+
+private enum class RegisterConflictField {
+    Username,
+    Email,
+}
+
+private fun RegisterError?.afterFieldEdit(field: RegisterConflictField): RegisterError? {
+    if (this !is RegisterError.Conflict || details == null) return null
+    val updated =
+        when (field) {
+            RegisterConflictField.Username -> details.copy(usernameRegistered = false)
+            RegisterConflictField.Email -> details.copy(emailRegistered = false)
+        }
+    return if (updated.emailRegistered || updated.usernameRegistered) {
+        RegisterError.Conflict(updated)
+    } else {
+        null
+    }
+}
+
+private fun RegisterError?.preserveConflict(): RegisterError? = if (this is RegisterError.Conflict) this else null
+
+private fun RegisterUiState.hasResolvedConflict(snapshot: RegisterConflictSnapshot): Boolean {
+    val usernameChanged =
+        AccountRules.normalizeUsername(username) != AccountRules.normalizeUsername(snapshot.username)
+    val emailChanged =
+        AccountRules.normalizeEmail(email) != AccountRules.normalizeEmail(snapshot.email)
+    val details = snapshot.details
+    return if (details == null) {
+        usernameChanged || emailChanged
+    } else {
+        (!details.usernameRegistered || usernameChanged) &&
+            (!details.emailRegistered || emailChanged)
+    }
+}

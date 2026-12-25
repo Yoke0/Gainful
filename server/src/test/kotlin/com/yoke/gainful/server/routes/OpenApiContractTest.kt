@@ -68,6 +68,10 @@ class OpenApiContractTest {
             requiredFields("PutWatchlistRequest"),
         )
         assertEquals(setOf("code", "message", "requestId"), requiredFields("FailureResponse"))
+        assertEquals(
+            setOf("emailRegistered", "usernameRegistered"),
+            requiredFields("RegistrationConflictDetails"),
+        )
     }
 
     @Test
@@ -78,6 +82,13 @@ class OpenApiContractTest {
         val registerStart =
             document.navigate("paths", "/api/auth/register/start", "post", "responses", "202", "content", "application/json", "schema")
         assertEquals("#/components/schemas/RegisterStartResponse", registerStart["\$ref"])
+        val registerStartConflict =
+            document.navigate("paths", "/api/auth/register/start", "post", "responses", "409", "content", "application/json", "schema")
+        assertEquals("#/components/schemas/FailureResponse", registerStartConflict["\$ref"])
+        val failureProperties = schema("FailureResponse")["properties"] as Map<*, *>
+        assertTrue(failureProperties.containsKey("conflict"))
+        val loginProperties = schema("LoginRequest")["properties"] as Map<*, *>
+        assertTrue((loginProperties["username"] as Map<*, *>)["description"].toString().contains("Username or email"))
 
         val avatarSchema =
             document.navigate(

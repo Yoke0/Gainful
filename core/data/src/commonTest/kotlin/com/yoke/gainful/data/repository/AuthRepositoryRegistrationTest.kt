@@ -1,6 +1,7 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.RegistrationConflictDetails
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -63,6 +64,57 @@ class AuthRepositoryRegistrationTest {
             val result = env.repository.startRegistration("bob", "bob@example.com", "password1")
 
             assertTrue(result.isFailure)
+            assertFalse(env.sessionTokens.hasPendingTokens)
+            assertIs<AuthState.LoggedOut>(env.repository.authState.value)
+        }
+
+    @Test
+    fun `start conflict preserves the structured conflict details`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            val conflict =
+                RegistrationConflictDetails(
+                    emailRegistered = true,
+                    usernameRegistered = false,
+                )
+            env.publicApi.startRegistrationFailure =
+                Failure.Http(
+                    HttpStatusCode.Conflict,
+                    "Username or email already exists",
+                    code = "REGISTRATION_CONFLICT",
+                    conflict = conflict,
+                )
+
+            val result = env.repository.startRegistration("bob", "bob@example.com", "password1")
+
+            val failure = assertIs<Failure.Http>(result.exceptionOrNull())
+            assertEquals(conflict, failure.conflict)
+            assertFalse(env.sessionTokens.hasPendingTokens)
+            assertIs<AuthState.LoggedOut>(env.repository.authState.value)
+        }
+
+    @Test
+    fun `verify race conflict preserves the structured conflict details`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            env.repository.startRegistration("bob", "bob@example.com", "password1")
+            val conflict =
+                RegistrationConflictDetails(
+                    emailRegistered = false,
+                    usernameRegistered = true,
+                )
+            env.publicApi.verifyRegistrationFailure =
+                Failure.Http(
+                    HttpStatusCode.Conflict,
+                    "Username or email already exists",
+                    code = "REGISTRATION_CONFLICT",
+                    conflict = conflict,
+                )
+
+            val result = env.repository.verifyRegistration("challenge-1", "123456")
+
+            val failure = assertIs<Failure.Http>(result.exceptionOrNull())
+            assertEquals(conflict, failure.conflict)
             assertFalse(env.sessionTokens.hasPendingTokens)
             assertIs<AuthState.LoggedOut>(env.repository.authState.value)
         }

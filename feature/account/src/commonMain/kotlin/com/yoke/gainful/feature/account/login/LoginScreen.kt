@@ -24,7 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +36,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -45,6 +48,7 @@ import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
+import com.yoke.gainful.feature.account.components.AuthFieldError
 import com.yoke.gainful.feature.account.components.RecentAccountsRail
 import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_close
@@ -53,7 +57,6 @@ import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.login_card_title
 import gainful.feature.account.generated.resources.login_card_title_account
 import gainful.feature.account.generated.resources.login_clear_username
-import gainful.feature.account.generated.resources.login_error_empty
 import gainful.feature.account.generated.resources.login_error_invalid
 import gainful.feature.account.generated.resources.login_error_password_required
 import gainful.feature.account.generated.resources.login_error_session_expired
@@ -81,16 +84,16 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
-    onNavigateToForgotPassword: () -> Unit,
+    onNavigateToForgotPassword: (String?) -> Unit,
     onLoginSuccess: () -> Unit,
-    initialUsername: String = "",
+    initialIdentifier: String = "",
     showBack: Boolean = true,
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    LaunchedEffect(initialUsername) {
-        if (initialUsername.isNotBlank()) {
-            viewModel.onIntent(LoginIntent.SetInitialUsername(initialUsername))
+    LaunchedEffect(initialIdentifier) {
+        if (initialIdentifier.isNotBlank()) {
+            viewModel.onIntent(LoginIntent.SetInitialIdentifier(initialIdentifier))
         }
     }
 
@@ -116,20 +119,30 @@ private fun LoginScreen(
     onIntent: (LoginIntent) -> Unit,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
-    onNavigateToForgotPassword: () -> Unit,
+    onNavigateToForgotPassword: (String?) -> Unit,
     showBack: Boolean,
 ) {
-    val usernameFocus = remember { FocusRequester() }
+    val identifierFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
-    val usernameState = rememberTextFieldState(uiState.username)
+    val identifierState = rememberTextFieldState(uiState.identifier)
     val passwordState = rememberTextFieldState(uiState.password)
+    var syncInitialized by remember { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.username) {
-        if (usernameState.text.toString() != uiState.username) {
-            usernameState.edit {
-                replace(0, length, uiState.username)
-                selection = TextRange(uiState.username.length)
+    LaunchedEffect(uiState.identifier) {
+        val target = uiState.identifier
+        val current = identifierState.text.toString()
+        if (!syncInitialized) {
+            syncInitialized = true
+            if (current.isNotBlank() && current != target) {
+                onIntent(LoginIntent.SetIdentifier(current))
+                return@LaunchedEffect
+            }
+        }
+        if (current != target) {
+            identifierState.edit {
+                replace(0, length, target)
+                selection = TextRange(target.length)
             }
         }
     }
@@ -144,8 +157,8 @@ private fun LoginScreen(
     LaunchedEffect(uiState.error) {
         when (uiState.error) {
             LoginError.EmptyFields -> {
-                if (uiState.username.isBlank()) {
-                    usernameFocus.requestFocus()
+                if (uiState.identifier.isBlank()) {
+                    identifierFocus.requestFocus()
                 } else {
                     passwordFocus.requestFocus()
                 }
@@ -169,8 +182,21 @@ private fun LoginScreen(
             stringResource(Res.string.login_card_title)
         }
     val errorText = loginErrorMessage(uiState)
-    val usernameInvalid = LoginField.Username in uiState.invalidFields
+    val identifierInvalid = LoginField.Identifier in uiState.invalidFields
     val passwordInvalid = LoginField.Password in uiState.invalidFields
+    val emptyFields = uiState.error == LoginError.EmptyFields
+    val identifierError =
+        if (emptyFields && uiState.identifier.isBlank()) {
+            stringResource(Res.string.login_error_username_required)
+        } else {
+            null
+        }
+    val passwordError =
+        if (emptyFields && uiState.password.isBlank()) {
+            stringResource(Res.string.login_error_password_required)
+        } else {
+            null
+        }
     val navigationIcon: (@Composable () -> Unit)? =
         if (showBack) {
             { BackNavigationIcon(onClick = onBack, enabled = !uiState.isLoading) }
@@ -216,6 +242,7 @@ private fun LoginScreen(
                 RecentAccountsRail(
                     accounts = uiState.recentAccounts,
                     selectedUsername = selectedAccount,
+                    newAccountSelected = identifierState.text.isBlank(),
                     newAccountLabel = stringResource(Res.string.login_new_account),
                     contentDescription = stringResource(Res.string.login_recent_accounts),
                     onSelectionChanged = { username ->
@@ -268,38 +295,39 @@ private fun LoginScreen(
                 }
 
                 LabeledTextField(
-                    initialText = uiState.username,
-                    onTextChanged = { onIntent(LoginIntent.SetUsername(it)) },
+                    initialText = uiState.identifier,
+                    onTextChanged = { onIntent(LoginIntent.SetIdentifier(it)) },
                     label = stringResource(Res.string.login_username_label),
                     placeholder = stringResource(Res.string.login_username_hint),
                     modifier = Modifier.fillMaxWidth(),
                     focusedBorderColor =
-                        if (usernameInvalid) {
+                        if (identifierInvalid) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.primary
                         },
                     unfocusedBorderColor =
-                        if (usernameInvalid) {
+                        if (identifierInvalid) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
                         },
                     imeAction = ImeAction.Next,
                     onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
-                    focusRequester = usernameFocus,
+                    focusRequester = identifierFocus,
                     enabled = !uiState.isLoading,
-                    state = usernameState,
+                    state = identifierState,
+                    reportInitialValue = false,
                     shape = MaterialTheme.shapes.medium,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     trailingIcon =
-                        if (uiState.username.isNotEmpty()) {
+                        if (uiState.identifier.isNotEmpty()) {
                             {
                                 ClearUsernameButton(
                                     enabled = !uiState.isLoading,
                                     onClick = {
-                                        onIntent(LoginIntent.ClearUsername)
-                                        usernameFocus.requestFocus()
+                                        onIntent(LoginIntent.ClearIdentifier)
+                                        identifierFocus.requestFocus()
                                     },
                                 )
                             }
@@ -307,6 +335,9 @@ private fun LoginScreen(
                             null
                         },
                 )
+                if (identifierError != null) {
+                    AuthFieldError(text = identifierError)
+                }
 
                 LabeledPasswordField(
                     initialText = uiState.password,
@@ -342,6 +373,9 @@ private fun LoginScreen(
                     shape = MaterialTheme.shapes.medium,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
+                if (passwordError != null) {
+                    AuthFieldError(text = passwordError)
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -353,7 +387,11 @@ private fun LoginScreen(
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
-                                .clickable(enabled = !uiState.isLoading) { onNavigateToForgotPassword() }
+                                .clickable(enabled = !uiState.isLoading) {
+                                    onNavigateToForgotPassword(
+                                        identifierState.text.toString().trim().takeIf { AccountRules.isValidEmail(it) },
+                                    )
+                                }
                                 .padding(vertical = 4.dp),
                     )
                 }
@@ -433,19 +471,7 @@ private fun loginErrorMessage(uiState: LoginUiState): String? =
         }
 
         LoginError.EmptyFields -> {
-            when {
-                uiState.username.isBlank() && uiState.password.isBlank() -> {
-                    stringResource(Res.string.login_error_empty)
-                }
-
-                uiState.username.isBlank() -> {
-                    stringResource(Res.string.login_error_username_required)
-                }
-
-                else -> {
-                    stringResource(Res.string.login_error_password_required)
-                }
-            }
+            null
         }
 
         LoginError.InvalidCredentials -> {

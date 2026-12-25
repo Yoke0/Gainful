@@ -1,17 +1,17 @@
 package com.yoke.gainful.feature.account.login
 
 sealed interface LoginIntent {
-    data class SetUsername(val value: String) : LoginIntent
+    data class SetIdentifier(val value: String) : LoginIntent
 
     data class SetPassword(val value: String) : LoginIntent
 
-    data class SetInitialUsername(val value: String) : LoginIntent
+    data class SetInitialIdentifier(val value: String) : LoginIntent
 
     data class SelectAccount(val username: String) : LoginIntent
 
     data object SelectNewAccount : LoginIntent
 
-    data object ClearUsername : LoginIntent
+    data object ClearIdentifier : LoginIntent
 
     data object TogglePasswordVisibility : LoginIntent
 

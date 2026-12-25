@@ -200,6 +200,7 @@ private suspend fun HttpResponse.toFailure(
         requestId = requestId ?: error?.requestId,
         retryAfter = retryAfter,
         attemptsRemaining = error?.attemptsRemaining,
+        conflict = error?.conflict,
         cause = cause,
     )
 }

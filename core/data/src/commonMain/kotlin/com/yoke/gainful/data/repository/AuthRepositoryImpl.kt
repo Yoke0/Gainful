@@ -214,11 +214,11 @@ internal class AuthRepositoryImpl(
     }
 
     override suspend fun login(
-        username: String,
+        identifier: String,
         password: String,
     ): AuthActionResult =
         authenticate {
-            publicApi.login(LoginRequest(username, password, deviceInfoProvider.current()))
+            publicApi.login(LoginRequest(username = identifier, password = password, device = deviceInfoProvider.current()))
         }
 
     override suspend fun register(
@@ -312,12 +312,12 @@ internal class AuthRepositoryImpl(
     override suspend fun cancelPendingRegistration(): Boolean = cancelVerifiedAccount()
 
     override suspend fun verifyAccount(
-        username: String,
+        identifier: String,
         password: String,
     ): AccountVerificationResult =
         authOperationMutex.withLock {
             beginVerification {
-                publicApi.login(LoginRequest(username, password, deviceInfoProvider.current()))
+                publicApi.login(LoginRequest(username = identifier, password = password, device = deviceInfoProvider.current()))
             }
         }
 

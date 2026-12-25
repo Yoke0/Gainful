@@ -18,6 +18,7 @@ sealed class Failure(
         requestId: String? = null,
         retryAfter: Long? = null,
         attemptsRemaining: Int? = null,
+        val conflict: RegistrationConflictDetails? = null,
         cause: Throwable? = null,
     ) : Failure(message, requestId, retryAfter, attemptsRemaining, cause)
 

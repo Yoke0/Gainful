@@ -7,9 +7,9 @@
     <string name="login_card_title_account">Login as %1$s</string>
     <string name="login_recent_accounts">Recent accounts</string>
     <string name="login_new_account">New account</string>
-    <string name="login_clear_username">Clear username</string>
-    <string name="login_username_label">Username</string>
-    <string name="login_username_hint">Enter username</string>
+    <string name="login_clear_username">Clear</string>
+    <string name="login_username_label">Username / Email</string>
+    <string name="login_username_hint">Enter username or email</string>
     <string name="login_password_label">Password</string>
     <string name="login_password_hint">Enter password</string>
     <string name="login_submit">Login</string>
@@ -17,10 +17,10 @@
     <string name="login_forgot_password">Forgot password?</string>
     <string name="login_no_account">Don\'t have an account? </string>
     <string name="login_register_link">Sign up</string>
-    <string name="login_error_empty">Please enter username and password</string>
-    <string name="login_error_username_required">Enter your username</string>
+    <string name="login_error_empty">Enter your username/email and password</string>
+    <string name="login_error_username_required">Enter username or email</string>
     <string name="login_error_password_required">Enter your password</string>
-    <string name="login_error_invalid">Invalid username or password</string>
+    <string name="login_error_invalid">Incorrect username/email or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
 
     <!-- Account entry -->
@@ -73,7 +73,27 @@
     <string name="register_error_empty">Please fill in all required fields</string>
     <string name="register_error_email_invalid">Enter a valid email address</string>
     <string name="register_error_conflict">Username or email is already registered</string>
+    <string name="register_error_conflict_edit_first">Edit the highlighted fields before requesting a new code.</string>
     <string name="register_error_session_expired">Session expired, please login again</string>
+    <string name="register_error_email_taken">This email is already registered. Use another email.</string>
+    <string name="register_error_username_taken">This username is taken. Choose another.</string>
+    <string name="register_conflict_title_email">This email is already registered</string>
+    <string name="register_conflict_title_username">This username is taken</string>
+    <string name="register_conflict_title_both">Both email and username are in use</string>
+    <string name="register_conflict_title_current">You\'re already signed in to this account</string>
+    <string name="register_conflict_title_generic">This email or username is already registered</string>
+    <string name="register_conflict_body_email">%1$s is already registered. Log in or reset your password.</string>
+    <string name="register_conflict_body_username">The username %1$s is taken. Choose another username.</string>
+    <string name="register_conflict_body_both">%1$s is already registered, and %2$s is already taken.</string>
+    <string name="register_conflict_body_current">%1$s belongs to the account you\'re signed in to.</string>
+    <string name="register_conflict_body_generic">This email or username is already registered. Log in, reset your password, or edit your registration and try again.</string>
+    <string name="register_conflict_action_login">Log in</string>
+    <string name="register_conflict_action_reset">Reset password</string>
+    <string name="register_conflict_action_use_other_email">Use another email</string>
+    <string name="register_conflict_action_change_username">Change username</string>
+    <string name="register_conflict_action_login_username">Log in</string>
+    <string name="register_conflict_action_edit">Edit registration</string>
+    <string name="register_conflict_action_current">Back to current account</string>
 
 
     <!-- Registration verification -->
@@ -167,7 +187,7 @@
     <string name="forgot_password_success_title">Password reset</string>
     <string name="forgot_password_success_message">All devices are signed out. Sign in with your new password.</string>
     <string name="forgot_password_success_email">Account</string>
-    <string name="forgot_password_success_session">Sessions</string>
+    <string name="forgot_password_success_session">Account sessions</string>
     <string name="forgot_password_success_session_value">All signed out</string>
     <string name="forgot_password_success_notice">Security notice</string>
     <string name="forgot_password_success_notice_value">Sent to email</string>

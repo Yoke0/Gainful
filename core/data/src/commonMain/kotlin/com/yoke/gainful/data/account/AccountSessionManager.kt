@@ -87,11 +87,11 @@ class AccountSessionManager(
         }
 
     suspend fun enterAccount(
-        username: String,
+        identifier: String,
         password: String,
     ): AccountSessionResult =
         withContext(NonCancellable) {
-            val verification = auth.verifyAccount(username, password)
+            val verification = auth.verifyAccount(identifier, password)
             if (verification is AccountVerificationResult.Failed) {
                 return@withContext AccountSessionResult.Failed(verification.failure)
             }
@@ -112,9 +112,9 @@ class AccountSessionManager(
         }
 
     suspend fun switchAccount(
-        username: String,
+        identifier: String,
         password: String,
-    ): AccountSessionResult = enterAccount(username, password)
+    ): AccountSessionResult = enterAccount(identifier, password)
 
     suspend fun cancelVerification(): Boolean = auth.cancelVerifiedAccount()
 
