@@ -6,6 +6,8 @@ import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.WatchlistRepository
+import com.yoke.gainful.datastore.StoredTransactionCursor
+import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
@@ -91,6 +93,32 @@ internal class ActiveSyncQueueRepository(
     ) = provider.require().syncQueue.recordRetry(id, retryCount, nextAttemptAt, failedAt)
 
     override suspend fun resetRetries() = provider.require().syncQueue.resetRetries()
+}
+
+internal class ActiveTransactionSyncDataSource(
+    private val provider: AccountDataScopeProvider,
+) : TransactionSyncDataSource {
+    override fun isAccountActive(accountId: String): Boolean = provider.current.value?.accountId == accountId
+
+    override suspend fun getTransactionCursor(): StoredTransactionCursor? =
+        provider.require().sync.getTransactionCursor()
+
+    override suspend fun setTransactionCursor(
+        userId: String,
+        cursor: String,
+    ) = provider.require().sync.setTransactionCursor(userId, cursor)
+
+    override suspend fun clearTransactionCursor() = provider.require().sync.clearTransactionCursor()
+
+    override suspend fun getLegacyLastTransactionSyncTime(): Long =
+        provider.require().sync.getLegacyLastTransactionSyncTime()
+
+    override suspend fun clearLegacyLastTransactionSyncTime() =
+        provider.require().sync.clearLegacyLastTransactionSyncTime()
+
+    override suspend fun getLastSyncAt(): Long = provider.require().sync.getLastSyncAt()
+
+    override suspend fun setLastSyncAt(time: Long) = provider.require().sync.setLastSyncAt(time)
 }
 
 internal class ActivePnlCacheRepository(

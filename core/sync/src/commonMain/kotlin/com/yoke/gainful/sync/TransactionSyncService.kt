@@ -19,7 +19,7 @@ import com.yoke.gainful.data.repository.canStartSync
 import com.yoke.gainful.data.repository.isSessionExpiryFailure
 import com.yoke.gainful.data.repository.isStaleSessionFailure
 import com.yoke.gainful.data.repository.sessionExpiryRefreshToken
-import com.yoke.gainful.datastore.SyncDataSource
+import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -58,13 +58,13 @@ import kotlin.time.Duration.Companion.minutes
  *
  * Pulls server pages with a per-account keyset cursor, applies tombstones, uploads the local
  * operation queue with bounded retries, and runs the one-time legacy local-data migration.
- * Device clocks are never used as a sync boundary; [SyncDataSource.lastSyncAt] is display-only.
+ * Device clocks are never used as a sync boundary; the stored last-sync time is display-only.
  */
 class TransactionSyncService(
     private val transactionApi: TransactionApi,
     private val transactionRepository: TransactionRepository,
     private val syncQueueRepository: SyncQueueRepository,
-    private val syncDataSource: SyncDataSource,
+    private val syncDataSource: TransactionSyncDataSource,
     private val assetRepository: AssetRepository,
     private val searchAssetsUseCase: SearchAssetsUseCase,
     private val authRepository: AuthRepository,
@@ -193,6 +193,10 @@ class TransactionSyncService(
     }
 
     suspend fun sync() {
+        syncLocked(resetRetries = false)
+    }
+
+    private suspend fun syncLocked(resetRetries: Boolean) {
         syncMutex.withLock {
             val authState = authRepository.authState.first()
             if (!authState.canStartSync) return
@@ -204,6 +208,17 @@ class TransactionSyncService(
             val currentJob = currentCoroutineContext()[Job]
             activeSyncJob = currentJob
             try {
+                if (resetRetries) {
+                    val ownerUserId = authenticated.profile?.id ?: return
+                    ensureSyncAccount(ownerUserId)
+                    try {
+                        syncQueueRepository.resetRetries()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        Logger.error(TAG, "Failed to reset sync retries", e)
+                    }
+                }
                 performSync(sessionEpoch, dataGeneration, authenticated)
             } catch (e: CancellationException) {
                 throw e
@@ -223,16 +238,7 @@ class TransactionSyncService(
         triggeredSyncJob?.cancel()
         val job =
             scope.launch {
-                if (resetRetries) {
-                    try {
-                        syncQueueRepository.resetRetries()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        Logger.error(TAG, "Failed to reset sync retries", e)
-                    }
-                }
-                sync()
+                syncLocked(resetRetries)
             }
         triggeredSyncJob = job
         job.invokeOnCompletion {
@@ -270,6 +276,7 @@ class TransactionSyncService(
         authenticated: AuthState.Authenticated,
     ) {
         val ownerUserId = authenticated.profile?.id ?: return
+        ensureSyncAccount(ownerUserId)
         Logger.info(TAG, "Starting sync for user=$ownerUserId")
 
         // 1. One-time legacy local-data migration gate.
@@ -315,6 +322,7 @@ class TransactionSyncService(
         dataGeneration: Long,
         ownerUserId: String,
     ): Boolean {
+        ensureSyncAccount(ownerUserId)
         val state = transactionMigrationStore.getState()
         val backupPresent = transactionMigrationStore.hasBackup()
         if (state.status == TransactionMigrationStatus.COMPLETED &&
@@ -414,6 +422,7 @@ class TransactionSyncService(
         var migrationStarted = false
         var completed = false
         try {
+            ensureSyncAccount(ownerUserId)
             // A retry must be able to upload items that were left in backoff/failed state.
             syncQueueRepository.resetRetries()
             val preUpload = processSyncQueue(sessionEpoch, dataGeneration, emitErrors = false)
@@ -630,6 +639,7 @@ class TransactionSyncService(
         }
         val dataGeneration = authRepository.accountDataGeneration
         try {
+            ensureSyncAccount(ownerUserId)
             // Reset only after explicit confirmation; local data is never cleared here.
             syncDataSource.clearTransactionCursor()
             val pull = pullAllPages(initialCursor = null, sessionEpoch, dataGeneration)
@@ -938,6 +948,10 @@ class TransactionSyncService(
         val state = authRepository.authState.first()
         if (state !is AuthState.Authenticated || state.sessionEpoch != sessionEpoch) throw SyncAborted()
         if (authRepository.accountDataGeneration != dataGeneration) throw SyncAborted()
+    }
+
+    private fun ensureSyncAccount(ownerUserId: String) {
+        if (!syncDataSource.isAccountActive(ownerUserId)) throw SyncAborted()
     }
 
     private suspend fun handleTerminalSyncFailure(

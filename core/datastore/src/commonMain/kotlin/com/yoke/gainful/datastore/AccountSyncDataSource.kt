@@ -7,7 +7,9 @@ import kotlinx.coroutines.flow.map
 
 class AccountSyncDataSource(
     private val accountDataStore: AccountDataStore,
-) {
+) : TransactionSyncDataSource {
+    override fun isAccountActive(accountId: String): Boolean = accountDataStore.accountId == accountId
+
     val transactionCursor: Flow<StoredTransactionCursor?> =
         accountDataStore.data.map { data ->
             val sync = data.sync_state ?: return@map null
@@ -29,7 +31,7 @@ class AccountSyncDataSource(
             data.sync_state?.last_sync_at ?: 0L
         }
 
-    suspend fun getTransactionCursor(): StoredTransactionCursor? = transactionCursor.first()
+    override suspend fun getTransactionCursor(): StoredTransactionCursor? = transactionCursor.first()
 
     /** Stores the cursor with the owning account id so they can never diverge. */
     suspend fun setTransactionCursor(cursor: String) {
@@ -45,7 +47,17 @@ class AccountSyncDataSource(
         }
     }
 
-    suspend fun clearTransactionCursor() {
+    override suspend fun setTransactionCursor(
+        userId: String,
+        cursor: String,
+    ) {
+        require(userId == accountDataStore.accountId) {
+            "Cursor owner $userId does not match account ${accountDataStore.accountId}"
+        }
+        setTransactionCursor(cursor)
+    }
+
+    override suspend fun clearTransactionCursor() {
         accountDataStore.update { data ->
             val sync = data.sync_state ?: SyncStateProto()
             data.copy(
@@ -58,9 +70,19 @@ class AccountSyncDataSource(
         }
     }
 
-    suspend fun getLastSyncAt(): Long = lastSyncAt.first()
+    override suspend fun getLegacyLastTransactionSyncTime(): Long =
+        accountDataStore.data.first().sync_state?.last_transaction_sync_time ?: 0L
 
-    suspend fun setLastSyncAt(time: Long) {
+    override suspend fun clearLegacyLastTransactionSyncTime() {
+        accountDataStore.update { data ->
+            val sync = data.sync_state ?: SyncStateProto()
+            data.copy(sync_state = sync.copy(last_transaction_sync_time = 0L))
+        }
+    }
+
+    override suspend fun getLastSyncAt(): Long = lastSyncAt.first()
+
+    override suspend fun setLastSyncAt(time: Long) {
         accountDataStore.update { data ->
             val sync = data.sync_state ?: SyncStateProto()
             data.copy(sync_state = sync.copy(last_sync_at = time))

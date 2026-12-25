@@ -31,7 +31,9 @@ class AccountDataManager(
             hasWatchlist = watchlistDataSource.quoteIds.first().isNotEmpty(),
             hasPnlCache = pnlCacheDao.hasAny(accountId),
             hasImportSummary = importDataSource.lastImport.first().at > 0,
-            hasSyncCursor = syncDataSource.getTransactionCursor() != null,
+            hasSyncCursor =
+                syncDataSource.getTransactionCursor() != null ||
+                    syncDataSource.getLegacyLastTransactionSyncTime() > 0,
             hasMigrationData = migrationDataHandler.hasMigrationData(),
         )
 

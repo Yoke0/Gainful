@@ -12,6 +12,7 @@ import com.yoke.gainful.data.account.ActivePnlCacheRepository
 import com.yoke.gainful.data.account.ActiveSyncQueueRepository
 import com.yoke.gainful.data.account.ActiveTransactionMigrationStore
 import com.yoke.gainful.data.account.ActiveTransactionRepository
+import com.yoke.gainful.data.account.ActiveTransactionSyncDataSource
 import com.yoke.gainful.data.account.ActiveWatchlistRepository
 import com.yoke.gainful.data.account.DefaultAccountDataManager
 import com.yoke.gainful.data.account.DefaultTransactionMigrationStore
@@ -48,6 +49,7 @@ import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.datastore.MigrationDataSource
 import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.SyncDataSource
+import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.datastore.WatchlistDataSource
 import com.yoke.gainful.network.server.SessionExpiryNotifier
@@ -59,6 +61,11 @@ val dataModule =
         single<MarketRepository> { EastMoneyMarketRepository(get()) }
         single<AssetRepository> { OfflineAssetRepository(get()) }
         single { AccountDataScopeProvider() }
+        single<TransactionSyncDataSource> {
+            ActiveTransactionSyncDataSource(
+                provider = get<AccountDataScopeProvider>(),
+            )
+        }
         single<TransactionRepository> { ActiveTransactionRepository(get()) }
         single<SyncQueueRepository> { ActiveSyncQueueRepository(get()) }
         single<AppSettingsRepository> { ActiveAppSettingsRepository(get()) }
