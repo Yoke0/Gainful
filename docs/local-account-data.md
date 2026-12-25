@@ -1,0 +1,124 @@
+# Local Account Data Isolation
+
+Gainful can keep multiple accounts on one device while allowing only one active session. The
+server remains per-user through the JWT `userId`; this document describes client-side storage
+ownership, account lifecycle, and migration. The API contract is in
+[api-contract.md](api-contract.md); security follow-ups are in [security.md](security.md).
+
+## Model
+
+- Account ownership is the server `userId`, never the username, nickname, or avatar.
+- Only one account can be signed in at a time. Switching accounts keeps every account's data;
+  logout clears the current account's business data but keeps its entry; account removal deletes
+  the entry and its data.
+- With no account signed in, the app uses a device-local profile with its own `__local__`
+  scope. Device-local data is not merged into an account automatically.
+- Logout removes the current account's business data but keeps its local account entry. Session
+  expiry clears authentication state but preserves all account data.
+- Account data is isolated per account. Public market data and caches remain device-level.
+- No SQLCipher, biometric lock, or app lock is implemented; OS sandboxing and device encryption
+  are the baseline. There is no account-data merge; unowned or conflicting legacy data is
+  discarded rather than guessed.
+
+## Storage ownership
+
+| Data | Store | Owner | Notes |
+|---|---|---|---|
+| transactions | Room | Account | Keyed by `(account_id, id)` |
+| sync_queue | Room | Account | All queue queries include `account_id` |
+| pnl_cache | Room | Account | Keyed by `(account_id, date)` |
+| transaction_migration_backup | Room | Account | Migration backup is account-scoped |
+| account settings | DataStore `accounts[accountId].settings` | Account | Refresh interval, market hours, gain/loss colors, last export time |
+| watchlist | DataStore `accounts[accountId].watchlist` | Account | Local ordered list |
+| sync cursor / last sync | DataStore `accounts[accountId].sync_state` | Account | No global transaction cursor |
+| import summary | DataStore `accounts[accountId].import_state` | Account | Import behavior belongs to the account |
+| migration state | DataStore `accounts[accountId].migration_state` | Account | Transaction migration state |
+| local account registry | DataStore device-level `local_accounts` | Device | Display snapshot, `lastUsedAt`, `removing` state |
+| active session marker | DataStore device-level `active_session` | Device | Only the current account; tokens stay in secure storage |
+| recent login history | DataStore device-level `recent_accounts` | Device | Prefill only; not an account entry or passwordless login |
+| device installation ID | DataStore device-level `device_state` | Device | Stable per installation |
+| tokens | Keychain / Keystore / KSafe | Active session | Only the current account; staged tokens stay in memory |
+| assets, quote snapshots, K-line cache | Room | Device | Shared market data |
+| Coil disk cache | File cache | Device | Rebuildable, keyed by URL; not account data |
+| widget snapshot | Platform widget storage | Account, written only by the active session | Cleared or replaced when the active session changes |
+| theme / language | DataStore device-level | Device | Current app is dark-only; language follows the system |
+
+## Lifecycle
+
+`AccountSessionManager` coordinates entering, switching, logging out, removing, expiring, and
+restoring accounts.
+
+- Login and registration verification stage tokens in memory. On successful account entry, the
+  session manager commits the verified session. Cancelling before commit requests revocation
+  of the staged session without clearing the current account's data.
+- **Startup with a marker:** `__local__` opens the device-local profile. For an account marker,
+  the app looks up its active registry entry and restores the session using stored tokens and
+  the registry's profile snapshot. If the entry is missing or inactive, or restoration fails,
+  the app selects local mode without deleting account data.
+- **Startup without a marker:** the app first tries legacy session restoration. If it recovers
+  an account ID and a profile (from the session or the registry), it updates or creates the
+  registry entry, writes the marker, and opens that account. Otherwise it selects local mode.
+- Session expiry clears the token and marker and enters the expired state. It does not delete
+  account data and does not switch accounts.
+- Logout stops sync, removes the current account's business data, revokes the server session
+  best-effort, clears the token and marker, and returns to local mode. The registry entry stays.
+- Removing an account verifies the target and logs it out if it is active. The app then marks
+  the registry entry `removing`, clears the account's Room/DataStore data, deletes the registry
+  entry, and finally removes the account from recent login history.
+- Switching stops and awaits the current sync, clears the old token and marker, commits the
+  target token and marker, updates `lastUsedAt`, and starts target-account sync.
+
+## Legacy migration
+
+Room schema v10 adds `account_id` to transactions, sync_queue, pnl_cache, and
+transaction_migration_backup. Existing rows are assigned to the reserved owner `__legacy__`;
+new code never writes that owner. DataStore moves account settings, watchlist, sync state,
+import state, and migration state into `accounts[accountId]`, while the account registry and
+active-session marker remain device-level.
+
+At startup, Room migration runs first, then `LegacyAccountDataMigrator`, then session restore.
+The migrator identifies the owner using only the old `last_user_id`:
+
+- no owner, owner/profile conflict, or an already-populated target account -> discard the old
+  business data;
+- an explicit owner with no target data -> move the legacy rows and account state to that
+  account;
+- migration and discard are idempotent; there is no recovery or merge path for discarded data.
+
+Public market data and Coil cache are not migrated per account and remain shared.
+
+## Sync and background work
+
+- Only the active account syncs. Switching and logging out stop and await its sync. Removing
+  an inactive account does not log out the active account.
+- Local writes bind the initiating account; network writes also bind the session. An old
+  request cannot use a new account's token, and switching does not redirect in-flight writes.
+- Widgets read an account/session snapshot and never open the account database. The snapshot is
+  cleared or replaced on switch, logout, removal, or expiry.
+- Without an active verified session, background tasks must not read any account data.
+
+## Lifecycle limitations
+
+- Removal is not atomic. If cleanup stops after marking the entry but before deleting it, the
+  entry stays hidden as `removing`; startup does not retry cleanup. If only the final history
+  cleanup fails, removal returns `false` even though the account data and registry entry are
+  already gone. A stale login suggestion may remain.
+- Both actions in the settings logout sheet clear the account's business data. Neither is a
+  "sign out and keep data" action.
+
+## Key files
+
+- `core/data/src/commonMain/kotlin/com/yoke/gainful/data/account/`
+  - `AccountSessionManager.kt`
+  - `DefaultAccountDataManager.kt`
+  - `LegacyAccountDataMigrator.kt`
+  - `AccountDataScope.kt`
+- `core/datastore/src/commonMain/kotlin/com/yoke/gainful/datastore/`
+  - `AccountDataStore.kt`
+  - `LocalAccountsDataSource.kt`
+  - `ActiveSessionDataSource.kt`
+- `core/database/src/commonMain/kotlin/com/yoke/gainful/database/GainfulDatabase.kt`
+  - Room schema `core/database/schemas/com.yoke.gainful.database.GainfulDatabase/10.json`
+- `core/proto/src/commonMain/proto/com/yoke/gainful/proto/`
+  - `gainful_data.proto`, `account_data.proto`, `local_account.proto`,
+    `active_session.proto`, `recent_accounts.proto`, `legacy_account_migration.proto`
