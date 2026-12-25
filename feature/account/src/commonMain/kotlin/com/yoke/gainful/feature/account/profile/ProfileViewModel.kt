@@ -65,7 +65,7 @@ class ProfileViewModel(
                         profile = initialState.profile,
                     )
                 }
-                viewModelScope.launch { authRepository.refreshProfile() }
+                viewModelScope.launch { authRepository.refreshProfileIfStale() }
             }
         }
     }

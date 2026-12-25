@@ -105,7 +105,7 @@ class ChangePasswordViewModel(
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: Exception) {
-                        // The change itself succeeded; the account-security screen will refresh again.
+                        // The change itself succeeded; a failed refresh is retried when security reloads.
                     }
                     _uiState.update {
                         it.copy(

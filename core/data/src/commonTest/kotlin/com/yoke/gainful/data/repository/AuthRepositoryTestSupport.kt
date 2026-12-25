@@ -2,6 +2,7 @@ package com.yoke.gainful.data.repository
 
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.ChangePasswordRequest
 import com.yoke.gainful.api.DeviceInfo
 import com.yoke.gainful.api.LoginRequest
 import com.yoke.gainful.api.RefreshTokenResponse
@@ -31,6 +32,7 @@ import com.yoke.gainful.proto.UserProfileProto
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.time.Clock
 
 internal class TestEnv(
     val dataStore: InMemoryDataStore,
@@ -52,6 +54,7 @@ internal class TestEnv(
 internal fun createTestEnv(
     backgroundScope: CoroutineScope,
     dataStore: InMemoryDataStore = InMemoryDataStore(),
+    nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ): TestEnv {
     val sessionTokens = FakeSessionTokens()
     val publicApi = FakePublicApi(sessionTokens)
@@ -79,6 +82,7 @@ internal fun createTestEnv(
             syncLifecycleRegistry = registry,
             deviceInfoProvider = deviceInfoProvider,
             backgroundScope = backgroundScope,
+            nowMillis = nowMillis,
         )
     return TestEnv(
         dataStore = dataStore,
@@ -384,6 +388,9 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var profileResponder: (suspend () -> UserResponse)? = null
     var updateProfileResponse: UserResponse? = null
     var updateProfileFailure: Throwable? = null
+    var verifyCurrentEmailResponse: UserResponse? = null
+    var verifyCurrentEmailFailure: Throwable? = null
+    var changePasswordFailure: Throwable? = null
     var logoutFailure: Throwable? = null
     var logoutResponder: (suspend () -> Unit)? = null
     var sessionsResponse: List<SessionResponse> = emptyList()
@@ -422,6 +429,15 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
         lastUpdateProfileRequest = request
         updateProfileFailure?.let { throw it }
         return updateProfileResponse ?: getProfile()
+    }
+
+    override suspend fun verifyCurrentEmail(request: VerifyCodeRequest): UserResponse {
+        verifyCurrentEmailFailure?.let { throw it }
+        return verifyCurrentEmailResponse ?: error("Not implemented")
+    }
+
+    override suspend fun changePassword(request: ChangePasswordRequest) {
+        changePasswordFailure?.let { throw it }
     }
 
     override suspend fun uploadAvatar(

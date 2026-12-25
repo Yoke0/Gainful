@@ -180,11 +180,12 @@ class AccountSecurityViewModelTest {
     fun `refresh reloads profile and sessions`() {
         val repository = authenticatedRepository(sessions = listOf(currentSession))
         withViewModel(repository) { viewModel ->
-            val profileCalls = repository.refreshProfileCalls
+            val profileCalls = repository.refreshProfileIfStaleCalls
             val sessionCalls = repository.getSessionsCalls
             viewModel.onIntent(AccountSecurityIntent.Refresh)
             runCurrent()
-            assertEquals(profileCalls + 1, repository.refreshProfileCalls)
+            assertEquals(profileCalls + 1, repository.refreshProfileIfStaleCalls)
+            assertEquals(0, repository.refreshProfileCalls)
             assertEquals(sessionCalls + 1, repository.getSessionsCalls)
         }
     }
