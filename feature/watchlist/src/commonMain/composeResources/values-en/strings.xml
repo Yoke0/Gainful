@@ -5,6 +5,11 @@
     <string name="edit">Edit</string>
     <string name="done">Done</string>
     <string name="holding_badge">Holding</string>
+    <string name="watchlist_followed_ago">Followed %1$s</string>
+    <string name="watchlist_limit_reached_title">Watchlist limit reached</string>
+    <string name="watchlist_limit_reached_body">You can follow up to %1$d stocks. Unfollow one before adding another.</string>
+    <string name="watchlist_limit_reached_pill">Limit reached</string>
+    <string name="watchlist_over_limit">The watchlist is over the limit. Remove %1$d to resume syncing.</string>
     <string name="drag_handle_description">Drag %1$s to reorder</string>
     <string name="remove_description">Unfollow %1$s</string>
 

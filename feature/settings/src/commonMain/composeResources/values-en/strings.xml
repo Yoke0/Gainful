@@ -229,7 +229,7 @@
     <string name="logout_confirm_keep_title">Delete local data</string>
     <string name="logout_confirm_keep_body">Signing out removes this account\'s transactions, watchlist, local caches, and pending sync queue. The account entry stays; sign in again to resync.</string>
     <string name="logout_confirm_clear_title">Clear account data</string>
-    <string name="logout_confirm_clear_body">Signs out and removes transactions, watchlist, local caches, the pending sync queue, and sync progress on this device. Transactions can be synced again from the server, but watchlist, local caches, and unsynced records cannot be recovered.</string>
+    <string name="logout_confirm_clear_body">Signs out and removes transactions, watchlist, local caches, the pending sync queue, and sync progress on this device. Transactions and the watchlist can be synced again from the server, but unsynced watchlist changes and local caches cannot be recovered.</string>
     <string name="logout_confirm_pending_sync">Pending records: %1$d. They will be lost if you clear account data.</string>
     <string name="logout_confirm_pending_sync_unknown">Couldn\'t check pending records. Unsynced data may be lost if you clear account data.</string>
     <string name="logout_confirm_sign_out_only">Sign out</string>

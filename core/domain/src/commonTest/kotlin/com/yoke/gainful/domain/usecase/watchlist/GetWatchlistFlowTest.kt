@@ -15,6 +15,8 @@ import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
 import com.yoke.gainful.model.Transaction
+import com.yoke.gainful.model.WatchlistAddResult
+import com.yoke.gainful.model.WatchlistEntry
 import com.yoke.gainful.model.WatchlistItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -75,9 +78,10 @@ class GetWatchlistFlowTest {
 
     private class FakeWatchlistRepository(initial: List<String>) : WatchlistRepository {
         val ids = MutableStateFlow(initial)
-        override val quoteIds: Flow<List<String>> = ids
+        override val entries: Flow<List<WatchlistEntry>> =
+            ids.map { ids -> ids.map { WatchlistEntry(it) } }
 
-        override suspend fun add(quoteId: String) = error("unused")
+        override suspend fun add(quoteId: String): WatchlistAddResult = error("unused")
 
         override suspend fun remove(quoteId: String) = error("unused")
 

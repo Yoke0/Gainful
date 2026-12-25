@@ -507,6 +507,54 @@ components:
           nullable: true
           description: "Opaque continuation cursor positioned after the last item in a non-empty page. Null/omitted for an empty page; clients loop until it is null."
 
+    WatchlistItemDto:
+      type: "object"
+      required: ["quoteId"]
+      properties:
+        quoteId:
+          type: "string"
+          maxLength: 64
+          description: "Opaque client-provided stock identifier. Must be non-blank and contain no whitespace or control characters."
+        followedAt:
+          type: "integer"
+          format: "int64"
+          default: 0
+          description: "epoch milliseconds; 0 means unknown. For an existing quote id the server keeps the later of the stored and requested time."
+
+    WatchlistResponse:
+      type: "object"
+      required: ["version", "items", "updatedAt"]
+      properties:
+        version:
+          type: "integer"
+          format: "int64"
+          description: "Optimistic concurrency token; increments on each real change."
+        items:
+          type: "array"
+          maxItems: 100
+          description: "Complete ordered watchlist. Array order is the display order."
+          items:
+            $ref: "#/components/schemas/WatchlistItemDto"
+        updatedAt:
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds; informational, not used as a sync boundary."
+
+    PutWatchlistRequest:
+      type: "object"
+      required: ["baseVersion", "items"]
+      properties:
+        baseVersion:
+          type: "integer"
+          format: "int64"
+          minimum: 0
+          description: "The version the client last observed. Must match the server version unless items are identical to the current snapshot."
+        items:
+          type: "array"
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/WatchlistItemDto"
+
     FailureResponse:
       type: "object"
       required: ["code", "message", "requestId"]
@@ -759,6 +807,70 @@ paths:
                 $ref: "#/components/schemas/ForgotPasswordResponse"
         "400":
           description: "Invalid or expired reset challenge"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/watchlist:
+    get:
+      tags: ["Watchlist"]
+      summary: "Get the current user's watchlist snapshot"
+      description: "Returns the complete ordered watchlist for the authenticated user. There is no pagination. version is the optimistic concurrency token; updatedAt is informational."
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Current watchlist snapshot"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+    put:
+      tags: ["Watchlist"]
+      summary: "Replace the current user's watchlist snapshot"
+      description: "The client sends its complete ordered list and the last version it observed as baseVersion. When baseVersion matches, the server stores the list and increments version. If the final items are identical to the current snapshot, the server returns the current snapshot without incrementing version, making retries idempotent. A stale baseVersion with different items returns 409 CONFLICT; clients GET and merge before retrying. At most 100 items are accepted. followedAt=0 means unknown; for an existing quote id the server keeps the later of the stored and requested time. A followedAt more than one day in the future returns 400 VALIDATION_ERROR."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutWatchlistRequest"
+      responses:
+        "200":
+          description: "Canonical watchlist snapshot after the update (or the current snapshot for an idempotent retry)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        "400":
+          description: "Validation error: negative baseVersion, too many items, invalid quoteId, or invalid followedAt"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "409":
+          description: "Watchlist version conflict; GET the current snapshot and merge"
           content:
             application/json:
               schema:

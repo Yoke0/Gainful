@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.model.Asset
+import com.yoke.gainful.model.WatchlistAddResult
 import com.yoke.gainful.model.WatchlistItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -12,6 +13,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -334,7 +336,10 @@ class WatchlistViewModelTest {
     fun addingResult_clearsSearchAndEmitsOnlyFocusEvent() =
         runTest {
             val additions = mutableListOf<String>()
-            withViewModel(add = { additions += it.quoteId }) { vm ->
+            withViewModel(add = {
+                additions += it.quoteId
+                WatchlistAddResult.Added
+            }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
                 runCurrent()
@@ -352,7 +357,10 @@ class WatchlistViewModelTest {
     fun addingFollowedResult_doesNotWriteOrEmitEvent() =
         runTest {
             val additions = mutableListOf<String>()
-            withViewModel(add = { additions += it.quoteId }) { vm ->
+            withViewModel(add = {
+                additions += it.quoteId
+                WatchlistAddResult.Added
+            }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
                 runCurrent()
@@ -360,6 +368,46 @@ class WatchlistViewModelTest {
                 runCurrent()
                 assertTrue(additions.isEmpty())
                 assertTrue(events.isEmpty())
+            }
+        }
+
+    @Test
+    fun addingAtLimit_emitsLimitReachedWithoutWriting() =
+        runTest {
+            val additions = mutableListOf<String>()
+            val items = MutableStateFlow((1..100).map { item("q$it") })
+            withViewModel(
+                items = { items },
+                add = {
+                    additions += it.quoteId
+                    WatchlistAddResult.Added
+                },
+            ) { vm ->
+                val events = mutableListOf<WatchlistEvent>()
+                backgroundScope.launch { vm.events.collect { events += it } }
+                runCurrent()
+
+                vm.onIntent(WatchlistIntent.AddResult(asset("new")))
+                runCurrent()
+
+                assertTrue(additions.isEmpty())
+                assertEquals(listOf<WatchlistEvent>(WatchlistEvent.LimitReached(100)), events)
+            }
+        }
+
+    @Test
+    fun hiddenLocalEntriesStillCountTowardTheLimit() =
+        runTest {
+            val items = MutableStateFlow(listOf(item("a")))
+            val localCount = MutableStateFlow(101)
+            withViewModel(
+                items = { items },
+                localEntryCount = { localCount },
+            ) { vm ->
+                runCurrent()
+
+                assertTrue(vm.uiState.value.isAtLimit)
+                assertEquals(1, vm.uiState.value.overLimitCount)
             }
         }
 
@@ -436,8 +484,9 @@ class WatchlistViewModelTest {
         items: () -> Flow<List<WatchlistItem>> = { MutableStateFlow(listOf(item("a"), item("b"))) },
         reorder: suspend (List<String>) -> Unit = {},
         remove: suspend (String) -> Unit = {},
-        add: suspend (Asset) -> Unit = {},
+        add: suspend (Asset) -> WatchlistAddResult = { WatchlistAddResult.Added },
         search: suspend (String) -> List<Asset> = { emptyList() },
+        localEntryCount: () -> Flow<Int> = { flowOf(0) },
         block: suspend TestScope.(WatchlistViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -451,6 +500,7 @@ class WatchlistViewModelTest {
                 getBatchQuotes = { emptyList() },
                 fetchQuotes = {},
                 getRefreshMinutes = { 3 },
+                getLocalEntryCount = localEntryCount,
             )
         try {
             block(vm)

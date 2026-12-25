@@ -1,5 +1,6 @@
 package com.yoke.gainful.data.account
 
+import com.yoke.gainful.data.repository.WatchlistSyncScopeProvider
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,9 +12,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * New code should depend on an explicit account id/scope. This provider exists so the current
  * single-session UI can be migrated incrementally without mixing account data.
  */
-class AccountDataScopeProvider {
+class AccountDataScopeProvider : WatchlistSyncScopeProvider {
     private val _current = MutableStateFlow<AccountDataScope?>(null)
-    val current: StateFlow<AccountDataScope?> = _current.asStateFlow()
+    override val current: StateFlow<AccountDataScope?> = _current.asStateFlow()
 
     fun set(scope: AccountDataScope) {
         _current.value = scope

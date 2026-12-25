@@ -258,7 +258,8 @@
     <string name="profile_logout">Sign out</string>
     <string name="profile_logout_desc">Delete this account\'s local data; the account entry stays</string>
     <string name="profile_logout_confirm_title">Sign out?</string>
-    <string name="profile_logout_confirm_body">Signing out removes this account\'s transactions, watchlist, local caches, and pending sync queue. The account entry stays; sign in again to resync.</string>
+    <string name="profile_logout_confirm_body">Signing out removes this account\'s local transactions, watchlist, caches, and pending sync queue. The account entry stays. Transactions and the watchlist can be synced again from the server, but unsynced watchlist changes will be lost.</string>
+    <string name="profile_logout_pending_watchlist">The watchlist has unsynced local changes that will be lost after signing out.</string>
     <string name="profile_logout_confirm">Sign out</string>
     <string name="profile_logout_cancel">Cancel</string>
     <string name="profile_logout_in_progress">Signing out...</string>

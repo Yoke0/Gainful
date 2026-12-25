@@ -120,6 +120,7 @@ import gainful.feature.account.generated.resources.profile_logout_confirm_title
 import gainful.feature.account.generated.resources.profile_logout_desc
 import gainful.feature.account.generated.resources.profile_logout_error
 import gainful.feature.account.generated.resources.profile_logout_in_progress
+import gainful.feature.account.generated.resources.profile_logout_pending_watchlist
 import gainful.feature.account.generated.resources.profile_nickname_cancel
 import gainful.feature.account.generated.resources.profile_nickname_count
 import gainful.feature.account.generated.resources.profile_nickname_edit
@@ -245,6 +246,7 @@ fun ProfileScreen(
             ProfileLogoutDialog(
                 inProgress = profileState.logoutInProgress,
                 error = profileState.logoutError,
+                pendingWatchlistChanges = profileState.pendingWatchlistChanges,
                 onDismiss = { profileViewModel.onIntent(ProfileIntent.DismissLogout) },
                 onConfirm = { profileViewModel.onIntent(ProfileIntent.ConfirmLogout) },
             )
@@ -403,6 +405,7 @@ private fun ProfileActionRow(
 private fun ProfileLogoutDialog(
     inProgress: Boolean,
     error: Boolean,
+    pendingWatchlistChanges: Boolean,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
@@ -416,6 +419,14 @@ private fun ProfileLogoutDialog(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (pendingWatchlistChanges) {
+                Text(
+                    text = stringResource(Res.string.profile_logout_pending_watchlist),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             if (error) {
                 Text(
                     text = stringResource(Res.string.profile_logout_error),

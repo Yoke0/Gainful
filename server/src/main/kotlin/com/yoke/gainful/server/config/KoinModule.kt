@@ -17,6 +17,7 @@ import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
 import com.yoke.gainful.server.service.VerificationService
+import com.yoke.gainful.server.service.WatchlistService
 import com.yoke.gainful.server.util.CodeCipher
 import com.yoke.gainful.server.util.PasswordUtils
 import org.koin.dsl.module
@@ -68,5 +69,6 @@ fun serverModule(config: AppConfig) =
         single { UserService() }
         single { SessionService(get()) }
         single { TransactionService(config.transactions) }
+        single { WatchlistService() }
         single { AvatarService(get()) }
     }

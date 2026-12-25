@@ -8,6 +8,7 @@ data class AccountDataSnapshot(
     val hasImportSummary: Boolean = false,
     val hasSyncCursor: Boolean = false,
     val hasMigrationData: Boolean = false,
+    val hasPendingWatchlistChanges: Boolean = false,
 ) {
     val hasPendingSyncQueue: Boolean
         get() = pendingSyncCount > 0
@@ -20,7 +21,8 @@ data class AccountDataSnapshot(
                 hasPnlCache ||
                 hasImportSummary ||
                 hasSyncCursor ||
-                hasMigrationData
+                hasMigrationData ||
+                hasPendingWatchlistChanges
 }
 
 interface AccountDataChecker {

@@ -6,6 +6,7 @@ import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.db.PasswordResetTickets
 import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.UserSessions
+import com.yoke.gainful.server.db.UserWatchlists
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.migration.UserNormalizationBackfill
 import kotlinx.datetime.TimeZone
@@ -245,6 +246,42 @@ class DatabaseMigrationScriptTest {
     }
 
     @Test
+    fun `V12 creates one watchlist row per user`() {
+        val database = newDatabase()
+        migrateToLatest(database)
+
+        val userId = Uuid.random()
+        transaction(database) {
+            Users.insert {
+                it[id] = userId
+                it[username] = "watchlist-migration"
+                it[usernameNormalized] = "watchlist-migration"
+                it[email] = "watchlist-migration@test.com"
+                it[emailNormalized] = "watchlist-migration@test.com"
+                it[passwordHash] = "hash"
+            }
+            UserWatchlists.insert {
+                it[UserWatchlists.userId] = userId
+                it[UserWatchlists.version] = 0L
+                it[UserWatchlists.items] = "[]"
+            }
+        }
+
+        transaction(database) {
+            assertEquals(1L, UserWatchlists.selectAll().count())
+        }
+        assertFailsWith<Exception> {
+            transaction(database) {
+                UserWatchlists.insert {
+                    it[UserWatchlists.userId] = userId
+                    it[UserWatchlists.version] = 0L
+                    it[UserWatchlists.items] = "[]"
+                }
+            }
+        }
+    }
+
+    @Test
     fun `V5 trims all whitespace when detecting username conflicts`() {
         val database = newDatabase()
         executeBaseMigrations(database)
@@ -417,6 +454,8 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V8__add_session_device_columns.sql")
         executeMigration(database, "V9__add_session_last_active.sql")
         executeMigration(database, "V10__account_verification.sql")
+        executeMigration(database, "V11__verification_resend_limit.sql")
+        executeMigration(database, "V12__add_watchlist.sql")
     }
 
     private fun runV5() {

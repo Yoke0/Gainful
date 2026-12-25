@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 class ProfileViewModel(
     private val authRepository: AuthRepository,
     private val accountSessionManager: AccountSessionManager? = null,
+    private val accountDataChecker: AccountDataChecker? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
     val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
@@ -50,6 +52,7 @@ class ProfileViewModel(
                                 showLogoutConfirm = false,
                                 logoutInProgress = false,
                                 logoutError = false,
+                                pendingWatchlistChanges = false,
                             )
                         }
                     }
@@ -84,12 +87,38 @@ class ProfileViewModel(
 
     private fun requestLogout() {
         if (_uiState.value.logoutInProgress) return
-        _uiState.update { it.copy(showLogoutConfirm = true, logoutError = false) }
+        _uiState.update {
+            it.copy(
+                showLogoutConfirm = true,
+                logoutError = false,
+                pendingWatchlistChanges = false,
+            )
+        }
+        val checker = accountDataChecker ?: return
+        viewModelScope.launch {
+            val pending =
+                try {
+                    checker.snapshot().hasPendingWatchlistChanges
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+            if (_uiState.value.showLogoutConfirm) {
+                _uiState.update { it.copy(pendingWatchlistChanges = pending) }
+            }
+        }
     }
 
     private fun dismissLogout() {
         if (_uiState.value.logoutInProgress) return
-        _uiState.update { it.copy(showLogoutConfirm = false, logoutError = false) }
+        _uiState.update {
+            it.copy(
+                showLogoutConfirm = false,
+                logoutError = false,
+                pendingWatchlistChanges = false,
+            )
+        }
     }
 
     private fun confirmLogout() {
@@ -104,6 +133,7 @@ class ProfileViewModel(
                         showLogoutConfirm = false,
                         logoutInProgress = false,
                         logoutError = false,
+                        pendingWatchlistChanges = false,
                     )
                 }
                 _events.tryEmit(ProfileEvent.LoggedOut)
@@ -218,6 +248,7 @@ data class ProfileUiState(
     val showLogoutConfirm: Boolean = false,
     val logoutInProgress: Boolean = false,
     val logoutError: Boolean = false,
+    val pendingWatchlistChanges: Boolean = false,
 )
 
 private val UserProfile.displayName: String

@@ -70,6 +70,7 @@ import gainful.feature.watchlist.generated.resources.search_empty
 import gainful.feature.watchlist.generated.resources.search_placeholder
 import gainful.feature.watchlist.generated.resources.search_result_count
 import gainful.feature.watchlist.generated.resources.search_results
+import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_pill
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -153,6 +154,7 @@ internal fun WatchlistSearchPanel(
     results: List<Asset>,
     quotes: Map<String, StockQuote>,
     followedQuoteIds: Set<String>,
+    atLimit: Boolean,
     isSearching: Boolean,
     onResultClick: (Asset) -> Unit,
     modifier: Modifier = Modifier,
@@ -239,6 +241,7 @@ internal fun WatchlistSearchPanel(
                             asset = asset,
                             quote = quotes[asset.code],
                             isFollowed = asset.quoteId in followedQuoteIds,
+                            canAdd = !atLimit,
                             showDivider = index > 0,
                             onClick = { onResultClick(asset) },
                         )
@@ -324,6 +327,7 @@ private fun SearchResultRow(
     asset: Asset,
     quote: StockQuote?,
     isFollowed: Boolean,
+    canAdd: Boolean,
     showDivider: Boolean,
     onClick: () -> Unit,
 ) {
@@ -353,7 +357,7 @@ private fun SearchResultRow(
                     } else {
                         Modifier
                     },
-                ).clickable(enabled = !isFollowed, onClick = onClick)
+                ).clickable(enabled = !isFollowed && canAdd, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -394,12 +398,15 @@ private fun SearchResultRow(
             )
         }
 
-        AddPill(isFollowed = isFollowed)
+        AddPill(isFollowed = isFollowed, enabled = canAdd)
     }
 }
 
 @Composable
-private fun AddPill(isFollowed: Boolean) {
+private fun AddPill(
+    isFollowed: Boolean,
+    enabled: Boolean,
+) {
     Box(
         modifier =
             Modifier
@@ -407,7 +414,11 @@ private fun AddPill(isFollowed: Boolean) {
                 .height(26.dp)
                 .clip(CircleShape)
                 .background(
-                    if (isFollowed) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
+                    if (isFollowed || !enabled) {
+                        Color.Transparent
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
                 )
                 .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -416,12 +427,14 @@ private fun AddPill(isFollowed: Boolean) {
             text =
                 if (isFollowed) {
                     stringResource(Res.string.follow_added)
+                } else if (!enabled) {
+                    stringResource(Res.string.watchlist_limit_reached_pill)
                 } else {
                     stringResource(Res.string.follow_add)
                 },
             style = MaterialTheme.typography.labelSmall,
             color =
-                if (isFollowed) {
+                if (isFollowed || !enabled) {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 } else {
                     MaterialTheme.colorScheme.primary

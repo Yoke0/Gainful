@@ -18,4 +18,5 @@ data class WatchlistItem(
     val hasQuote: Boolean = false,
     val isHolding: Boolean = false,
     val lastUpdated: Long = 0L,
+    val followedAt: Long = 0L,
 )

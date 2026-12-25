@@ -4,4 +4,6 @@ sealed interface WatchlistEvent {
     data class Added(val quoteId: String) : WatchlistEvent
 
     data class Error(val message: String? = null) : WatchlistEvent
+
+    data class LimitReached(val limit: Int) : WatchlistEvent
 }

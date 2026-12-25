@@ -9,6 +9,7 @@ val watchlistViewModelModule =
         viewModel {
             WatchlistViewModel(
                 getWatchlistUseCase = get(),
+                getWatchlistEntryCountUseCase = get(),
                 searchAssetsUseCase = get(),
                 addToWatchlistUseCase = get(),
                 removeFromWatchlistUseCase = get(),

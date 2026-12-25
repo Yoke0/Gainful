@@ -58,6 +58,7 @@ import com.yoke.gainful.navigation.ViewModelStoreRegistry
 import com.yoke.gainful.navigation.rememberNavigationState
 import com.yoke.gainful.navigation.serializersConfig
 import com.yoke.gainful.session.ProfileRetryScreen
+import com.yoke.gainful.sync.SyncCoordinator
 import com.yoke.gainful.sync.SyncPromptDialog
 import com.yoke.gainful.sync.TransactionSyncService
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -86,6 +87,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
     SideEffect(title) { onTitleReady(title) }
 
     val transactionSyncService = koinInject<TransactionSyncService>()
+    val syncCoordinator = koinInject<SyncCoordinator>()
     val authRepository = koinInject<AuthRepository>()
     val accountSessionManager = koinInject<AccountSessionManager>()
     val legacyAccountDataMigrator = koinInject<LegacyAccountDataMigrator>()
@@ -144,9 +146,9 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                 )
             }
         }
-        LaunchedEffect(transactionSyncService) {
+        LaunchedEffect(syncCoordinator) {
             var nextEventId = 0L
-            transactionSyncService.syncErrors.collect { failure ->
+            syncCoordinator.syncErrors.collect { failure ->
                 nextEventId += 1
                 syncErrorEvent = SyncErrorEvent(id = nextEventId, failure = failure)
             }
@@ -161,7 +163,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                     duration = SnackbarDuration.Long,
                 )
             if (result == SnackbarResult.ActionPerformed) {
-                transactionSyncService.retrySync()
+                syncCoordinator.retrySync()
             }
         }
         CompositionLocalProvider(
@@ -182,9 +184,9 @@ fun App(onTitleReady: (String) -> Unit = {}) {
                 ProvideGainLossColors(scheme = appSettings.gainLossColorScheme) {
                     LaunchedEffect(sessionReady, showSplash, canStartSync) {
                         if (sessionReady && !showSplash && canStartSync) {
-                            transactionSyncService.startPeriodicSync()
+                            syncCoordinator.startPeriodicSync()
                         } else {
-                            transactionSyncService.stopPeriodicSync()
+                            syncCoordinator.stopPeriodicSync()
                         }
                     }
 
@@ -194,7 +196,7 @@ fun App(onTitleReady: (String) -> Unit = {}) {
 
                     DisposableEffect(Unit) {
                         onDispose {
-                            transactionSyncService.stopPeriodicSync()
+                            syncCoordinator.stopPeriodicSync()
                         }
                     }
 

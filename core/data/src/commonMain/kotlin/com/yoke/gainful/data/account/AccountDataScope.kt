@@ -1,6 +1,7 @@
 package com.yoke.gainful.data.account
 
 import com.yoke.gainful.data.repository.AccountSettingsRepository
+import com.yoke.gainful.data.repository.AccountWatchlistSyncStore
 import com.yoke.gainful.data.repository.ImportRepository
 import com.yoke.gainful.data.repository.OfflineAccountImportRepository
 import com.yoke.gainful.data.repository.OfflineAccountSettingsRepository
@@ -12,6 +13,8 @@ import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.WatchlistRepository
+import com.yoke.gainful.data.repository.WatchlistSyncScope
+import com.yoke.gainful.data.repository.WatchlistSyncStore
 import com.yoke.gainful.database.dao.PnlCacheDao
 import com.yoke.gainful.database.dao.SyncQueueDao
 import com.yoke.gainful.database.dao.TransactionDao
@@ -29,18 +32,19 @@ import com.yoke.gainful.datastore.AccountWatchlistDataSource
  * lifetime of this scope; no DAO or repository reads a global active account.
  */
 class AccountDataScope(
-    val accountId: String,
+    override val accountId: String,
     val dataStore: AccountDataStore,
     val sync: AccountSyncDataSource,
     val settings: AccountSettingsRepository,
     val watchlist: WatchlistRepository,
+    override val watchlistSync: WatchlistSyncStore,
     val imports: ImportRepository,
     val transactions: TransactionRepository,
     val syncQueue: SyncQueueRepository,
     val pnlCache: PnlCacheRepository,
     val migration: TransactionMigrationStore,
     val dataManager: AccountDataManager,
-)
+) : WatchlistSyncScope
 
 class AccountDataScopeFactory(
     private val accountDataStoreFactory: AccountDataStoreFactory,
@@ -57,6 +61,7 @@ class AccountDataScopeFactory(
         val syncSource = AccountSyncDataSource(dataStore)
         val migrationSource = AccountMigrationDataSource(dataStore)
         val migration = AccountTransactionMigrationStore(transactionMigrationDao, migrationSource, accountId)
+        val watchlistSync = AccountWatchlistSyncStore(watchlistSource)
         val dataManager =
             AccountDataManager(
                 accountId = accountId,
@@ -75,6 +80,7 @@ class AccountDataScopeFactory(
             sync = syncSource,
             settings = OfflineAccountSettingsRepository(settingsSource),
             watchlist = OfflineAccountWatchlistRepository(watchlistSource),
+            watchlistSync = watchlistSync,
             imports = OfflineAccountImportRepository(importSource),
             transactions = OfflineTransactionRepository(transactionDao, accountId),
             syncQueue = OfflineSyncQueueRepository(syncQueueDao, accountId),

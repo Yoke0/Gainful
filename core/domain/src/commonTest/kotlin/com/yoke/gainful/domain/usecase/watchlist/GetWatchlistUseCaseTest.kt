@@ -4,6 +4,7 @@ import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
+import com.yoke.gainful.model.WatchlistEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -14,7 +15,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_keepsPersistedOrder() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("1.600519", "0.000858", "1.601318"),
+                entries = entries("1.600519", "0.000858", "1.601318"),
                 assets = listOf(asset("1.601318", "601318", "中国平安"), asset("1.600519", "600519", "贵州茅台")),
                 snapshots = listOf(snapshot("0.000858", "000858", "五粮液")),
                 holdingAssetIds = emptySet(),
@@ -27,7 +28,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_usesSnapshotNameAndAssetPinyin() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("1.600519"),
+                entries = entries("1.600519"),
                 assets = listOf(asset("1.600519", "600519", "贵州茅台", pinYin = "gzmt")),
                 snapshots = listOf(snapshot("1.600519", "600519", "贵州茅台")),
                 holdingAssetIds = emptySet(),
@@ -43,7 +44,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_resolvesEntryFromSnapshotOnly() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("105.AAPL"),
+                entries = entries("105.AAPL"),
                 assets = emptyList(),
                 snapshots = listOf(snapshot("105.AAPL", "AAPL", "苹果")),
                 holdingAssetIds = emptySet(),
@@ -60,7 +61,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_keepsAssetWithoutQuote() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("1.600519"),
+                entries = entries("1.600519"),
                 assets = listOf(asset("1.600519", "600519", "贵州茅台", pinYin = "gzmt")),
                 snapshots = emptyList(),
                 holdingAssetIds = emptySet(),
@@ -76,7 +77,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_marksHoldingsByUnifiedCodeOrCode() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("1.600519", "1.601318"),
+                entries = entries("1.600519", "1.601318"),
                 assets =
                     listOf(
                         asset("1.600519", "600519", "贵州茅台", unifiedCode = "sh600519"),
@@ -93,7 +94,7 @@ class GetWatchlistUseCaseTest {
     fun mergeWatchlist_dropsUnresolvableIds() {
         val result =
             mergeWatchlist(
-                quoteIds = listOf("1.600519", "999.XXX"),
+                entries = entries("1.600519", "999.XXX"),
                 assets = listOf(asset("1.600519", "600519", "贵州茅台")),
                 snapshots = emptyList(),
                 holdingAssetIds = emptySet(),
@@ -125,6 +126,9 @@ class GetWatchlistUseCaseTest {
         quoteId = quoteId,
         unifiedCode = unifiedCode,
     )
+
+    private fun entries(vararg quoteIds: String): List<WatchlistEntry> =
+        quoteIds.map { WatchlistEntry(it) }
 
     private fun snapshot(
         quoteId: String,

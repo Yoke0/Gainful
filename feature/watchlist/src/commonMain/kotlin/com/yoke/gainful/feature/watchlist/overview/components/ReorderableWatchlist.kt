@@ -323,8 +323,8 @@ internal fun ReorderableWatchlist(
                                                 null
                                             },
                                         badge =
-                                            if (item.isHolding) {
-                                                { WatchlistHoldingBadge() }
+                                            if (item.isHolding || item.followedAt > 0L) {
+                                                { WatchlistBadges(item) }
                                             } else {
                                                 null
                                             },
@@ -410,8 +410,8 @@ private fun WatchlistDragOverlay(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             leading = { WatchlistRemoveButton(item = item, onClick = {}) },
             badge =
-                if (item.isHolding) {
-                    { WatchlistHoldingBadge() }
+                if (item.isHolding || item.followedAt > 0L) {
+                    { WatchlistBadges(item) }
                 } else {
                     null
                 },

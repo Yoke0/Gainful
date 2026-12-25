@@ -28,6 +28,7 @@ import com.yoke.gainful.server.service.LoginAttemptService
 import com.yoke.gainful.server.service.SessionService
 import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
+import com.yoke.gainful.server.service.WatchlistService
 import com.yoke.gainful.server.testPasswordHash
 import com.yoke.gainful.server.testRoutingConfig
 import io.ktor.client.HttpClient
@@ -165,6 +166,7 @@ class TransactionRoutesTest {
                     single { UserService() }
                     single { sessionService }
                     single { TransactionService(pagination) }
+                    single { WatchlistService() }
                     single { AvatarService(get()) }
                 },
             )
