@@ -12,6 +12,7 @@ import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.LastImportSummary
 import com.yoke.gainful.model.Transaction
+import com.yoke.gainful.model.WatchlistEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -139,9 +140,9 @@ internal class ActivePnlCacheRepository(
 internal class ActiveWatchlistRepository(
     private val provider: AccountDataScopeProvider,
 ) : WatchlistRepository {
-    override val quoteIds: Flow<List<String>> =
+    override val entries: Flow<List<WatchlistEntry>> =
         provider.current.flatMapLatest { scope ->
-            scope?.watchlist?.quoteIds ?: flowOf(emptyList())
+            scope?.watchlist?.entries ?: flowOf(emptyList())
         }
 
     override suspend fun add(quoteId: String) = provider.require().watchlist.add(quoteId)

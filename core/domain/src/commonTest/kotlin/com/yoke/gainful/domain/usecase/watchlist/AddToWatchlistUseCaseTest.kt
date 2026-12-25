@@ -3,6 +3,8 @@ package com.yoke.gainful.domain.usecase.watchlist
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.model.Asset
+import com.yoke.gainful.model.WatchlistAddResult
+import com.yoke.gainful.model.WatchlistEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -90,10 +92,11 @@ class AddToWatchlistUseCaseTest {
         }
 
     private class FakeWatchlistRepository(private val events: MutableList<String>) : WatchlistRepository {
-        override val quoteIds: Flow<List<String>> = flowOf(emptyList())
+        override val entries: Flow<List<WatchlistEntry>> = flowOf(emptyList())
 
-        override suspend fun add(quoteId: String) {
+        override suspend fun add(quoteId: String): WatchlistAddResult {
             events += "add:$quoteId"
+            return WatchlistAddResult.Added
         }
 
         override suspend fun remove(quoteId: String) = error("unused")

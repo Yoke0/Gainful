@@ -18,6 +18,8 @@ import com.yoke.gainful.network.server.SessionExpiryNotifier
 import com.yoke.gainful.network.server.SessionTokens
 import com.yoke.gainful.network.server.TransactionApi
 import com.yoke.gainful.network.server.TransactionApiImpl
+import com.yoke.gainful.network.server.WatchlistApi
+import com.yoke.gainful.network.server.WatchlistApiImpl
 import com.yoke.gainful.network.server.configureServerClient
 import com.yoke.gainful.network.server.installBearerAuth
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
@@ -85,6 +87,7 @@ val networkModule =
             )
         }
         single<TransactionApi> { TransactionApiImpl(get(named("authHttpClient"))) }
+        single<WatchlistApi> { WatchlistApiImpl(get(named("authHttpClient"))) }
     }
 
 private fun serverTimeouts(): ServerClientTimeouts =

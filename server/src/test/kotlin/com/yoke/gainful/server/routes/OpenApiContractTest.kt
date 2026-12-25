@@ -59,6 +59,14 @@ class OpenApiContractTest {
             ),
             requiredFields("TransactionResponse"),
         )
+        assertEquals(
+            setOf("version", "items", "updatedAt"),
+            requiredFields("WatchlistResponse"),
+        )
+        assertEquals(
+            setOf("baseVersion", "items"),
+            requiredFields("PutWatchlistRequest"),
+        )
         assertEquals(setOf("code", "message", "requestId"), requiredFields("FailureResponse"))
     }
 

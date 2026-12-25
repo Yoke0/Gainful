@@ -5,6 +5,11 @@
     <string name="edit">编辑</string>
     <string name="done">完成</string>
     <string name="holding_badge">持仓</string>
+    <string name="watchlist_followed_ago">关注 %1$s</string>
+    <string name="watchlist_limit_reached_title">已达到关注上限</string>
+    <string name="watchlist_limit_reached_body">最多关注 %1$d 只股票，请先取消关注后再添加。</string>
+    <string name="watchlist_limit_reached_pill">已达上限</string>
+    <string name="watchlist_over_limit">关注列表超过上限，请移除 %1$d 只后继续同步。</string>
     <string name="drag_handle_description">拖动 %1$s 排序</string>
     <string name="remove_description">取消关注 %1$s</string>
 

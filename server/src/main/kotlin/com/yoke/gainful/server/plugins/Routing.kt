@@ -10,6 +10,7 @@ import com.yoke.gainful.server.config.canonicalOrigin
 import com.yoke.gainful.server.routes.authRoutes
 import com.yoke.gainful.server.routes.transactionRoutes
 import com.yoke.gainful.server.routes.userRoutes
+import com.yoke.gainful.server.routes.watchlistRoutes
 import com.yoke.gainful.server.security.token.TokenConfig
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -78,6 +79,7 @@ fun Application.configureRouting(config: RoutingConfig) {
         rateLimit(ApiRateLimit) {
             userRoutes()
             transactionRoutes()
+            watchlistRoutes()
         }
         staticFiles("/avatars", File(uploadConfig.dir))
 

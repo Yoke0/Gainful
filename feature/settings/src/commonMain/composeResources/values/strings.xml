@@ -230,9 +230,9 @@
     <string name="logout_confirm_subtitle">退出后删除当前账号的本机数据，账号条目保留</string>
     <string name="logout_confirm_account">当前账号 · %1$s</string>
     <string name="logout_confirm_keep_title">删除本机数据</string>
-    <string name="logout_confirm_keep_body">退出后删除当前账号的交易、自选、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
+    <string name="logout_confirm_keep_body">退出后删除当前账号的交易、关注列表、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
     <string name="logout_confirm_clear_title">清除账号数据</string>
-    <string name="logout_confirm_clear_body">退出并删除本机交易、自选、本地缓存、待同步队列与同步进度。交易可从服务器重新同步，但自选、本地缓存和未同步记录清除后无法恢复。</string>
+    <string name="logout_confirm_clear_body">退出并删除本机交易、关注列表、本地缓存、待同步队列与同步进度。交易和关注列表可从服务器重新同步，但未同步的关注列表变更和本地缓存无法恢复。</string>
     <string name="logout_confirm_pending_sync">有 %1$d 条待同步记录，清除后将丢失。</string>
     <string name="logout_confirm_pending_sync_unknown">无法确认待同步记录数量，清除后未同步数据可能丢失。</string>
     <string name="logout_confirm_sign_out_only">退出登录</string>

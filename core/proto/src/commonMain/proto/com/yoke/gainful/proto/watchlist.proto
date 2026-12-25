@@ -6,4 +6,14 @@ option java_package = "com.yoke.gainful.proto";
 
 message WatchlistProto {
   repeated string quote_ids = 1;
+  repeated string synced_quote_ids = 2;
+  int64 synced_version = 3;
+  int64 last_synced_at = 4;
+  repeated WatchlistFollowTimeProto followed_at = 5;
+  repeated WatchlistFollowTimeProto synced_followed_at = 6;
+}
+
+message WatchlistFollowTimeProto {
+  string quote_id = 1;
+  int64 followed_at = 2;
 }

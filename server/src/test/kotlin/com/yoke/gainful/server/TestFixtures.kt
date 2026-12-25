@@ -32,6 +32,7 @@ import com.yoke.gainful.server.service.TransactionService
 import com.yoke.gainful.server.service.UserService
 import com.yoke.gainful.server.service.VerificationConfig
 import com.yoke.gainful.server.service.VerificationService
+import com.yoke.gainful.server.service.WatchlistService
 import com.yoke.gainful.server.util.CodeCipher
 import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.serialization.kotlinx.json.json
@@ -182,6 +183,7 @@ internal fun Application.installTestServer(
                 single { UserService() }
                 single { SessionService(get()) }
                 single { TransactionService() }
+                single { WatchlistService() }
                 single { AvatarService(get()) }
             },
         )

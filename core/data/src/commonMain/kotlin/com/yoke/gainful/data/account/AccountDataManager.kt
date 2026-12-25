@@ -24,18 +24,23 @@ class AccountDataManager(
     private val syncDataSource: AccountSyncDataSource,
     private val migrationDataHandler: MigrationDataHandler,
 ) : AccountDataChecker, AccountDataCleaner {
-    override suspend fun snapshot(): AccountDataSnapshot =
-        AccountDataSnapshot(
+    override suspend fun snapshot(): AccountDataSnapshot {
+        val watchlistState = watchlistDataSource.readSyncState()
+        return AccountDataSnapshot(
             hasTransactions = transactionDao.hasAny(accountId),
             pendingSyncCount = syncQueueDao.count(accountId),
-            hasWatchlist = watchlistDataSource.quoteIds.first().isNotEmpty(),
+            hasWatchlist =
+                watchlistState.localQuoteIds.isNotEmpty() ||
+                    watchlistState.baseQuoteIds.isNotEmpty(),
             hasPnlCache = pnlCacheDao.hasAny(accountId),
             hasImportSummary = importDataSource.lastImport.first().at > 0,
             hasSyncCursor =
                 syncDataSource.getTransactionCursor() != null ||
                     syncDataSource.getLegacyLastTransactionSyncTime() > 0,
             hasMigrationData = migrationDataHandler.hasMigrationData(),
+            hasPendingWatchlistChanges = watchlistState.hasPendingChanges,
         )
+    }
 
     override suspend fun clearAccountData() {
         // Clear account-owned state before removing the account map entry so an interrupted

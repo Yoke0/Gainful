@@ -2,15 +2,18 @@ package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.WatchlistRules
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.domain.usecase.watchlist.AddToWatchlistUseCase
+import com.yoke.gainful.domain.usecase.watchlist.GetWatchlistEntryCountUseCase
 import com.yoke.gainful.domain.usecase.watchlist.GetWatchlistUseCase
 import com.yoke.gainful.domain.usecase.watchlist.RemoveFromWatchlistUseCase
 import com.yoke.gainful.domain.usecase.watchlist.ReorderWatchlistUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.StockQuote
+import com.yoke.gainful.model.WatchlistAddResult
 import com.yoke.gainful.model.WatchlistItem
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.ui.EventChannel
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.update
@@ -36,15 +40,17 @@ import kotlin.time.Duration.Companion.minutes
 class WatchlistViewModel internal constructor(
     private val getWatchlist: () -> Flow<List<WatchlistItem>>,
     private val searchAssets: suspend (String) -> List<Asset>,
-    private val addToWatchlist: suspend (Asset) -> Unit,
+    private val addToWatchlist: suspend (Asset) -> WatchlistAddResult,
     private val removeFromWatchlist: suspend (String) -> Unit,
     private val reorderWatchlist: suspend (List<String>) -> Unit,
     private val getBatchQuotes: suspend (List<String>) -> List<StockQuote>,
     private val fetchQuotes: suspend () -> Unit,
     private val getRefreshMinutes: suspend () -> Int,
+    private val getLocalEntryCount: () -> Flow<Int> = { flowOf(0) },
 ) : ViewModel() {
     constructor(
         getWatchlistUseCase: GetWatchlistUseCase,
+        getWatchlistEntryCountUseCase: GetWatchlistEntryCountUseCase,
         searchAssetsUseCase: SearchAssetsUseCase,
         addToWatchlistUseCase: AddToWatchlistUseCase,
         removeFromWatchlistUseCase: RemoveFromWatchlistUseCase,
@@ -61,6 +67,7 @@ class WatchlistViewModel internal constructor(
         getBatchQuotes = { marketRepository.getBatchQuotes(it) },
         fetchQuotes = { stockPriceFetchService.fetchAllHoldings() },
         getRefreshMinutes = { appSettingsRepository.appSettings.first().refreshMinutes },
+        getLocalEntryCount = { getWatchlistEntryCountUseCase() },
     )
 
     private val _uiState = MutableStateFlow(WatchlistUiState())
@@ -78,6 +85,7 @@ class WatchlistViewModel internal constructor(
 
     init {
         observeWatchlist()
+        observeLocalEntryCount()
         observeSearchQuery()
         refreshQuotes()
         startPolling()
@@ -145,6 +153,14 @@ class WatchlistViewModel internal constructor(
         }
     }
 
+    private fun observeLocalEntryCount() {
+        viewModelScope.launch {
+            getLocalEntryCount().collect { count ->
+                _uiState.update { it.copy(localEntryCount = count) }
+            }
+        }
+    }
+
     private fun updateObservedItems() {
         _uiState.update { state ->
             val items =
@@ -198,14 +214,22 @@ class WatchlistViewModel internal constructor(
     private fun addResult(asset: Asset) {
         if (asset.quoteId.isBlank()) return
         if (asset.quoteId in _uiState.value.followedQuoteIds) return
+        if (_uiState.value.isAtLimit) {
+            viewModelScope.launch { _events.send(WatchlistEvent.LimitReached(WatchlistRules.MAX_ITEMS)) }
+            return
+        }
 
         viewModelScope.launch {
             try {
-                mutationMutex.withLock { addToWatchlist(asset) }
-                _uiState.update {
-                    it.copy(query = "", searchResults = emptyList(), searchQuotes = emptyMap(), isSearching = false)
+                val result = mutationMutex.withLock { addToWatchlist(asset) }
+                if (result == WatchlistAddResult.Added) {
+                    _uiState.update {
+                        it.copy(query = "", searchResults = emptyList(), searchQuotes = emptyMap(), isSearching = false)
+                    }
+                    _events.send(WatchlistEvent.Added(quoteId = asset.quoteId))
+                } else if (result == WatchlistAddResult.LimitReached) {
+                    _events.send(WatchlistEvent.LimitReached(WatchlistRules.MAX_ITEMS))
                 }
-                _events.send(WatchlistEvent.Added(quoteId = asset.quoteId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -327,12 +351,22 @@ data class WatchlistUiState(
     val searchQuotes: Map<String, StockQuote> = emptyMap(),
     val isSearching: Boolean = false,
     val lastUpdated: Long? = null,
+    val localEntryCount: Int = 0,
 ) {
     val followedQuoteIds: Set<String>
         get() = items.mapTo(mutableSetOf()) { it.quoteId }
 
     val isSearchPanelVisible: Boolean
         get() = query.isNotBlank()
+
+    val isAtLimit: Boolean
+        get() = effectiveItemCount >= WatchlistRules.MAX_ITEMS
+
+    val overLimitCount: Int
+        get() = (effectiveItemCount - WatchlistRules.MAX_ITEMS).coerceAtLeast(0)
+
+    private val effectiveItemCount: Int
+        get() = maxOf(items.size, localEntryCount)
 }
 
 /** Moves [fromIndex] to [toIndex]; out-of-range or no-op moves return the original list. */

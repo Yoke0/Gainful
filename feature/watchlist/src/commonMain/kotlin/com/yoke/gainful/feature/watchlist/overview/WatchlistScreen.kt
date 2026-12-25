@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,6 +47,7 @@ import com.yoke.gainful.feature.watchlist.overview.components.WatchlistEmptyStat
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchBar
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchPanel
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistToolbar
+import com.yoke.gainful.timeago.rememberTimeAgoText
 import com.yoke.gainful.ui.LocalTimeZone
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.cancel
@@ -56,6 +58,10 @@ import gainful.feature.watchlist.generated.resources.market_updated_unknown
 import gainful.feature.watchlist.generated.resources.operation_failed
 import gainful.feature.watchlist.generated.resources.remove_confirm_message
 import gainful.feature.watchlist.generated.resources.remove_confirm_title
+import gainful.feature.watchlist.generated.resources.watchlist_followed_ago
+import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_body
+import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_title
+import gainful.feature.watchlist.generated.resources.watchlist_over_limit
 import gainful.feature.watchlist.generated.resources.watchlist_title
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +109,7 @@ private fun WatchlistScreen(
     var pendingScrollToBottom by remember { mutableStateOf(false) }
     var pendingRemovalQuoteId by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<WatchlistEvent.Error?>(null) }
+    var limitReachedLimit by remember { mutableStateOf<Int?>(null) }
     val currentUiState by rememberUpdatedState(uiState)
     val currentOnIntent by rememberUpdatedState(onIntent)
 
@@ -140,6 +147,11 @@ private fun WatchlistScreen(
                     pendingRemovalQuoteId = null
                     error = event
                 }
+
+                is WatchlistEvent.LimitReached -> {
+                    error = null
+                    limitReachedLimit = event.limit
+                }
             }
         }
     }
@@ -159,11 +171,24 @@ private fun WatchlistScreen(
             },
             onDismiss = { pendingRemovalQuoteId = null },
             content = {
-                Text(
-                    text = stringResource(Res.string.remove_confirm_message, itemToRemove.name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(Res.string.remove_confirm_message, itemToRemove.name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (itemToRemove.followedAt > 0L) {
+                        Text(
+                            text =
+                                stringResource(
+                                    Res.string.watchlist_followed_ago,
+                                    rememberTimeAgoText(itemToRemove.followedAt),
+                                ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             },
         )
     }
@@ -191,6 +216,27 @@ private fun WatchlistScreen(
         )
     }
 
+    limitReachedLimit?.let { limit ->
+        GainfulDialog(
+            onDismiss = { limitReachedLimit = null },
+            title = stringResource(Res.string.watchlist_limit_reached_title),
+            content = {
+                Text(
+                    text = stringResource(Res.string.watchlist_limit_reached_body, limit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            },
+            buttons = {
+                PrimaryButton(
+                    label = stringResource(Res.string.confirm),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { limitReachedLimit = null },
+                )
+            },
+        )
+    }
+
     GainfulScaffold(
         contentMaxWidth = PageContentMaxWidth,
         appTopBar = {
@@ -204,6 +250,18 @@ private fun WatchlistScreen(
                 state = searchState,
                 focusRequester = focusRequester,
             )
+
+            if (uiState.overLimitCount > 0) {
+                Text(
+                    text = stringResource(Res.string.watchlist_over_limit, uiState.overLimitCount),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+            }
 
             Box(
                 modifier =
@@ -289,6 +347,7 @@ private fun WatchlistScreen(
                             results = uiState.searchResults,
                             quotes = uiState.searchQuotes,
                             followedQuoteIds = uiState.followedQuoteIds,
+                            atLimit = uiState.isAtLimit,
                             isSearching = uiState.isSearching,
                             onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
                             modifier =

@@ -45,6 +45,15 @@ object Transactions : Table("transactions") {
     }
 }
 
+object UserWatchlists : Table("user_watchlists") {
+    val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)
+    val version = long("version").default(0)
+    val items = text("items")
+    val updatedAt = datetime("updated_at").defaultExpression(CurrentDateTime)
+
+    override val primaryKey = PrimaryKey(userId)
+}
+
 object UserSessions : Table("user_sessions") {
     val id = uuid("id").autoGenerate()
     val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)

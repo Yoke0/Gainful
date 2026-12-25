@@ -14,6 +14,7 @@ kotlin {
         commonMain.dependencies {
             implementation(projects.core.data)
             implementation(projects.core.sync)
+            implementation(projects.core.timeago)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

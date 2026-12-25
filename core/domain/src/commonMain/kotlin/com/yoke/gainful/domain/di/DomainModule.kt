@@ -19,6 +19,7 @@ import com.yoke.gainful.domain.usecase.transaction.GetTransactionsUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnceUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsUseCase
 import com.yoke.gainful.domain.usecase.watchlist.AddToWatchlistUseCase
+import com.yoke.gainful.domain.usecase.watchlist.GetWatchlistEntryCountUseCase
 import com.yoke.gainful.domain.usecase.watchlist.GetWatchlistUseCase
 import com.yoke.gainful.domain.usecase.watchlist.RemoveFromWatchlistUseCase
 import com.yoke.gainful.domain.usecase.watchlist.ReorderWatchlistUseCase
@@ -42,6 +43,7 @@ val domainModule =
         single { EnsureQuotesUseCase(get(), get()) }
         factory { EnsureKLinesUseCase(get(), get()) }
         factory { GetWatchlistUseCase(get(), get(), get(), get(), get()) }
+        factory { GetWatchlistEntryCountUseCase(get()) }
         factory { AddToWatchlistUseCase(get(), get()) }
         factory { RemoveFromWatchlistUseCase(get()) }
         factory { ReorderWatchlistUseCase(get()) }

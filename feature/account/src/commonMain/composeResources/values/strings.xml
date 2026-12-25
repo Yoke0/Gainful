@@ -258,7 +258,8 @@
     <string name="profile_logout">退出登录</string>
     <string name="profile_logout_desc">删除当前账号的本机数据，账号条目保留</string>
     <string name="profile_logout_confirm_title">退出登录？</string>
-    <string name="profile_logout_confirm_body">退出后删除当前账号的交易、自选、本地缓存与待同步队列；账号条目保留，下次登录需重新同步。</string>
+    <string name="profile_logout_confirm_body">退出后删除当前账号的本机交易、关注列表、本地缓存与待同步队列；账号条目保留。交易和关注列表可从服务器重新同步，但未同步的关注列表变更会丢失。</string>
+    <string name="profile_logout_pending_watchlist">关注列表有未同步的本地变更，退出后将丢失。</string>
     <string name="profile_logout_confirm">退出登录</string>
     <string name="profile_logout_cancel">取消</string>
     <string name="profile_logout_in_progress">退出中...</string>

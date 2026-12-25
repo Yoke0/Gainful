@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.account.profile
 
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.data.account.AccountDataChecker
+import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.feature.account.TestAuthRepository
@@ -26,6 +28,23 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProfileViewModelTest {
+    @Test
+    fun `request logout loads pending watchlist flag`() {
+        withProfileViewModel(
+            repository = authenticatedRepository(),
+            accountDataChecker =
+                FakeAccountDataChecker(
+                    AccountDataSnapshot(hasPendingWatchlistChanges = true),
+                ),
+        ) { viewModel ->
+            viewModel.onIntent(ProfileIntent.RequestLogout)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.showLogoutConfirm)
+            assertTrue(viewModel.uiState.value.pendingWatchlistChanges)
+        }
+    }
+
     @Test
     fun `nickname edit prefills display name and cancel discards draft`() {
         val repository = authenticatedRepository()
@@ -281,11 +300,12 @@ class ProfileViewModelTest {
 
     private fun withProfileViewModel(
         repository: TestAuthRepository = TestAuthRepository(),
+        accountDataChecker: AccountDataChecker? = null,
         block: suspend TestScope.(ProfileViewModel) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val viewModel = ProfileViewModel(repository)
+            val viewModel = ProfileViewModel(repository, accountDataChecker = accountDataChecker)
             runCurrent()
             block(viewModel)
         } finally {
@@ -333,4 +353,10 @@ class ProfileViewModelTest {
             createdAt = 1_700_000_100_000L,
             isCurrent = false,
         )
+
+    private class FakeAccountDataChecker(
+        private val snapshot: AccountDataSnapshot,
+    ) : AccountDataChecker {
+        override suspend fun snapshot(): AccountDataSnapshot = snapshot
+    }
 }

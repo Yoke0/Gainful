@@ -1,7 +1,10 @@
 package com.yoke.gainful.datastore
 
+import com.yoke.gainful.model.WatchlistAddResult
+import com.yoke.gainful.model.WatchlistEntry
 import com.yoke.gainful.proto.AccountDataProto
 import com.yoke.gainful.proto.GainfulDataProto
+import com.yoke.gainful.proto.WatchlistFollowTimeProto
 import com.yoke.gainful.proto.WatchlistProto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -69,5 +72,175 @@ class AccountWatchlistDataSourceTest {
 
             assertEquals(emptyList(), factory.forAccount("a").data.first().watchlist?.quote_ids)
             assertEquals(listOf("b1"), factory.forAccount("b").data.first().watchlist?.quote_ids)
+        }
+
+    @Test
+    fun addRecordsFollowTimeAndRemoveClearsIt() =
+        runTest {
+            val source =
+                AccountWatchlistDataSource(
+                    AccountDataStoreFactory(TestDataStore(GainfulDataProto())).forAccount("a"),
+                    now = { 1_234L },
+                )
+
+            assertEquals(WatchlistAddResult.Added, source.add("a"))
+            assertEquals(listOf(WatchlistEntry("a", 1_234L)), source.entries.first())
+
+            source.remove("a")
+
+            assertEquals(emptyList(), source.entries.first())
+        }
+
+    @Test
+    fun setOrderKeepsFollowTimes() =
+        runTest {
+            val source =
+                AccountWatchlistDataSource(
+                    AccountDataStoreFactory(TestDataStore(GainfulDataProto())).forAccount("a"),
+                    now = { 1_000L },
+                )
+            source.add("a")
+            source.add("b")
+
+            source.setOrder(listOf("b", "a"))
+
+            assertEquals(
+                listOf(WatchlistEntry("b", 1_000L), WatchlistEntry("a", 1_000L)),
+                source.entries.first(),
+            )
+        }
+
+    @Test
+    fun addEnforcesItemLimit() =
+        runTest {
+            val source =
+                AccountWatchlistDataSource(
+                    AccountDataStoreFactory(TestDataStore(GainfulDataProto())).forAccount("a"),
+                )
+
+            assertEquals(WatchlistAddResult.Added, source.add("a", maxItems = 2))
+            assertEquals(WatchlistAddResult.Added, source.add("b", maxItems = 2))
+            assertEquals(WatchlistAddResult.LimitReached, source.add("c", maxItems = 2))
+            assertEquals(WatchlistAddResult.AlreadyPresent, source.add("a", maxItems = 2))
+        }
+
+    @Test
+    fun applyServerSnapshotMergesTimesAndUpdatesBase() =
+        runTest {
+            val store =
+                TestDataStore(
+                    GainfulDataProto(
+                        accounts =
+                            mapOf(
+                                "a" to
+                                    AccountDataProto(
+                                        watchlist =
+                                            WatchlistProto(
+                                                quote_ids = listOf("a"),
+                                                followed_at =
+                                                    listOf(
+                                                        WatchlistFollowTimeProto(
+                                                            quote_id = "a",
+                                                            followed_at = 100L,
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                )
+            val source = AccountWatchlistDataSource(AccountDataStoreFactory(store).forAccount("a"))
+
+            source.applyServerSnapshot(
+                serverItems =
+                    listOf(
+                        WatchlistEntry("a", 200L),
+                        WatchlistEntry("b", 300L),
+                    ),
+                serverVersion = 5L,
+                syncedAt = 999L,
+            )
+
+            assertEquals(
+                listOf(WatchlistEntry("a", 200L), WatchlistEntry("b", 300L)),
+                source.entries.first(),
+            )
+            val state = source.readSyncState()
+            assertEquals(listOf("a", "b"), state.baseQuoteIds)
+            assertEquals(mapOf("a" to 200L, "b" to 300L), state.baseFollowedAt)
+            assertEquals(5L, state.baseVersion)
+            assertEquals(999L, state.lastSyncedAt)
+            assertEquals(false, state.hasPendingChanges)
+        }
+
+    @Test
+    fun syncStateDetectsTimeOnlyChange() =
+        runTest {
+            val store =
+                TestDataStore(
+                    GainfulDataProto(
+                        accounts =
+                            mapOf(
+                                "a" to
+                                    AccountDataProto(
+                                        watchlist =
+                                            WatchlistProto(
+                                                quote_ids = listOf("a"),
+                                                synced_quote_ids = listOf("a"),
+                                                synced_version = 1L,
+                                                followed_at =
+                                                    listOf(
+                                                        WatchlistFollowTimeProto(
+                                                            quote_id = "a",
+                                                            followed_at = 200L,
+                                                        ),
+                                                    ),
+                                                synced_followed_at =
+                                                    listOf(
+                                                        WatchlistFollowTimeProto(
+                                                            quote_id = "a",
+                                                            followed_at = 100L,
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                )
+            val source = AccountWatchlistDataSource(AccountDataStoreFactory(store).forAccount("a"))
+
+            assertEquals(true, source.readSyncState().hasPendingChanges)
+        }
+
+    @Test
+    fun clearSyncStateKeepsLocalListAndTimes() =
+        runTest {
+            val store =
+                TestDataStore(
+                    GainfulDataProto(
+                        accounts =
+                            mapOf(
+                                "a" to
+                                    AccountDataProto(
+                                        watchlist =
+                                            WatchlistProto(
+                                                quote_ids = listOf("a"),
+                                                synced_quote_ids = listOf("a"),
+                                                synced_version = 2L,
+                                                last_synced_at = 999L,
+                                            ),
+                                    ),
+                            ),
+                    ),
+                )
+            val source = AccountWatchlistDataSource(AccountDataStoreFactory(store).forAccount("a"))
+
+            source.clearSyncState()
+
+            val state = source.readSyncState()
+            assertEquals(listOf("a"), state.localQuoteIds)
+            assertEquals(emptyList(), state.baseQuoteIds)
+            assertEquals(0L, state.baseVersion)
+            assertEquals(0L, state.lastSyncedAt)
         }
 }

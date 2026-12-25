@@ -22,6 +22,7 @@ const val USERS_ME_PASSWORD = "/api/users/me/password"
 const val USERS_AVATAR = "/api/users/avatar"
 const val USERS_SESSIONS = "/api/users/sessions"
 const val TRANSACTIONS = "/api/transactions"
+const val WATCHLIST = "/api/watchlist"
 
 object ApiPaths {
     fun transaction(id: String): String = "$TRANSACTIONS/$id"

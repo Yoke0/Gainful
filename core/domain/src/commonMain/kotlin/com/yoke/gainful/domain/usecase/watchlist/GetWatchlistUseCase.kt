@@ -7,6 +7,7 @@ import com.yoke.gainful.domain.usecase.holding.GetHoldingsUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.QuoteSnapshot
+import com.yoke.gainful.model.WatchlistEntry
 import com.yoke.gainful.model.WatchlistItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,23 +33,24 @@ class GetWatchlistUseCase(
     @OptIn(ExperimentalCoroutinesApi::class)
     operator fun invoke(): Flow<List<WatchlistItem>> {
         return combine(
-            watchlistRepository.quoteIds,
+            watchlistRepository.entries,
             assetRepository.getAssets(),
             getHoldingsUseCase(),
-        ) { quoteIds, assets, holdings ->
-            Triple(quoteIds, assets, holdings.map { it.assetId }.toSet())
+        ) { entries, assets, holdings ->
+            Triple(entries, assets, holdings.map { it.assetId }.toSet())
         }.distinctUntilChanged()
-            .flatMapLatest { (quoteIds, assets, holdingAssetIds) ->
-                if (quoteIds.isEmpty()) {
+            .flatMapLatest { (entries, assets, holdingAssetIds) ->
+                if (entries.isEmpty()) {
                     flowOf(emptyList())
                 } else {
+                    val quoteIds = entries.map { it.quoteId }
                     channelFlow {
                         // Local membership and order must not wait for network quotes.
                         launch { ensureQuotes(quoteIds) }
                         quoteCacheRepository.getByQuoteIdsFlow(quoteIds).collect { snapshots ->
                             send(
                                 mergeWatchlist(
-                                    quoteIds = quoteIds,
+                                    entries = entries,
                                     assets = assets,
                                     snapshots = snapshots,
                                     holdingAssetIds = holdingAssetIds,
@@ -68,7 +70,7 @@ class GetWatchlistUseCase(
  * Entries that can be resolved by neither the asset table nor the quote cache are dropped.
  */
 internal fun mergeWatchlist(
-    quoteIds: List<String>,
+    entries: List<WatchlistEntry>,
     assets: List<Asset>,
     snapshots: List<QuoteSnapshot>,
     holdingAssetIds: Set<String>,
@@ -76,7 +78,8 @@ internal fun mergeWatchlist(
     val assetsByQuoteId = assets.filter { it.quoteId.isNotBlank() }.associateBy { it.quoteId }
     val snapshotsByQuoteId = snapshots.associateBy { it.quoteId }
 
-    return quoteIds.mapNotNull { quoteId ->
+    return entries.mapNotNull { entry ->
+        val quoteId = entry.quoteId
         val asset = assetsByQuoteId[quoteId]
         val snapshot = snapshotsByQuoteId[quoteId]
         if (asset == null && snapshot == null) return@mapNotNull null
@@ -94,6 +97,7 @@ internal fun mergeWatchlist(
             hasQuote = snapshot != null,
             isHolding = asset?.isHeld(holdingAssetIds) ?: false,
             lastUpdated = snapshot?.lastUpdated ?: 0L,
+            followedAt = entry.followedAt,
         )
     }
 }
