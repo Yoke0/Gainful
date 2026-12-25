@@ -1,0 +1,81 @@
+# UI Components
+
+Design-system components live in `core/designsystem`; charts, pickers, and business UI live in
+`core/ui`; relative time labels live in `core/timeago`. See
+[design-system.html](design-system.html) for the visual reference.
+
+## Design system (`core/designsystem`)
+
+| Component | File | Description |
+|---|---|---|
+| `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with optional top bar |
+| `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) |
+| `NavIconButton` | `components/Button.kt` | Circular icon button |
+| `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
+| `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
+| `SquareIconButton` | `components/Button.kt` | Square icon button |
+| `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog |
+| `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
+| `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
+| `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
+| `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area and 12dp bottom inset |
+| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
+| `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
+| `GainfulFilterChip` | `components/FilterChip.kt` | Compact pill filter with optional count |
+| `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
+| `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
+| `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
+| `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | Navigation icons driven by a single progress value |
+
+## Theme and Styling
+
+- `GainfulTheme` provides a complete Material 3 `colorScheme`, `typography`, and `shapes`.
+  Screens consume them through `MaterialTheme.*` instead of hardcoding colors, font sizes,
+  weights, line heights, or page-level corner radii.
+- `Color.kt` uses color-based names: `Midnight950`–`Midnight700` (dark surfaces),
+  `CloudWhite`/`SlateGray`, `Green`/`Red` (market), `Gold*`, and the chart palette. Semantic role
+  mapping lives in `Theme.kt`.
+- Spacing follows a 4/8dp grid: 16dp page margins, 16dp section gaps, 16dp card padding, 12dp
+  nested gaps, 8dp inline gaps, and 24dp sheet/dialog padding.
+- Exceptions: chart palette and dense chart typography, fixed success color `Green`, market
+  gain/loss colors in `LocalGainLossColors`, dense import preview typography, brand icon radius,
+  and the Glance widget.
+
+## Charts and pickers (`core/ui`)
+
+| Component | File | Description |
+|---|---|---|
+| `DatePickerField` / `DatePickerSheet` | `DatePicker.kt` | Date picker |
+| `DateRangePickerField` / `DateRangePickerSheet` | `DateRangePicker.kt` | Date-range picker |
+| `TimePickerField` / `TimePickerSheet` | `TimePicker.kt` | Time picker |
+| `DateTimePickerField` / `DateTimePickerSheet` | `DateTimePicker.kt` | Date-time picker |
+| `PickerSheet` | `PickerSheet.kt` | Shared sheet shell for all three picker modes (internal) |
+| `MonthPickerPanel` | `MonthPicker.kt` | Shared month picker panel (internal) |
+| `PickerQuickChip` / `PickerNavButton` / `PickerSectionLabel` / `PickerHintDot` | `PickerControls.kt` | Shared picker controls (internal) |
+| `WeekdayHeader` / `SwipeMonthHint` | `CalendarComponents.kt` | Shared calendar header and swipe hint (internal) |
+| `Sparkline` | `Sparkline.kt` | Compact intraday trend line for holdings and watchlist rows |
+| `StockRow` | `StockRow.kt` | Stock item shared by dashboard, holdings, and watchlist |
+| `LineChart` | `LineChart.kt` | Reusable line chart with trend lines, baseline, and touch interaction |
+| `KLineChart` | `KLineChart.kt` | K-line candlestick chart with MA lines, volume, crosshair, and tooltip |
+| `DailyPriceChart` | `DailyPriceChart.kt` | Daily close chart with trade markers, pan/zoom, and range stats |
+| `ChartPlaceholder` | `ChartPlaceholder.kt` | Loading/empty placeholder that reserves chart header and plot height |
+| `ChartRangeStatsRow` | `ChartRangeStatsRow.kt` | Visible-range change/high/low stats row (internal) |
+| `MarketCapTreemap` | `MarketCapTreemap.kt` | Holdings weight treemap (investment weight) |
+| `TransactionCard` | `TransactionCard.kt` | Transaction card |
+| `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |
+| `GainfulSnackbar` / `ObserveSnackbarEvents` | `Snackbar.kt` | Unified snackbar and event bridge |
+| `GainfulErrorPage` | `ErrorPage.kt` | Error page |
+| `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text with a MaterialTheme style |
+| `ProvideGainLossColors` | `GainLossColors.kt` | Gain/loss color context |
+
+## Relative time (`core/timeago`)
+
+| Component | File | Description |
+|---|---|---|
+| `rememberTimeAgoText` / `rememberTimeAgoLabel` / `formatTimeAgoLabel` | `TimeAgoText.kt` | Social-style relative time with automatic refresh |
+
+## Button naming
+
+Button naming follows Material 3 conventions: `PrimaryButton` (filled), `SecondaryButton`
+(outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), and
+`SquareIconButton` (square icon).

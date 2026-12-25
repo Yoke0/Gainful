@@ -1,0 +1,127 @@
+# Development
+
+This guide covers local builds, tests, and project conventions. Agent-specific rules live in
+[AGENTS.md](../AGENTS.md); server setup and deployment live in
+[server/README.md](../server/README.md).
+
+## Prerequisites
+
+- JDK 17.
+- Android SDK; set `sdk.dir` in `local.properties`.
+- Xcode and an Apple development team for iOS builds.
+- PostgreSQL for production-style server runs; H2 is used by server tests.
+
+### Connect a client to the backend
+
+Device-local mode does not need a server. To test sign-in or account sync, set `SERVER_BASE_URL`
+in the repository root's gitignored `local.properties` before building the client:
+
+```properties
+SERVER_BASE_URL=https://api.example.com
+```
+
+Replace the example with your server's origin, reachable **from the target device**. On a
+physical device, `localhost` refers to the device, not your development machine. The URL
+defaults to an empty string and is compiled into the client; rebuild after changing it.
+
+## Build and run
+
+### Android
+
+```bash
+./gradlew :androidApp:assembleDebug
+```
+
+### Desktop
+
+```bash
+./gradlew :desktopApp:run
+./gradlew :desktopApp:hotRun --auto
+./gradlew :desktopApp:packageDmg
+```
+
+### iOS
+
+Open `iosApp/iosApp.xcodeproj`, select a simulator or device, and run. The first build invokes
+Gradle to compile the shared module. Set `TEAM_ID` in
+`iosApp/Configuration/Config.xcconfig` before building for a device.
+
+### Server
+
+Apply Flyway migrations first, then run the server:
+
+```bash
+APP_ENV=development ./gradlew :server:run
+```
+
+See [server/README.md](../server/README.md) for database configuration, migrations, and
+production requirements. Production defaults to `APP_ENV=production` and requires an explicit
+`JWT_SECRET`.
+
+## Tests
+
+```bash
+./gradlew allTests       # multiplatform tests
+./gradlew :server:test   # server tests (H2)
+./gradlew spotlessCheck  # formatting check
+```
+
+CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each module's
+`commonTest` or `jvmTest`; server tests use `server/src/test` with H2.
+
+## Project conventions
+
+- **Package**: `com.yoke.gainful`.
+- **Dependencies**: Gradle Version Catalog (`gradle/libs.versions.toml`).
+- **Project references**: use `projects.shared`, not `:shared` (`TYPESAFE_PROJECT_ACCESSORS` is
+  enabled).
+- **iOS framework**: static framework named `Shared`.
+- **Compose resources**: each UI module keeps `src/commonMain/composeResources/values/strings.xml`
+  (Chinese) and `values-en/strings.xml` (English).
+- **Generated resource IDs**: `gainful.<module>.generated.resources.*`.
+- **Format strings**: use positional arguments such as `%1$d` and `%2$s`.
+- **Time zones and date/time**: UI reads the device zone through `LocalTimeZone.current`,
+  observed by `TimeZoneMonitor`. Pure formatting/parsing lives in `core/common`; localized date
+  display helpers live in `core/ui`; relative time labels live in `core/timeago`. Do not assemble
+  date/time strings manually in feature code.
+- **Responsive navigation**: compact windows use `BottomBar` for top-level destinations; widths
+  of 840dp or more always show `NavigationRail`, including secondary destinations. Top-level
+  destinations are defined in
+  `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`.
+- **Bottom spacing**: pages use a 16dp tail. `Modifier.pageBottomPadding()` handles the 80dp
+  bottom bar on compact top-level pages and the platform bottom inset. IME pages use
+  `Modifier.platformImePadding()`.
+- **Wide content width**: pages cap content at 960dp through
+  `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)`.
+- **Network clients**: `publicHttpClient` includes a platform-specific User-Agent
+  (Android/iOS/Desktop); other clients do not.
+
+## Localization
+
+- Add new strings to the owning UI module's `values/strings.xml` (Chinese) and
+  `values-en/strings.xml` (English).
+- Use positional format arguments, not bare `%d` or `%s`.
+- ViewModels cannot call `stringResource`; resolve strings in the UI layer.
+- See [AGENTS.md](../AGENTS.md) for the full localization rules.
+
+## Android verification
+
+For Android UI changes, verify on a device using the `android` CLI and the workflow in
+[AGENTS.md](../AGENTS.md). Keep verification screenshots under `.tmp/<task>/` and do not commit
+them.
+
+## UI and design
+
+Use the component index in [ui-components.md](ui-components.md) and the visual reference in
+[design-system.html](design-system.html). The design-system rules are summarized in
+[ui-components.md](ui-components.md#theme-and-styling).
+
+## Commit and PR conventions
+
+Follow the Conventional Commits rules and PR guidance in
+[AGENTS.md](../AGENTS.md#git-commit-convention).
+
+## Documentation
+
+See the [documentation index](README.md) for architecture, API, security, and operational
+references.
