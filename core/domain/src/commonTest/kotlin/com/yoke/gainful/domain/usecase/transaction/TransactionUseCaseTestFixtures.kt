@@ -79,6 +79,8 @@ internal class FakeAuthRepository(
 
     override suspend fun refreshProfile() = Unit
 
+    override suspend fun refreshProfileIfStale() = Unit
+
     override suspend fun updateProfile(nickname: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun notifySessionExpired(

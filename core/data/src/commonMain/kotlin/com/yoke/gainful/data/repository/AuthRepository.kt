@@ -127,7 +127,16 @@ interface AuthRepository {
 
     suspend fun logout(clearLocalData: Boolean = false): LogoutResult
 
+    /** Forces a profile refresh for the current session. */
     suspend fun refreshProfile()
+
+    /**
+     * Refreshes the profile only when the current session has no synced profile or the
+     * cached profile is older than the repository freshness window. Concurrent calls are
+     * serialized, and a successful refresh satisfies callers waiting for it. Failures are
+     * not cached and remain retryable.
+     */
+    suspend fun refreshProfileIfStale()
 
     /**
      * Updates the current account's display name and publishes the refreshed profile through

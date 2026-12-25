@@ -31,6 +31,7 @@ class ChangePasswordViewModelTest {
             assertFalse(state.isLoading)
             assertNull(state.error)
             assertEquals(1, repository.refreshProfileCalls)
+            assertEquals(0, repository.refreshProfileIfStaleCalls)
         }
 
     @Test
@@ -65,6 +66,7 @@ class ChangePasswordViewModelTest {
 
             assertEquals(ChangePasswordError.SameAsCurrent, viewModel.uiState.value.error)
             assertEquals(0, repository.refreshProfileCalls)
+            assertEquals(0, repository.refreshProfileIfStaleCalls)
         }
 
     @Test

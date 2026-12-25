@@ -74,7 +74,7 @@ class AccountSecurityViewModel(
     }
 
     private fun refresh() {
-        viewModelScope.launch { authRepository.refreshProfile() }
+        viewModelScope.launch { authRepository.refreshProfileIfStale() }
         viewModelScope.launch { loadSessions() }
     }
 

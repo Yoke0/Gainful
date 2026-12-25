@@ -77,6 +77,11 @@ internal class FakeAuthRepository(
         refreshProfileAction()
     }
 
+    override suspend fun refreshProfileIfStale() {
+        refreshCalls++
+        refreshProfileAction()
+    }
+
     override suspend fun updateProfile(nickname: String): Result<Unit> {
         updateProfileCalls++
         lastUpdateProfileNickname = nickname

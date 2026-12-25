@@ -235,7 +235,8 @@ class ProfileViewModelTest {
             var state = viewModel.uiState.value
             assertTrue(state.isLoggedIn)
             assertEquals(testProfile(), state.profile)
-            assertEquals(1, repository.refreshProfileCalls)
+            assertEquals(1, repository.refreshProfileIfStaleCalls)
+            assertEquals(0, repository.refreshProfileCalls)
 
             val updatedProfile = testProfile(nickname = "Alice 2")
             repository.authState.value = AuthState.Authenticated(updatedProfile)
@@ -243,7 +244,8 @@ class ProfileViewModelTest {
 
             state = viewModel.uiState.value
             assertEquals(updatedProfile, state.profile)
-            assertEquals(1, repository.refreshProfileCalls)
+            assertEquals(1, repository.refreshProfileIfStaleCalls)
+            assertEquals(0, repository.refreshProfileCalls)
         }
     }
 
@@ -272,6 +274,7 @@ class ProfileViewModelTest {
         withProfileViewModel(repository) { viewModel ->
             assertEquals(ProfileUiState(), viewModel.uiState.value)
             assertEquals(0, repository.refreshProfileCalls)
+            assertEquals(0, repository.refreshProfileIfStaleCalls)
             assertEquals(0, repository.getSessionsCalls)
         }
     }

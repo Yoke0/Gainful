@@ -58,6 +58,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
+internal const val PROFILE_FRESHNESS_TTL_MILLIS = 5 * 60_000L
+
 internal class AuthRepositoryImpl(
     private val publicApi: PublicApi,
     private val authenticatedApi: AuthenticatedApi,
@@ -72,6 +74,7 @@ internal class AuthRepositoryImpl(
     private val deviceInfoProvider: DeviceInfoProvider,
     private val localAccountRepository: LocalAccountRepository? = null,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : AuthRepository, AccountSessionAuth {
     private val authOperationMutex = Mutex()
     private val stateMutex = Mutex()
@@ -100,6 +103,8 @@ internal class AuthRepositoryImpl(
     private val accountDataGenerationState = MutableStateFlow(0L)
     private val logoutInProgressState = MutableStateFlow(false)
     private val noticeIdState = MutableStateFlow(0L)
+    private var profileFetchedAtMillis: Long? = null
+    private var profileFetchedAtSessionEpoch: Long? = null
 
     override val accountDataGeneration: Long
         get() = accountDataGenerationState.value
@@ -189,7 +194,7 @@ internal class AuthRepositoryImpl(
                     restoredProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
                     refreshEpoch?.let { epoch ->
                         backgroundScope.launch {
-                            refreshProfileInternal(expectedEpoch = epoch)
+                            refreshProfileInternal(expectedEpoch = epoch, force = false)
                         }
                     }
                     restoredState.value = true
@@ -430,7 +435,7 @@ internal class AuthRepositoryImpl(
                     }
                     val epoch = sessionEpoch
                     backgroundScope.launch {
-                        refreshProfileInternal(expectedEpoch = epoch)
+                        refreshProfileInternal(expectedEpoch = epoch, force = false)
                     }
                     restoredState.value = true
                     true
@@ -478,14 +483,25 @@ internal class AuthRepositoryImpl(
     ): Result<Unit> {
         val epoch = sessionEpoch
         val accountId = _userProfile.value?.id
-        return runAuthenticated(expectedEpoch = epoch) {
-            profileRefreshMutex.withLock {
-                val response =
-                    authenticatedApi.verifyEmailChangeNew(
-                        VerifyCodeRequest(challengeId = challengeId, code = code),
-                    )
-                applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+        return try {
+            val result =
+                runAuthenticated(expectedEpoch = epoch) {
+                    profileRefreshMutex.withLock {
+                        val response =
+                            authenticatedApi.verifyEmailChangeNew(
+                                VerifyCodeRequest(challengeId = challengeId, code = code),
+                            )
+                        applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+                    }
+                }
+            val failure = result.exceptionOrNull()
+            if (failure != null && failure.isUncertainProfileMutationFailure()) {
+                invalidateProfileFreshness(epoch)
             }
+            result
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
+            throw e
         }
     }
 
@@ -503,14 +519,25 @@ internal class AuthRepositoryImpl(
     ): Result<Unit> {
         val epoch = sessionEpoch
         val accountId = _userProfile.value?.id
-        return runAuthenticated(expectedEpoch = epoch) {
-            profileRefreshMutex.withLock {
-                val response =
-                    authenticatedApi.verifyCurrentEmail(
-                        VerifyCodeRequest(challengeId = challengeId, code = code),
-                    )
-                applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+        return try {
+            val result =
+                runAuthenticated(expectedEpoch = epoch) {
+                    profileRefreshMutex.withLock {
+                        val response =
+                            authenticatedApi.verifyCurrentEmail(
+                                VerifyCodeRequest(challengeId = challengeId, code = code),
+                            )
+                        applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+                    }
+                }
+            val failure = result.exceptionOrNull()
+            if (failure != null && failure.isUncertainProfileMutationFailure()) {
+                invalidateProfileFreshness(epoch)
             }
+            result
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
+            throw e
         }
     }
 
@@ -526,15 +553,35 @@ internal class AuthRepositoryImpl(
     override suspend fun changePassword(
         currentPassword: String,
         newPassword: String,
-    ): Result<Unit> =
-        runAuthenticated {
-            authenticatedApi.changePassword(
-                ChangePasswordRequest(
-                    currentPassword = currentPassword,
-                    newPassword = newPassword,
-                ),
-            )
+    ): Result<Unit> {
+        val epoch = sessionEpoch
+        return try {
+            runAuthenticated(expectedEpoch = epoch) {
+                profileRefreshMutex.withLock {
+                    try {
+                        authenticatedApi.changePassword(
+                            ChangePasswordRequest(
+                                currentPassword = currentPassword,
+                                newPassword = newPassword,
+                            ),
+                        )
+                        clearProfileFreshnessLocked(epoch)
+                    } catch (e: CancellationException) {
+                        clearProfileFreshnessLocked(epoch)
+                        throw e
+                    } catch (e: Exception) {
+                        if (e.isUncertainProfileMutationFailure()) {
+                            clearProfileFreshnessLocked(epoch)
+                        }
+                        throw e
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
+            throw e
         }
+    }
 
     override suspend fun forgotPassword(email: String): Result<ForgotPasswordResponse> =
         try {
@@ -656,6 +703,7 @@ internal class AuthRepositoryImpl(
                 true
             }
         if (accepted) {
+            markProfileFreshLocked(expectedEpoch)
             syncRegistryProfile(profile)
         }
     }
@@ -745,7 +793,12 @@ internal class AuthRepositoryImpl(
 
     override suspend fun refreshProfile() {
         val epoch = sessionEpoch
-        backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch) }.await()
+        backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch, force = true) }.await()
+    }
+
+    override suspend fun refreshProfileIfStale() {
+        val epoch = sessionEpoch
+        backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch, force = false) }.await()
     }
 
     override suspend fun updateProfile(nickname: String): Result<Unit> {
@@ -782,7 +835,12 @@ internal class AuthRepositoryImpl(
                             updateAuthenticatedLocked(profile, ProfileSyncState.Synced)
                             true
                         }
-                    if (persisted) updatedResponse else null
+                    if (persisted) {
+                        markProfileFreshLocked(epoch)
+                        updatedResponse
+                    } else {
+                        null
+                    }
                 }
             if (response == null) {
                 return Result.failure(
@@ -792,18 +850,23 @@ internal class AuthRepositoryImpl(
             syncRegistryProfile(response.toProfile())
             Result.success(Unit)
         } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
             throw e
         } catch (e: RefreshTokenExpiredException) {
             handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
             Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
         } catch (e: StaleSessionRefreshException) {
+            invalidateProfileFreshness(epoch)
             Result.failure(Failure.Transport.Unknown(e))
         } catch (e: Failure) {
             if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
                 handleSessionExpired(expectedSessionEpoch = epoch)
+            } else if (e.isUncertainProfileMutationFailure()) {
+                invalidateProfileFreshness(epoch)
             }
             Result.failure(e)
         } catch (e: Exception) {
+            invalidateProfileFreshness(epoch)
             Result.failure(Failure.Transport.Unknown(e))
         }
     }
@@ -848,18 +911,23 @@ internal class AuthRepositoryImpl(
             syncRegistryProfile(_userProfile.value)
             Result.success(Unit)
         } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
             throw e
         } catch (e: RefreshTokenExpiredException) {
             handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
             Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
         } catch (e: StaleSessionRefreshException) {
+            invalidateProfileFreshness(epoch)
             Result.failure(Failure.Transport.Unknown(e))
         } catch (e: Failure) {
             if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
                 handleSessionExpired(expectedSessionEpoch = epoch)
+            } else if (e.isUncertainProfileMutationFailure()) {
+                invalidateProfileFreshness(epoch)
             }
             Result.failure(e)
         } catch (e: Exception) {
+            invalidateProfileFreshness(epoch)
             Result.failure(Failure.Transport.Unknown(e))
         }
     }
@@ -1097,12 +1165,14 @@ internal class AuthRepositoryImpl(
         if (!awaitProfile) {
             val epoch = sessionEpoch
             backgroundScope.launch {
-                refreshProfileInternal(expectedEpoch = epoch)
+                refreshProfileInternal(expectedEpoch = epoch, force = false)
             }
             return AuthActionResult.Success
         }
         return when (refreshProfileAfterActivation()) {
             ProfileRefreshOutcome.Success -> AuthActionResult.Success
+
+            ProfileRefreshOutcome.AlreadyFresh -> AuthActionResult.Success
 
             ProfileRefreshOutcome.SessionExpired -> AuthActionResult.SessionExpired
 
@@ -1178,6 +1248,8 @@ internal class AuthRepositoryImpl(
         recordRecentAccount(pending.username)
         return when (refreshProfileAfterActivation()) {
             ProfileRefreshOutcome.Success -> AccountSwitchResult.Confirmed
+
+            ProfileRefreshOutcome.AlreadyFresh -> AccountSwitchResult.Confirmed
 
             ProfileRefreshOutcome.SessionExpired -> AccountSwitchResult.SessionExpired
 
@@ -1373,8 +1445,11 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    private suspend fun refreshProfileInternal(expectedEpoch: Long?): ProfileRefreshOutcome {
-        val outcome = refreshProfileLocked(expectedEpoch)
+    private suspend fun refreshProfileInternal(
+        expectedEpoch: Long?,
+        force: Boolean,
+    ): ProfileRefreshOutcome {
+        val outcome = refreshProfileLocked(expectedEpoch, force)
         if (outcome == ProfileRefreshOutcome.Success) {
             _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
             syncRegistryProfile(_userProfile.value)
@@ -1398,7 +1473,10 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    private suspend fun refreshProfileLocked(expectedEpoch: Long?): ProfileRefreshOutcome =
+    private suspend fun refreshProfileLocked(
+        expectedEpoch: Long?,
+        force: Boolean,
+    ): ProfileRefreshOutcome =
         profileRefreshMutex.withLock {
             val epoch = expectedEpoch ?: sessionEpoch
             if (logoutInProgress) {
@@ -1410,6 +1488,9 @@ internal class AuthRepositoryImpl(
             }
             if (epoch != sessionEpoch) {
                 return@withLock ProfileRefreshOutcome.SessionChanged
+            }
+            if (!force && isProfileFreshLocked(epoch, currentState)) {
+                return@withLock ProfileRefreshOutcome.AlreadyFresh
             }
             val previousSync = currentState.profileSync
             updateProfileSyncIfCurrent(epoch, ProfileSyncState.Refreshing)
@@ -1493,10 +1574,47 @@ internal class AuthRepositoryImpl(
                     return@withLock
                 }
                 updateAuthenticatedLocked(profile, ProfileSyncState.Synced)
+                markProfileFreshLocked(epoch)
                 outcome = ProfileRefreshOutcome.Success
             }
             if (clearCached) clearCachedTokensBestEffort()
             outcome
+        }
+
+    private fun isProfileFreshLocked(
+        epoch: Long,
+        state: AuthState.Authenticated,
+    ): Boolean {
+        if (state.profile == null || state.profileSync !is ProfileSyncState.Synced) return false
+        if (profileFetchedAtSessionEpoch != epoch) return false
+        val fetchedAt = profileFetchedAtMillis ?: return false
+        val age = nowMillis() - fetchedAt
+        return age in 0 until PROFILE_FRESHNESS_TTL_MILLIS
+    }
+
+    private fun markProfileFreshLocked(epoch: Long) {
+        profileFetchedAtMillis = nowMillis()
+        profileFetchedAtSessionEpoch = epoch
+    }
+
+    private suspend fun invalidateProfileFreshness(expectedEpoch: Long) {
+        profileRefreshMutex.withLock {
+            clearProfileFreshnessLocked(expectedEpoch)
+        }
+    }
+
+    private fun clearProfileFreshnessLocked(expectedEpoch: Long? = null) {
+        if (expectedEpoch != null && expectedEpoch != sessionEpoch) return
+        profileFetchedAtMillis = null
+        profileFetchedAtSessionEpoch = null
+    }
+
+    private fun Throwable.isUncertainProfileMutationFailure(): Boolean =
+        when (this) {
+            is Failure.Http -> status.value >= 500 || status == HttpStatusCode.RequestTimeout
+            is Failure.Transport -> true
+            is RefreshTokenExpiredException -> false
+            else -> true
         }
 
     private suspend fun handleSessionExpired(
@@ -1708,7 +1826,7 @@ internal class AuthRepositoryImpl(
 
     private suspend fun refreshProfileAfterActivation(): ProfileRefreshOutcome {
         val epoch = sessionEpoch
-        return backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch) }.await()
+        return backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch, force = false) }.await()
     }
 
     private fun setAuthState(state: AuthState) {
@@ -1792,6 +1910,8 @@ internal class AuthRepositoryImpl(
 
     private sealed interface ProfileRefreshOutcome {
         data object Success : ProfileRefreshOutcome
+
+        data object AlreadyFresh : ProfileRefreshOutcome
 
         data object SessionExpired : ProfileRefreshOutcome
 

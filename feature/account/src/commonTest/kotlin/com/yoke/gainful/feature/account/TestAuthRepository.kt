@@ -167,6 +167,8 @@ internal class TestAuthRepository : AuthRepository {
         private set
     var refreshProfileCalls = 0
         private set
+    var refreshProfileIfStaleCalls = 0
+        private set
     var updateProfileCalls = 0
         private set
     var lastUpdatedNickname: String? = null
@@ -347,6 +349,10 @@ internal class TestAuthRepository : AuthRepository {
 
     override suspend fun refreshProfile() {
         refreshProfileCalls++
+    }
+
+    override suspend fun refreshProfileIfStale() {
+        refreshProfileIfStaleCalls++
     }
 
     override suspend fun updateProfile(nickname: String): Result<Unit> {
