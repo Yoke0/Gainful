@@ -12,13 +12,21 @@ import com.yoke.gainful.server.plugins.configureRouting
 import com.yoke.gainful.server.plugins.configureSecurity
 import com.yoke.gainful.server.plugins.configureSerialization
 import com.yoke.gainful.server.plugins.configureStatusPages
+import com.yoke.gainful.server.service.EmailOutboxService
+import com.yoke.gainful.server.service.EmailOutboxWorker
 import com.yoke.gainful.server.service.LoginAttemptService
+import com.yoke.gainful.server.service.VerificationService
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.koin.ktor.ext.inject
 import org.koin.ktor.plugin.Koin
+import kotlin.time.Clock
 
 fun main() {
     val appConfig = loadConfig()
@@ -56,4 +64,23 @@ fun Application.module(appConfig: AppConfig) {
 
     val loginAttemptService by inject<LoginAttemptService>()
     configureLoginAttemptCleanup(loginAttemptService, appConfig.rateLimit.cleanupIntervalMillis)
+
+    val emailOutboxWorker by inject<EmailOutboxWorker>()
+    launch { emailOutboxWorker.run() }
+
+    val verificationService by inject<VerificationService>()
+    val emailOutboxService by inject<EmailOutboxService>()
+    launch {
+        while (isActive) {
+            delay(appConfig.rateLimit.cleanupIntervalMillis)
+            try {
+                verificationService.cleanupExpired()
+                emailOutboxService.cleanupExpired(Clock.System.now())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                environment.log.warn("Failed to clean up expired verification records", e)
+            }
+        }
+    }
 }

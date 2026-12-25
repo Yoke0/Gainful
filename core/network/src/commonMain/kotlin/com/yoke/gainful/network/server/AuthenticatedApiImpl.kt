@@ -2,13 +2,27 @@ package com.yoke.gainful.network.server
 
 import com.yoke.gainful.api.ApiPaths
 import com.yoke.gainful.api.AvatarResponse
+import com.yoke.gainful.api.ChangePasswordRequest
+import com.yoke.gainful.api.EmailChangeStartRequest
+import com.yoke.gainful.api.EmailChangeStartResponse
 import com.yoke.gainful.api.ImageType
+import com.yoke.gainful.api.ResendCodeRequest
 import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.USERS_AVATAR
 import com.yoke.gainful.api.USERS_ME
+import com.yoke.gainful.api.USERS_ME_EMAIL_RESEND
+import com.yoke.gainful.api.USERS_ME_EMAIL_START
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_NEW
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_OLD
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_RESEND
+import com.yoke.gainful.api.USERS_ME_EMAIL_VERIFY_START
+import com.yoke.gainful.api.USERS_ME_PASSWORD
 import com.yoke.gainful.api.USERS_SESSIONS
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
+import com.yoke.gainful.api.VerifyCodeRequest
+import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.auth.clearAuthTokens
@@ -18,6 +32,7 @@ import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
@@ -37,6 +52,52 @@ internal class AuthenticatedApiImpl(
             contentType(ContentType.Application.Json)
             setBody(request)
         }.body()
+
+    override suspend fun startEmailChange(request: EmailChangeStartRequest): EmailChangeStartResponse =
+        client.post(USERS_ME_EMAIL_START) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun verifyEmailChangeOld(request: VerifyCodeRequest): EmailChangeStartResponse =
+        client.post(USERS_ME_EMAIL_VERIFY_OLD) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun verifyEmailChangeNew(request: VerifyCodeRequest): UserResponse =
+        client.post(USERS_ME_EMAIL_VERIFY_NEW) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun resendEmailChange(request: ResendCodeRequest): EmailChangeStartResponse =
+        client.post(USERS_ME_EMAIL_RESEND) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun startVerifyCurrentEmail(): VerifyCurrentEmailStartResponse =
+        client.post(USERS_ME_EMAIL_VERIFY_START).body()
+
+    override suspend fun verifyCurrentEmail(request: VerifyCodeRequest): UserResponse =
+        client.post(USERS_ME_EMAIL_VERIFY) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun resendVerifyCurrentEmail(request: ResendCodeRequest): VerifyCurrentEmailStartResponse =
+        client.post(USERS_ME_EMAIL_VERIFY_RESEND) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }.body()
+
+    override suspend fun changePassword(request: ChangePasswordRequest) {
+        client.post(USERS_ME_PASSWORD) {
+            contentType(ContentType.Application.Json)
+            setBody(request)
+        }
+    }
 
     override suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): String {
         val contentType = ImageType.detect(imageBytes)?.mimeType ?: "application/octet-stream"

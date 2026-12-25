@@ -1,32 +1,31 @@
 package com.yoke.gainful.server.routes
 
 import com.yoke.gainful.api.AUTH_LOGIN
+import com.yoke.gainful.api.AUTH_PASSWORD_FORGOT
+import com.yoke.gainful.api.AUTH_PASSWORD_RESET
+import com.yoke.gainful.api.AUTH_PASSWORD_RESET_VERIFY
 import com.yoke.gainful.api.AUTH_REFRESH
 import com.yoke.gainful.api.AUTH_REGISTER
+import com.yoke.gainful.api.AUTH_REGISTER_RESEND
+import com.yoke.gainful.api.AUTH_REGISTER_START
+import com.yoke.gainful.api.AUTH_REGISTER_VERIFY
 import com.yoke.gainful.api.USERS_ME
 import com.yoke.gainful.api.USERS_SESSIONS
-import com.yoke.gainful.server.TEST_PASSWORD_CONFIG
+import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
-import com.yoke.gainful.server.TEST_TOKEN_CONFIG
-import com.yoke.gainful.server.config.UploadConfig
+import com.yoke.gainful.server.TEST_VERIFICATION_CODE
+import com.yoke.gainful.server.config.RateLimitRule
+import com.yoke.gainful.server.db.EmailOutbox
+import com.yoke.gainful.server.db.EmailVerificationChallenges
 import com.yoke.gainful.server.db.LoginAttempts
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.installTestServer
 import com.yoke.gainful.server.plugins.REQUEST_ID_HEADER
 import com.yoke.gainful.server.plugins.RoutingConfig
-import com.yoke.gainful.server.plugins.configureRequestId
-import com.yoke.gainful.server.plugins.configureRouting
-import com.yoke.gainful.server.plugins.configureSecurity
-import com.yoke.gainful.server.plugins.configureStatusPages
-import com.yoke.gainful.server.security.token.JwtTokenService
-import com.yoke.gainful.server.security.token.TokenService
-import com.yoke.gainful.server.service.AuthService
-import com.yoke.gainful.server.service.AvatarService
-import com.yoke.gainful.server.service.LoginAttemptService
-import com.yoke.gainful.server.service.SessionService
-import com.yoke.gainful.server.service.TransactionService
-import com.yoke.gainful.server.service.UserService
 import com.yoke.gainful.server.testRoutingConfig
 import com.yoke.gainful.server.util.PasswordUtils
 import io.ktor.client.HttpClient
@@ -42,10 +41,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
-import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
-import io.ktor.server.application.install
-import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.testing.testApplication
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeStringUtf8
@@ -59,8 +55,6 @@ import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
-import org.koin.dsl.module
-import org.koin.ktor.plugin.Koin
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -68,6 +62,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -80,46 +75,56 @@ class AuthRoutesTest {
         now = Instant.parse("2026-01-01T00:00:00Z")
         database = Database.connect("jdbc:h2:mem:test_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.create(
+                Users,
+                Transactions,
+                UserSessions,
+                LoginAttempts,
+                RegistrationIntents,
+                EmailVerificationChallenges,
+                PasswordResetTickets,
+                EmailOutbox,
+            )
         }
     }
 
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions, LoginAttempts)
+            SchemaUtils.drop(
+                EmailOutbox,
+                PasswordResetTickets,
+                EmailVerificationChallenges,
+                RegistrationIntents,
+                LoginAttempts,
+                UserSessions,
+                Transactions,
+                Users,
+            )
         }
     }
 
     private fun Application.testModule(routingConfig: RoutingConfig = testRoutingConfig()) {
-        val sessionService = SessionService(TEST_TOKEN_CONFIG)
-
-        install(ContentNegotiation) { json() }
-        configureRequestId()
-        configureStatusPages(TEST_TOKEN_CONFIG.realm)
-        install(Koin) {
-            modules(
-                module {
-                    single { UploadConfig("test-uploads", 2 * 1024 * 1024) }
-                    single<TokenService> { JwtTokenService() }
-                    single { TEST_TOKEN_CONFIG }
-                    single { TEST_PASSWORD_CONFIG }
-                    single { TEST_PASSWORD_UTILS }
-                    single { LoginAttemptService(routingConfig.rateLimit.login) { now } }
-                    single { AuthService(get(), get(), get(), get(), get(), get()) }
-                    single { UserService() }
-                    single { sessionService }
-                    single { TransactionService() }
-                    single { AvatarService(get()) }
-                },
-            )
-        }
-        configureSecurity(TEST_TOKEN_CONFIG)
-        configureRouting(routingConfig)
+        installTestServer(routingConfig = routingConfig, clock = { now })
     }
 
     @Test
     fun `POST register creates user`() =
+        testApplication {
+            application { testModule() }
+
+            val response = client.registerUser("testuser", email = "test@test.com")
+
+            assertEquals(HttpStatusCode.Created, response.status)
+            val body = response.bodyAsText()
+            assertTrue(body.contains("userId"))
+            transaction(database) {
+                assertEquals("testuser", Users.selectAll().single()[Users.nickname])
+            }
+        }
+
+    @Test
+    fun `POST register returns client update required`() =
         testApplication {
             application { testModule() }
 
@@ -129,12 +134,174 @@ class AuthRoutesTest {
                     setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
                 }
 
-            assertEquals(HttpStatusCode.OK, response.status)
-            val body = response.bodyAsText()
-            assertTrue(body.contains("userId"))
+            assertEquals(HttpStatusCode.Gone, response.status)
+            assertEquals("CLIENT_UPDATE_REQUIRED", response.apiError()["code"]?.jsonPrimitive?.content)
+        }
+
+    @Test
+    fun `registration start creates no user or session until verification`() =
+        testApplication {
+            application { testModule() }
+
+            val response =
+                client.post(AUTH_REGISTER_START) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
+                }
+
+            assertEquals(HttpStatusCode.Accepted, response.status)
+            assertEquals(0, userCount())
+            assertEquals(0, sessionCount())
+        }
+
+    @Test
+    fun `registration verify rejects a wrong code with remaining attempts`() =
+        testApplication {
+            application { testModule() }
+
+            val start =
+                client.post(AUTH_REGISTER_START) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
+                }
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val response =
+                client.post(AUTH_REGISTER_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"000000"}""")
+                }
+
+            assertEquals(HttpStatusCode.BadRequest, response.status)
+            val error = response.apiError()
+            assertEquals("VERIFICATION_INVALID", error["code"]?.jsonPrimitive?.content)
+            assertEquals(4, error["attemptsRemaining"]?.jsonPrimitive?.content?.toInt())
+            assertEquals(0, userCount())
+            assertEquals(0, sessionCount())
+        }
+
+    @Test
+    fun `registration resend is allowed after the cooldown`() =
+        testApplication {
+            application { testModule() }
+
+            val start =
+                client.post(AUTH_REGISTER_START) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
+                }
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            now = now.plus(61.seconds)
+            val resend =
+                client.post(AUTH_REGISTER_RESEND) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId"}""")
+                }
+
+            assertEquals(HttpStatusCode.Accepted, resend.status)
+            assertEquals(
+                challengeId,
+                Json.parseToJsonElement(resend.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content,
+            )
+        }
+
+    @Test
+    fun `forgot password flow resets password and revokes all sessions`() =
+        testApplication {
+            application { testModule() }
+            assertEquals(HttpStatusCode.Created, client.registerUser("testuser").status)
+
+            val forgot =
+                client.post(AUTH_PASSWORD_FORGOT) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"testuser@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, forgot.status)
+            val challengeId =
+                Json.parseToJsonElement(forgot.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verify =
+                client.post(AUTH_PASSWORD_RESET_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.OK, verify.status)
+            val resetTicket =
+                Json.parseToJsonElement(verify.bodyAsText())
+                    .jsonObject["resetTicket"]!!
+                    .jsonPrimitive
+                    .content
+            val reset =
+                client.post(AUTH_PASSWORD_RESET) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"resetTicket":"$resetTicket","newPassword":"NewPass@123"}""")
+                }
+            assertEquals(HttpStatusCode.NoContent, reset.status)
+            val reused =
+                client.post(AUTH_PASSWORD_RESET) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"resetTicket":"$resetTicket","newPassword":"AnotherPass@123"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, reused.status)
+
             transaction(database) {
-                assertEquals("testuser", Users.selectAll().single()[Users.nickname])
+                assertTrue(UserSessions.selectAll().toList().all { it[UserSessions.isRevoked] })
             }
+            assertEquals(HttpStatusCode.Unauthorized, client.login("testuser", "12345678").status)
+            val loginResponse = client.login("testuser", "NewPass@123")
+            assertEquals(HttpStatusCode.OK, loginResponse.status)
+            val accessToken =
+                Json.parseToJsonElement(loginResponse.bodyAsText())
+                    .jsonObject["accessToken"]!!
+                    .jsonPrimitive
+                    .content
+            val profileResponse =
+                client.get(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $accessToken")
+                }
+            assertEquals(HttpStatusCode.OK, profileResponse.status)
+            val profile = Json.parseToJsonElement(profileResponse.bodyAsText()).jsonObject
+            assertEquals(
+                now.toEpochMilliseconds(),
+                profile["passwordUpdatedAt"]?.jsonPrimitive?.content?.toLong(),
+            )
+        }
+
+    @Test
+    fun `forgot password returns generic response for unknown email`() =
+        testApplication {
+            application { testModule() }
+
+            val forgot =
+                client.post(AUTH_PASSWORD_FORGOT) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"email":"missing@test.com"}""")
+                }
+            assertEquals(HttpStatusCode.Accepted, forgot.status)
+            val challengeId =
+                Json.parseToJsonElement(forgot.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val verify =
+                client.post(AUTH_PASSWORD_RESET_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, verify.status)
+            assertEquals("VERIFICATION_INVALID", verify.apiError()["code"]?.jsonPrimitive?.content)
         }
 
     @Test
@@ -143,8 +310,8 @@ class AuthRoutesTest {
             application { testModule() }
 
             val installationId = Uuid.random()
-            val registerResponse =
-                client.post(AUTH_REGISTER) {
+            val startResponse =
+                client.post(AUTH_REGISTER_START) {
                     contentType(ContentType.Application.Json)
                     setBody(
                         """
@@ -163,7 +330,18 @@ class AuthRoutesTest {
                         """.trimIndent(),
                     )
                 }
-            assertEquals(HttpStatusCode.OK, registerResponse.status)
+            assertEquals(HttpStatusCode.Accepted, startResponse.status)
+            val challengeId =
+                Json.parseToJsonElement(startResponse.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val registerResponse =
+                client.post(AUTH_REGISTER_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
+                }
+            assertEquals(HttpStatusCode.Created, registerResponse.status)
             val token =
                 Json.parseToJsonElement(registerResponse.bodyAsText())
                     .jsonObject["accessToken"]
@@ -195,7 +373,7 @@ class AuthRoutesTest {
     fun `login stores structured device metadata`() =
         testApplication {
             application { testModule() }
-            assertEquals(HttpStatusCode.OK, client.registerUser("deviceuser").status)
+            assertEquals(HttpStatusCode.Created, client.registerUser("deviceuser").status)
 
             val installationId = Uuid.random()
             val response =
@@ -235,7 +413,7 @@ class AuthRoutesTest {
     fun `login accepts an overlong user agent`() =
         testApplication {
             application { testModule() }
-            assertEquals(HttpStatusCode.OK, client.registerUser("deviceuser").status)
+            assertEquals(HttpStatusCode.Created, client.registerUser("deviceuser").status)
 
             val response =
                 client.post(AUTH_LOGIN) {
@@ -260,7 +438,7 @@ class AuthRoutesTest {
             application { testModule() }
 
             val registerResponse = client.registerUser("TestUser")
-            assertEquals(HttpStatusCode.OK, registerResponse.status)
+            assertEquals(HttpStatusCode.Created, registerResponse.status)
             val accessToken =
                 Json.parseToJsonElement(registerResponse.bodyAsText())
                     .jsonObject["accessToken"]
@@ -277,6 +455,9 @@ class AuthRoutesTest {
             val profile = Json.parseToJsonElement(profileResponse.bodyAsText()).jsonObject
             assertEquals("TestUser", profile["username"]?.jsonPrimitive?.content)
             assertEquals("TestUser", profile["nickname"]?.jsonPrimitive?.content)
+            assertEquals(now.toEpochMilliseconds(), profile["emailVerifiedAt"]?.jsonPrimitive?.content?.toLong())
+            assertEquals(now.toEpochMilliseconds(), profile["passwordUpdatedAt"]?.jsonPrimitive?.content?.toLong())
+            assertEquals("FAIR", profile["passwordStrength"]?.jsonPrimitive?.content)
         }
 
     @Test
@@ -284,16 +465,8 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            client.post(AUTH_REGISTER) {
-                contentType(ContentType.Application.Json)
-                setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-            }
-
-            val response =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"testuser","email":"other@test.com","password":"12345678"}""")
-                }
+            client.registerUser("testuser", email = "test@test.com")
+            val response = client.registerUser("testuser", email = "other@test.com")
 
             assertEquals(HttpStatusCode.Conflict, response.status)
         }
@@ -312,7 +485,7 @@ class AuthRoutesTest {
             assertEquals("VALIDATION_ERROR", tooLong.apiError()["code"]?.jsonPrimitive?.content)
 
             val minimum = client.registerUser("minpw", password = "12345678")
-            assertEquals(HttpStatusCode.OK, minimum.status)
+            assertEquals(HttpStatusCode.Created, minimum.status)
         }
 
     @Test
@@ -321,18 +494,12 @@ class AuthRoutesTest {
             application { testModule() }
 
             val invalidUsername =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"bad name","email":"user@test.com","password":"12345678"}""")
-                }
+                client.registerUser("bad name")
             assertEquals(HttpStatusCode.BadRequest, invalidUsername.status)
             assertEquals("VALIDATION_ERROR", invalidUsername.apiError()["code"]?.jsonPrimitive?.content)
 
             val invalidEmail =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"validuser","email":"not-an-email","password":"12345678"}""")
-                }
+                client.registerUser("validuser", email = "not-an-email")
             assertEquals(HttpStatusCode.BadRequest, invalidEmail.status)
             assertEquals("VALIDATION_ERROR", invalidEmail.apiError()["code"]?.jsonPrimitive?.content)
         }
@@ -342,15 +509,15 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            assertEquals(HttpStatusCode.OK, client.registerUser("TestUser", email = "Test@Test.com").status)
+            assertEquals(HttpStatusCode.Created, client.registerUser("TestUser", email = "Test@Test.com").status)
 
             val usernameConflict = client.registerUser("testuser", email = "other@test.com")
             val emailConflict = client.registerUser("otheruser", email = " test@test.com ")
 
             assertEquals(HttpStatusCode.Conflict, usernameConflict.status)
             assertEquals(HttpStatusCode.Conflict, emailConflict.status)
-            assertEquals("CONFLICT", usernameConflict.apiError()["code"]?.jsonPrimitive?.content)
-            assertEquals("CONFLICT", emailConflict.apiError()["code"]?.jsonPrimitive?.content)
+            assertEquals("REGISTRATION_CONFLICT", usernameConflict.apiError()["code"]?.jsonPrimitive?.content)
+            assertEquals("REGISTRATION_CONFLICT", emailConflict.apiError()["code"]?.jsonPrimitive?.content)
             val usernameMessage = usernameConflict.apiError()["message"]?.jsonPrimitive?.content
             val emailMessage = emailConflict.apiError()["message"]?.jsonPrimitive?.content
             assertEquals("Username or email already exists", usernameMessage)
@@ -422,10 +589,7 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            client.post(AUTH_REGISTER) {
-                contentType(ContentType.Application.Json)
-                setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-            }
+            client.registerUser("testuser")
 
             val response =
                 client.post(AUTH_LOGIN) {
@@ -443,10 +607,7 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            client.post(AUTH_REGISTER) {
-                contentType(ContentType.Application.Json)
-                setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-            }
+            client.registerUser("testuser")
 
             val response =
                 client.post(AUTH_LOGIN) {
@@ -462,11 +623,7 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            val registerResponse =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-                }
+            val registerResponse = client.registerUser("testuser")
             val refreshToken =
                 Json.parseToJsonElement(registerResponse.bodyAsText())
                     .jsonObject["refreshToken"]!!
@@ -504,11 +661,7 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            val registerResponse =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-                }
+            val registerResponse = client.registerUser("testuser")
             val accessToken =
                 Json.parseToJsonElement(registerResponse.bodyAsText())
                     .jsonObject["accessToken"]!!
@@ -529,11 +682,7 @@ class AuthRoutesTest {
         testApplication {
             application { testModule() }
 
-            val registerResponse =
-                client.post(AUTH_REGISTER) {
-                    contentType(ContentType.Application.Json)
-                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
-                }
+            val registerResponse = client.registerUser("testuser")
             val body = Json.parseToJsonElement(registerResponse.bodyAsText()).jsonObject
             val accessToken = body["accessToken"]!!.jsonPrimitive.content
             val refreshToken = body["refreshToken"]!!.jsonPrimitive.content
@@ -620,7 +769,7 @@ class AuthRoutesTest {
             application { testModule() }
 
             repeat(3) { index ->
-                assertEquals(HttpStatusCode.OK, client.registerUser("user$index").status)
+                assertEquals(HttpStatusCode.Created, client.registerUser("user$index").status)
             }
             val limited = client.registerUser("user3")
 
@@ -692,15 +841,61 @@ class AuthRoutesTest {
             assertEquals("PAYLOAD_TOO_LARGE", response.apiError()["code"]?.jsonPrimitive?.content)
         }
 
+    @Test
+    fun `verification endpoints are rate limited per IP`() =
+        testApplication {
+            val rateLimit =
+                DEFAULT_TEST_RATE_LIMIT_CONFIG.copy(
+                    verification = RateLimitRule(limit = 1, windowMillis = 60_000),
+                )
+            application { testModule(testRoutingConfig(rateLimit = rateLimit)) }
+
+            val start =
+                client.post(AUTH_REGISTER_START) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"username":"testuser","email":"test@test.com","password":"12345678"}""")
+                }
+            val challengeId =
+                Json.parseToJsonElement(start.bodyAsText())
+                    .jsonObject["challengeId"]!!
+                    .jsonPrimitive
+                    .content
+            val first =
+                client.post(AUTH_REGISTER_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"000000"}""")
+                }
+            assertEquals(HttpStatusCode.BadRequest, first.status)
+            val second =
+                client.post(AUTH_REGISTER_VERIFY) {
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"challengeId":"$challengeId","code":"000000"}""")
+                }
+            assertEquals(HttpStatusCode.TooManyRequests, second.status)
+            assertEquals("RATE_LIMITED", second.apiError()["code"]?.jsonPrimitive?.content)
+        }
+
     private suspend fun HttpClient.registerUser(
         username: String,
         password: String = "12345678",
         email: String = "$username@test.com",
-    ): HttpResponse =
-        post(AUTH_REGISTER) {
+    ): HttpResponse {
+        val start =
+            post(AUTH_REGISTER_START) {
+                contentType(ContentType.Application.Json)
+                setBody("""{"username":"$username","email":"$email","password":"$password"}""")
+            }
+        if (start.status != HttpStatusCode.Accepted) return start
+        val challengeId =
+            Json.parseToJsonElement(start.bodyAsText())
+                .jsonObject["challengeId"]!!
+                .jsonPrimitive
+                .content
+        return post(AUTH_REGISTER_VERIFY) {
             contentType(ContentType.Application.Json)
-            setBody("""{"username":"$username","email":"$email","password":"$password"}""")
+            setBody("""{"challengeId":"$challengeId","code":"$TEST_VERIFICATION_CODE"}""")
         }
+    }
 
     private suspend fun HttpClient.login(username: String, password: String): HttpResponse =
         post(AUTH_LOGIN) {
@@ -714,6 +909,11 @@ class AuthRoutesTest {
     private fun sessionCount(): Int =
         transaction(database) {
             UserSessions.selectAll().toList().size
+        }
+
+    private fun userCount(): Int =
+        transaction(database) {
+            Users.selectAll().toList().size
         }
 
     private fun accountFailureCount(): Int =

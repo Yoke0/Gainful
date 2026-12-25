@@ -22,13 +22,33 @@ import io.ktor.server.plugins.UnsupportedMediaTypeException as KtorUnsupportedMe
 
 class NotFoundException(message: String) : Failure.Http(HttpStatusCode.NotFound, message)
 
-class ConflictException(message: String) : Failure.Http(HttpStatusCode.Conflict, message)
+class ConflictException(
+    message: String,
+    code: String? = null,
+) : Failure.Http(HttpStatusCode.Conflict, message, code = code)
 
 class UnauthorizedException(message: String) : Failure.Http(HttpStatusCode.Unauthorized, message)
 
 class ForbiddenException(message: String) : Failure.Http(HttpStatusCode.Forbidden, message)
 
-class ValidationException(message: String) : Failure.Http(HttpStatusCode.BadRequest, message)
+class ValidationException(
+    message: String,
+    code: String? = null,
+) : Failure.Http(HttpStatusCode.BadRequest, message, code = code)
+
+class VerificationException(
+    code: String,
+    message: String,
+    attemptsRemaining: Int? = null,
+) : Failure.Http(
+        HttpStatusCode.BadRequest,
+        message,
+        code = code,
+        attemptsRemaining = attemptsRemaining,
+    )
+
+class ClientUpdateRequiredException(message: String) :
+    Failure.Http(HttpStatusCode.Gone, message, code = "CLIENT_UPDATE_REQUIRED")
 
 class UnsupportedMediaTypeException(message: String) : Failure.Http(HttpStatusCode.UnsupportedMediaType, message)
 
@@ -53,7 +73,13 @@ fun Application.configureStatusPages(realm: String) {
                     call.application.environment.log.warn(
                         "Validation failed [requestId=${call.requestId()}]: ${cause.message}",
                     )
-                    call.respondFailure(cause.status, cause.message, validation = true)
+                    call.respondFailure(
+                        cause.status,
+                        cause.message,
+                        validation = true,
+                        code = cause.code,
+                        attemptsRemaining = cause.attemptsRemaining,
+                    )
                 }
 
                 else -> {
@@ -62,7 +88,12 @@ fun Application.configureStatusPages(realm: String) {
                             call.ensureHeader(HttpHeaders.RetryAfter, retryAfter.coerceAtLeast(0).toString())
                         }
                     }
-                    call.respondFailure(cause.status, cause.message)
+                    call.respondFailure(
+                        cause.status,
+                        cause.message,
+                        code = cause.code,
+                        attemptsRemaining = cause.attemptsRemaining,
+                    )
                 }
             }
         }
@@ -125,6 +156,8 @@ internal suspend fun ApplicationCall.respondFailure(
     status: HttpStatusCode,
     message: String,
     validation: Boolean = false,
+    code: String? = null,
+    attemptsRemaining: Int? = null,
 ) {
     val requestId = requestId()
     attributes.put(FailureRespondedKey, Unit)
@@ -132,9 +165,10 @@ internal suspend fun ApplicationCall.respondFailure(
     respond(
         status,
         FailureResponse(
-            code = status.failureCode(validation),
+            code = code ?: status.failureCode(validation),
             message = message,
             requestId = requestId,
+            attemptsRemaining = attemptsRemaining,
         ),
     )
 }

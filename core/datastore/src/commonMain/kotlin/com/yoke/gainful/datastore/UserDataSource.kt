@@ -30,6 +30,9 @@ class UserDataSource(
                         nickname = profile.nickname.orEmpty(),
                         avatar_url = profile.avatarUrl.orEmpty(),
                         created_at = profile.createdAt,
+                        email_verified_at = profile.emailVerifiedAt ?: 0L,
+                        password_updated_at = profile.passwordUpdatedAt ?: 0L,
+                        password_strength = profile.passwordStrength.orEmpty(),
                     ),
             )
         }
@@ -50,6 +53,9 @@ class UserDataSource(
                         nickname = profile.nickname.orEmpty(),
                         avatar_url = profile.avatarUrl.orEmpty(),
                         created_at = profile.createdAt,
+                        email_verified_at = profile.emailVerifiedAt ?: 0L,
+                        password_updated_at = profile.passwordUpdatedAt ?: 0L,
+                        password_strength = profile.passwordStrength.orEmpty(),
                     ),
             )
         }
@@ -70,6 +76,9 @@ class UserDataSource(
             nickname = nickname.ifEmpty { null },
             avatarUrl = avatar_url.ifEmpty { null },
             createdAt = created_at,
+            emailVerifiedAt = email_verified_at.takeIf { it > 0L },
+            passwordUpdatedAt = password_updated_at.takeIf { it > 0L },
+            passwordStrength = password_strength.ifEmpty { null },
         )
     }
 }

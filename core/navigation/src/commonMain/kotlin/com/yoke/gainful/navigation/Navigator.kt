@@ -11,6 +11,26 @@ class Navigator(val state: NavigationState) {
         }
     }
 
+    /** Replaces the current sub-stack after the top-level root with [key]. */
+    fun resetSubStackTo(key: NavKey) {
+        when (key) {
+            state.currentTopLevelKey -> {
+                clearSubStack()
+            }
+
+            in state.topLevelKeys -> {
+                goToTopLevel(key)
+            }
+
+            else -> {
+                state.currentSubStack.run {
+                    if (size > 1) subList(1, size).clear()
+                    add(key)
+                }
+            }
+        }
+    }
+
     fun goBack() {
         when (state.currentKey) {
             state.startKey -> { /* System handles exit */ }

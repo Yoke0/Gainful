@@ -2,27 +2,46 @@ package com.yoke.gainful.server.service
 
 import com.yoke.gainful.api.AuthResponse
 import com.yoke.gainful.api.DeviceInfo
+import com.yoke.gainful.api.ForgotPasswordResponse
+import com.yoke.gainful.api.PasswordResetVerifyResponse
 import com.yoke.gainful.api.RefreshTokenResponse
+import com.yoke.gainful.api.RegisterStartResponse
 import com.yoke.gainful.server.config.PasswordConfig
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.Users
+import com.yoke.gainful.server.email.EmailTemplate
 import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.RateLimitedException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.plugins.ValidationException
+import com.yoke.gainful.server.plugins.VerificationException
 import com.yoke.gainful.server.security.token.TokenClaim
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.security.token.TokenService
 import com.yoke.gainful.server.util.DeviceInfoNormalizer
+import com.yoke.gainful.server.util.PasswordStrengthEvaluator
 import com.yoke.gainful.server.util.PasswordUtils
 import com.yoke.gainful.server.util.UserValidation
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.isNull
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.core.or
+import org.jetbrains.exposed.v1.core.vendors.ForUpdateOption
 import org.jetbrains.exposed.v1.exceptions.ExposedSQLException
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import org.slf4j.LoggerFactory
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
 class AuthService(
@@ -30,89 +49,367 @@ class AuthService(
     private val sessionService: SessionService,
     private val tokenService: TokenService,
     private val loginAttemptService: LoginAttemptService,
+    private val verificationService: VerificationService,
+    private val emailOutboxService: EmailOutboxService,
     private val passwordUtils: PasswordUtils = PasswordUtils(),
     private val passwordConfig: PasswordConfig = PasswordConfig(),
+    private val clock: () -> Instant = { Clock.System.now() },
 ) {
     private val log = LoggerFactory.getLogger(AuthService::class.java)
 
-    fun register(
+    fun registerStart(
         username: String,
         email: String,
         password: String,
-        device: DeviceInfo? = null,
-        userAgent: String? = null,
-        ipAddress: String? = null,
-    ): AuthResponse {
+        device: DeviceInfo?,
+        userAgent: String?,
+        ipAddress: String?,
+        locale: String = "zh",
+    ): RegisterStartResponse {
         UserValidation.validateRegistrationUsername(username)
         val normalizedUsername = UserValidation.normalizeUsername(username)
         val normalizedEmail = UserValidation.validateEmail(email)
         validateRegistrationPassword(password)
+        verificationService.assertCanSend(normalizedEmail)
 
-        val existing =
-            transaction {
-                Users
-                    .selectAll()
-                    .where {
-                        (Users.usernameNormalized eq normalizedUsername) or
-                            (Users.emailNormalized eq normalizedEmail)
-                    }.limit(1)
-                    .any()
+        val normalizedDevice = DeviceInfoNormalizer.normalize(device)
+        val normalizedUserAgent = DeviceInfoNormalizer.normalizeUserAgent(userAgent)
+        val now = clock()
+        val nowUtc = now.toLocalDateTime(TimeZone.UTC)
+        val intentId = Uuid.random()
+        val passwordHash = passwordUtils.hashPassword(password)
+        val passwordStrength = PasswordStrengthEvaluator.evaluate(password).name
+        val expiresAt = now + verificationService.registrationIntentTtlMillis.milliseconds
+
+        transaction {
+            RegistrationIntents.insert {
+                it[RegistrationIntents.id] = intentId
+                it[RegistrationIntents.username] = username
+                it[RegistrationIntents.usernameNormalized] = normalizedUsername
+                it[RegistrationIntents.emailNormalized] = normalizedEmail
+                it[RegistrationIntents.passwordHash] = passwordHash
+                it[RegistrationIntents.passwordStrength] = passwordStrength
+                it[RegistrationIntents.expiresAt] = expiresAt.toLocalDateTime(TimeZone.UTC)
+                it[RegistrationIntents.createdAt] = nowUtc
+                it[RegistrationIntents.requestIp] = ipAddress
+                it[RegistrationIntents.deviceInfo] = normalizedUserAgent
+                it[RegistrationIntents.devicePlatform] = normalizedDevice?.platform
+                it[RegistrationIntents.deviceModel] = normalizedDevice?.model
+                it[RegistrationIntents.deviceOsVersion] = normalizedDevice?.osVersion
+                it[RegistrationIntents.deviceAppVersion] = normalizedDevice?.appVersion
+                it[RegistrationIntents.deviceInstallationId] =
+                    normalizedDevice?.installationId?.let { value ->
+                        runCatching { Uuid.parse(value) }.getOrNull()
+                    }
             }
+        }
+        val challenge =
+            verificationService.createChallenge(
+                purpose = VerificationPurpose.REGISTER,
+                targetEmail = normalizedEmail,
+                registrationIntentId = intentId,
+                requestIp = ipAddress,
+                locale = locale,
+            )
+        return RegisterStartResponse(
+            challengeId = challenge.id.toString(),
+            maskedEmail = challenge.maskedEmail,
+            expiresAt = challenge.expiresAt.toEpochMilliseconds(),
+            resendAfterSeconds = challenge.resendAfterSeconds,
+        )
+    }
 
-        if (existing) {
-            log.warn("Registration failed: account already exists")
-            throw ConflictException("Username or email already exists")
+    fun registerVerify(
+        challengeId: Uuid,
+        code: String,
+    ): AuthResponse {
+        val verified =
+            verificationService.verifyCode(
+                challengeId = challengeId,
+                code = code,
+                purpose = VerificationPurpose.REGISTER,
+            )
+        val intentId =
+            verified.registrationIntentId
+                ?: throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
+        val now = clock()
+        val nowUtc = now.toLocalDateTime(TimeZone.UTC)
+        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val intent =
+            transaction {
+                RegistrationIntents
+                    .selectAll()
+                    .where { RegistrationIntents.id eq intentId }
+                    .singleOrNull()
+            } ?: throw VerificationException("VERIFICATION_EXPIRED", "Registration has expired; start again")
+        if (intent[RegistrationIntents.consumedAt] != null || intent[RegistrationIntents.expiresAt] <= nowUtc) {
+            throw VerificationException("VERIFICATION_EXPIRED", "Registration has expired; start again")
         }
 
-        val passwordHash = passwordUtils.hashPassword(password)
+        val conflict =
+            transaction {
+                val exists =
+                    Users
+                        .selectAll()
+                        .where {
+                            (Users.usernameNormalized eq intent[RegistrationIntents.usernameNormalized]) or
+                                (Users.emailNormalized eq intent[RegistrationIntents.emailNormalized])
+                        }.limit(1)
+                        .any()
+                if (exists) {
+                    RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
+                        it[RegistrationIntents.consumedAt] = nowUtc
+                    }
+                }
+                exists
+            }
+        if (conflict) {
+            throw ConflictException("Username or email already exists", code = "REGISTRATION_CONFLICT")
+        }
+
         val userId = Uuid.random()
+        val sessionId = Uuid.random()
+        val device = intent.toDeviceInfo()
+        var session: SessionService.SessionInfo? = null
         try {
             transaction {
                 Users.insert {
                     it[Users.id] = userId
-                    it[Users.username] = username
-                    it[Users.nickname] = username
-                    it[Users.usernameNormalized] = normalizedUsername
-                    it[Users.email] = normalizedEmail
-                    it[Users.emailNormalized] = normalizedEmail
-                    it[Users.passwordHash] = passwordHash
+                    it[Users.username] = intent[RegistrationIntents.username]
+                    it[Users.nickname] = intent[RegistrationIntents.username]
+                    it[Users.usernameNormalized] = intent[RegistrationIntents.usernameNormalized]
+                    it[Users.email] = intent[RegistrationIntents.emailNormalized]
+                    it[Users.emailNormalized] = intent[RegistrationIntents.emailNormalized]
+                    it[Users.passwordHash] = intent[RegistrationIntents.passwordHash]
+                    it[Users.passwordStrength] = intent[RegistrationIntents.passwordStrength]
+                    it[Users.emailVerifiedAt] = nowLocal
+                    it[Users.passwordUpdatedAt] = nowLocal
                 }
+                RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
+                    it[RegistrationIntents.consumedAt] = nowUtc
+                }
+                session =
+                    sessionService.createSession(
+                        sessionId = sessionId,
+                        userId = userId,
+                        expiresInMs = tokenConfig.refreshExpiresIn,
+                        device = device,
+                        userAgent = intent[RegistrationIntents.deviceInfo],
+                        ipAddress = intent[RegistrationIntents.requestIp],
+                    )
             }
         } catch (cause: ExposedSQLException) {
             if (cause.sqlState == UNIQUE_VIOLATION_SQL_STATE) {
-                log.warn("Registration failed: account already exists")
-                throw ConflictException("Username or email already exists")
+                transaction {
+                    RegistrationIntents.update({ RegistrationIntents.id eq intentId }) {
+                        it[RegistrationIntents.consumedAt] = nowUtc
+                    }
+                }
+                throw ConflictException("Username or email already exists", code = "REGISTRATION_CONFLICT")
             }
             throw cause
         }
 
-        val normalizedDevice = DeviceInfoNormalizer.normalize(device)
-        val normalizedUserAgent = DeviceInfoNormalizer.normalizeUserAgent(userAgent)
-        val sessionId = Uuid.random()
-        val session =
-            sessionService.createSession(
-                sessionId = sessionId,
-                userId = userId,
-                expiresInMs = tokenConfig.refreshExpiresIn,
-                device = normalizedDevice,
-                userAgent = normalizedUserAgent,
-                ipAddress = ipAddress,
-            )
-        val refreshToken = generateRefreshToken(userId, session)
-        val accessToken = generateAccessToken(userId, session.id, username)
-
+        val createdSession = checkNotNull(session)
+        val refreshToken = generateRefreshToken(userId, createdSession)
+        val accessToken = generateAccessToken(userId, createdSession.id, intent[RegistrationIntents.username])
         log.info(
-            "Registration success (userId={}, sessionId={}, username={}, ip={})",
+            "Registration verified (userId={}, sessionId={}, username={}, ip={})",
             userId,
             sessionId,
-            logValue(username),
-            ipAddress,
+            logValue(intent[RegistrationIntents.username]),
+            intent[RegistrationIntents.requestIp],
         )
         return AuthResponse(
             accessToken = accessToken,
             refreshToken = refreshToken,
             userId = userId.toString(),
-            username = username,
+            username = intent[RegistrationIntents.username],
+        )
+    }
+
+    fun registerResend(
+        challengeId: Uuid,
+        locale: String = "zh",
+    ): RegisterStartResponse {
+        val challenge =
+            verificationService.resendCode(
+                challengeId = challengeId,
+                purpose = VerificationPurpose.REGISTER,
+                locale = locale,
+            )
+        return RegisterStartResponse(
+            challengeId = challenge.id.toString(),
+            maskedEmail = challenge.maskedEmail,
+            expiresAt = challenge.expiresAt.toEpochMilliseconds(),
+            resendAfterSeconds = challenge.resendAfterSeconds,
+        )
+    }
+
+    fun forgotPassword(
+        email: String,
+        ipAddress: String?,
+        locale: String = "zh",
+    ): ForgotPasswordResponse {
+        val normalizedEmail = UserValidation.validateEmail(email)
+        val user =
+            transaction {
+                Users
+                    .selectAll()
+                    .where { Users.emailNormalized eq normalizedEmail }
+                    .singleOrNull()
+            }
+        val challenge =
+            verificationService.createChallenge(
+                purpose = VerificationPurpose.RESET_PASSWORD,
+                targetEmail = normalizedEmail,
+                userId = user?.get(Users.id),
+                requestIp = ipAddress,
+                locale = locale,
+                sendEmail = user != null,
+            )
+        return ForgotPasswordResponse(
+            challengeId = challenge.id.toString(),
+            maskedEmail = challenge.maskedEmail,
+            expiresAt = challenge.expiresAt.toEpochMilliseconds(),
+            resendAfterSeconds = challenge.resendAfterSeconds,
+        )
+    }
+
+    fun verifyPasswordReset(
+        challengeId: Uuid,
+        code: String,
+    ): PasswordResetVerifyResponse {
+        val verified =
+            verificationService.verifyCode(
+                challengeId = challengeId,
+                code = code,
+                purpose = VerificationPurpose.RESET_PASSWORD,
+            )
+        val userId =
+            verified.userId
+                ?: throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
+        val now = clock()
+        val nowUtc = now.toLocalDateTime(TimeZone.UTC)
+        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val user =
+            transaction {
+                Users.selectAll().where { Users.id eq userId }.singleOrNull()
+            } ?: throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
+        if (user[Users.emailNormalized] != verified.targetEmail) {
+            throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
+        }
+        val ticketId = Uuid.random()
+        val expiresAt = now + verificationService.resetTicketTtlMillis.milliseconds
+        transaction {
+            if (user[Users.emailVerifiedAt] == null) {
+                Users.update({ Users.id eq userId }) {
+                    it[Users.emailVerifiedAt] = nowLocal
+                    it[Users.updatedAt] = nowLocal
+                }
+            }
+            PasswordResetTickets.update({
+                (PasswordResetTickets.userId eq userId) and PasswordResetTickets.consumedAt.isNull()
+            }) {
+                it[PasswordResetTickets.consumedAt] = nowUtc
+            }
+            PasswordResetTickets.insert {
+                it[PasswordResetTickets.id] = ticketId
+                it[PasswordResetTickets.userId] = userId
+                it[PasswordResetTickets.challengeId] = challengeId
+                it[PasswordResetTickets.expiresAt] = expiresAt.toLocalDateTime(TimeZone.UTC)
+                it[PasswordResetTickets.createdAt] = nowUtc
+            }
+        }
+        return PasswordResetVerifyResponse(
+            resetTicket = ticketId.toString(),
+            expiresAt = expiresAt.toEpochMilliseconds(),
+        )
+    }
+
+    fun resetPassword(
+        ticketId: Uuid,
+        newPassword: String,
+        locale: String = "zh",
+    ) {
+        validateNewPassword(newPassword)
+        val now = clock()
+        val nowUtc = now.toLocalDateTime(TimeZone.UTC)
+        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val passwordHash = passwordUtils.hashPassword(newPassword)
+        val passwordStrength = PasswordStrengthEvaluator.evaluate(newPassword).name
+        transaction {
+            val ticket =
+                PasswordResetTickets
+                    .selectAll()
+                    .where { PasswordResetTickets.id eq ticketId }
+                    .forUpdate(ForUpdateOption.ForUpdate)
+                    .singleOrNull()
+                    ?: throw VerificationException("RESET_TICKET_INVALID", "Reset ticket is invalid or expired")
+            if (
+                ticket[PasswordResetTickets.consumedAt] != null ||
+                ticket[PasswordResetTickets.expiresAt] <= nowUtc
+            ) {
+                throw VerificationException("RESET_TICKET_INVALID", "Reset ticket is invalid or expired")
+            }
+            val userId = ticket[PasswordResetTickets.userId]
+            val consumed =
+                PasswordResetTickets.update({
+                    (PasswordResetTickets.id eq ticketId) and
+                        PasswordResetTickets.consumedAt.isNull() and
+                        (PasswordResetTickets.expiresAt greater nowUtc)
+                }) {
+                    it[PasswordResetTickets.consumedAt] = nowUtc
+                }
+            if (consumed == 0) {
+                throw VerificationException("RESET_TICKET_INVALID", "Reset ticket is invalid or expired")
+            }
+            val user =
+                Users.selectAll().where { Users.id eq userId }.singleOrNull()
+                    ?: throw VerificationException("RESET_TICKET_INVALID", "Reset ticket is invalid or expired")
+            Users.update({ Users.id eq userId }) {
+                it[Users.passwordHash] = passwordHash
+                it[Users.passwordUpdatedAt] = nowLocal
+                it[Users.passwordStrength] = passwordStrength
+                if (user[Users.emailVerifiedAt] == null) {
+                    it[Users.emailVerifiedAt] = nowLocal
+                }
+                it[Users.updatedAt] = nowLocal
+            }
+            PasswordResetTickets.update({
+                (PasswordResetTickets.userId eq userId) and
+                    PasswordResetTickets.consumedAt.isNull() and
+                    (PasswordResetTickets.id neq ticketId)
+            }) {
+                it[PasswordResetTickets.consumedAt] = nowUtc
+            }
+            sessionService.revokeAllSessions(userId)
+            emailOutboxService.enqueue(
+                toEmail = user[Users.email],
+                template = EmailTemplate.PASSWORD_RESET_NOTICE,
+                code = null,
+                locale = locale,
+                now = now,
+            )
+            verificationService.invalidateChallenges(userId, setOf(VerificationPurpose.RESET_PASSWORD))
+        }
+    }
+
+    fun resendPasswordReset(
+        challengeId: Uuid,
+        locale: String = "zh",
+    ): ForgotPasswordResponse {
+        val challenge =
+            verificationService.resendCode(
+                challengeId = challengeId,
+                purpose = VerificationPurpose.RESET_PASSWORD,
+                locale = locale,
+            )
+        return ForgotPasswordResponse(
+            challengeId = challenge.id.toString(),
+            maskedEmail = challenge.maskedEmail,
+            expiresAt = challenge.expiresAt.toEpochMilliseconds(),
+            resendAfterSeconds = challenge.resendAfterSeconds,
         )
     }
 
@@ -229,7 +526,11 @@ class AuthService(
             RefreshTokenResponse(accessToken = accessToken, refreshToken = newRefreshToken)
         }
 
-    private fun generateAccessToken(userId: Uuid, sessionId: Uuid, username: String): String =
+    private fun generateAccessToken(
+        userId: Uuid,
+        sessionId: Uuid,
+        username: String,
+    ): String =
         tokenService.generateAccessToken(
             config = tokenConfig,
             claims =
@@ -241,7 +542,10 @@ class AuthService(
                 ),
         )
 
-    private fun generateRefreshToken(userId: Uuid, session: SessionService.SessionInfo): String =
+    private fun generateRefreshToken(
+        userId: Uuid,
+        session: SessionService.SessionInfo,
+    ): String =
         tokenService.generateRefreshToken(
             config = tokenConfig,
             claims =
@@ -262,7 +566,43 @@ class AuthService(
         }
     }
 
-    private fun logValue(value: String, maxLength: Int = 80): String {
+    private fun validateNewPassword(password: String) {
+        if (password.length !in passwordConfig.minLength..passwordConfig.maxLength) {
+            throw ValidationException(
+                "Password must be ${passwordConfig.minLength}-${passwordConfig.maxLength} characters",
+            )
+        }
+    }
+
+    private fun ResultRow.toDeviceInfo(): DeviceInfo? {
+        val installationId = this[RegistrationIntents.deviceInstallationId]?.toString()
+        val platform = this[RegistrationIntents.devicePlatform]
+        val model = this[RegistrationIntents.deviceModel]
+        val osVersion = this[RegistrationIntents.deviceOsVersion]
+        val appVersion = this[RegistrationIntents.deviceAppVersion]
+        return if (
+            installationId == null &&
+            platform == null &&
+            model == null &&
+            osVersion == null &&
+            appVersion == null
+        ) {
+            null
+        } else {
+            DeviceInfo(
+                installationId = installationId,
+                platform = platform,
+                model = model,
+                osVersion = osVersion,
+                appVersion = appVersion,
+            )
+        }
+    }
+
+    private fun logValue(
+        value: String,
+        maxLength: Int = 80,
+    ): String {
         val sanitized =
             buildString {
                 value.forEach { character ->

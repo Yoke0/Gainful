@@ -65,6 +65,172 @@ components:
           allOf:
             - $ref: "#/components/schemas/DeviceInfo"
 
+    PasswordStrength:
+      type: "string"
+      enum: ["WEAK", "FAIR", "MEDIUM", "STRONG"]
+
+    RegisterStartRequest:
+      type: "object"
+      required: ["username", "email", "password"]
+      properties:
+        username:
+          type: "string"
+          minLength: 2
+          maxLength: 20
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 100
+        password:
+          type: "string"
+          minLength: 8
+          maxLength: 128
+        device:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/DeviceInfo"
+
+    RegisterStartResponse:
+      type: "object"
+      required: ["challengeId", "maskedEmail", "expiresAt", "resendAfterSeconds"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+        maskedEmail:
+          type: "string"
+        expiresAt:
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds"
+        resendAfterSeconds:
+          type: "integer"
+
+    VerifyCodeRequest:
+      type: "object"
+      required: ["challengeId", "code"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+        code:
+          type: "string"
+          minLength: 6
+          maxLength: 6
+
+    ResendCodeRequest:
+      type: "object"
+      required: ["challengeId"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+
+    EmailChangeStep:
+      type: "string"
+      enum: ["VERIFY_OLD_EMAIL", "VERIFY_NEW_EMAIL"]
+
+    EmailChangeStartRequest:
+      type: "object"
+      required: ["currentPassword", "newEmail"]
+      properties:
+        currentPassword:
+          type: "string"
+        newEmail:
+          type: "string"
+          format: "email"
+          maxLength: 100
+
+    EmailChangeStartResponse:
+      type: "object"
+      required: ["challengeId", "maskedEmail", "expiresAt", "resendAfterSeconds", "nextStep"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+        maskedEmail:
+          type: "string"
+        expiresAt:
+          type: "integer"
+          format: "int64"
+        resendAfterSeconds:
+          type: "integer"
+        nextStep:
+          $ref: "#/components/schemas/EmailChangeStep"
+
+    VerifyCurrentEmailStartResponse:
+      type: "object"
+      required: ["challengeId", "maskedEmail", "expiresAt", "resendAfterSeconds"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+        maskedEmail:
+          type: "string"
+        expiresAt:
+          type: "integer"
+          format: "int64"
+        resendAfterSeconds:
+          type: "integer"
+
+    ChangePasswordRequest:
+      type: "object"
+      required: ["currentPassword", "newPassword"]
+      properties:
+        currentPassword:
+          type: "string"
+        newPassword:
+          type: "string"
+          minLength: 8
+          maxLength: 128
+
+    ForgotPasswordRequest:
+      type: "object"
+      required: ["email"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 100
+
+    ForgotPasswordResponse:
+      type: "object"
+      required: ["challengeId", "maskedEmail", "expiresAt", "resendAfterSeconds"]
+      properties:
+        challengeId:
+          type: "string"
+          format: "uuid"
+        maskedEmail:
+          type: "string"
+        expiresAt:
+          type: "integer"
+          format: "int64"
+        resendAfterSeconds:
+          type: "integer"
+
+    PasswordResetVerifyResponse:
+      type: "object"
+      required: ["resetTicket", "expiresAt"]
+      properties:
+        resetTicket:
+          type: "string"
+          format: "uuid"
+        expiresAt:
+          type: "integer"
+          format: "int64"
+
+    PasswordResetRequest:
+      type: "object"
+      required: ["resetTicket", "newPassword"]
+      properties:
+        resetTicket:
+          type: "string"
+          format: "uuid"
+        newPassword:
+          type: "string"
+          minLength: 8
+          maxLength: 128
+
     LoginRequest:
       type: "object"
       required: ["username", "password"]
@@ -138,6 +304,20 @@ components:
           type: "integer"
           format: "int64"
           description: "epoch milliseconds"
+        emailVerifiedAt:
+          type: "integer"
+          format: "int64"
+          nullable: true
+          description: "epoch milliseconds; null for legacy accounts that have not verified their email"
+        passwordUpdatedAt:
+          type: "integer"
+          format: "int64"
+          nullable: true
+          description: "epoch milliseconds; last password set/change time"
+        passwordStrength:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/PasswordStrength"
 
     UpdateProfileRequest:
       type: "object"
@@ -152,7 +332,7 @@ components:
           nullable: true
           format: "email"
           maxLength: 100
-          description: "Stored and matched after trimming and lowercasing."
+          description: "Deprecated and rejected: email can only be changed through the verified email-change flow."
 
     SessionResponse:
       type: "object"
@@ -340,6 +520,10 @@ components:
         requestId:
           type: "string"
           description: "Server-generated request identifier; matches the X-Request-Id response header"
+        attemptsRemaining:
+          type: "integer"
+          nullable: true
+          description: "Remaining verification-code attempts when a verification attempt fails"
 
   responses:
     TooManyRequests:
@@ -376,28 +560,205 @@ paths:
   /api/auth/register:
     post:
       tags: ["Auth"]
-      summary: "Register a new user"
+      summary: "Legacy registration endpoint (disabled)"
+      deprecated: true
+      responses:
+        "410":
+          description: "Client update required; use /api/auth/register/start"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/auth/register/start:
+    post:
+      tags: ["Auth"]
+      summary: "Start email-verified registration"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegisterRequest"
+              $ref: "#/components/schemas/RegisterStartRequest"
       responses:
-        "200":
-          description: "User registered. The new account's nickname defaults to its username."
+        "202":
+          description: "Verification code sent. No user or session is created yet."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthResponse"
+                $ref: "#/components/schemas/RegisterStartResponse"
         "400":
           description: "Validation error"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/register/verify:
+    post:
+      tags: ["Auth"]
+      summary: "Verify registration email and create the account"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "201":
+          description: "Account created and session issued. Nickname defaults to the username."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: "Invalid, expired, or locked verification code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "409":
-          description: "Username or email already exists"
+          description: "Username or email already exists; only revealed after verification"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/register/resend:
+    post:
+      tags: ["Auth"]
+      summary: "Resend registration verification code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendCodeRequest"
+      responses:
+        "202":
+          description: "Verification code resent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegisterStartResponse"
+        "400":
+          description: "Invalid or expired registration challenge"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/password/forgot:
+    post:
+      tags: ["Auth"]
+      summary: "Request a password reset code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgotPasswordRequest"
+      responses:
+        "202":
+          description: "Generic accepted response; does not reveal whether the email is registered"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+        "400":
+          description: "Validation error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/password/reset/verify:
+    post:
+      tags: ["Auth"]
+      summary: "Verify password reset code and issue a reset ticket"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: "Verification succeeded; reset ticket is valid for five minutes"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetVerifyResponse"
+        "400":
+          description: "Invalid, expired, or locked verification code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/password/reset:
+    post:
+      tags: ["Auth"]
+      summary: "Reset password using a reset ticket"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "204":
+          description: "Password reset; all sessions revoked"
+        "400":
+          description: "Invalid/expired ticket or password validation error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/auth/password/reset/resend:
+    post:
+      tags: ["Auth"]
+      summary: "Resend password reset verification code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendCodeRequest"
+      responses:
+        "202":
+          description: "Verification code resent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ForgotPasswordResponse"
+        "400":
+          description: "Invalid or expired reset challenge"
           content:
             application/json:
               schema:
@@ -532,8 +893,284 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/start:
+    post:
+      tags: ["Users"]
+      summary: "Start verified email change"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChangeStartRequest"
+      responses:
+        "202":
+          description: "Verification code sent to the current email (verified accounts) or the new email (legacy accounts)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailChangeStartResponse"
+        "400":
+          description: "Validation error or incorrect current password"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/verify-old:
+    post:
+      tags: ["Users"]
+      summary: "Verify current email and start new-email verification"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: "Old email verified; verification code sent to the new email"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailChangeStartResponse"
+        "400":
+          description: "Invalid, expired, or locked verification code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/verify-new:
+    post:
+      tags: ["Users"]
+      summary: "Verify new email and update the account"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: "Email updated; other sessions revoked and old email notified"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: "Invalid, expired, or locked verification code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
         "409":
-          description: "Email already in use"
+          description: "Email unavailable; only revealed after verification"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/resend:
+    post:
+      tags: ["Users"]
+      summary: "Resend email-change verification code"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendCodeRequest"
+      responses:
+        "202":
+          description: "Verification code resent for the current email-change step"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailChangeStartResponse"
+        "400":
+          description: "Invalid or expired email-change challenge"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/verify/start:
+    post:
+      tags: ["Users"]
+      summary: "Start verification of the current email for legacy accounts"
+      security:
+        - bearerAuth: []
+      responses:
+        "202":
+          description: "Verification code sent to the current email"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyCurrentEmailStartResponse"
+        "400":
+          description: "Email is already verified"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/verify:
+    post:
+      tags: ["Users"]
+      summary: "Verify the current email for legacy accounts"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "200":
+          description: "Current email verified"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserResponse"
+        "400":
+          description: "Invalid, expired, or locked verification code"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/email/verify/resend:
+    post:
+      tags: ["Users"]
+      summary: "Resend current-email verification code"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResendCodeRequest"
+      responses:
+        "202":
+          description: "Verification code resent"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyCurrentEmailStartResponse"
+        "400":
+          description: "Invalid or expired verification challenge"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/users/me/password:
+    post:
+      tags: ["Users"]
+      summary: "Change password"
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "204":
+          description: "Password changed; other sessions revoked"
+        "400":
+          description: "Validation error or incorrect current password"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
           content:
             application/json:
               schema:

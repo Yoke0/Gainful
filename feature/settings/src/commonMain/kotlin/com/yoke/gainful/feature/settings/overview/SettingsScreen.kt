@@ -221,6 +221,7 @@ private fun SettingsScreen(
             SettingsUserCard(
                 isLoggedIn = uiState.isLoggedIn,
                 nickname = uiState.userNickname,
+                username = uiState.username,
                 avatarUrl = uiState.avatarUrl,
                 isOffline = uiState.isOffline,
                 onClickLogin = onNavigateToLogin,

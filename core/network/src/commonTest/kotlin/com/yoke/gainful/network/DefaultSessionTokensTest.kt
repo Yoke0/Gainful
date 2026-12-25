@@ -189,17 +189,18 @@ class DefaultSessionTokensTest {
         }
 
     @Test
-    fun `rotateTokens discards results while another session is staged`() =
+    fun `rotateTokens persists the committed session while another session is staged`() =
         runTest {
             val persistent = FakeTokenStorage("old-access", "old-refresh")
             val tokens = DefaultSessionTokens(persistent)
             tokens.savePendingTokens("pending-access", "pending-refresh")
 
-            assertFalse(tokens.rotateTokens("old-refresh", "new-access", "new-refresh"))
+            assertTrue(tokens.rotateTokens("old-refresh", "new-access", "new-refresh"))
 
-            assertEquals("old-access", persistent.accessToken)
-            assertEquals("old-refresh", persistent.refreshToken)
+            assertEquals("new-access", persistent.accessToken)
+            assertEquals("new-refresh", persistent.refreshToken)
             assertEquals("pending-access", tokens.pendingAccessToken)
+            assertTrue(tokens.hasPendingTokens)
         }
 
     @Test

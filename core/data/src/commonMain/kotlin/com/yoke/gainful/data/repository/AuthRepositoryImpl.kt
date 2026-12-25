@@ -1,12 +1,24 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.api.AuthResponse
+import com.yoke.gainful.api.ChangePasswordRequest
+import com.yoke.gainful.api.EmailChangeStartRequest
+import com.yoke.gainful.api.EmailChangeStartResponse
 import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.ForgotPasswordRequest
+import com.yoke.gainful.api.ForgotPasswordResponse
 import com.yoke.gainful.api.LoginRequest
+import com.yoke.gainful.api.PasswordResetRequest
+import com.yoke.gainful.api.PasswordResetVerifyResponse
 import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.RegisterStartRequest
+import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.ResendCodeRequest
 import com.yoke.gainful.api.SessionResponse
 import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.api.UserResponse
+import com.yoke.gainful.api.VerifyCodeRequest
+import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.device.DeviceInfoProvider
@@ -220,6 +232,80 @@ internal class AuthRepositoryImpl(
             )
         }
 
+    override suspend fun startRegistration(
+        username: String,
+        email: String,
+        password: String,
+    ): Result<RegisterStartResponse> =
+        authOperationMutex.withLock {
+            if (pendingAccountSwitch != null) {
+                return@withLock Result.failure(
+                    Failure.Transport.Unknown(IllegalStateException("An account switch is already pending")),
+                )
+            }
+            if (pendingVerification.value != null) {
+                cancelPendingVerification(revoke = true)
+            }
+            try {
+                Result.success(
+                    publicApi.startRegistration(
+                        RegisterStartRequest(
+                            username = username,
+                            email = email,
+                            password = password,
+                            device = deviceInfoProvider.current(),
+                        ),
+                    ),
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Failure) {
+                Result.failure(e)
+            } catch (e: Exception) {
+                Result.failure(Failure.Transport.Unknown(e))
+            }
+        }
+
+    override suspend fun verifyRegistration(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> =
+        authOperationMutex.withLock {
+            when (
+                val result =
+                    beginVerification {
+                        publicApi.verifyRegistration(
+                            VerifyCodeRequest(challengeId = challengeId, code = code),
+                        )
+                    }
+            ) {
+                is AccountVerificationResult.Success -> Result.success(Unit)
+                is AccountVerificationResult.Failed -> Result.failure(result.failure)
+            }
+        }
+
+    override suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse> =
+        try {
+            Result.success(
+                publicApi.resendRegistration(ResendCodeRequest(challengeId = challengeId)),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Failure) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+
+    override suspend fun commitRegistration(): AuthActionResult =
+        when (val result = commitVerifiedAccount()) {
+            is AccountSessionResult.Success -> AuthActionResult.Success
+            AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
+            is AccountSessionResult.Failed -> AuthActionResult.Failed(result.failure)
+        }
+
+    override suspend fun cancelPendingRegistration(): Boolean = cancelVerifiedAccount()
+
     override suspend fun verifyAccount(
         username: String,
         password: String,
@@ -362,6 +448,217 @@ internal class AuthRepositoryImpl(
                 }
             }
         }
+
+    override suspend fun startEmailChange(
+        currentPassword: String,
+        newEmail: String,
+    ): Result<EmailChangeStartResponse> =
+        runAuthenticated {
+            authenticatedApi.startEmailChange(
+                EmailChangeStartRequest(
+                    currentPassword = currentPassword,
+                    newEmail = newEmail,
+                ),
+            )
+        }
+
+    override suspend fun verifyEmailChangeOld(
+        challengeId: String,
+        code: String,
+    ): Result<EmailChangeStartResponse> =
+        runAuthenticated {
+            authenticatedApi.verifyEmailChangeOld(
+                VerifyCodeRequest(challengeId = challengeId, code = code),
+            )
+        }
+
+    override suspend fun verifyEmailChangeNew(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> {
+        val epoch = sessionEpoch
+        val accountId = _userProfile.value?.id
+        return runAuthenticated(expectedEpoch = epoch) {
+            profileRefreshMutex.withLock {
+                val response =
+                    authenticatedApi.verifyEmailChangeNew(
+                        VerifyCodeRequest(challengeId = challengeId, code = code),
+                    )
+                applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+            }
+        }
+    }
+
+    override suspend fun resendEmailChange(challengeId: String): Result<EmailChangeStartResponse> =
+        runAuthenticated {
+            authenticatedApi.resendEmailChange(ResendCodeRequest(challengeId = challengeId))
+        }
+
+    override suspend fun startVerifyCurrentEmail(): Result<VerifyCurrentEmailStartResponse> =
+        runAuthenticated { authenticatedApi.startVerifyCurrentEmail() }
+
+    override suspend fun verifyCurrentEmail(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> {
+        val epoch = sessionEpoch
+        val accountId = _userProfile.value?.id
+        return runAuthenticated(expectedEpoch = epoch) {
+            profileRefreshMutex.withLock {
+                val response =
+                    authenticatedApi.verifyCurrentEmail(
+                        VerifyCodeRequest(challengeId = challengeId, code = code),
+                    )
+                applyProfileResponse(response, expectedEpoch = epoch, expectedAccountId = accountId)
+            }
+        }
+    }
+
+    override suspend fun resendVerifyCurrentEmail(
+        challengeId: String,
+    ): Result<VerifyCurrentEmailStartResponse> =
+        runAuthenticated {
+            authenticatedApi.resendVerifyCurrentEmail(
+                ResendCodeRequest(challengeId = challengeId),
+            )
+        }
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    ): Result<Unit> =
+        runAuthenticated {
+            authenticatedApi.changePassword(
+                ChangePasswordRequest(
+                    currentPassword = currentPassword,
+                    newPassword = newPassword,
+                ),
+            )
+        }
+
+    override suspend fun forgotPassword(email: String): Result<ForgotPasswordResponse> =
+        try {
+            Result.success(publicApi.forgotPassword(ForgotPasswordRequest(email = email)))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Failure) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+
+    override suspend fun verifyPasswordReset(
+        challengeId: String,
+        code: String,
+    ): Result<PasswordResetVerifyResponse> =
+        try {
+            Result.success(
+                publicApi.verifyPasswordReset(
+                    VerifyCodeRequest(challengeId = challengeId, code = code),
+                ),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Failure) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+
+    override suspend fun resetPassword(
+        resetTicket: String,
+        newPassword: String,
+    ): Result<Unit> =
+        try {
+            publicApi.resetPassword(
+                PasswordResetRequest(
+                    resetTicket = resetTicket,
+                    newPassword = newPassword,
+                ),
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Failure) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+
+    override suspend fun resendPasswordReset(challengeId: String): Result<ForgotPasswordResponse> =
+        try {
+            Result.success(
+                publicApi.resendPasswordReset(ResendCodeRequest(challengeId = challengeId)),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Failure) {
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+
+    private suspend fun <T> runAuthenticated(
+        expectedEpoch: Long = sessionEpoch,
+        block: suspend () -> T,
+    ): Result<T> {
+        if (logoutInProgress || expectedEpoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
+            return Result.failure(Failure.Transport.Unknown(IllegalStateException("Session changed")))
+        }
+        return try {
+            Result.success(block())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(
+                failedRefreshToken = e.refreshToken,
+                expectedSessionEpoch = expectedEpoch,
+            )
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = expectedEpoch)
+            }
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
+    private suspend fun applyProfileResponse(
+        response: UserResponse,
+        expectedEpoch: Long,
+        expectedAccountId: String?,
+    ) {
+        val profile = response.toProfile()
+        val accepted =
+            stateMutex.withLock {
+                if (
+                    logoutInProgress ||
+                    expectedEpoch != sessionEpoch ||
+                    _authState.value !is AuthState.Authenticated
+                ) {
+                    return@withLock false
+                }
+                if (expectedAccountId != null && profile.id != expectedAccountId) {
+                    return@withLock false
+                }
+                try {
+                    userDataSource.saveProfile(profile)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The in-memory profile is still current; a later refresh repairs storage.
+                }
+                updateAuthenticatedLocked(profile, ProfileSyncState.Synced)
+                true
+            }
+        if (accepted) {
+            syncRegistryProfile(profile)
+        }
+    }
 
     private suspend fun beginVerification(request: suspend () -> AuthResponse): AccountVerificationResult {
         if (pendingAccountSwitch != null) {
@@ -1453,6 +1750,9 @@ internal class AuthRepositoryImpl(
             nickname = nickname,
             avatarUrl = avatarUrl,
             createdAt = createdAt,
+            emailVerifiedAt = emailVerifiedAt,
+            passwordUpdatedAt = passwordUpdatedAt,
+            passwordStrength = passwordStrength?.name,
         )
 
     private fun Failure.toProfileSyncState(): ProfileSyncState =

@@ -16,4 +16,19 @@ data object ProfileNavKey : NavKey
 data object AccountsNavKey : NavKey
 
 @Serializable
+data object AccountSecurityNavKey : NavKey
+
+@Serializable
+data object ChangePasswordNavKey : NavKey
+
+@Serializable
+data object ForgotPasswordNavKey : NavKey
+
+@Serializable
+data object ChangeEmailNavKey : NavKey
+
+@Serializable
+data object VerifyEmailNavKey : NavKey
+
+@Serializable
 data class LoginWithUsernameNavKey(val username: String, val sessionExpired: Boolean = false) : NavKey

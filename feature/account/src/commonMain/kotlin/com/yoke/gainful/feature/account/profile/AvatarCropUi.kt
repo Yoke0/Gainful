@@ -70,6 +70,7 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.file.ImageCrop
 import com.yoke.gainful.file.decodeImageBitmap
 import gainful.core.designsystem.generated.resources.ic_close
@@ -389,7 +390,7 @@ private fun CropHeader(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
-            ProfileDivider()
+            AccountDivider()
         }
     } else {
         Box(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
@@ -698,7 +699,7 @@ private fun CropFooter(
 ) {
     val horizontalPadding = if (isWide) 24.dp else 16.dp
     Column(modifier = Modifier.fillMaxWidth().platformNavigationBarsPadding()) {
-        ProfileDivider()
+        AccountDivider()
         Box(
             modifier =
                 Modifier

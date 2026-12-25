@@ -229,22 +229,31 @@ fun LabeledTextField(
     onKeyboardAction: KeyboardActionHandler? = null,
     focusRequester: FocusRequester? = null,
     enabled: Boolean = true,
+    readOnly: Boolean = false,
     state: TextFieldState? = null,
     shape: Shape = MaterialTheme.shapes.small,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailingIcon: (@Composable () -> Unit)? = null,
+    labelTrailing: (@Composable () -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = state ?: rememberTextFieldState(initialText)
     ReportTextFieldChanges(textFieldState, onTextChanged)
 
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            labelTrailing?.invoke()
+        }
         GainfulTextField(
             state = textFieldState,
             placeholder = placeholder,
@@ -270,6 +279,7 @@ fun LabeledTextField(
             onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
             enabled = enabled,
+            readOnly = readOnly,
             trailingIcon = trailingIcon,
         )
     }
@@ -293,6 +303,7 @@ fun LabeledPasswordField(
     state: TextFieldState? = null,
     shape: Shape = MaterialTheme.shapes.small,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    labelTrailing: (@Composable () -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val textFieldState = state ?: rememberTextFieldState(initialText)
@@ -300,12 +311,19 @@ fun LabeledPasswordField(
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
 
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            labelTrailing?.invoke()
+        }
         BasicSecureTextField(
             state = textFieldState,
             modifier =

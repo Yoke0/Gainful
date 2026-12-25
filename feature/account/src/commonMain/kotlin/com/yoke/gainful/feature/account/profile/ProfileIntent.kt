@@ -11,10 +11,6 @@ sealed interface ProfileIntent {
 
     data object SaveNickname : ProfileIntent
 
-    data object RefreshSessions : ProfileIntent
-
-    data class RevokeSession(val sessionId: String) : ProfileIntent
-
     data object RequestLogout : ProfileIntent
 
     data object DismissLogout : ProfileIntent
@@ -35,5 +31,5 @@ sealed interface NicknameEditError {
 sealed interface ProfileEvent {
     data object NicknameSaved : ProfileEvent
 
-    data object SessionRevoked : ProfileEvent
+    data object LoggedOut : ProfileEvent
 }

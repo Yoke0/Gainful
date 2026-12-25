@@ -34,8 +34,8 @@ interface SessionTokens : TokenStorage {
     suspend fun discardPendingTokens()
 
     /**
-     * Persists rotated tokens only when [expectedRefreshToken] is still the committed
-     * refresh token and no newer session is staged. Returns false when the result is stale.
+     * Persists rotated tokens when [expectedRefreshToken] is still the committed refresh
+     * token. Staged tokens are left untouched. Returns false when the result is stale.
      */
     suspend fun rotateTokens(
         expectedRefreshToken: String,

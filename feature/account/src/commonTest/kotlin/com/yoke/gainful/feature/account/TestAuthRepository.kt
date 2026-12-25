@@ -1,5 +1,11 @@
 package com.yoke.gainful.feature.account
 
+import com.yoke.gainful.api.EmailChangeStartResponse
+import com.yoke.gainful.api.EmailChangeStep
+import com.yoke.gainful.api.ForgotPasswordResponse
+import com.yoke.gainful.api.PasswordResetVerifyResponse
+import com.yoke.gainful.api.RegisterStartResponse
+import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
@@ -25,6 +31,72 @@ internal class TestAuthRepository : AuthRepository {
 
     var loginResult: AuthActionResult = AuthActionResult.Success
     var registerResult: AuthActionResult = AuthActionResult.Success
+    var startRegistrationResult: Result<RegisterStartResponse> =
+        Result.success(
+            RegisterStartResponse(
+                challengeId = "challenge-1",
+                maskedEmail = "t••••@test.com",
+                expiresAt = 1_700_000_600_000L,
+                resendAfterSeconds = 0,
+            ),
+        )
+    var verifyRegistrationResult: Result<Unit> = Result.success(Unit)
+    var resendRegistrationResult: Result<RegisterStartResponse> = startRegistrationResult
+    var commitRegistrationResult: AuthActionResult = AuthActionResult.Success
+    var cancelPendingRegistrationResult: Boolean = true
+    var startEmailChangeResult: Result<EmailChangeStartResponse> =
+        Result.success(
+            EmailChangeStartResponse(
+                challengeId = "email-challenge-1",
+                maskedEmail = "a••••@test.com",
+                expiresAt = 1_700_000_600_000L,
+                resendAfterSeconds = 0,
+                nextStep = EmailChangeStep.VERIFY_OLD_EMAIL,
+            ),
+        )
+    var verifyEmailChangeOldResult: Result<EmailChangeStartResponse> =
+        Result.success(
+            EmailChangeStartResponse(
+                challengeId = "email-challenge-2",
+                maskedEmail = "n••••@test.com",
+                expiresAt = 1_700_000_600_000L,
+                resendAfterSeconds = 0,
+                nextStep = EmailChangeStep.VERIFY_NEW_EMAIL,
+            ),
+        )
+    var verifyEmailChangeNewResult: Result<Unit> = Result.success(Unit)
+    var resendEmailChangeResult: Result<EmailChangeStartResponse> = startEmailChangeResult
+    var startVerifyCurrentEmailResult: Result<VerifyCurrentEmailStartResponse> =
+        Result.success(
+            VerifyCurrentEmailStartResponse(
+                challengeId = "verify-challenge-1",
+                maskedEmail = "a••••@test.com",
+                expiresAt = 1_700_000_600_000L,
+                resendAfterSeconds = 0,
+            ),
+        )
+    var verifyCurrentEmailResult: Result<Unit> = Result.success(Unit)
+    var resendVerifyCurrentEmailResult: Result<VerifyCurrentEmailStartResponse> =
+        startVerifyCurrentEmailResult
+    var changePasswordResult: Result<Unit> = Result.success(Unit)
+    var forgotPasswordResult: Result<ForgotPasswordResponse> =
+        Result.success(
+            ForgotPasswordResponse(
+                challengeId = "forgot-challenge-1",
+                maskedEmail = "a••••@test.com",
+                expiresAt = 1_700_000_600_000L,
+                resendAfterSeconds = 0,
+            ),
+        )
+    var verifyPasswordResetResult: Result<PasswordResetVerifyResponse> =
+        Result.success(
+            PasswordResetVerifyResponse(
+                resetTicket = "ticket-1",
+                expiresAt = 1_700_000_300_000L,
+            ),
+        )
+    var resetPasswordResult: Result<Unit> = Result.success(Unit)
+    var resendPasswordResetResult: Result<ForgotPasswordResponse> = forgotPasswordResult
     var confirmAccountSwitchResult: AccountSwitchResult = AccountSwitchResult.Confirmed
     var cancelAccountSwitchResult: AccountSwitchCancelResult = AccountSwitchCancelResult(serverRevoked = true)
     var updateProfileResult: Result<Unit> = Result.success(Unit)
@@ -48,6 +120,40 @@ internal class TestAuthRepository : AuthRepository {
     var loginCalls = 0
         private set
     var registerCalls = 0
+        private set
+    var startRegistrationCalls = 0
+        private set
+    var verifyRegistrationCalls = 0
+        private set
+    var resendRegistrationCalls = 0
+        private set
+    var commitRegistrationCalls = 0
+        private set
+    var cancelPendingRegistrationCalls = 0
+        private set
+    var startEmailChangeCalls = 0
+        private set
+    var verifyEmailChangeOldCalls = 0
+        private set
+    var verifyEmailChangeNewCalls = 0
+        private set
+    var resendEmailChangeCalls = 0
+        private set
+    var startVerifyCurrentEmailCalls = 0
+        private set
+    var verifyCurrentEmailCalls = 0
+        private set
+    var resendVerifyCurrentEmailCalls = 0
+        private set
+    var changePasswordCalls = 0
+        private set
+    var forgotPasswordCalls = 0
+        private set
+    var verifyPasswordResetCalls = 0
+        private set
+    var resetPasswordCalls = 0
+        private set
+    var resendPasswordResetCalls = 0
         private set
     var confirmAccountSwitchCalls = 0
         private set
@@ -103,6 +209,121 @@ internal class TestAuthRepository : AuthRepository {
         registerCalls++
         registerGate?.await()
         return registerResult
+    }
+
+    override suspend fun startRegistration(
+        username: String,
+        email: String,
+        password: String,
+    ): Result<RegisterStartResponse> {
+        startRegistrationCalls++
+        return startRegistrationResult
+    }
+
+    override suspend fun verifyRegistration(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> {
+        verifyRegistrationCalls++
+        return verifyRegistrationResult
+    }
+
+    override suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse> {
+        resendRegistrationCalls++
+        return resendRegistrationResult
+    }
+
+    override suspend fun commitRegistration(): AuthActionResult {
+        commitRegistrationCalls++
+        return commitRegistrationResult
+    }
+
+    override suspend fun cancelPendingRegistration(): Boolean {
+        cancelPendingRegistrationCalls++
+        return cancelPendingRegistrationResult
+    }
+
+    override suspend fun startEmailChange(
+        currentPassword: String,
+        newEmail: String,
+    ): Result<EmailChangeStartResponse> {
+        startEmailChangeCalls++
+        return startEmailChangeResult
+    }
+
+    override suspend fun verifyEmailChangeOld(
+        challengeId: String,
+        code: String,
+    ): Result<EmailChangeStartResponse> {
+        verifyEmailChangeOldCalls++
+        return verifyEmailChangeOldResult
+    }
+
+    override suspend fun verifyEmailChangeNew(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> {
+        verifyEmailChangeNewCalls++
+        return verifyEmailChangeNewResult
+    }
+
+    override suspend fun resendEmailChange(challengeId: String): Result<EmailChangeStartResponse> {
+        resendEmailChangeCalls++
+        return resendEmailChangeResult
+    }
+
+    override suspend fun startVerifyCurrentEmail(): Result<VerifyCurrentEmailStartResponse> {
+        startVerifyCurrentEmailCalls++
+        return startVerifyCurrentEmailResult
+    }
+
+    override suspend fun verifyCurrentEmail(
+        challengeId: String,
+        code: String,
+    ): Result<Unit> {
+        verifyCurrentEmailCalls++
+        return verifyCurrentEmailResult
+    }
+
+    override suspend fun resendVerifyCurrentEmail(
+        challengeId: String,
+    ): Result<VerifyCurrentEmailStartResponse> {
+        resendVerifyCurrentEmailCalls++
+        return resendVerifyCurrentEmailResult
+    }
+
+    override suspend fun changePassword(
+        currentPassword: String,
+        newPassword: String,
+    ): Result<Unit> {
+        changePasswordCalls++
+        return changePasswordResult
+    }
+
+    override suspend fun forgotPassword(email: String): Result<ForgotPasswordResponse> {
+        forgotPasswordCalls++
+        return forgotPasswordResult
+    }
+
+    override suspend fun verifyPasswordReset(
+        challengeId: String,
+        code: String,
+    ): Result<PasswordResetVerifyResponse> {
+        verifyPasswordResetCalls++
+        return verifyPasswordResetResult
+    }
+
+    override suspend fun resetPassword(
+        resetTicket: String,
+        newPassword: String,
+    ): Result<Unit> {
+        resetPasswordCalls++
+        return resetPasswordResult
+    }
+
+    override suspend fun resendPasswordReset(challengeId: String): Result<ForgotPasswordResponse> {
+        resendPasswordResetCalls++
+        return resendPasswordResetResult
     }
 
     override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult {

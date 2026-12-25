@@ -3,6 +3,14 @@ package com.yoke.gainful.api
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class PasswordStrength {
+    WEAK,
+    FAIR,
+    MEDIUM,
+    STRONG,
+}
+
+@Serializable
 data class UserResponse(
     val id: String,
     val username: String,
@@ -10,6 +18,9 @@ data class UserResponse(
     val nickname: String? = null,
     val avatarUrl: String? = null,
     val createdAt: Long,
+    val emailVerifiedAt: Long? = null,
+    val passwordUpdatedAt: Long? = null,
+    val passwordStrength: PasswordStrength? = null,
 )
 
 @Serializable

@@ -4,7 +4,6 @@ import com.yoke.gainful.api.UpdateProfileRequest
 import com.yoke.gainful.server.db.Transactions
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
-import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.testPasswordHash
@@ -88,50 +87,12 @@ class UserServiceTest {
     }
 
     @Test
-    fun `updateProfile updates email`() {
-        val updated = userService.updateProfile(testUserId, UpdateProfileRequest(email = "new@test.com"))
-        assertEquals("new@test.com", updated.email)
-    }
-
-    @Test
-    fun `updateProfile with duplicate email throws ConflictException`() {
-        // Create another user
-        val otherId = Uuid.random()
+    fun `updateProfile rejects email updates`() {
+        assertFailsWith<ValidationException> {
+            userService.updateProfile(testUserId, UpdateProfileRequest(email = "new@test.com"))
+        }
         transaction(database) {
-            Users.insert {
-                it[id] = otherId
-                it[username] = "other"
-                it[usernameNormalized] = "other"
-                it[email] = "other@test.com"
-                it[emailNormalized] = "other@test.com"
-                it[passwordHash] = testPasswordHash()
-            }
-        }
-
-        assertFailsWith<ConflictException> {
-            userService.updateProfile(testUserId, UpdateProfileRequest(email = "other@test.com"))
-        }
-    }
-
-    @Test
-    fun `updateProfile normalizes email and detects normalized duplicates`() {
-        val otherId = Uuid.random()
-        transaction(database) {
-            Users.insert {
-                it[id] = otherId
-                it[username] = "other"
-                it[usernameNormalized] = "other"
-                it[email] = "other@test.com"
-                it[emailNormalized] = "other@test.com"
-                it[passwordHash] = testPasswordHash()
-            }
-        }
-
-        val updated = userService.updateProfile(testUserId, UpdateProfileRequest(email = "  New@Test.COM  "))
-        assertEquals("new@test.com", updated.email)
-
-        assertFailsWith<ConflictException> {
-            userService.updateProfile(testUserId, UpdateProfileRequest(email = " OTHER@TEST.COM "))
+            assertEquals("test@test.com", Users.selectAll().single()[Users.email])
         }
     }
 

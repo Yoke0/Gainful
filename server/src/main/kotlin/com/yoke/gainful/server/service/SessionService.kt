@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.greater
+import org.jetbrains.exposed.v1.core.neq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -148,6 +149,47 @@ class SessionService(
             }
         }
         log.info("Session revoked (sessionId={}, userId={})", sessionId, userId)
+    }
+
+    fun revokeOtherSessions(
+        userId: Uuid,
+        currentSessionId: Uuid,
+    ): Int {
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        val revoked =
+            transaction {
+                UserSessions.update({
+                    (UserSessions.userId eq userId) and
+                        (UserSessions.id neq currentSessionId) and
+                        (UserSessions.isRevoked eq false) and
+                        (UserSessions.expiresAt greater now)
+                }) {
+                    it[isRevoked] = true
+                }
+            }
+        log.info(
+            "Other sessions revoked (userId={}, currentSessionId={}, count={})",
+            userId,
+            currentSessionId,
+            revoked,
+        )
+        return revoked
+    }
+
+    fun revokeAllSessions(userId: Uuid): Int {
+        val now = Clock.System.now().toLocalDateTime(TimeZone.UTC)
+        val revoked =
+            transaction {
+                UserSessions.update({
+                    (UserSessions.userId eq userId) and
+                        (UserSessions.isRevoked eq false) and
+                        (UserSessions.expiresAt greater now)
+                }) {
+                    it[isRevoked] = true
+                }
+            }
+        log.info("All sessions revoked (userId={}, count={})", userId, revoked)
+        return revoked
     }
 
     fun <T : Any> rotateRefreshToken(refreshToken: String, onRotated: (SessionInfo) -> T): T {

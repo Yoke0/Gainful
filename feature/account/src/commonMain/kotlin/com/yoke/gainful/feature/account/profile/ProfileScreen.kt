@@ -31,7 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -75,9 +74,12 @@ import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
+import com.yoke.gainful.feature.account.components.AccountRow
+import com.yoke.gainful.feature.account.components.AccountSection
+import com.yoke.gainful.feature.account.components.AccountStatusBadge
+import com.yoke.gainful.feature.account.components.AccountStatusTone
 import com.yoke.gainful.file.isCameraAvailable
 import com.yoke.gainful.model.UserProfile
-import com.yoke.gainful.timeago.rememberTimeAgoText
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.FailureMessage
 import com.yoke.gainful.ui.LocalSnackbarHostState
@@ -88,9 +90,8 @@ import com.yoke.gainful.ui.formatDateText
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_edit_pen
-import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_logout
-import gainful.core.designsystem.generated.resources.ic_mail
+import gainful.core.designsystem.generated.resources.ic_shield
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.avatar_error_image_load
@@ -101,12 +102,16 @@ import gainful.feature.account.generated.resources.avatar_error_too_large
 import gainful.feature.account.generated.resources.avatar_error_unsupported_type
 import gainful.feature.account.generated.resources.profile_account_actions
 import gainful.feature.account.generated.resources.profile_account_info
+import gainful.feature.account.generated.resources.profile_account_security
+import gainful.feature.account.generated.resources.profile_account_security_desc
+import gainful.feature.account.generated.resources.profile_account_security_section
 import gainful.feature.account.generated.resources.profile_avatar_change
 import gainful.feature.account.generated.resources.profile_avatar_set
 import gainful.feature.account.generated.resources.profile_avatar_updated
 import gainful.feature.account.generated.resources.profile_back
 import gainful.feature.account.generated.resources.profile_basic_info
-import gainful.feature.account.generated.resources.profile_email
+import gainful.feature.account.generated.resources.profile_email_pending
+import gainful.feature.account.generated.resources.profile_email_verified
 import gainful.feature.account.generated.resources.profile_logout
 import gainful.feature.account.generated.resources.profile_logout_cancel
 import gainful.feature.account.generated.resources.profile_logout_confirm
@@ -126,10 +131,7 @@ import gainful.feature.account.generated.resources.profile_nickname_placeholder
 import gainful.feature.account.generated.resources.profile_nickname_save
 import gainful.feature.account.generated.resources.profile_nickname_saving
 import gainful.feature.account.generated.resources.profile_nickname_updated
-import gainful.feature.account.generated.resources.profile_read_only
 import gainful.feature.account.generated.resources.profile_registered_at
-import gainful.feature.account.generated.resources.profile_retry
-import gainful.feature.account.generated.resources.profile_session_revoked
 import gainful.feature.account.generated.resources.profile_switch_account
 import gainful.feature.account.generated.resources.profile_switch_account_desc
 import gainful.feature.account.generated.resources.profile_title
@@ -148,6 +150,7 @@ fun ProfileScreen(
     avatarEditorViewModel: AvatarEditorViewModel,
     onBack: () -> Unit,
     onNavigateToAccounts: () -> Unit,
+    onNavigateToAccountSecurity: () -> Unit,
 ) {
     val profileState by profileViewModel.uiState.collectAsState()
     val avatarState by avatarEditorViewModel.uiState.collectAsState()
@@ -157,11 +160,8 @@ fun ProfileScreen(
 
     val nicknameUpdated = stringResource(Res.string.profile_nickname_updated)
     val avatarUpdated = stringResource(Res.string.profile_avatar_updated)
-    val sessionRevoked = stringResource(Res.string.profile_session_revoked)
-    val retry = stringResource(Res.string.profile_retry)
     val avatarError = avatarState.error
     val avatarErrorText = avatarErrorText(avatarError)
-    val sessionsErrorText = failureMessageText(profileState.sessionsError)
 
     val cameraAvailable = isCameraAvailable()
 
@@ -169,7 +169,7 @@ fun ProfileScreen(
         profileViewModel.events.collect { event ->
             when (event) {
                 ProfileEvent.NicknameSaved -> snackbarHostState.showSnackbar(nicknameUpdated)
-                ProfileEvent.SessionRevoked -> snackbarHostState.showSnackbar(sessionRevoked)
+                ProfileEvent.LoggedOut -> onBack()
             }
         }
     }
@@ -186,19 +186,6 @@ fun ProfileScreen(
             avatarEditorViewModel.onIntent(AvatarEditorIntent.ClearError)
         }
     }
-    LaunchedEffect(profileState.sessionsErrorId) {
-        if (profileState.sessionsErrorId > 0L) {
-            val result =
-                snackbarHostState.showSnackbar(
-                    message = sessionsErrorText,
-                    actionLabel = retry,
-                )
-            if (result == SnackbarResult.ActionPerformed) {
-                profileViewModel.onIntent(ProfileIntent.RefreshSessions)
-            }
-        }
-    }
-
     BackHandler(enabled = !isWide && avatarState.cropOpen) {
         if (!avatarState.isUploading) {
             avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissCrop)
@@ -214,8 +201,8 @@ fun ProfileScreen(
             onNicknameDraftChange = { profileViewModel.onIntent(ProfileIntent.SetNicknameDraft(it)) },
             onSaveNickname = { profileViewModel.onIntent(ProfileIntent.SaveNickname) },
             onOpenAvatarSheet = { avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet) },
-            onRevokeSession = { profileViewModel.onIntent(ProfileIntent.RevokeSession(it)) },
             onNavigateToAccounts = onNavigateToAccounts,
+            onNavigateToAccountSecurity = onNavigateToAccountSecurity,
             onRequestLogout = { profileViewModel.onIntent(ProfileIntent.RequestLogout) },
         )
 
@@ -274,8 +261,8 @@ private fun ProfileContent(
     onNicknameDraftChange: (String) -> Unit,
     onSaveNickname: () -> Unit,
     onOpenAvatarSheet: () -> Unit,
-    onRevokeSession: (String) -> Unit,
     onNavigateToAccounts: () -> Unit,
+    onNavigateToAccountSecurity: () -> Unit,
     onRequestLogout: () -> Unit,
 ) {
     GainfulScaffold(
@@ -312,10 +299,30 @@ private fun ProfileContent(
                     onSave = onSaveNickname,
                 )
             }
-            ProfileSection(
-                title = stringResource(Res.string.profile_account_info),
-                trailing = { ReadOnlyBadge() },
-            ) {
+            AccountSection(title = stringResource(Res.string.profile_account_security_section)) {
+                AccountRow(
+                    icon = DsRes.drawable.ic_shield,
+                    title = stringResource(Res.string.profile_account_security),
+                    subtitle = stringResource(Res.string.profile_account_security_desc),
+                    badge = {
+                        val verified = state.profile?.emailVerifiedAt != null
+                        AccountStatusBadge(
+                            text =
+                                stringResource(
+                                    if (verified) {
+                                        Res.string.profile_email_verified
+                                    } else {
+                                        Res.string.profile_email_pending
+                                    },
+                                ),
+                            tone = if (verified) AccountStatusTone.SUCCESS else AccountStatusTone.PENDING,
+                        )
+                    },
+                    showChevron = true,
+                    onClick = onNavigateToAccountSecurity,
+                )
+            }
+            ProfileSection(title = stringResource(Res.string.profile_account_info)) {
                 AccountInfoSection(profile = state.profile)
             }
             ProfileSection(title = stringResource(Res.string.profile_account_actions)) {
@@ -334,12 +341,6 @@ private fun ProfileContent(
                     onClick = onRequestLogout,
                 )
             }
-            ProfileSessionSection(
-                sessions = state.sessions,
-                loading = state.sessionsLoading,
-                revokingSessionIds = state.revokingSessionIds,
-                onRevoke = onRevokeSession,
-            )
             Spacer(modifier = Modifier.height(18.dp))
         }
     }
@@ -643,45 +644,6 @@ internal fun ProfileSection(
 }
 
 @Composable
-private fun ReadOnlyBadge() {
-    ProfilePill(
-        text = stringResource(Res.string.profile_read_only),
-        icon = DsRes.drawable.ic_lock,
-    )
-}
-
-@Composable
-internal fun ProfilePill(
-    text: String,
-    icon: DrawableResource? = null,
-) {
-    Row(
-        modifier =
-            Modifier
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f))
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .padding(horizontal = 7.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (icon != null) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(11.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
 private fun NicknameSection(
     profile: UserProfile?,
     editing: Boolean,
@@ -953,12 +915,6 @@ private fun AccountInfoSection(profile: UserProfile?) {
         )
         ProfileDivider()
         ProfileInfoRow(
-            icon = DsRes.drawable.ic_mail,
-            label = stringResource(Res.string.profile_email),
-            value = profile?.email.orEmpty().ifBlank { "—" },
-        )
-        ProfileDivider()
-        ProfileInfoRow(
             icon = DsRes.drawable.ic_calendar,
             label = stringResource(Res.string.profile_registered_at),
             value = formatRegistrationDate(profile?.createdAt ?: 0L),
@@ -1033,12 +989,6 @@ private fun formatRegistrationDate(createdAt: Long): String {
         .toLocalDateTime(LocalTimeZone.current)
         .date
         .formatDateText()
-}
-
-@Composable
-internal fun formatSessionTimeAgo(epochMillis: Long): String {
-    if (epochMillis <= 0L) return "—"
-    return rememberTimeAgoText(epochMillis)
 }
 
 @Composable

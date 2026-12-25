@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -265,47 +266,49 @@ fun App(onTitleReady: (String) -> Unit = {}) {
 
 @Composable
 private fun AuthenticatedContent(sessionKey: Long?) {
-    val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
-    viewModelStoreRegistry.beginSession(sessionKey)
-    val navigationState =
-        rememberNavigationState(
-            startKey = DashboardNavKey,
-            topLevelKeys = TOP_LEVEL_NAV_ITEMS.keys,
-            configuration = serializersConfig,
-        )
-    val navigator = remember { Navigator(navigationState) }
+    key(sessionKey) {
+        val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
+        viewModelStoreRegistry.beginSession(sessionKey)
+        val navigationState =
+            rememberNavigationState(
+                startKey = DashboardNavKey,
+                topLevelKeys = TOP_LEVEL_NAV_ITEMS.keys,
+                configuration = serializersConfig,
+            )
+        val navigator = remember { Navigator(navigationState) }
 
-    HoldingsFeatureHost(
-        isHoldingsActive = navigationState.currentKey == HoldingsNavKey,
-    ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
-        val entryProvider =
-            entryProvider {
-                dashboardEntry(
-                    onViewAllHoldings = { navigator.navigate(HoldingsNavKey) },
-                    onAddTransaction = { navigator.navigate(AddTransactionNavKey) },
-                )
-                watchlistEntry(
-                    onStockClick = { code, name, pinYin ->
-                        navigator.navigate(StockDetailNavKey(code, name, pinYin))
-                    },
-                )
-                transactionsEntry(navigator)
-                registerHoldings(this, navigator)
-                settingsEntry(
-                    onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
-                    onNavigateToLogin = { navigator.navigate(LoginNavKey) },
-                    onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
-                )
-                accountEntry(navigator)
-            }
+        HoldingsFeatureHost(
+            isHoldingsActive = navigationState.currentKey == HoldingsNavKey,
+        ) { registerHoldings, allocationOverlay, allocationOverlayMounted ->
+            val entryProvider =
+                entryProvider {
+                    dashboardEntry(
+                        onViewAllHoldings = { navigator.navigate(HoldingsNavKey) },
+                        onAddTransaction = { navigator.navigate(AddTransactionNavKey) },
+                    )
+                    watchlistEntry(
+                        onStockClick = { code, name, pinYin ->
+                            navigator.navigate(StockDetailNavKey(code, name, pinYin))
+                        },
+                    )
+                    transactionsEntry(navigator)
+                    registerHoldings(this, navigator)
+                    settingsEntry(
+                        onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
+                        onNavigateToLogin = { navigator.navigate(LoginNavKey) },
+                        onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
+                    )
+                    accountEntry(navigator)
+                }
 
-        GainfulNavGraph(
-            navigationState = navigationState,
-            navigator = navigator,
-            entryProvider = entryProvider,
-            allocationOverlay = allocationOverlay,
-            allocationOverlayMounted = allocationOverlayMounted,
-        )
+            GainfulNavGraph(
+                navigationState = navigationState,
+                navigator = navigator,
+                entryProvider = entryProvider,
+                allocationOverlay = allocationOverlay,
+                allocationOverlayMounted = allocationOverlayMounted,
+            )
+        }
     }
 }
 

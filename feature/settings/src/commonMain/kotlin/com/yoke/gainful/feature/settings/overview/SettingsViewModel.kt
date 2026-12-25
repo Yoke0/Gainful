@@ -88,6 +88,7 @@ class SettingsViewModel internal constructor(
                                 isLoggedIn = true,
                                 accountId = authState.profile?.id,
                                 userNickname = authState.profile?.displayName,
+                                username = authState.profile?.username,
                                 avatarUrl = authState.profile?.avatarUrl,
                                 isOffline = authState.profileSync is ProfileSyncState.Offline,
                             )
@@ -98,6 +99,7 @@ class SettingsViewModel internal constructor(
                                 isLoggedIn = false,
                                 accountId = null,
                                 userNickname = null,
+                                username = null,
                                 avatarUrl = null,
                                 isOffline = false,
                             )
@@ -388,6 +390,7 @@ data class SettingsUiState(
     val isLoggedIn: Boolean = false,
     val accountId: String? = null,
     val userNickname: String? = null,
+    val username: String? = null,
     val avatarUrl: String? = null,
     val isOffline: Boolean = false,
 ) {

@@ -34,6 +34,49 @@ private const val DEFAULT_MULTIPART_OVERHEAD_BYTES = 64 * 1024L
 private const val PRODUCTION_PBKDF2_MIN_ITERATIONS = 600_000
 private val RESERVED_JWT_SECRETS = setOf(DEFAULT_JWT_SECRET, "test-secret-for-dev")
 
+private const val DEFAULT_JWT_ISSUER = "gainful"
+private const val DEFAULT_JWT_AUDIENCE = "gainful-users"
+private const val DEFAULT_JWT_REALM = "gainful-server"
+private const val DEFAULT_ACCESS_TOKEN_TTL_MS = 600_000L
+private const val DEFAULT_REFRESH_TOKEN_TTL_MS = 2_592_000_000L
+private const val DEFAULT_UPLOAD_MAX_FILE_SIZE_BYTES = 2_097_152L
+private const val DEFAULT_JSON_MAX_BYTES = 262_144L
+private const val DEFAULT_PASSWORD_MIN_LENGTH = 8
+private const val DEFAULT_PASSWORD_MAX_LENGTH = 128
+private const val DEFAULT_PASSWORD_ITERATIONS = 600_000
+private const val DEFAULT_TRANSACTIONS_PAGE_SIZE = 100
+private const val DEFAULT_TRANSACTIONS_MAX_PAGE_SIZE = 500
+private const val DEFAULT_SMTP_CONNECTION_TIMEOUT_MS = 10_000L
+private const val DEFAULT_SMTP_TIMEOUT_MS = 30_000L
+private const val DEFAULT_SMTP_WRITE_TIMEOUT_MS = 30_000L
+private const val DEFAULT_OUTBOX_POLL_INTERVAL_MS = 1_000L
+private const val DEFAULT_OUTBOX_RETRY_DELAY_MS = 60_000L
+private const val DEFAULT_OUTBOX_MAX_ATTEMPTS = 10
+private const val DEFAULT_OUTBOX_BATCH_SIZE = 20
+private const val DEFAULT_OUTBOX_SENT_RETENTION_DAYS = 7
+private const val DEFAULT_OUTBOX_FAILED_RETENTION_DAYS = 30
+private val DEFAULT_RATE_LIMIT =
+    RateLimitConfig(
+        login =
+            LoginAttemptLimitConfig(
+                windowMillis = 900_000L,
+                maxFailures = 5,
+                lockMillis = 900_000L,
+                ipWindowMillis = 900_000L,
+                ipMaxFailures = 30,
+            ),
+        register = RateLimitRule(limit = 3, windowMillis = 3_600_000L),
+        refresh = RateLimitRule(limit = 30, windowMillis = 60_000L),
+        verification = RateLimitRule(limit = 60, windowMillis = 60_000L),
+        passwordReset = RateLimitRule(limit = 10, windowMillis = 900_000L),
+        api =
+            ApiRateLimitConfig(
+                authenticated = RateLimitRule(limit = 120, windowMillis = 60_000L),
+                unauthenticated = RateLimitRule(limit = 60, windowMillis = 60_000L),
+            ),
+        cleanupIntervalMillis = 300_000L,
+    )
+
 private val log = LoggerFactory.getLogger("com.yoke.gainful.server.config.AppConfig")
 
 data class DatabaseConfig(
@@ -57,6 +100,62 @@ data class PasswordConfig(
     val minLength: Int = 8,
     val maxLength: Int = 128,
     val iterations: Int = 600_000,
+)
+
+data class EmailOutboxConfig(
+    val pollIntervalMillis: Long,
+    val retryDelayMillis: Long,
+    val maxAttempts: Int,
+    val batchSize: Int,
+    val sentRetentionDays: Int,
+    val failedRetentionDays: Int,
+)
+
+enum class SmtpSecurity {
+    SSL,
+    STARTTLS,
+    NONE,
+    ;
+
+    companion object {
+        fun parse(value: String): SmtpSecurity =
+            when (value.trim().lowercase()) {
+                "ssl" -> SSL
+
+                "starttls" -> STARTTLS
+
+                "none" -> NONE
+
+                else -> throw IllegalArgumentException(
+                    "email.smtp.security must be one of ssl, starttls, none (got '$value').",
+                )
+            }
+    }
+}
+
+data class SmtpConfig(
+    val host: String,
+    val port: Int,
+    val username: String,
+    val password: String,
+    val security: SmtpSecurity,
+    val connectionTimeoutMillis: Long,
+    val timeoutMillis: Long,
+    val writeTimeoutMillis: Long,
+) {
+    override fun toString(): String =
+        "SmtpConfig(host=$host, port=$port, username=$username, password=***, security=$security, " +
+            "connectionTimeoutMillis=$connectionTimeoutMillis, timeoutMillis=$timeoutMillis, " +
+            "writeTimeoutMillis=$writeTimeoutMillis)"
+}
+
+data class EmailConfig(
+    val provider: String,
+    val from: String,
+    val loggingIncludeBody: Boolean,
+    val outbox: EmailOutboxConfig,
+    val smtp: SmtpConfig,
+    val assetsBaseUrl: String,
 )
 
 data class TransactionPaginationConfig(
@@ -86,6 +185,8 @@ data class RateLimitConfig(
     val login: LoginAttemptLimitConfig,
     val register: RateLimitRule,
     val refresh: RateLimitRule,
+    val verification: RateLimitRule,
+    val passwordReset: RateLimitRule,
     val api: ApiRateLimitConfig,
     val cleanupIntervalMillis: Long,
 )
@@ -105,6 +206,7 @@ data class AppConfig(
     val trustedProxies: Set<String>,
     val password: PasswordConfig,
     val transactions: TransactionPaginationConfig,
+    val email: EmailConfig,
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -124,15 +226,18 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
     val jwt =
         TokenConfig(
             secret = secret,
-            issuer = config.property("jwt.issuer").getString(),
-            audience = config.property("jwt.audience").getString(),
-            realm = config.property("jwt.realm").getString(),
-            expiresIn = config.property("jwt.expiresIn").getString().toLong(),
-            refreshExpiresIn = config.property("jwt.refreshExpiresIn").getString().toLong(),
+            issuer = config.propertyOrNull("jwt.issuer")?.getString() ?: DEFAULT_JWT_ISSUER,
+            audience = config.propertyOrNull("jwt.audience")?.getString() ?: DEFAULT_JWT_AUDIENCE,
+            realm = config.propertyOrNull("jwt.realm")?.getString() ?: DEFAULT_JWT_REALM,
+            expiresIn = config.propertyOrNull("jwt.expiresIn")?.getString()?.toLong() ?: DEFAULT_ACCESS_TOKEN_TTL_MS,
+            refreshExpiresIn =
+                config.propertyOrNull("jwt.refreshExpiresIn")?.getString()?.toLong() ?: DEFAULT_REFRESH_TOKEN_TTL_MS,
         )
     validateTokenLifetimes(jwt)
 
-    val maxFileSizeBytes = config.property("upload.maxFileSizeBytes").getString().toLong()
+    val maxFileSizeBytes =
+        config.propertyOrNull("upload.maxFileSizeBytes")?.getString()?.toLong()
+            ?: DEFAULT_UPLOAD_MAX_FILE_SIZE_BYTES
     require(maxFileSizeBytes > 0) {
         "upload.maxFileSizeBytes must be positive (got $maxFileSizeBytes)."
     }
@@ -150,45 +255,61 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         )
 
     val rateLimit =
-        RateLimitConfig(
-            login =
-                LoginAttemptLimitConfig(
-                    windowMillis = config.long("rateLimit.login.windowMillis"),
-                    maxFailures = config.int("rateLimit.login.maxFailures"),
-                    lockMillis = config.long("rateLimit.login.lockMillis"),
-                    ipWindowMillis = config.long("rateLimit.login.ipWindowMillis"),
-                    ipMaxFailures = config.int("rateLimit.login.ipMaxFailures"),
-                ),
-            register =
-                RateLimitRule(
-                    limit = config.int("rateLimit.register.limit"),
-                    windowMillis = config.long("rateLimit.register.windowMillis"),
-                ),
-            refresh =
-                RateLimitRule(
-                    limit = config.int("rateLimit.refresh.limit"),
-                    windowMillis = config.long("rateLimit.refresh.windowMillis"),
-                ),
-            api =
-                ApiRateLimitConfig(
-                    authenticated =
-                        RateLimitRule(
-                            limit = config.int("rateLimit.api.authenticated.limit"),
-                            windowMillis = config.long("rateLimit.api.authenticated.windowMillis"),
-                        ),
-                    unauthenticated =
-                        RateLimitRule(
-                            limit = config.int("rateLimit.api.unauthenticated.limit"),
-                            windowMillis = config.long("rateLimit.api.unauthenticated.windowMillis"),
-                        ),
-                ),
-            cleanupIntervalMillis = config.long("rateLimit.cleanupIntervalMillis"),
-        )
+        if (config.propertyOrNull("rateLimit") == null) {
+            DEFAULT_RATE_LIMIT
+        } else {
+            RateLimitConfig(
+                login =
+                    LoginAttemptLimitConfig(
+                        windowMillis = config.long("rateLimit.login.windowMillis"),
+                        maxFailures = config.int("rateLimit.login.maxFailures"),
+                        lockMillis = config.long("rateLimit.login.lockMillis"),
+                        ipWindowMillis = config.long("rateLimit.login.ipWindowMillis"),
+                        ipMaxFailures = config.int("rateLimit.login.ipMaxFailures"),
+                    ),
+                register =
+                    RateLimitRule(
+                        limit = config.int("rateLimit.register.limit"),
+                        windowMillis = config.long("rateLimit.register.windowMillis"),
+                    ),
+                refresh =
+                    RateLimitRule(
+                        limit = config.int("rateLimit.refresh.limit"),
+                        windowMillis = config.long("rateLimit.refresh.windowMillis"),
+                    ),
+                verification =
+                    RateLimitRule(
+                        limit = config.int("rateLimit.verification.limit"),
+                        windowMillis = config.long("rateLimit.verification.windowMillis"),
+                    ),
+                passwordReset =
+                    RateLimitRule(
+                        limit = config.int("rateLimit.passwordReset.limit"),
+                        windowMillis = config.long("rateLimit.passwordReset.windowMillis"),
+                    ),
+                api =
+                    ApiRateLimitConfig(
+                        authenticated =
+                            RateLimitRule(
+                                limit = config.int("rateLimit.api.authenticated.limit"),
+                                windowMillis = config.long("rateLimit.api.authenticated.windowMillis"),
+                            ),
+                        unauthenticated =
+                            RateLimitRule(
+                                limit = config.int("rateLimit.api.unauthenticated.limit"),
+                                windowMillis = config.long("rateLimit.api.unauthenticated.windowMillis"),
+                            ),
+                    ),
+                cleanupIntervalMillis = config.long("rateLimit.cleanupIntervalMillis"),
+            )
+        }
     validateRateLimits(rateLimit)
 
     val requestBody =
         RequestBodyConfig(
-            jsonMaxBytes = config.long("requestBody.jsonMaxBytes"),
+            jsonMaxBytes =
+                config.propertyOrNull("requestBody.jsonMaxBytes")?.getString()?.toLong()
+                    ?: DEFAULT_JSON_MAX_BYTES,
         )
     require(requestBody.jsonMaxBytes > 0) {
         "requestBody.jsonMaxBytes must be positive (got ${requestBody.jsonMaxBytes})."
@@ -196,18 +317,77 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
 
     val password =
         PasswordConfig(
-            minLength = config.int("password.minLength"),
-            maxLength = config.int("password.maxLength"),
-            iterations = config.int("password.iterations"),
+            minLength =
+                config.propertyOrNull("password.minLength")?.getString()?.toInt()
+                    ?: DEFAULT_PASSWORD_MIN_LENGTH,
+            maxLength =
+                config.propertyOrNull("password.maxLength")?.getString()?.toInt()
+                    ?: DEFAULT_PASSWORD_MAX_LENGTH,
+            iterations =
+                config.propertyOrNull("password.iterations")?.getString()?.toInt()
+                    ?: DEFAULT_PASSWORD_ITERATIONS,
         )
     validatePasswordConfig(password, environment)
 
     val transactions =
         TransactionPaginationConfig(
-            defaultPageSize = config.int("transactions.defaultPageSize"),
-            maxPageSize = config.int("transactions.maxPageSize"),
+            defaultPageSize =
+                config.propertyOrNull("transactions.defaultPageSize")?.getString()?.toInt()
+                    ?: DEFAULT_TRANSACTIONS_PAGE_SIZE,
+            maxPageSize =
+                config.propertyOrNull("transactions.maxPageSize")?.getString()?.toInt()
+                    ?: DEFAULT_TRANSACTIONS_MAX_PAGE_SIZE,
         )
     validateTransactionPagination(transactions)
+
+    val smtp =
+        SmtpConfig(
+            host = config.property("email.smtp.host").getString().trim(),
+            port = config.int("email.smtp.port"),
+            username = config.property("email.smtp.username").getString().trim(),
+            password = config.property("email.smtp.password").getString(),
+            security = SmtpSecurity.parse(config.property("email.smtp.security").getString()),
+            connectionTimeoutMillis =
+                config.propertyOrNull("email.smtp.connectionTimeoutMillis")?.getString()?.toLong()
+                    ?: DEFAULT_SMTP_CONNECTION_TIMEOUT_MS,
+            timeoutMillis =
+                config.propertyOrNull("email.smtp.timeoutMillis")?.getString()?.toLong()
+                    ?: DEFAULT_SMTP_TIMEOUT_MS,
+            writeTimeoutMillis =
+                config.propertyOrNull("email.smtp.writeTimeoutMillis")?.getString()?.toLong()
+                    ?: DEFAULT_SMTP_WRITE_TIMEOUT_MS,
+        )
+    val email =
+        EmailConfig(
+            provider = config.property("email.provider").getString().trim().lowercase(),
+            from = config.propertyOrNull("email.from")?.getString()?.trim().orEmpty(),
+            loggingIncludeBody = config.boolean("email.loggingIncludeBody"),
+            assetsBaseUrl =
+                config.propertyOrNull("email.assetsBaseUrl")?.getString()?.trim()?.trimEnd('/').orEmpty(),
+            outbox =
+                EmailOutboxConfig(
+                    pollIntervalMillis =
+                        config.propertyOrNull("email.outbox.pollIntervalMillis")?.getString()?.toLong()
+                            ?: DEFAULT_OUTBOX_POLL_INTERVAL_MS,
+                    retryDelayMillis =
+                        config.propertyOrNull("email.outbox.retryDelayMillis")?.getString()?.toLong()
+                            ?: DEFAULT_OUTBOX_RETRY_DELAY_MS,
+                    maxAttempts =
+                        config.propertyOrNull("email.outbox.maxAttempts")?.getString()?.toInt()
+                            ?: DEFAULT_OUTBOX_MAX_ATTEMPTS,
+                    batchSize =
+                        config.propertyOrNull("email.outbox.batchSize")?.getString()?.toInt()
+                            ?: DEFAULT_OUTBOX_BATCH_SIZE,
+                    sentRetentionDays =
+                        config.propertyOrNull("email.outbox.sentRetentionDays")?.getString()?.toInt()
+                            ?: DEFAULT_OUTBOX_SENT_RETENTION_DAYS,
+                    failedRetentionDays =
+                        config.propertyOrNull("email.outbox.failedRetentionDays")?.getString()?.toInt()
+                            ?: DEFAULT_OUTBOX_FAILED_RETENTION_DAYS,
+                ),
+            smtp = smtp,
+        )
+    validateEmailConfig(email, environment)
 
     val cors =
         CorsConfig(
@@ -227,6 +407,7 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         trustedProxies = trustedProxies,
         password = password,
         transactions = transactions,
+        email = email,
     )
 }
 
@@ -282,6 +463,8 @@ private fun validateRateLimits(config: RateLimitConfig) {
     require(config.login.ipMaxFailures > 0) { "rateLimit.login.ipMaxFailures must be positive." }
     validateRule("rateLimit.register", config.register)
     validateRule("rateLimit.refresh", config.refresh)
+    validateRule("rateLimit.verification", config.verification)
+    validateRule("rateLimit.passwordReset", config.passwordReset)
     validateRule("rateLimit.api.authenticated", config.api.authenticated)
     validateRule("rateLimit.api.unauthenticated", config.api.unauthenticated)
     require(config.cleanupIntervalMillis > 0) { "rateLimit.cleanupIntervalMillis must be positive." }
@@ -310,6 +493,85 @@ private fun validatePasswordConfig(
         require(config.iterations >= PRODUCTION_PBKDF2_MIN_ITERATIONS) {
             "password.iterations must be at least $PRODUCTION_PBKDF2_MIN_ITERATIONS in production " +
                 "(got ${config.iterations})."
+        }
+    }
+}
+
+private fun validateEmailConfig(
+    email: EmailConfig,
+    environment: AppEnv,
+) {
+    require(email.provider in setOf("logging", "smtp")) {
+        "email.provider '${email.provider}' is not supported; available providers: logging, smtp."
+    }
+    require(environment != AppEnv.PRODUCTION || email.provider == "smtp") {
+        "email.provider must be 'smtp' in production."
+    }
+    require(email.from.isNotBlank()) { "email.from (EMAIL_FROM) must be set." }
+    require(AccountRules.isValidEmail(email.from)) {
+        "email.from must be a valid email address (got '${email.from}')."
+    }
+    require(!(environment == AppEnv.PRODUCTION && email.loggingIncludeBody)) {
+        "email.loggingIncludeBody must be false in production."
+    }
+    require(!(environment == AppEnv.PRODUCTION && email.from.endsWith("@example.com", ignoreCase = true))) {
+        "email.from must be a real sender address in production (example.com is a placeholder)."
+    }
+    if (email.assetsBaseUrl.isNotEmpty()) {
+        val allowed =
+            email.assetsBaseUrl.startsWith("https://") ||
+                (environment != AppEnv.PRODUCTION && email.assetsBaseUrl.startsWith("http://"))
+        require(allowed) {
+            "email.assetsBaseUrl must be an https URL in production (got '${email.assetsBaseUrl}')."
+        }
+    } else {
+        require(environment != AppEnv.PRODUCTION) {
+            "email.assetsBaseUrl (EMAIL_ASSETS_BASE_URL) must be set in production."
+        }
+    }
+    require(email.outbox.pollIntervalMillis > 0) {
+        "email.outbox.pollIntervalMillis must be positive (got ${email.outbox.pollIntervalMillis})."
+    }
+    require(email.outbox.retryDelayMillis > 0) {
+        "email.outbox.retryDelayMillis must be positive (got ${email.outbox.retryDelayMillis})."
+    }
+    require(email.outbox.maxAttempts > 0) {
+        "email.outbox.maxAttempts must be positive (got ${email.outbox.maxAttempts})."
+    }
+    require(email.outbox.batchSize > 0) {
+        "email.outbox.batchSize must be positive (got ${email.outbox.batchSize})."
+    }
+    require(email.outbox.sentRetentionDays > 0) {
+        "email.outbox.sentRetentionDays must be positive (got ${email.outbox.sentRetentionDays})."
+    }
+    require(email.outbox.failedRetentionDays > 0) {
+        "email.outbox.failedRetentionDays must be positive (got ${email.outbox.failedRetentionDays})."
+    }
+    if (email.provider == "smtp") {
+        require(email.smtp.host.isNotBlank()) { "email.smtp.host must be set for the smtp provider." }
+        require(email.smtp.port in 1..65535) {
+            "email.smtp.port must be between 1 and 65535 (got ${email.smtp.port})."
+        }
+        require(email.smtp.username.isNotBlank()) {
+            "email.smtp.username must be set for the smtp provider."
+        }
+        require(email.smtp.password.isNotBlank()) {
+            "email.smtp.password must be set for the smtp provider."
+        }
+        require(email.smtp.connectionTimeoutMillis > 0) {
+            "email.smtp.connectionTimeoutMillis must be positive."
+        }
+        require(email.smtp.timeoutMillis > 0) {
+            "email.smtp.timeoutMillis must be positive."
+        }
+        require(email.smtp.writeTimeoutMillis > 0) {
+            "email.smtp.writeTimeoutMillis must be positive."
+        }
+        require(!(environment == AppEnv.PRODUCTION && email.smtp.host.endsWith("example.com", ignoreCase = true))) {
+            "email.smtp.host must be a real SMTP host in production (example.com is a placeholder)."
+        }
+        require(!(environment == AppEnv.PRODUCTION && email.smtp.security == SmtpSecurity.NONE)) {
+            "email.smtp.security must be ssl or starttls in production."
         }
     }
 }
@@ -398,3 +660,10 @@ private fun hasExplicitPort(proxy: String): Boolean =
 private fun ApplicationConfig.long(path: String): Long = property(path).getString().toLong()
 
 private fun ApplicationConfig.int(path: String): Int = property(path).getString().toInt()
+
+private fun ApplicationConfig.boolean(path: String): Boolean =
+    when (val raw = property(path).getString().trim().lowercase()) {
+        "true" -> true
+        "false" -> false
+        else -> throw IllegalArgumentException("$path must be 'true' or 'false' (got '$raw').")
+    }

@@ -58,6 +58,7 @@ import gainful.feature.account.generated.resources.login_error_invalid
 import gainful.feature.account.generated.resources.login_error_password_required
 import gainful.feature.account.generated.resources.login_error_session_expired
 import gainful.feature.account.generated.resources.login_error_username_required
+import gainful.feature.account.generated.resources.login_forgot_password
 import gainful.feature.account.generated.resources.login_hero_subtitle
 import gainful.feature.account.generated.resources.login_hero_title
 import gainful.feature.account.generated.resources.login_loading
@@ -80,6 +81,7 @@ fun LoginScreen(
     viewModel: LoginViewModel,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
+    onNavigateToForgotPassword: () -> Unit,
     onLoginSuccess: () -> Unit,
     initialUsername: String = "",
     showBack: Boolean = true,
@@ -103,6 +105,7 @@ fun LoginScreen(
         onIntent = viewModel::onIntent,
         onBack = onBack,
         onNavigateToRegister = onNavigateToRegister,
+        onNavigateToForgotPassword = onNavigateToForgotPassword,
         showBack = showBack,
     )
 }
@@ -113,6 +116,7 @@ private fun LoginScreen(
     onIntent: (LoginIntent) -> Unit,
     onBack: () -> Unit,
     onNavigateToRegister: () -> Unit,
+    onNavigateToForgotPassword: () -> Unit,
     showBack: Boolean,
 ) {
     val usernameFocus = remember { FocusRequester() }
@@ -338,6 +342,21 @@ private fun LoginScreen(
                     shape = MaterialTheme.shapes.medium,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.login_forgot_password),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier =
+                            Modifier
+                                .clickable(enabled = !uiState.isLoading) { onNavigateToForgotPassword() }
+                                .padding(vertical = 4.dp),
+                    )
+                }
 
                 Box(
                     modifier =

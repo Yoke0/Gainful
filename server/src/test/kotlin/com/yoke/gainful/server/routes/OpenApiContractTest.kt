@@ -64,9 +64,12 @@ class OpenApiContractTest {
 
     @Test
     fun `register and avatar responses use the shared schemas`() {
-        val register =
-            document.navigate("paths", "/api/auth/register", "post", "responses", "200", "content", "application/json", "schema")
-        assertEquals("#/components/schemas/AuthResponse", register["\$ref"])
+        val registerVerify =
+            document.navigate("paths", "/api/auth/register/verify", "post", "responses", "201", "content", "application/json", "schema")
+        assertEquals("#/components/schemas/AuthResponse", registerVerify["\$ref"])
+        val registerStart =
+            document.navigate("paths", "/api/auth/register/start", "post", "responses", "202", "content", "application/json", "schema")
+        assertEquals("#/components/schemas/RegisterStartResponse", registerStart["\$ref"])
 
         val avatarSchema =
             document.navigate(

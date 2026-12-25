@@ -11,7 +11,10 @@ object AccountRules {
     const val PASSWORD_MAX_LENGTH = 128
     const val NICKNAME_MAX_LENGTH = 50
 
-    private val EMAIL_REGEX = Regex("""^[^\s@]+@[^\s@]+\.[^\s@]+$""")
+    private val EMAIL_REGEX =
+        Regex(
+            """^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$""",
+        )
 
     fun normalizeUsername(value: String): String = value.trim().lowercase()
 

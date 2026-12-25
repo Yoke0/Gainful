@@ -191,7 +191,7 @@ class PublicApiImplTest {
         }
 
     @Test
-    fun `refresh success while a new session is staged keeps both sessions unchanged`() =
+    fun `refresh success while a new session is staged rotates committed tokens and keeps staged tokens`() =
         runTest {
             val persistent = FakeTokenStorage("old-access", "old-refresh")
             val tokens = DefaultSessionTokens(persistent)
@@ -199,13 +199,14 @@ class PublicApiImplTest {
             val expiry = ExpiryRecorder()
             val api = createApi(refreshSuccessEngine(), tokens, expiry.notifier)
 
-            assertFailsWith<StaleSessionRefreshException> { api.refreshToken("old-refresh") }
+            val refreshed = api.refreshToken("old-refresh")
 
+            assertEquals("new-access", refreshed.accessToken)
             assertTrue(tokens.hasPendingTokens)
             assertEquals("pending-access", tokens.pendingAccessToken)
-            assertEquals("old-access", persistent.accessToken)
-            assertEquals("old-refresh", persistent.refreshToken)
-            assertEquals(0, persistent.saveCalls)
+            assertEquals("new-access", persistent.accessToken)
+            assertEquals("new-refresh", persistent.refreshToken)
+            assertEquals(1, persistent.saveCalls)
             assertEquals(0, expiry.notifications)
         }
 

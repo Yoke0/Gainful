@@ -1,6 +1,10 @@
 package com.yoke.gainful.server.config
 
+import com.yoke.gainful.server.db.EmailOutbox
+import com.yoke.gainful.server.db.EmailVerificationChallenges
 import com.yoke.gainful.server.db.LoginAttempts
+import com.yoke.gainful.server.db.PasswordResetTickets
+import com.yoke.gainful.server.db.RegistrationIntents
 import com.yoke.gainful.server.db.UserSessions
 import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.migration.UserNormalizationBackfill
@@ -83,6 +87,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
         runV5()
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V10__account_verification.sql")
 
         transaction(database) {
             val alice = Users.selectAll().where { Users.id eq aliceId }.single()
@@ -165,6 +170,7 @@ class DatabaseMigrationScriptTest {
 
         executeMigration(database, "V8__add_session_device_columns.sql")
         executeMigration(database, "V9__add_session_last_active.sql")
+        executeMigration(database, "V10__account_verification.sql")
 
         transaction(database) {
             val session = UserSessions.selectAll().single()
@@ -281,6 +287,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V4__add_normalized_user_columns.sql")
         runV5()
         executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V10__account_verification.sql")
 
         transaction(database) {
             val user = Users.selectAll().where { Users.id eq userId }.single()
@@ -343,6 +350,7 @@ class DatabaseMigrationScriptTest {
         }
 
         executeMigration(database, "V7__backfill_nickname.sql")
+        executeMigration(database, "V10__account_verification.sql")
 
         transaction(database) {
             assertEquals("missing-nickname", Users.selectAll().where { Users.id eq missingId }.single()[Users.nickname])
@@ -352,6 +360,40 @@ class DatabaseMigrationScriptTest {
                 Users.selectAll().where { Users.id eq whitespaceId }.single()[Users.nickname],
             )
             assertEquals("Custom Name", Users.selectAll().where { Users.id eq existingId }.single()[Users.nickname])
+        }
+    }
+
+    @Test
+    fun `V10 adds account verification tables and backfills password timestamp`() {
+        val database = newDatabase()
+        executeBaseMigrations(database)
+        executeMigration(database, "V4__add_normalized_user_columns.sql")
+        runV5()
+        executeMigration(database, "V6__enforce_normalized_user_constraints.sql")
+        executeMigration(database, "V7__backfill_nickname.sql")
+        executeMigration(database, "V8__add_session_device_columns.sql")
+        executeMigration(database, "V9__add_session_last_active.sql")
+
+        val userId = Uuid.random()
+        transaction(database) {
+            exec(
+                "INSERT INTO users (id, username, username_normalized, email, email_normalized, password_hash) " +
+                    "VALUES (CAST('$userId' AS UUID), 'verify-user', 'verify-user', 'verify@test.com', 'verify@test.com', 'hash')",
+            )
+        }
+
+        executeMigration(database, "V10__account_verification.sql")
+
+        transaction(database) {
+            val user = Users.selectAll().where { Users.id eq userId }.single()
+            assertNull(user[Users.emailVerifiedAt])
+            assertNotNull(user[Users.passwordUpdatedAt])
+            assertEquals(user[Users.createdAt], user[Users.passwordUpdatedAt])
+            assertNull(user[Users.passwordStrength])
+            assertEquals(0, RegistrationIntents.selectAll().count().toInt())
+            assertEquals(0, EmailVerificationChallenges.selectAll().count().toInt())
+            assertEquals(0, PasswordResetTickets.selectAll().count().toInt())
+            assertEquals(0, EmailOutbox.selectAll().count().toInt())
         }
     }
 
@@ -374,6 +416,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V7__backfill_nickname.sql")
         executeMigration(database, "V8__add_session_device_columns.sql")
         executeMigration(database, "V9__add_session_last_active.sql")
+        executeMigration(database, "V10__account_verification.sql")
     }
 
     private fun runV5() {

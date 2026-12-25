@@ -2,10 +2,16 @@ package com.yoke.gainful.navigation
 
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
+import com.yoke.gainful.feature.account.navigation.AccountSecurityNavKey
+import com.yoke.gainful.feature.account.navigation.AccountsNavKey
+import com.yoke.gainful.feature.account.navigation.ChangeEmailNavKey
+import com.yoke.gainful.feature.account.navigation.ChangePasswordNavKey
+import com.yoke.gainful.feature.account.navigation.ForgotPasswordNavKey
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.LoginWithUsernameNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.feature.account.navigation.RegisterNavKey
+import com.yoke.gainful.feature.account.navigation.VerifyEmailNavKey
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
@@ -33,6 +39,12 @@ val serializersConfig =
                     subclass(LoginWithUsernameNavKey::class, LoginWithUsernameNavKey.serializer())
                     subclass(RegisterNavKey::class, RegisterNavKey.serializer())
                     subclass(ProfileNavKey::class, ProfileNavKey.serializer())
+                    subclass(AccountsNavKey::class, AccountsNavKey.serializer())
+                    subclass(AccountSecurityNavKey::class, AccountSecurityNavKey.serializer())
+                    subclass(ChangePasswordNavKey::class, ChangePasswordNavKey.serializer())
+                    subclass(ForgotPasswordNavKey::class, ForgotPasswordNavKey.serializer())
+                    subclass(ChangeEmailNavKey::class, ChangeEmailNavKey.serializer())
+                    subclass(VerifyEmailNavKey::class, VerifyEmailNavKey.serializer())
                 }
             }
     }

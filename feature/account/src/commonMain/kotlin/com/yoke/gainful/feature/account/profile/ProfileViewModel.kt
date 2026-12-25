@@ -8,7 +8,6 @@ import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.model.UserProfile
-import com.yoke.gainful.model.UserSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,7 +26,6 @@ class ProfileViewModel(
 
     private val _events = MutableSharedFlow<ProfileEvent>(extraBufferCapacity = 1)
     val events = _events.asSharedFlow()
-    private var sessionsLoadGeneration = 0L
 
     init {
         viewModelScope.launch {
@@ -49,20 +47,12 @@ class ProfileViewModel(
                                 nicknameDraft = "",
                                 nicknameSaving = false,
                                 nicknameError = null,
-                                sessions = emptyList(),
-                                sessionsLoading = false,
-                                sessionsError = null,
-                                sessionsErrorId = 0L,
-                                revokingSessionIds = emptySet(),
                                 showLogoutConfirm = false,
                                 logoutInProgress = false,
                                 logoutError = false,
                             )
                         }
                     }
-                }
-                if (authState !is AuthState.Authenticated) {
-                    sessionsLoadGeneration++
                 }
             }
         }
@@ -76,7 +66,6 @@ class ProfileViewModel(
                     )
                 }
                 viewModelScope.launch { authRepository.refreshProfile() }
-                viewModelScope.launch { loadSessions() }
             }
         }
     }
@@ -87,8 +76,6 @@ class ProfileViewModel(
             ProfileIntent.CancelNicknameEdit -> cancelNicknameEdit()
             is ProfileIntent.SetNicknameDraft -> setNicknameDraft(intent.value)
             ProfileIntent.SaveNickname -> saveNickname()
-            ProfileIntent.RefreshSessions -> refreshSessions()
-            is ProfileIntent.RevokeSession -> revokeSession(intent.sessionId)
             ProfileIntent.RequestLogout -> requestLogout()
             ProfileIntent.DismissLogout -> dismissLogout()
             ProfileIntent.ConfirmLogout -> confirmLogout()
@@ -119,6 +106,7 @@ class ProfileViewModel(
                         logoutError = false,
                     )
                 }
+                _events.tryEmit(ProfileEvent.LoggedOut)
             } catch (e: CancellationException) {
                 _uiState.update { it.copy(logoutInProgress = false) }
                 throw e
@@ -209,79 +197,6 @@ class ProfileViewModel(
         }
     }
 
-    private fun refreshSessions() {
-        viewModelScope.launch {
-            loadSessions()
-        }
-    }
-
-    private suspend fun loadSessions() {
-        if (!_uiState.value.isLoggedIn) return
-        val generation = ++sessionsLoadGeneration
-        _uiState.update { it.copy(sessionsLoading = true, sessionsError = null) }
-        val result = authRepository.getSessions()
-        if (generation != sessionsLoadGeneration) return
-        result.fold(
-            onSuccess = { sessions ->
-                _uiState.update {
-                    it.copy(
-                        sessionsLoading = false,
-                        sessions = sessions,
-                        sessionsError = null,
-                        sessionsErrorId = 0L,
-                    )
-                }
-            },
-            onFailure = { failure ->
-                _uiState.update {
-                    it.copy(
-                        sessionsLoading = false,
-                        sessionsError =
-                            failure as? Failure ?: Failure.Transport.Unknown(failure),
-                        sessionsErrorId = it.sessionsErrorId + 1,
-                    )
-                }
-            },
-        )
-    }
-
-    private fun revokeSession(sessionId: String) {
-        val state = _uiState.value
-        if (sessionId in state.revokingSessionIds) return
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    revokingSessionIds = it.revokingSessionIds + sessionId,
-                    sessionsError = null,
-                )
-            }
-            val result = authRepository.revokeSession(sessionId)
-            if (authRepository.authState.value !is AuthState.Authenticated) return@launch
-            result.fold(
-                onSuccess = {
-                    _uiState.update {
-                        it.copy(
-                            revokingSessionIds = it.revokingSessionIds - sessionId,
-                            sessions = it.sessions.filterNot { session -> session.id == sessionId },
-                        )
-                    }
-                    _events.tryEmit(ProfileEvent.SessionRevoked)
-                    loadSessions()
-                },
-                onFailure = { failure ->
-                    _uiState.update {
-                        it.copy(
-                            revokingSessionIds = it.revokingSessionIds - sessionId,
-                            sessionsError =
-                                failure as? Failure ?: Failure.Transport.Unknown(failure),
-                            sessionsErrorId = it.sessionsErrorId + 1,
-                        )
-                    }
-                },
-            )
-        }
-    }
-
     private fun validateNickname(value: String): NicknameEditError? {
         val normalized = AccountRules.normalizeNickname(value)
         return when {
@@ -300,11 +215,6 @@ data class ProfileUiState(
     val nicknameDraft: String = "",
     val nicknameSaving: Boolean = false,
     val nicknameError: NicknameEditError? = null,
-    val sessions: List<UserSession> = emptyList(),
-    val sessionsLoading: Boolean = false,
-    val sessionsError: Failure? = null,
-    val sessionsErrorId: Long = 0L,
-    val revokingSessionIds: Set<String> = emptySet(),
     val showLogoutConfirm: Boolean = false,
     val logoutInProgress: Boolean = false,
     val logoutError: Boolean = false,
