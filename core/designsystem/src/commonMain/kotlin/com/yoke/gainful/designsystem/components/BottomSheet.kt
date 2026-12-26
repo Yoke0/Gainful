@@ -62,8 +62,19 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-internal val SheetMaxWidth = 640.dp
+val SheetMaxWidth = 640.dp
 private val SheetBottomPadding = 12.dp
+
+@Composable
+internal fun sheetPanelBrush(): Brush =
+    Brush.verticalGradient(
+        colors =
+            listOf(
+                MaterialTheme.colorScheme.surfaceContainerHigh,
+                MaterialTheme.colorScheme.surfaceContainer,
+                MaterialTheme.colorScheme.surface,
+            ),
+    )
 
 /**
  * App-wide bottom sheet.
@@ -98,15 +109,7 @@ fun GainfulBottomSheet(
         }
     val scope = rememberCoroutineScope()
     val motion = remember(scope) { BottomSheetMotion(scope) }
-    val sheetBrush =
-        Brush.verticalGradient(
-            colors =
-                listOf(
-                    MaterialTheme.colorScheme.surfaceContainerHigh,
-                    MaterialTheme.colorScheme.surfaceContainer,
-                    MaterialTheme.colorScheme.surface,
-                ),
-        )
+    val sheetBrush = sheetPanelBrush()
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
     val currentDismissEnabled by rememberUpdatedState(dismissEnabled)
     val requestDismiss: () -> Unit = {

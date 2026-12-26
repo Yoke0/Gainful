@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.file.ImagePickResult
 import com.yoke.gainful.file.rememberCameraLauncher
@@ -50,7 +50,7 @@ internal fun AvatarSourceSheet(
         stringResource(
             if (hasAvatar) Res.string.avatar_source_title_change else Res.string.avatar_source_title_set,
         )
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = onDismiss,
         header = {
             Text(
@@ -66,6 +66,7 @@ internal fun AvatarSourceSheet(
                 onClick = onDismiss,
             )
         },
+        maxWidth = 520.dp,
     ) {
         val imagePicker = rememberImagePickerLauncher(onImageResult)
         val cameraLauncher = rememberCameraLauncher(onImageResult, accountId)

@@ -259,6 +259,11 @@ GainfulScaffold(
 - IME-aware pages: apply `Modifier.platformImePadding()` to the viewport and keep the 16dp tail inside the scroll content.
 - Never hardcode `BottomBarHeight`; detail screens do not reserve the bar.
 
+### Sheets
+
+- Modal sheets use `GainfulAdaptiveSheet`: bottom sheet below the expanded width breakpoint (840dp), centered dialog at expanded widths. The host is fixed while the sheet is open.
+- Use `GainfulExpandableSheet` for multi-step workspaces such as CSV import: an expandable bottom sheet on compact widths and a large centered dialog at expanded widths.
+
 ## Gotchas
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.

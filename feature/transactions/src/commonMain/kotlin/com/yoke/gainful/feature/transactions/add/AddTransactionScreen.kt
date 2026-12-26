@@ -57,7 +57,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulTextField
@@ -1109,7 +1109,7 @@ private fun AssetPickerSheet(
         )
     val isBuy = uiState.type == TransactionType.BUY
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = {
             val selection = pendingSelection
             if (selection != null) {

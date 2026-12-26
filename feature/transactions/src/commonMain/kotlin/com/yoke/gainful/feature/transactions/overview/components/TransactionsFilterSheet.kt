@@ -36,7 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -113,7 +113,7 @@ internal fun TransactionsFilterSheet(
     val selectedStockName =
         draft.assetId?.let { assetId -> stocks.firstOrNull { it.assetId == assetId }?.name } ?: draft.assetId
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = onDismiss,
         header = {
             Column {

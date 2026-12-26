@@ -71,7 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
@@ -387,7 +387,7 @@ fun DateRangePickerSheet(
         dismissRequested = true
     }
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = {
             if (pendingConfirm) {
                 pendingConfirm = false

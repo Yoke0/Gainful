@@ -24,7 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
@@ -111,7 +111,7 @@ fun AccountSecurityScreen(
     )
 
     if (showEmailOptions) {
-        GainfulBottomSheet(
+        GainfulAdaptiveSheet(
             onDismissRequest = { showEmailOptions = false },
             header = {
                 Column {
@@ -135,6 +135,7 @@ fun AccountSecurityScreen(
                     onClick = { showEmailOptions = false },
                 )
             },
+            maxWidth = 520.dp,
         ) {
             Column(
                 modifier =

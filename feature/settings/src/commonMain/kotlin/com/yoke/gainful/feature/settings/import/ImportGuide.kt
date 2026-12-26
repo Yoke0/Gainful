@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -64,7 +66,16 @@ internal fun ImportGuideOverlay(
     templateSaveError: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val maxCardHeight = maxHeight * 0.86f
+        val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+        val centered =
+            windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
+        val maxCardHeight = maxHeight * if (centered) 0.84f else 0.86f
+        val cardShape =
+            if (centered) {
+                MaterialTheme.shapes.extraLarge
+            } else {
+                RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+            }
         Box(
             modifier =
                 Modifier
@@ -79,12 +90,19 @@ internal fun ImportGuideOverlay(
         Column(
             modifier =
                 Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(if (centered) Alignment.Center else Alignment.BottomCenter)
                     .widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(max = maxCardHeight)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .clip(cardShape)
                     .background(MaterialTheme.colorScheme.surface)
+                    .then(
+                        if (centered) {
+                            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, cardShape)
+                        } else {
+                            Modifier
+                        },
+                    )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

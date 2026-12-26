@@ -11,8 +11,8 @@ import androidx.compose.ui.unit.dp
 internal val LocalSheetImeInset = compositionLocalOf { 0.dp }
 
 /**
- * Hosts [GainfulBottomSheet] in a platform dialog that draws edge-to-edge, so the sheet panel can
- * reach (and slide off) the very bottom of the screen instead of stopping at the navigation bar.
+ * Hosts a sheet panel in a platform dialog that draws edge-to-edge, so the panel can use the full
+ * window instead of stopping at the navigation bar.
  */
 @Composable
 internal expect fun PlatformSheetDialog(

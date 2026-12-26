@@ -43,7 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.ui.AutoSizeText
@@ -379,7 +379,7 @@ internal fun SettingsSheet(
     var dismissRequested by remember { mutableStateOf(false) }
     val requestDismiss: () -> Unit = { if (dismissEnabled) dismissRequested = true }
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = onDismiss,
         dismissRequested = dismissRequested,
         dismissEnabled = dismissEnabled,
