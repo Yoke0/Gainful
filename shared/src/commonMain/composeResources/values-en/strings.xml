@@ -6,6 +6,10 @@
     <string name="nav_watchlist">Watchlist</string>
     <string name="nav_transactions">Transactions</string>
     <string name="nav_settings">Settings</string>
+    <string name="sidebar_collapse">Collapse sidebar</string>
+    <string name="sidebar_expand">Expand sidebar</string>
+    <string name="sidebar_local_account">Local account</string>
+    <string name="sidebar_sign_in_to_sync">Sign in to sync</string>
     <string name="logout_server_session_notice">Signed out on this device, but the server session may still be active.</string>
     <string name="account_switch_server_session_notice">Sign-in was cancelled, but the newly created server session may still be active.</string>
     <string name="logout_account_data_clear_failed">Signed out, but account data could not be cleared. Please try again.</string>

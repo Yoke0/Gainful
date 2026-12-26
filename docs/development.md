@@ -40,6 +40,10 @@ defaults to an empty string and is compiled into the client; rebuild after chang
 ./gradlew :desktopApp:packageDmg
 ```
 
+Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native traffic
+lights and extends Compose content under the transparent title bar; Windows and Linux keep their
+native title bar.
+
 ### iOS
 
 Open `iosApp/iosApp.xcodeproj`, select a simulator or device, and run. The first build invokes
@@ -84,8 +88,9 @@ CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each m
   observed by `TimeZoneMonitor`. Pure formatting/parsing lives in `core/common`; localized date
   display helpers live in `core/ui`; relative time labels live in `core/timeago`. Do not assemble
   date/time strings manually in feature code.
-- **Responsive navigation**: compact windows use `BottomBar` for top-level destinations; widths
-  of 840dp or more always show `NavigationRail`, including secondary destinations. Top-level
+- **Responsive navigation**: desktop entry points use the persistent sidebar shell
+  (`DesktopSidebar`); mobile compact windows use `BottomBar` for top-level destinations, and
+  widths of 840dp or more use `NavigationRail`, including secondary destinations. Top-level
   destinations are defined in
   `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`.
 - **Bottom spacing**: pages use a 16dp tail. `Modifier.pageBottomPadding()` handles the 80dp

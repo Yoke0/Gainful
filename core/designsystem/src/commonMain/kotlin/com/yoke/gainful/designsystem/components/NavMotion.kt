@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 
 private const val MOVE_DAMPING = 0.80f
@@ -27,6 +28,9 @@ object NavMotion {
 
     /** Pill travel and the rail indicator. Settles in ~280ms. */
     val Move: AnimationSpec<Float> = spring(dampingRatio = MOVE_DAMPING, stiffness = MOVE_STIFFNESS)
+
+    /** Width changes for the collapsible desktop sidebar. */
+    val MoveDp: AnimationSpec<Dp> = spring(dampingRatio = MOVE_DAMPING, stiffness = MOVE_STIFFNESS)
 
     /** Same spring for the bottom bar slide in/out. */
     internal val MoveOffset: FiniteAnimationSpec<IntOffset> =

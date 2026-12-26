@@ -20,6 +20,7 @@ import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
+import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.sync.SyncCoordinator
 import org.koin.compose.koinInject
 
@@ -29,6 +30,7 @@ internal fun MainNavigationHost(
     isForeground: Boolean,
     pendingLoginEmail: String? = null,
     onPendingLoginConsumed: () -> Unit = {},
+    profile: UserProfile? = null,
 ) {
     key(sessionKey) {
         val viewModelStoreRegistry = koinInject<ViewModelStoreRegistry>()
@@ -85,6 +87,7 @@ internal fun MainNavigationHost(
                 entryProvider = entryProvider,
                 allocationOverlay = allocationOverlay,
                 allocationOverlayMounted = allocationOverlayMounted,
+                profile = profile,
             )
         }
     }
