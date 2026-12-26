@@ -99,6 +99,7 @@ import gainful.feature.settings.generated.resources.import_error_read_body
 import gainful.feature.settings.generated.resources.import_error_read_title
 import gainful.feature.settings.generated.resources.import_error_view_guide
 import gainful.feature.settings.generated.resources.import_file_meta
+import gainful.feature.settings.generated.resources.import_file_pick_failed
 import gainful.feature.settings.generated.resources.import_footer_all_valid
 import gainful.feature.settings.generated.resources.import_footer_empty
 import gainful.feature.settings.generated.resources.import_footer_import_count
@@ -138,6 +139,7 @@ import gainful.feature.settings.generated.resources.import_success_msg
 import gainful.feature.settings.generated.resources.import_summary_buy
 import gainful.feature.settings.generated.resources.import_summary_dividend
 import gainful.feature.settings.generated.resources.import_summary_sell
+import gainful.feature.settings.generated.resources.import_template_save_failed
 import gainful.feature.settings.generated.resources.import_undo
 import gainful.feature.settings.generated.resources.import_write_error
 import org.jetbrains.compose.resources.painterResource
@@ -210,6 +212,8 @@ internal fun ImportEntryContent(
     onPick: () -> Unit,
     onTemplate: () -> Unit,
     onOpenGuide: () -> Unit,
+    filePickError: Boolean = false,
+    templateSaveError: Boolean = false,
 ) {
     Column(
         modifier =
@@ -220,6 +224,22 @@ internal fun ImportEntryContent(
                 .padding(horizontal = 24.dp)
                 .padding(top = 8.dp, bottom = 12.dp),
     ) {
+        if (filePickError) {
+            Text(
+                text = stringResource(Res.string.import_file_pick_failed),
+                modifier = Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (templateSaveError) {
+            Text(
+                text = stringResource(Res.string.import_template_save_failed),
+                modifier = Modifier.padding(bottom = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         if (parseError != null) {
             ImportErrorCard(
                 parseError = parseError,

@@ -32,7 +32,12 @@ private class IosFileUtil(
     private val viewController: UIViewController,
     private val accountId: String?,
 ) : CsvFileUtil {
-    override fun saveFile(fileName: String, content: String, onResult: (Boolean) -> Unit) {
+    override fun saveFile(
+        fileName: String,
+        content: String,
+        title: String?,
+        onResult: (CsvSaveResult) -> Unit,
+    ) {
         val tempDir = accountTempDirectory(accountId)
         val filePath = "$tempDir/$fileName"
         val nsString = NSString.create(string = content)
@@ -44,7 +49,7 @@ private class IosFileUtil(
                 error = null,
             )
         if (!success) {
-            onResult(false)
+            onResult(CsvSaveResult.Failed)
             return
         }
 
@@ -58,7 +63,7 @@ private class IosFileUtil(
             // The settings success sheet must not present until the native share sheet is gone.
             activityVC.dismissViewControllerAnimated(true) {
                 NSFileManager.defaultManager.removeItemAtPath(filePath, error = null)
-                onResult(completed)
+                onResult(if (completed) CsvSaveResult.Saved else CsvSaveResult.Cancelled)
             }
         }
         viewController.presentViewController(activityVC, animated = true, completion = null)
@@ -81,7 +86,7 @@ private class IosFileUtil(
         return directory
     }
 
-    override fun pickFile(onResult: (String?, String?) -> Unit) {
+    override fun pickFile(onResult: (CsvPickResult) -> Unit) {
         val contentTypes = listOf(UTTypeCommaSeparatedText, UTTypeUTF8PlainText)
         val picker = UIDocumentPickerViewController(forOpeningContentTypes = contentTypes, asCopy = true)
         val delegate =
@@ -92,28 +97,27 @@ private class IosFileUtil(
                 ) {
                     val url =
                         didPickDocumentsAtURLs.firstOrNull() as? NSURL ?: run {
-                            onResult(null, null)
+                            onResult(CsvPickResult.Cancelled)
                             return
                         }
                     val filePath =
                         url.path ?: run {
-                            onResult(null, null)
+                            onResult(CsvPickResult.Failed)
                             return
                         }
                     val fileManager = NSFileManager.defaultManager
                     val data = fileManager.contentsAtPath(filePath)
-                    val content =
-                        if (data != null) {
-                            NSString.create(data = data, encoding = NSUTF8StringEncoding).toString()
-                        } else {
-                            null
-                        }
+                    if (data == null) {
+                        onResult(CsvPickResult.Failed)
+                        return
+                    }
+                    val content = NSString.create(data = data, encoding = NSUTF8StringEncoding).toString()
                     val fileName = url.lastPathComponent ?: "trades.csv"
-                    onResult(content, fileName)
+                    onResult(CsvPickResult.Success(content, fileName))
                 }
 
                 override fun documentPickerWasCancelled(controller: UIDocumentPickerViewController) {
-                    onResult(null, null)
+                    onResult(CsvPickResult.Cancelled)
                 }
             }
         picker.delegate = delegate

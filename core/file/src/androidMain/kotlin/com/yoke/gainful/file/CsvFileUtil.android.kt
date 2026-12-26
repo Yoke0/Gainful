@@ -17,26 +17,28 @@ actual fun rememberCsvFileUtil(accountId: String?): CsvFileUtil {
     val context = LocalContext.current
 
     var saveContent by remember { mutableStateOf<String?>(null) }
-    var saveCallback by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
-    var pickCallback by remember { mutableStateOf<((String?, String?) -> Unit)?>(null) }
+    var saveCallback by remember { mutableStateOf<((CsvSaveResult) -> Unit)?>(null) }
+    var pickCallback by remember { mutableStateOf<((CsvPickResult) -> Unit)?>(null) }
 
     val saveLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.CreateDocument("text/csv"),
         ) { uri: Uri? ->
-            val success =
+            val result =
                 if (uri != null) {
-                    runCatching {
-                        val content = saveContent ?: return@runCatching false
+                    try {
+                        val content = saveContent ?: error("Missing CSV content")
                         checkNotNull(context.contentResolver.openOutputStream(uri)).use { os ->
                             os.write(content.toByteArray(Charsets.UTF_8))
                         }
-                        true
-                    }.getOrDefault(false)
+                        CsvSaveResult.Saved
+                    } catch (_: Exception) {
+                        CsvSaveResult.Failed
+                    }
                 } else {
-                    false
+                    CsvSaveResult.Cancelled
                 }
-            saveCallback?.invoke(success)
+            saveCallback?.invoke(result)
             saveContent = null
             saveCallback = null
         }
@@ -47,30 +49,37 @@ actual fun rememberCsvFileUtil(accountId: String?): CsvFileUtil {
         ) { uri: Uri? ->
             val result =
                 if (uri != null) {
-                    runCatching {
+                    try {
                         val content =
-                            context.contentResolver.openInputStream(uri)?.use { input ->
+                            checkNotNull(context.contentResolver.openInputStream(uri)).use { input ->
                                 input.bufferedReader().readText()
                             }
                         val fileName = displayName(context, uri) ?: "trades.csv"
-                        content to fileName
-                    }.getOrNull()
+                        CsvPickResult.Success(content, fileName)
+                    } catch (_: Exception) {
+                        CsvPickResult.Failed
+                    }
                 } else {
-                    null
+                    CsvPickResult.Cancelled
                 }
-            pickCallback?.invoke(result?.first, result?.second)
+            pickCallback?.invoke(result)
             pickCallback = null
         }
 
     return remember {
         object : CsvFileUtil {
-            override fun saveFile(fileName: String, content: String, onResult: (Boolean) -> Unit) {
+            override fun saveFile(
+                fileName: String,
+                content: String,
+                title: String?,
+                onResult: (CsvSaveResult) -> Unit,
+            ) {
                 saveContent = content
                 saveCallback = onResult
                 saveLauncher.launch(fileName)
             }
 
-            override fun pickFile(onResult: (String?, String?) -> Unit) {
+            override fun pickFile(onResult: (CsvPickResult) -> Unit) {
                 pickCallback = onResult
                 pickLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/*"))
             }

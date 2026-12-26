@@ -50,6 +50,7 @@ import gainful.feature.settings.generated.resources.import_guide_example_name
 import gainful.feature.settings.generated.resources.import_guide_example_title
 import gainful.feature.settings.generated.resources.import_guide_headers_label
 import gainful.feature.settings.generated.resources.import_guide_title
+import gainful.feature.settings.generated.resources.import_template_save_failed
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -60,6 +61,7 @@ internal fun ImportGuideOverlay(
     buyType: String,
     onDismiss: () -> Unit,
     onTemplate: () -> Unit,
+    templateSaveError: Boolean = false,
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val maxCardHeight = maxHeight * 0.86f
@@ -153,6 +155,15 @@ internal fun ImportGuideOverlay(
                 GuideNote(
                     label = stringResource(Res.string.import_guide_encoding_label),
                     value = stringResource(Res.string.import_guide_encoding_value),
+                )
+            }
+
+            if (templateSaveError) {
+                Text(
+                    text = stringResource(Res.string.import_template_save_failed),
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
 

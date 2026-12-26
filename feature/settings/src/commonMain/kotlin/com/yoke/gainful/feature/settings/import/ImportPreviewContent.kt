@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,7 @@ import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
 import com.yoke.gainful.ui.TransactionDisplayItem
 import gainful.feature.settings.generated.resources.Res
+import gainful.feature.settings.generated.resources.import_file_pick_failed
 import gainful.feature.settings.generated.resources.import_footer_will_import
 import gainful.feature.settings.generated.resources.import_section_not_imported
 import kotlinx.coroutines.launch
@@ -58,6 +60,7 @@ internal fun ImportPreviewContent(
     onImport: () -> Unit,
     onRemove: (Int) -> Unit,
     onUndo: () -> Unit,
+    filePickError: Boolean = false,
 ) {
     val counts = remember(preview) { preview.counts() }
     val validRows = remember(preview) { preview.validRows() }
@@ -91,14 +94,24 @@ internal fun ImportPreviewContent(
                 ),
         ) {
             item(key = "file-card") {
-                ImportFileCard(
-                    preview = preview,
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                    enabled = !isImporting,
-                    onPickFile = onPickFile,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
+                Column {
+                    if (filePickError) {
+                        Text(
+                            text = stringResource(Res.string.import_file_pick_failed),
+                            modifier = Modifier.padding(top = 4.dp),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    ImportFileCard(
+                        preview = preview,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        enabled = !isImporting,
+                        onPickFile = onPickFile,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
 
             item(key = "review-card") {

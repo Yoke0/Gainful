@@ -30,6 +30,16 @@ compose.desktop {
             macOS {
                 bundleID = "com.yoke.gainful"
                 iconFile.set(project.file("src/main/resources/icon.icns"))
+                infoPlist {
+                    extraKeysRawXml =
+                        """
+                        <key>CFBundleLocalizations</key>
+                        <array>
+                            <string>zh-Hans</string>
+                            <string>en</string>
+                        </array>
+                        """.trimIndent()
+                }
             }
         }
     }

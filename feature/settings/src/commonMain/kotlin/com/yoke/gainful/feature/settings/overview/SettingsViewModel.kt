@@ -16,6 +16,7 @@ import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsOnce
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.util.CsvUtil
+import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.UserProfile
@@ -302,14 +303,16 @@ class SettingsViewModel internal constructor(
             }
     }
 
-    fun onExportFileSaved(success: Boolean, requestId: Long) {
+    fun onExportFileSaved(result: CsvSaveResult, requestId: Long) {
         val state = _uiState.value
         if (state.exportRequestId != requestId || !state.exportInProgress || state.exportCsvContent == null) return
+        val success = result == CsvSaveResult.Saved
         _uiState.update {
             it.copy(
                 showExportSheet = true,
                 exportCsvContent = null,
                 exportInProgress = false,
+                exportError = result == CsvSaveResult.Failed,
                 exportResult = if (success) ExportResult(state.exportFileName, exportedRecordCount) else null,
             )
         }

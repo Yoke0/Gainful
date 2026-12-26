@@ -58,6 +58,7 @@
     <string name="import_entry_hint">CSV · UTF-8 · 支持买入 / 卖出 / 股息</string>
     <string name="import_entry_browse">浏览文件</string>
     <string name="import_entry_template">下载模板</string>
+    <string name="import_template_save_title">保存 CSV 模板</string>
     <string name="import_entry_guide">格式说明</string>
     <string name="import_guide_title">CSV 格式说明</string>
     <string name="import_guide_headers_label">必需列</string>
@@ -138,6 +139,8 @@
     <string name="import_error_read_title">无法读取已有交易记录</string>
     <string name="import_error_read_body">请重新选择文件后再试。</string>
     <string name="import_error_view_guide">查看 CSV 格式说明</string>
+    <string name="import_file_pick_failed">无法读取所选文件，请重试</string>
+    <string name="import_template_save_failed">模板保存失败，请重试</string>
     <string name="option_color_subtitle">选择行情与盈亏的颜色标识</string>
     <string name="option_color_red_desc">上涨用红色，下跌用绿色</string>
     <string name="option_color_green_desc">上涨用绿色，下跌用红色</string>
