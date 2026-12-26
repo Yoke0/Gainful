@@ -68,12 +68,14 @@ import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsFilterSheet
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
+import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.TransactionCard
 import com.yoke.gainful.ui.TransactionDisplayItem
 import com.yoke.gainful.ui.displayLabel
 import com.yoke.gainful.ui.formatYearMonthText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.ic_clipboard
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_filter
@@ -132,11 +134,13 @@ fun TransactionsScreen(
 
     LaunchedEffect(viewModel, deletedMessage, deleteFailedMessage) {
         viewModel.events.collect { event ->
-            snackbarHostState.showSnackbar(
-                when (event) {
-                    TransactionsEvent.Deleted -> deletedMessage
-                    is TransactionsEvent.DeleteFailed -> event.message ?: deleteFailedMessage
-                },
+            snackbarHostState.showGainfulSnackbar(
+                message =
+                    when (event) {
+                        TransactionsEvent.Deleted -> deletedMessage
+                        is TransactionsEvent.DeleteFailed -> event.message ?: deleteFailedMessage
+                    },
+                tone = if (event is TransactionsEvent.Deleted) SnackbarTone.Success else SnackbarTone.Error,
             )
         }
     }

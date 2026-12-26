@@ -59,9 +59,11 @@ import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ObserveSnackbarEvents
+import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.StockRowData
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.closed_amount
@@ -111,8 +113,10 @@ fun HoldingsScreen(
 
     LaunchedEffect(viewModel.refreshEvents) {
         viewModel.refreshEvents.collect { event ->
-            snackbarHostState.showSnackbar(
-                if (event is HoldingsEvent.Refreshed) refreshedMessage else refreshFailedMessage,
+            val refreshed = event is HoldingsEvent.Refreshed
+            snackbarHostState.showGainfulSnackbar(
+                message = if (refreshed) refreshedMessage else refreshFailedMessage,
+                tone = if (refreshed) SnackbarTone.Success else SnackbarTone.Error,
             )
         }
     }

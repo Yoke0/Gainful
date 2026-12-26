@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -52,12 +51,11 @@ import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
 import com.yoke.gainful.designsystem.components.SharedLabelOverlayState
-import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.feature.account.navigation.LoginNavKey
 import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.model.UserProfile
-import com.yoke.gainful.ui.GainfulSnackbar
+import com.yoke.gainful.ui.GainfulSnackbarHost
 import com.yoke.gainful.ui.LocalSnackbarHostState
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -191,6 +189,7 @@ fun GainfulNavGraph(
                                 selectedIndex = selectedIndex,
                                 bottomBarVisible = false,
                                 showBottomBar = false,
+                                wideLayout = true,
                                 allocationOverlayMounted = allocationOverlayMounted,
                                 modifier = Modifier.padding(top = windowChrome.titleBarHeight),
                             )
@@ -247,6 +246,7 @@ fun GainfulNavGraph(
                                 selectedIndex = selectedIndex,
                                 bottomBarVisible = bottomBarVisible,
                                 showBottomBar = bottomBarVisible,
+                                wideLayout = isLargeScreen,
                                 allocationOverlayMounted = allocationOverlayMounted,
                             )
                         }
@@ -268,6 +268,7 @@ private fun NavContentHost(
     selectedIndex: Int,
     bottomBarVisible: Boolean,
     showBottomBar: Boolean,
+    wideLayout: Boolean,
     allocationOverlayMounted: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -320,14 +321,11 @@ private fun NavContentHost(
         }
 
         val snackbarHostState = LocalSnackbarHostState.current
-        SnackbarHost(
+        GainfulSnackbarHost(
             hostState = snackbarHostState,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 16.dp)
-                    .pageBottomPadding(bottomBarVisible = bottomBarVisible),
-            snackbar = { GainfulSnackbar(it) },
+            bottomBarVisible = bottomBarVisible,
+            wideLayout = wideLayout,
+            modifier = Modifier.align(Alignment.BottomCenter),
         )
     }
 }

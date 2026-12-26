@@ -86,8 +86,10 @@ import com.yoke.gainful.ui.FailureMessage
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ProfileAvatar
+import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.failureMessageText
 import com.yoke.gainful.ui.formatDateText
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_edit_pen
@@ -169,21 +171,37 @@ fun ProfileScreen(
     LaunchedEffect(profileViewModel) {
         profileViewModel.events.collect { event ->
             when (event) {
-                ProfileEvent.NicknameSaved -> snackbarHostState.showSnackbar(nicknameUpdated)
-                ProfileEvent.LoggedOut -> onBack()
+                ProfileEvent.NicknameSaved -> {
+                    snackbarHostState.showGainfulSnackbar(
+                        message = nicknameUpdated,
+                        tone = SnackbarTone.Success,
+                    )
+                }
+
+                ProfileEvent.LoggedOut -> {
+                    onBack()
+                }
             }
         }
     }
     LaunchedEffect(avatarEditorViewModel) {
         avatarEditorViewModel.events.collect { event ->
             when (event) {
-                AvatarEditorEvent.Updated -> snackbarHostState.showSnackbar(avatarUpdated)
+                AvatarEditorEvent.Updated -> {
+                    snackbarHostState.showGainfulSnackbar(
+                        message = avatarUpdated,
+                        tone = SnackbarTone.Success,
+                    )
+                }
             }
         }
     }
     LaunchedEffect(avatarError, avatarState.cropOpen) {
         if (avatarError != null && !avatarState.cropOpen) {
-            snackbarHostState.showSnackbar(avatarErrorText)
+            snackbarHostState.showGainfulSnackbar(
+                message = avatarErrorText,
+                tone = SnackbarTone.Error,
+            )
             avatarEditorViewModel.onIntent(AvatarEditorIntent.ClearError)
         }
     }

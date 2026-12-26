@@ -118,4 +118,5 @@
     <string name="failure_timeout">Request timed out. Check your connection and try again.</string>
     <string name="failure_serialization">Could not read the server response. Please try again later.</string>
     <string name="failure_unknown">Something went wrong. Please try again.</string>
+    <string name="snackbar_dismiss">Dismiss notification</string>
 </resources>
