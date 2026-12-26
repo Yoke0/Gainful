@@ -8,6 +8,7 @@
     <string name="nav_settings">设置</string>
     <string name="sidebar_collapse">收起侧栏</string>
     <string name="sidebar_expand">展开侧栏</string>
+    <string name="sidebar_resize">调整侧栏宽度</string>
     <string name="sidebar_local_account">本地账户</string>
     <string name="sidebar_sign_in_to_sync">登录以同步</string>
     <string name="logout_server_session_notice">本机已退出，但服务器会话可能仍有效。</string>

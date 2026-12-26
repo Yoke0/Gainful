@@ -8,6 +8,7 @@
     <string name="nav_settings">Settings</string>
     <string name="sidebar_collapse">Collapse sidebar</string>
     <string name="sidebar_expand">Expand sidebar</string>
+    <string name="sidebar_resize">Resize sidebar</string>
     <string name="sidebar_local_account">Local account</string>
     <string name="sidebar_sign_in_to_sync">Sign in to sync</string>
     <string name="logout_server_session_notice">Signed out on this device, but the server session may still be active.</string>
