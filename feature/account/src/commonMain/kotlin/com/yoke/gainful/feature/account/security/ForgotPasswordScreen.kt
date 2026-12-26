@@ -23,12 +23,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -103,7 +104,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ForgotPasswordScreen(
     viewModel: ForgotPasswordViewModel,
@@ -127,7 +127,6 @@ fun ForgotPasswordScreen(
     )
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ForgotPasswordContent(
     uiState: ForgotPasswordUiState,
@@ -174,17 +173,22 @@ private fun ForgotPasswordContent(
             onDone(uiState.email.trim())
         }
     }
-    BackHandler(enabled = uiState.step != ForgotPasswordStep.EMAIL) {
-        when (uiState.step) {
-            ForgotPasswordStep.OTP,
-            ForgotPasswordStep.NEW_PASSWORD,
-            -> onIntent(ForgotPasswordIntent.BackToEmail)
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = uiState.step != ForgotPasswordStep.EMAIL,
+        onBackCompleted = {
+            when (uiState.step) {
+                ForgotPasswordStep.OTP,
+                ForgotPasswordStep.NEW_PASSWORD,
+                -> onIntent(ForgotPasswordIntent.BackToEmail)
 
-            ForgotPasswordStep.SUCCESS -> onIntent(ForgotPasswordIntent.Complete)
+                ForgotPasswordStep.SUCCESS -> onIntent(ForgotPasswordIntent.Complete)
 
-            ForgotPasswordStep.EMAIL -> Unit
-        }
-    }
+                ForgotPasswordStep.EMAIL -> Unit
+            }
+        },
+    )
 
     val stepTitle =
         when (uiState.step) {

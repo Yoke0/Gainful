@@ -168,9 +168,7 @@ private fun LoginScreen(
                 passwordFocus.requestFocus()
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 

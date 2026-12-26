@@ -30,9 +30,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,6 +40,9 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -156,7 +157,6 @@ fun RegisterScreen(
     )
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun RegisterScreen(
     uiState: RegisterUiState,
@@ -205,14 +205,15 @@ private fun RegisterScreen(
                 conflictFocus.requestFocus()
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
-    BackHandler(enabled = uiState.step != RegisterStep.FORM) {
-        onIntent(RegisterIntent.BackToForm)
-    }
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = uiState.step != RegisterStep.FORM,
+        onBackCompleted = { onIntent(RegisterIntent.BackToForm) },
+    )
 
     val error = uiState.error
     val emptyFields = error == RegisterError.EmptyFields
@@ -350,9 +351,7 @@ private fun RegisterScreen(
                 if (uiState.step == RegisterStep.VERIFY) otpFocus.requestFocus()
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
 

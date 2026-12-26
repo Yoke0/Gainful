@@ -17,7 +17,6 @@ kotlin {
             implementation(projects.core.file)
             implementation(projects.core.timeago)
             implementation(libs.compose.material3.adaptive)
-            implementation(libs.compose.uiBackhandler)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

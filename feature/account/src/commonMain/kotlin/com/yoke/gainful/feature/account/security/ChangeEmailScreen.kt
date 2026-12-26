@@ -23,12 +23,13 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -119,7 +120,6 @@ fun ChangeEmailScreen(
     )
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ChangeEmailContent(
     uiState: ChangeEmailUiState,
@@ -141,17 +141,22 @@ private fun ChangeEmailContent(
             otpFocus.requestFocus()
         }
     }
-    BackHandler(enabled = uiState.step != ChangeEmailStep.FORM) {
-        when (uiState.step) {
-            ChangeEmailStep.OTP_OLD,
-            ChangeEmailStep.OTP_NEW,
-            -> onIntent(ChangeEmailIntent.BackToForm)
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = uiState.step != ChangeEmailStep.FORM,
+        onBackCompleted = {
+            when (uiState.step) {
+                ChangeEmailStep.OTP_OLD,
+                ChangeEmailStep.OTP_NEW,
+                -> onIntent(ChangeEmailIntent.BackToForm)
 
-            ChangeEmailStep.SUCCESS -> onComplete()
+                ChangeEmailStep.SUCCESS -> onComplete()
 
-            ChangeEmailStep.FORM -> Unit
-        }
-    }
+                ChangeEmailStep.FORM -> Unit
+            }
+        },
+    )
 
     val stepTitle =
         when (uiState.step) {

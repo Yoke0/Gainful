@@ -41,9 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -63,6 +61,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.api.AccountRules
 import com.yoke.gainful.designsystem.components.GainfulDialog
@@ -144,7 +145,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
@@ -187,11 +187,16 @@ fun ProfileScreen(
             avatarEditorViewModel.onIntent(AvatarEditorIntent.ClearError)
         }
     }
-    BackHandler(enabled = !isWide && avatarState.cropOpen) {
-        if (!avatarState.isUploading) {
-            avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissCrop)
-        }
-    }
+    val backState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = backState,
+        isBackEnabled = !isWide && avatarState.cropOpen,
+        onBackCompleted = {
+            if (!avatarState.isUploading) {
+                avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissCrop)
+            }
+        },
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         ProfileContent(
