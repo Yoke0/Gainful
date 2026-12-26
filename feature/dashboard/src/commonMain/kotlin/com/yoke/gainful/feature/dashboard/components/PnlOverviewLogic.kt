@@ -48,6 +48,13 @@ internal const val PNL_MAX_WEEK_ROWS = 2
 /** Fraction of the finger travel kept while dragging against a disabled period. */
 internal const val PNL_BOUNDARY_DRAG_RESISTANCE = 0.35f
 
+/** Grid column count; Week, Month, and Year share the same 3/4-column layout. */
+internal fun pnlGridColumns(periodType: PnlPeriodType, expanded: Boolean): Int =
+    when (periodType) {
+        PnlPeriodType.DAY -> 7
+        PnlPeriodType.WEEK, PnlPeriodType.MONTH, PnlPeriodType.YEAR -> if (expanded) 4 else 3
+    }
+
 /** Whether the P&L overview can move to the previous or next period. */
 internal data class PnlNavigationState(
     val canPrevious: Boolean,
