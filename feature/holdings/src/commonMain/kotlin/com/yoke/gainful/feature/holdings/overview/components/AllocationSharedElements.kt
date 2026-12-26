@@ -16,7 +16,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.SharedLabelOverlayState
 
@@ -36,6 +38,31 @@ internal val AllocationBoundsTransform =
         )
     }
 
+private val AllocationWidePanelMinWidth = 600.dp
+
+internal data class AllocationPanelBounds(
+    val leftPx: Int,
+    val widthPx: Int,
+)
+
+/**
+ * Resolves the expanded panel's horizontal bounds from the allocation card's root bounds.
+ * The panel matches the page content width when the card bounds are available.
+ */
+internal fun resolveAllocationPanelBounds(
+    cardBounds: AllocationPanelBounds?,
+    rootWidthPx: Int,
+): AllocationPanelBounds? {
+    if (cardBounds == null || rootWidthPx <= 0) return null
+    val width = cardBounds.widthPx.coerceIn(0, rootWidthPx)
+    if (width <= 0) return null
+    val left = cardBounds.leftPx.coerceIn(0, rootWidthPx - width)
+    return AllocationPanelBounds(leftPx = left, widthPx = width)
+}
+
+/** True when the expanded panel has room for a treemap plus a legend column. */
+internal fun allocationUsesWideLayout(panelWidth: Dp): Boolean = panelWidth >= AllocationWidePanelMinWidth
+
 private val NoOverlayClip =
     object : SharedTransitionScope.OverlayClip {
         override fun getClipPath(
@@ -48,7 +75,7 @@ private val NoOverlayClip =
 
 /**
  * Clips label shared elements to a rectangle that expands from the card's scrolling label viewport
- * to the full-screen allocation surface. This keeps labels that are scrolled out of the card from
+ * to the expanded allocation panel. This keeps labels that are scrolled out of the card from
  * flying in from outside the card.
  */
 @Composable
@@ -80,8 +107,8 @@ private class AllocationLabelOverlayClip(
         val right = viewport.right + (full.right - viewport.right) * progress
         val bottom = viewport.bottom + (full.bottom - viewport.bottom) * progress
 
-        // The clip path is in the lookahead scope's coordinate space; the shared layout root is
-        // the full app area, so root bounds can be used directly.
+        // The clip path is in the lookahead scope's coordinate space; the expanded panel bounds
+        // are reported in root coordinates, so they can be used directly.
         path.reset()
         path.addRect(Rect(left = left, top = top, right = right, bottom = bottom))
         return path
@@ -113,7 +140,7 @@ internal fun Modifier.allocationSharedElement(
 }
 
 /**
- * Shared bounds for content that changes style between card and full screen (title, labels).
+ * Shared bounds for content that changes style between card and expanded panel (title, labels).
  * The bounds use the same 500ms emphasized transform; the content itself crossfades.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)

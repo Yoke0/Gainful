@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,11 +18,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +37,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
+import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
+import com.yoke.gainful.designsystem.components.LocalWindowTitleBarHeight
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.investment_weight
@@ -57,6 +60,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AllocationFullscreen(
     items: List<AllocationItem>,
     allocationOpen: Boolean,
+    panelBounds: AllocationPanelBounds?,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onDismiss: () -> Unit,
@@ -65,29 +69,14 @@ internal fun AllocationFullscreen(
     val progress = rememberAllocationProgress(allocationOpen)
     val buttonProgress = rememberAllocationButtonProgress(allocationOpen)
     val density = LocalDensity.current
-    val colors = MaterialTheme.colorScheme
     val legendOffset = with(density) { 8.dp.toPx() }
     val labelOverlay = LocalSharedLabelOverlay.current
+    val titleBarHeight = LocalWindowTitleBarHeight.current
 
     SideEffect {
         labelOverlay.progress = { progress.value }
     }
 
-    val ambientAlpha =
-        rememberContentAlpha(
-            open = allocationOpen,
-            openSpec =
-                tween(
-                    durationMillis = 420,
-                    delayMillis = 80,
-                    easing = AllocationDecelerateEasing,
-                ),
-            closeSpec =
-                tween(
-                    durationMillis = 180,
-                    easing = AllocationAccelerateEasing,
-                ),
-        )
     val chromeAlpha =
         rememberContentAlpha(
             open = allocationOpen,
@@ -123,16 +112,42 @@ internal fun AllocationFullscreen(
         with(sharedTransitionScope) {
             Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = 0f)
         }
-    val ambientElevation =
-        with(sharedTransitionScope) {
-            Modifier.renderInSharedTransitionScopeOverlay(zIndexInOverlay = -1f)
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val rootWidthPx = constraints.maxWidth
+        val rootHeightPx = constraints.maxHeight
+        val effectivePanelBounds =
+            resolveAllocationPanelBounds(
+                cardBounds = panelBounds,
+                rootWidthPx = rootWidthPx,
+            )
+        val panelWidth = effectivePanelBounds?.let { with(density) { it.widthPx.toDp() } } ?: maxWidth
+        val wide = allocationUsesWideLayout(panelWidth)
+        val panelFullBounds =
+            if (effectivePanelBounds != null) {
+                Rect(
+                    left = effectivePanelBounds.leftPx.toFloat(),
+                    top = 0f,
+                    right = (effectivePanelBounds.leftPx + effectivePanelBounds.widthPx).toFloat(),
+                    bottom = rootHeightPx.toFloat(),
+                )
+            } else {
+                Rect(
+                    left = 0f,
+                    top = 0f,
+                    right = rootWidthPx.toFloat(),
+                    bottom = rootHeightPx.toFloat(),
+                )
+            }
+
+        SideEffect {
+            labelOverlay.fullBounds = panelFullBounds
         }
 
-    Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier =
                 Modifier
-                    .matchParentSize()
+                    .fillMaxSize()
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {
@@ -142,9 +157,17 @@ internal fun AllocationFullscreen(
                     },
         )
 
-        Box(
-            modifier = Modifier.fillMaxSize(),
-        ) {
+        val panelModifier =
+            if (effectivePanelBounds != null) {
+                Modifier
+                    .offset { IntOffset(effectivePanelBounds.leftPx, 0) }
+                    .width(panelWidth)
+                    .fillMaxHeight()
+            } else {
+                Modifier.fillMaxSize()
+            }
+
+        Box(modifier = panelModifier) {
             Box(
                 modifier =
                     Modifier
@@ -162,143 +185,105 @@ internal fun AllocationFullscreen(
                 )
             }
 
-            Box(
+            // Keep the expanded header clear of the native title bar, matching the page top bar
+            // on desktop.
+            Column(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .then(ambientElevation)
-                        .graphicsLayer { alpha = ambientAlpha.value }
-                        .drawBehind {
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors = listOf(colors.primary.copy(alpha = 0.10f), Color.Transparent),
-                                        center = Offset(size.width * 0.88f, 0f),
-                                        radius = size.width * 0.9f,
-                                    ),
-                            )
-                            drawRect(
-                                brush =
-                                    Brush.radialGradient(
-                                        colors = listOf(colors.tertiary.copy(alpha = 0.055f), Color.Transparent),
-                                        center = Offset(0f, size.height * 0.06f),
-                                        radius = size.width * 0.75f,
-                                    ),
-                            )
-                        },
-            )
-
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.TopCenter,
+                        .platformNavigationBarsPadding()
+                        .statusBarsPadding()
+                        .padding(
+                            start = 16.dp,
+                            top = titleBarHeight,
+                            end = 16.dp,
+                            bottom = 16.dp,
+                        ),
             ) {
-                val windowWidth =
-                    with(density) {
-                        LocalWindowInfo.current.containerSize.width.toDp()
-                    }
-                val wide = windowWidth >= 600.dp
+                AllocationHeader(
+                    allocationOpen = allocationOpen,
+                    progress = progress,
+                    buttonProgress = buttonProgress,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    onDismiss = onDismiss,
+                )
 
-                Box(
-                    modifier =
-                        Modifier
-                            .widthIn(max = 960.dp)
-                            .fillMaxWidth()
-                            .fillMaxHeight(),
-                ) {
-                    Column(
+                Spacer(modifier = Modifier.size(12.dp))
+
+                if (wide) {
+                    Row(
                         modifier =
                             Modifier
-                                .fillMaxSize()
-                                .platformNavigationBarsPadding()
-                                .statusBarsPadding()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                                .fillMaxWidth()
+                                .weight(1f),
                     ) {
-                        AllocationHeader(
+                        AllocationTreemapArea(
+                            items = items,
                             allocationOpen = allocationOpen,
                             progress = progress,
-                            buttonProgress = buttonProgress,
+                            chromeAlpha = chromeAlpha,
+                            elevation = contentElevation,
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
-                            onDismiss = onDismiss,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
                         )
-
-                        Spacer(modifier = Modifier.size(12.dp))
-
-                        if (wide) {
-                            Row(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
-                            ) {
-                                AllocationTreemapArea(
-                                    items = items,
-                                    allocationOpen = allocationOpen,
-                                    progress = progress,
-                                    chromeAlpha = chromeAlpha,
-                                    elevation = contentElevation,
-                                    sharedTransitionScope = sharedTransitionScope,
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                                )
-                                Spacer(modifier = Modifier.width(16.dp))
-                                Box(
-                                    modifier =
-                                        Modifier
-                                            .width(320.dp)
-                                            .fillMaxHeight()
-                                            .then(contentElevation)
-                                            .graphicsLayer {
-                                                alpha = legendAlpha.value
-                                                translationY = (1f - legendAlpha.value) * legendOffset
-                                            },
-                                ) {
-                                    AllocationLegend(
-                                        items = items,
-                                        columns = 1,
-                                        modifier =
-                                            Modifier
-                                                .fillMaxSize()
-                                                .verticalScroll(rememberScrollState()),
-                                    )
-                                }
-                            }
-                        } else {
-                            AllocationTreemapArea(
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Box(
+                            modifier =
+                                Modifier
+                                    .width(320.dp)
+                                    .fillMaxHeight()
+                                    .then(contentElevation)
+                                    .graphicsLayer {
+                                        alpha = legendAlpha.value
+                                        translationY = (1f - legendAlpha.value) * legendOffset
+                                    },
+                        ) {
+                            AllocationLegend(
                                 items = items,
-                                allocationOpen = allocationOpen,
-                                progress = progress,
-                                chromeAlpha = chromeAlpha,
-                                elevation = contentElevation,
-                                sharedTransitionScope = sharedTransitionScope,
-                                animatedVisibilityScope = animatedVisibilityScope,
+                                columns = 1,
                                 modifier =
                                     Modifier
-                                        .fillMaxWidth()
-                                        .weight(1f),
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
                             )
-                            Spacer(modifier = Modifier.size(12.dp))
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .then(contentElevation)
-                                        .graphicsLayer {
-                                            alpha = legendAlpha.value
-                                            translationY = (1f - legendAlpha.value) * legendOffset
-                                        },
-                            ) {
-                                AllocationLegend(
-                                    items = items,
-                                    columns = 2,
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = 200.dp)
-                                            .verticalScroll(rememberScrollState()),
-                                )
-                            }
                         }
+                    }
+                } else {
+                    AllocationTreemapArea(
+                        items = items,
+                        allocationOpen = allocationOpen,
+                        progress = progress,
+                        chromeAlpha = chromeAlpha,
+                        elevation = contentElevation,
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                    )
+                    Spacer(modifier = Modifier.size(12.dp))
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .then(contentElevation)
+                                .graphicsLayer {
+                                    alpha = legendAlpha.value
+                                    translationY = (1f - legendAlpha.value) * legendOffset
+                                },
+                    ) {
+                        AllocationLegend(
+                            items = items,
+                            columns = 2,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 200.dp)
+                                    .verticalScroll(rememberScrollState()),
+                        )
                     }
                 }
             }
@@ -316,11 +301,13 @@ private fun AllocationHeader(
     animatedVisibilityScope: AnimatedVisibilityScope,
     onDismiss: () -> Unit,
 ) {
+    val topAppBarHeight = LocalTopAppBarHeight.current
+
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(topAppBarHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {

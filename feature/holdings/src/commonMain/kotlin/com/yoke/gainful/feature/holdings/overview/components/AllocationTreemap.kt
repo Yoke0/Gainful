@@ -47,7 +47,7 @@ internal data class AllocationBlockTypography(
     val visible: Boolean,
 )
 
-/** Radius shared by the full-screen treemap container and every treemap block. */
+/** Radius shared by the expanded treemap container and every treemap block. */
 internal val AllocationBlockRadius = 6.dp
 
 internal fun allocationBlockTypography(

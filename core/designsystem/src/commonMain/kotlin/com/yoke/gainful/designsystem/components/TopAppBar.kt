@@ -37,6 +37,14 @@ val CompactTopAppBarHeight = 40.dp
  */
 val LocalTopAppBarHeight = compositionLocalOf { DefaultTopAppBarHeight }
 
+/**
+ * Height of the native window title bar that app content must keep clear of.
+ *
+ * Desktop hosts with overlay title-bar chrome provide their title-bar height so app surfaces can
+ * align below the native window controls. Mobile keeps the default.
+ */
+val LocalWindowTitleBarHeight = compositionLocalOf { 0.dp }
+
 @Composable
 fun GainfulTopAppBar(
     title: String,

@@ -30,9 +30,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -50,6 +47,7 @@ import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
+import com.yoke.gainful.designsystem.components.LocalWindowTitleBarHeight
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
@@ -75,13 +73,9 @@ fun GainfulNavGraph(
     val entries = navigationState.toEntries(entryProvider)
     val focusManager = LocalFocusManager.current
     val labelOverlay = remember { SharedLabelOverlayState() }
-    // Keep the root coordinates in a plain holder: the shared-label clip only needs the bounds
-    // when a morph starts, so tracking them must not write snapshot state on every root layout.
-    val rootCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     LaunchedEffect(allocationOverlayMounted) {
         if (allocationOverlayMounted) {
             focusManager.clearFocus(force = true)
-            rootCoordinates[0]?.let { labelOverlay.fullBounds = it.boundsInRoot() }
         }
     }
 
@@ -136,6 +130,14 @@ fun GainfulNavGraph(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
             LocalBottomBarVisible provides bottomBarVisible,
+            // Root-level overlays need the same window chrome metrics as the content pane.
+            LocalWindowTitleBarHeight provides windowChrome.titleBarHeight,
+            LocalTopAppBarHeight provides
+                if (windowChrome.titleBarHeight > 0.dp) {
+                    CompactTopAppBarHeight
+                } else {
+                    DefaultTopAppBarHeight
+                },
         ) {
             Box(
                 modifier =
@@ -147,8 +149,7 @@ fun GainfulNavGraph(
                             } else {
                                 Modifier.background(MaterialTheme.colorScheme.background)
                             },
-                        )
-                        .onGloballyPositioned { rootCoordinates[0] = it },
+                        ),
             ) {
                 if (isDesktop) {
                     Row(
@@ -182,26 +183,17 @@ fun GainfulNavGraph(
                                     .clip(RoundedCornerShape(topStart = 20.dp))
                                     .background(MaterialTheme.colorScheme.background),
                         ) {
-                            CompositionLocalProvider(
-                                LocalTopAppBarHeight provides
-                                    if (windowChrome.titleBarHeight > 0.dp) {
-                                        CompactTopAppBarHeight
-                                    } else {
-                                        DefaultTopAppBarHeight
-                                    },
-                            ) {
-                                NavContentHost(
-                                    entries = entries,
-                                    navigator = navigator,
-                                    navItems = navItems,
-                                    keys = keys,
-                                    selectedIndex = selectedIndex,
-                                    bottomBarVisible = false,
-                                    showBottomBar = false,
-                                    allocationOverlayMounted = allocationOverlayMounted,
-                                    modifier = Modifier.padding(top = windowChrome.titleBarHeight),
-                                )
-                            }
+                            NavContentHost(
+                                entries = entries,
+                                navigator = navigator,
+                                navItems = navItems,
+                                keys = keys,
+                                selectedIndex = selectedIndex,
+                                bottomBarVisible = false,
+                                showBottomBar = false,
+                                allocationOverlayMounted = allocationOverlayMounted,
+                                modifier = Modifier.padding(top = windowChrome.titleBarHeight),
+                            )
                         }
                     }
                 } else {
