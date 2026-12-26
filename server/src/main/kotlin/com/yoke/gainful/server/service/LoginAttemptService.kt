@@ -6,6 +6,7 @@ import com.yoke.gainful.server.db.LoginAttempts
 import com.yoke.gainful.server.util.canonicalIpLiteral
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.and
@@ -86,7 +87,7 @@ class LoginAttemptService(
                 now = nowUtc,
                 threshold = config.maxFailures,
                 lockUntil = {
-                    nowUtc.toInstant(TimeZone.UTC)
+                    nowUtc.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE)
                         .plus(config.lockMillis.milliseconds)
                         .toLocalDateTime(TimeZone.UTC)
                 },
@@ -97,7 +98,7 @@ class LoginAttemptService(
                 now = nowUtc,
                 threshold = config.ipMaxFailures,
                 lockUntil = { windowStart ->
-                    windowStart.toInstant(TimeZone.UTC)
+                    windowStart.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE)
                         .plus(config.ipWindowMillis.milliseconds)
                         .toLocalDateTime(TimeZone.UTC)
                 },
@@ -175,7 +176,7 @@ class LoginAttemptService(
             }.singleOrNull() ?: return 0
         val lockedUntil = row[LoginAttempts.lockedUntil] ?: return 0
         if (lockedUntil <= now.toLocalDateTime(TimeZone.UTC)) return 0
-        return (lockedUntil.toInstant(TimeZone.UTC) - now).inWholeMilliseconds
+        return (lockedUntil.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE) - now).inWholeMilliseconds
     }
 
     private fun deleteExpired(scope: Scope, key: String, now: Instant) {

@@ -3,9 +3,10 @@ package com.yoke.gainful.data.time
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 class TestTimeZoneMonitor(
-    defaultTimeZone: TimeZone = TimeZone.of("Asia/Shanghai"),
+    defaultTimeZone: TimeZone = TimeZoneContext.System.get("Asia/Shanghai"),
 ) : TimeZoneMonitor {
     private val timeZoneFlow = MutableStateFlow(defaultTimeZone)
 

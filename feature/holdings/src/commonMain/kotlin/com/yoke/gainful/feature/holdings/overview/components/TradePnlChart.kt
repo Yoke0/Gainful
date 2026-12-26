@@ -76,6 +76,7 @@ import gainful.feature.holdings.generated.resources.trade_pnl_compact_value
 import gainful.feature.holdings.generated.resources.trade_pnl_subtitle
 import gainful.feature.holdings.generated.resources.trade_pnl_title
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -118,7 +119,7 @@ internal data class TradeChartGeometry(
 internal fun buildTradePnlBars(
     trades: List<Transaction>,
     currentPrice: Double,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): List<TradePnlBar> {
     val sorted =
         trades.sortedWith(

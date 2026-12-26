@@ -87,6 +87,7 @@ import gainful.core.ui.generated.resources.trade_shares_format
 import gainful.core.ui.generated.resources.trade_type_buy
 import gainful.core.ui.generated.resources.trade_type_sell
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.abs
@@ -140,7 +141,7 @@ private data class DayPlot(
 internal fun buildTradeMarkers(
     kLines: List<KLine>,
     transactions: List<Transaction>,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): List<TradeMarker> {
     if (kLines.isEmpty()) return emptyList()
 

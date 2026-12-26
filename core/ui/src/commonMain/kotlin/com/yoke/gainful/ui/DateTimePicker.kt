@@ -45,6 +45,7 @@ import gainful.core.ui.generated.resources.yesterday
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -173,7 +174,7 @@ fun DateTimePickerSheet(
         onDismiss = onDismiss,
         onConfirmDateTime = { date, hour, minute ->
             onDateTimeSelected(
-                LocalDateTime(date, LocalTime(hour, minute)).toInstant(zone).toEpochMilliseconds(),
+                LocalDateTime(date, LocalTime(hour, minute)).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
             )
         },
     )

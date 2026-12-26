@@ -7,7 +7,8 @@ import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.testPasswordHash
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.jdbc.Database
@@ -39,7 +40,7 @@ class UserServiceTest {
         userService = UserService()
 
         testUserId = Uuid.random()
-        val seededAt = Instant.parse("2026-01-01T00:00:00.123Z").toLocalDateTime(TimeZone.currentSystemDefault())
+        val seededAt = Instant.parse("2026-01-01T00:00:00.123Z").toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         transaction(database) {
             Users.insert {
                 it[id] = testUserId
@@ -82,7 +83,10 @@ class UserServiceTest {
         assertEquals("New Nickname", updated.nickname)
         val storedUpdatedAt = transaction { Users.selectAll().single()[Users.updatedAt] }
         assertTrue(
-            storedUpdatedAt.toInstant(TimeZone.currentSystemDefault()) >= Instant.parse("2026-01-01T00:00:00.123Z"),
+            storedUpdatedAt.toInstant(
+                TimeZoneContext.System.currentTimeZone(),
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ) >= Instant.parse("2026-01-01T00:00:00.123Z"),
         )
     }
 

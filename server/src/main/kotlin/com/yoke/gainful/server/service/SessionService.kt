@@ -11,6 +11,8 @@ import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.security.token.TokenConfig
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -50,7 +52,7 @@ class SessionService(
     ): SessionInfo {
         val now = Clock.System.now()
         val expiresAt = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() + expiresInMs)
-        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
         transaction {
             UserSessions.insert {
@@ -104,8 +106,16 @@ class SessionService(
                     deviceInfo = row[UserSessions.deviceInfo],
                     device = row.toDeviceInfo(),
                     ipAddress = row[UserSessions.ipAddress],
-                    createdAt = row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
-                    lastActiveAt = row[UserSessions.lastActiveAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                    createdAt =
+                        row[UserSessions.createdAt].toInstant(
+                            TimeZoneContext.System.currentTimeZone(),
+                            TransitionHandler.USE_OFFSET_BEFORE,
+                        ).toEpochMilliseconds(),
+                    lastActiveAt =
+                        row[UserSessions.lastActiveAt].toInstant(
+                            TimeZoneContext.System.currentTimeZone(),
+                            TransitionHandler.USE_OFFSET_BEFORE,
+                        ).toEpochMilliseconds(),
                     isRevoked = row[UserSessions.isRevoked],
                     isCurrent = row[UserSessions.id] == currentSessionId,
                 )
@@ -199,7 +209,7 @@ class SessionService(
             transaction {
                 val nowInstant = Clock.System.now()
                 val now = nowInstant.toLocalDateTime(TimeZone.UTC)
-                val nowLocal = nowInstant.toLocalDateTime(TimeZone.currentSystemDefault())
+                val nowLocal = nowInstant.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
                 val session =
                     UserSessions.selectAll().where {
                         UserSessions.id eq claims.sessionId
@@ -265,7 +275,7 @@ class SessionService(
                                 SessionInfo(
                                     id = claims.sessionId,
                                     userId = claims.userId,
-                                    expiresAt = sessionExpiresAt.toInstant(TimeZone.UTC),
+                                    expiresAt = sessionExpiresAt.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE),
                                     refreshTokenVersion = claims.version + 1,
                                 ),
                             )

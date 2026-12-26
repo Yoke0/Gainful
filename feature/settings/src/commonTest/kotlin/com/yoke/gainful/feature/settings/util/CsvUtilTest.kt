@@ -9,7 +9,8 @@ import com.yoke.gainful.feature.settings.model.toDisplayItems
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +30,7 @@ class CsvUtilTest {
 
     private fun at(dateTime: String): Long =
         LocalDateTime.parse(dateTime.replace(" ", "T"))
-            .toInstant(TimeZone.currentSystemDefault())
+            .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
             .toEpochMilliseconds()
 
     private fun tx(

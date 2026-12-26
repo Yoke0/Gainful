@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 internal class AndroidTimeZoneMonitor(context: Context) : TimeZoneMonitor {
     private val appContext = context.applicationContext
@@ -21,13 +22,13 @@ internal class AndroidTimeZoneMonitor(context: Context) : TimeZoneMonitor {
 
     override val currentTimeZone: Flow<TimeZone> =
         callbackFlow {
-            trySend(TimeZone.currentSystemDefault())
+            trySend(TimeZoneContext.System.currentTimeZone())
 
             val receiver =
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
                         if (intent?.action == Intent.ACTION_TIMEZONE_CHANGED) {
-                            trySend(TimeZone.currentSystemDefault())
+                            trySend(TimeZoneContext.System.currentTimeZone())
                         }
                     }
                 }
@@ -45,7 +46,7 @@ internal class AndroidTimeZoneMonitor(context: Context) : TimeZoneMonitor {
 
             // Registering the receiver can take a few milliseconds; emit again so a change in
             // between the first emission and registration is not missed.
-            trySend(TimeZone.currentSystemDefault())
+            trySend(TimeZoneContext.System.currentTimeZone())
 
             awaitClose {
                 if (registered) {

@@ -13,7 +13,7 @@ import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -24,7 +24,7 @@ class GetPnlDataUseCase(
     private val pnlCacheRepository: PnlCacheRepository,
     private val kLineCacheRepository: KLineCacheRepository,
     private val today: () -> LocalDate = {
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
     },
 ) {
     suspend operator fun invoke(
@@ -459,7 +459,7 @@ class GetPnlDataUseCase(
         dayOfWeek == DayOfWeek.SATURDAY || dayOfWeek == DayOfWeek.SUNDAY
 
     private fun Long.toLocalDate(): LocalDate =
-        Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
+        Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
 
     private fun getWeekNumber(date: LocalDate): Int {
         val firstDayOfYear = LocalDate(date.year, 1, 1)

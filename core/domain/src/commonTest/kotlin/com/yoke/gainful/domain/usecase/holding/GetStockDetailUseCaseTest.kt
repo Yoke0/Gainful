@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -32,7 +33,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 class GetStockDetailUseCaseTest {
-    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeZone = TimeZoneContext.System.get("Asia/Shanghai")
 
     @Test
     fun holdingSummaryIncludesDilutedCostAndTodayFlows() =
@@ -555,7 +556,7 @@ class GetStockDetailUseCaseTest {
         month: Int,
         day: Int,
         hour: Int = 10,
-    ): Long = LocalDateTime(year, month, day, hour, 0).toInstant(timeZone).toEpochMilliseconds()
+    ): Long = LocalDateTime(year, month, day, hour, 0).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     private fun tx(
         type: TransactionType,

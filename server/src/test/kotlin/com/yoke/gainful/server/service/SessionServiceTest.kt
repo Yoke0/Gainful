@@ -12,6 +12,8 @@ import com.yoke.gainful.server.plugins.UnauthorizedException
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.testPasswordHash
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.eq
@@ -145,12 +147,15 @@ class SessionServiceTest {
         assertTrue(session.expiresAt >= minExpiry && session.expiresAt <= maxExpiry)
 
         val stored = sessionRow(sessionId)
-        assertEquals(session.expiresAt, stored[UserSessions.expiresAt]!!.toInstant(TimeZone.UTC))
+        assertEquals(session.expiresAt, stored[UserSessions.expiresAt]!!.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE))
         assertEquals(1, stored[UserSessions.refreshTokenVersion])
         val storedLastActiveAt = stored[UserSessions.lastActiveAt]
         assertNotNull(storedLastActiveAt)
         assertTrue(
-            storedLastActiveAt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() in
+            storedLastActiveAt.toInstant(
+                TimeZoneContext.System.currentTimeZone(),
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds() in
                 before.toEpochMilliseconds()..after.toEpochMilliseconds(),
         )
     }
@@ -260,7 +265,10 @@ class SessionServiceTest {
         assertTrue(session.createdAt in before..after)
         val row = sessionRow(Uuid.parse(session.id))
         assertEquals(
-            row[UserSessions.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+            row[UserSessions.createdAt].toInstant(
+                TimeZoneContext.System.currentTimeZone(),
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds(),
             session.createdAt,
         )
     }
@@ -334,7 +342,7 @@ class SessionServiceTest {
     @Test
     fun `rotateRefreshToken advances last active time and keeps sign-in time and expiry`() {
         val session = createSession()
-        val oldActive = Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZone.currentSystemDefault())
+        val oldActive = Instant.fromEpochMilliseconds(0).toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         transaction {
             UserSessions.update({ UserSessions.id eq session.id }) {
                 it[lastActiveAt] = oldActive
@@ -351,7 +359,12 @@ class SessionServiceTest {
         val row = sessionRow(session.id)
         val lastActiveAt = row[UserSessions.lastActiveAt]
         assertNotNull(lastActiveAt)
-        assertTrue(lastActiveAt.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() in before..after)
+        assertTrue(
+            lastActiveAt.toInstant(
+                TimeZoneContext.System.currentTimeZone(),
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds() in before..after,
+        )
         assertEquals(createdAtBefore, row[UserSessions.createdAt])
         assertEquals(expiresAtBefore, row[UserSessions.expiresAt])
     }
@@ -550,10 +563,10 @@ class SessionServiceTest {
         val olderActive = Instant.fromEpochMilliseconds(now.toEpochMilliseconds() - 60_000)
         transaction {
             UserSessions.update({ UserSessions.id eq older.id }) {
-                it[lastActiveAt] = olderActive.toLocalDateTime(TimeZone.currentSystemDefault())
+                it[lastActiveAt] = olderActive.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             }
             UserSessions.update({ UserSessions.id eq newer.id }) {
-                it[lastActiveAt] = now.toLocalDateTime(TimeZone.currentSystemDefault())
+                it[lastActiveAt] = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             }
         }
 
@@ -576,7 +589,7 @@ class SessionServiceTest {
             assertNotNull(stored)
 
             assertEquals(
-                stored.toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+                stored.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
                 response.lastActiveAt,
             )
         } finally {
@@ -592,7 +605,7 @@ class SessionServiceTest {
             val session = createSession(expiresInMs = 60_000)
             val storedExpiresAt = sessionRow(session.id)[UserSessions.expiresAt]
             assertNotNull(storedExpiresAt)
-            assertEquals(session.expiresAt, storedExpiresAt.toInstant(TimeZone.UTC))
+            assertEquals(session.expiresAt, storedExpiresAt.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE))
         } finally {
             JvmTimeZone.setDefault(originalTimeZone)
         }

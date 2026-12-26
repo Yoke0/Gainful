@@ -270,6 +270,7 @@ GainfulScaffold(
 
 - **NEVER use `java.time.*` in commonMain** — use `kotlin.time.Instant`/`Clock` + `kotlinx.datetime.toLocalDateTime()` + `kotlinx.datetime.TimeZone` instead. Add `libs.kotlinx.datetime` dependency if needed.
 - **Time zone and date formatting** — use `LocalTimeZone.current`; observe changes through `TimeZoneMonitor`. Keep pure formatting in `core/common`, localized helpers in `core/ui`, and relative-time labels in `core/timeago`; do not rebuild date strings in feature code.
+- **kotlinx-datetime 0.9.x** — get zones through `TimeZoneContext.System.currentTimeZone()` / `TimeZoneContext.System.get(id)`; pass `TransitionHandler.USE_OFFSET_BEFORE` to `LocalDateTime.toInstant` to keep the previous lenient DST behavior.
 - `local.properties` is gitignored — SDK path must be set per machine.
 - Configuration cache is enabled — Gradle will re-run if scripts change.
 - Room schemas are checked in under `core/database/schemas/` for migration tracking.

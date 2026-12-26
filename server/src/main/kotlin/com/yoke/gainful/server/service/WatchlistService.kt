@@ -6,7 +6,8 @@ import com.yoke.gainful.api.WatchlistResponse
 import com.yoke.gainful.server.db.UserWatchlists
 import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.util.WatchlistValidation
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.decodeFromString
@@ -59,7 +60,7 @@ class WatchlistService {
         incoming: List<WatchlistItemDto>,
         nowMillis: Long,
     ): WatchlistResponse {
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         return transaction {
             val existing =
                 UserWatchlists
@@ -134,11 +135,11 @@ class WatchlistService {
         }
 
     private fun ResultRow.toResponse(): WatchlistResponse {
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         return WatchlistResponse(
             version = this[UserWatchlists.version],
             items = decodeItems(this[UserWatchlists.items]),
-            updatedAt = this[UserWatchlists.updatedAt].toInstant(tz).toEpochMilliseconds(),
+            updatedAt = this[UserWatchlists.updatedAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
         )
     }
 

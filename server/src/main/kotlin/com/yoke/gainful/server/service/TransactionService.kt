@@ -11,7 +11,8 @@ import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.util.TransactionTimeValidation
 import com.yoke.gainful.server.util.TransactionValidation
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -51,7 +52,7 @@ class TransactionService(
             price = request.price,
             amount = request.amount,
         )
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
 
         val existing = transaction { selectById(id) }
         if (existing != null) {
@@ -96,7 +97,7 @@ class TransactionService(
     fun getTransactions(userId: Uuid, cursor: String?, limit: Int?): TransactionPageResponse {
         val pageSize = resolveLimit(limit)
         val position = cursor?.takeIf { it.isNotBlank() }?.let(TransactionCursor::decode)
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         val cursorUpdatedAt = position?.updatedAt?.toLocalDateTime(tz)
 
         val (items, nextCursor) =
@@ -127,7 +128,7 @@ class TransactionService(
                     last?.let {
                         TransactionCursor.encode(
                             TransactionCursor.Position(
-                                updatedAt = it[Transactions.updatedAt].toInstant(tz),
+                                updatedAt = it[Transactions.updatedAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE),
                                 id = it[Transactions.id],
                             ),
                         )
@@ -149,7 +150,7 @@ class TransactionService(
     fun updateTransaction(userId: Uuid, transactionId: Uuid, request: UpdateTransactionRequest): TransactionResponse {
         request.tradeDate?.let(TransactionTimeValidation::validateTradeDate)
         val now = Clock.System.now()
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         val updated: ResultRow? =
             transaction {
                 val existing =
@@ -178,7 +179,7 @@ class TransactionService(
                     amount = amount,
                 )
 
-                val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz), now)
+                val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE), now)
                 val updatedCount =
                     Transactions.update({
                         (Transactions.id eq transactionId) and
@@ -212,7 +213,7 @@ class TransactionService(
 
     fun deleteTransaction(userId: Uuid, transactionId: Uuid) {
         val now = Clock.System.now()
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         transaction {
             val existing =
                 Transactions
@@ -226,7 +227,7 @@ class TransactionService(
                 return@transaction
             }
 
-            val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz), now)
+            val updatedAt = nextUpdatedAt(existing[Transactions.updatedAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE), now)
             val updatedCount =
                 Transactions.update({
                     (Transactions.id eq transactionId) and
@@ -264,7 +265,10 @@ class TransactionService(
             row[Transactions.quantity] == request.quantity &&
             row[Transactions.price] == request.price &&
             row[Transactions.amount] == request.amount &&
-            row[Transactions.tradeDate].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() ==
+            row[Transactions.tradeDate].toInstant(
+                TimeZoneContext.System.currentTimeZone(),
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds() ==
             request.tradeDate
 
     private fun selectById(id: Uuid): ResultRow? =
@@ -292,7 +296,7 @@ class TransactionService(
     private fun nextUpdatedAt(previous: Instant, now: Instant): Instant = maxOf(now, previous + 1.milliseconds)
 
     private fun ResultRow.toResponse(): TransactionResponse {
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         return TransactionResponse(
             id = this[Transactions.id].toString(),
             assetCode = this[Transactions.assetCode],
@@ -301,10 +305,10 @@ class TransactionService(
             quantity = this[Transactions.quantity],
             price = this[Transactions.price],
             amount = this[Transactions.amount],
-            tradeDate = this[Transactions.tradeDate].toInstant(tz).toEpochMilliseconds(),
-            createdAt = this[Transactions.createdAt].toInstant(tz).toEpochMilliseconds(),
-            updatedAt = this[Transactions.updatedAt].toInstant(tz).toEpochMilliseconds(),
-            deletedAt = this[Transactions.deletedAt]?.toInstant(tz)?.toEpochMilliseconds(),
+            tradeDate = this[Transactions.tradeDate].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
+            createdAt = this[Transactions.createdAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
+            updatedAt = this[Transactions.updatedAt].toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
+            deletedAt = this[Transactions.deletedAt]?.toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE)?.toEpochMilliseconds(),
         )
     }
 

@@ -21,6 +21,7 @@ import gainful.feature.settings.generated.resources.import_reason_column_count
 import gainful.feature.settings.generated.resources.import_reason_name_too_long
 import gainful.feature.settings.generated.resources.import_reason_unknown_type
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -39,7 +40,7 @@ fun formatFileSize(bytes: Long): String {
 
 fun formatTradeDate(
     epochMillis: Long,
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String =
     if (epochMillis <= 0L) {
         "—"

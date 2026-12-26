@@ -5,7 +5,8 @@ import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.math.roundToInt
 import kotlin.test.Test
@@ -14,7 +15,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DailyPriceChartTest {
-    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeZone = TimeZoneContext.System.get("Asia/Shanghai")
 
     @Test
     fun groupsSameDayAndTypeWithWeightedPrice() {
@@ -202,7 +203,7 @@ class DailyPriceChartTest {
         month: Int,
         day: Int,
         hour: Int = 10,
-    ): Long = LocalDateTime(year, month, day, hour, 0).toInstant(timeZone).toEpochMilliseconds()
+    ): Long = LocalDateTime(year, month, day, hour, 0).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
     private fun kline(
         date: String,

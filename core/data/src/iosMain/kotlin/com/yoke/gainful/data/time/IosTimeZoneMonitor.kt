@@ -10,6 +10,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSSystemTimeZoneDidChangeNotification
@@ -19,7 +20,7 @@ internal class IosTimeZoneMonitor : TimeZoneMonitor {
 
     override val currentTimeZone: Flow<TimeZone> =
         callbackFlow {
-            trySend(TimeZone.currentSystemDefault())
+            trySend(TimeZoneContext.System.currentTimeZone())
 
             val observer =
                 NSNotificationCenter.defaultCenter.addObserverForName(
@@ -27,10 +28,10 @@ internal class IosTimeZoneMonitor : TimeZoneMonitor {
                     `object` = null,
                     queue = NSOperationQueue.mainQueue,
                 ) {
-                    trySend(TimeZone.currentSystemDefault())
+                    trySend(TimeZoneContext.System.currentTimeZone())
                 }
 
-            trySend(TimeZone.currentSystemDefault())
+            trySend(TimeZoneContext.System.currentTimeZone())
 
             awaitClose {
                 NSNotificationCenter.defaultCenter.removeObserver(observer)

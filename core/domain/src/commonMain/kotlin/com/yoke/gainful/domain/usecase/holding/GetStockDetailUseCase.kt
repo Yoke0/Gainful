@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -37,7 +38,7 @@ class GetStockDetailUseCase(
     private val quoteCacheRepository: QuoteCacheRepository,
     private val ensureKLines: EnsureKLinesUseCase,
     private val now: () -> Instant = { Clock.System.now() },
-    private val timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    private val timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ) {
     suspend operator fun invoke(stockCode: String): StockDetailResult {
         val context = resolveContext(stockCode)

@@ -12,7 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -23,12 +23,12 @@ class KLineFetchService(
     private val ensureKLines: EnsureKLinesUseCase,
 ) {
     private fun today(): LocalDate =
-        Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+        Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
 
     private fun formatGuidId(date: LocalDate): String = date.formatCompactDate()
 
     private fun Instant.toLocalDate(): LocalDate =
-        this.toLocalDateTime(TimeZone.currentSystemDefault()).date
+        this.toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
 
     private data class AssetInfo(
         val assetId: String,

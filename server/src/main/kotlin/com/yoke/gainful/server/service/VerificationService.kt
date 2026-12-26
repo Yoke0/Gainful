@@ -9,6 +9,7 @@ import com.yoke.gainful.server.plugins.VerificationException
 import com.yoke.gainful.server.security.token.TokenConfig
 import com.yoke.gainful.server.util.EmailMasking
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.and
@@ -342,7 +343,7 @@ class VerificationService(
                     }
                 }
                 val absoluteExpiry =
-                    row[EmailVerificationChallenges.createdAt].toInstant(TimeZone.UTC) +
+                    row[EmailVerificationChallenges.createdAt].toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE) +
                         config.maxChallengeLifetimeMillis.milliseconds
                 if (now >= absoluteExpiry) {
                     return@transaction ResendOutcome.Expired
@@ -351,7 +352,7 @@ class VerificationService(
                     return@transaction ResendOutcome.Locked
                 }
                 val nextAllowed =
-                    row[EmailVerificationChallenges.lastSentAt].toInstant(TimeZone.UTC) +
+                    row[EmailVerificationChallenges.lastSentAt].toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE) +
                         config.resendIntervalMillis.milliseconds
                 if (now < nextAllowed) {
                     val remaining = ((nextAllowed - now).inWholeSeconds + 1).toInt()

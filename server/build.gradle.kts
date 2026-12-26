@@ -60,7 +60,7 @@ application {
 }
 
 kotlin {
-    jvmToolchain(11)
+    jvmToolchain(17)
 }
 
 val dbUrl = providers.environmentVariable("DB_URL").orElse("jdbc:postgresql://localhost:5432/gainful")

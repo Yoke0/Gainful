@@ -8,7 +8,7 @@ class GainfulKmpLibraryPlugin : Plugin<Project> {
         with(target) {
             pluginManager.apply("org.jetbrains.kotlin.multiplatform")
             extensions.configure<KotlinMultiplatformExtension> {
-                jvmToolchain(11)
+                jvmToolchain(17)
                 iosArm64()
                 iosSimulatorArm64()
                 jvm()

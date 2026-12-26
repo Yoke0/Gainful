@@ -4,6 +4,8 @@ import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -87,7 +89,7 @@ class TransactionsGroupingTest {
         val items = listOf(item("edge", TransactionType.BUY, date = "2025-07-01T00:30:00"))
 
         val utcGroup = groupByMonth(items, TimeZone.UTC).single()
-        val pacificGroup = groupByMonth(items, TimeZone.of("UTC-08:00")).single()
+        val pacificGroup = groupByMonth(items, TimeZoneContext.System.get("UTC-08:00")).single()
 
         assertEquals(7, utcGroup.month)
         assertEquals(6, pacificGroup.month)
@@ -258,7 +260,7 @@ class TransactionsGroupingTest {
             quantity = 0.0,
             amount = amount,
             fee = fee,
-            tradeDate = LocalDateTime.parse(date).toInstant(utc).toEpochMilliseconds(),
+            tradeDate = LocalDateTime.parse(date).toInstant(utc, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
             timestamp = 0L,
         )
 }

@@ -54,7 +54,7 @@ class StatusPagesTest {
             val okRequestId = ok.headers[REQUEST_ID_HEADER]
             assertNotNull(okRequestId)
             assertNotEquals("client-supplied", okRequestId)
-            Uuid.parse(okRequestId)
+            val _ = Uuid.parse(okRequestId)
             verify { logger.info(match { it.contains(okRequestId) }) }
 
             val missing = client.get("/not-found") { header(REQUEST_ID_HEADER, "client-supplied") }
