@@ -42,7 +42,15 @@ defaults to an empty string and is compiled into the client; rebuild after chang
 
 Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native traffic
 lights and extends Compose content under the transparent title bar; Windows and Linux keep their
-native title bar.
+native title bar. On macOS, double-clicking the native title bar toggles the window between its
+floating size and a maximized window that fills the available screen area. Windows and Linux keep
+their OS-managed title-bar behavior. The window remembers its size, position, and floating,
+maximized, or fullscreen state across launches. Platform-specific window chrome lives under
+`desktopApp/src/main/kotlin/com/yoke/gainful/window/`, with a dedicated macOS implementation and
+native-title-bar fallbacks for Windows, Linux, and other desktop OSes behind
+`WindowPlatform`. When a platform overlays content under its native title bar, the app uses a
+compact top app bar; the page title overlaps the native title-bar area while navigation and action
+controls stay below it.
 
 ### iOS
 

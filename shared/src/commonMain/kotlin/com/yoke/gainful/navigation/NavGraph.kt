@@ -44,9 +44,13 @@ import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.app.LocalAppWindowChrome
 import com.yoke.gainful.designsystem.components.BottomBar
 import com.yoke.gainful.designsystem.components.BottomBarItem
+import com.yoke.gainful.designsystem.components.CompactTopAppBarHeight
+import com.yoke.gainful.designsystem.components.DefaultTopAppBarHeight
 import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
+import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
+import com.yoke.gainful.designsystem.components.LocalTopAppBarTitleOffset
 import com.yoke.gainful.designsystem.components.LocalWideLayout
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
@@ -181,17 +185,34 @@ fun GainfulNavGraph(
                                     .clip(RoundedCornerShape(topStart = 20.dp))
                                     .background(MaterialTheme.colorScheme.background),
                         ) {
-                            NavContentHost(
-                                entries = entries,
-                                navigator = navigator,
-                                navItems = navItems,
-                                keys = keys,
-                                selectedIndex = selectedIndex,
-                                bottomBarVisible = false,
-                                showBottomBar = false,
-                                allocationOverlayMounted = allocationOverlayMounted,
-                                modifier = Modifier.padding(top = windowChrome.titleBarHeight),
-                            )
+                            CompositionLocalProvider(
+                                LocalTopAppBarHeight provides
+                                    if (windowChrome.titleBarHeight > 0.dp) {
+                                        CompactTopAppBarHeight
+                                    } else {
+                                        DefaultTopAppBarHeight
+                                    },
+                                LocalTopAppBarTitleOffset provides
+                                    if (windowChrome.titleBarHeight > 0.dp) {
+                                        // Center the title in the combined title-bar and top-bar
+                                        // height while keeping controls below the native title bar.
+                                        -(windowChrome.titleBarHeight * 0.5f)
+                                    } else {
+                                        0.dp
+                                    },
+                            ) {
+                                NavContentHost(
+                                    entries = entries,
+                                    navigator = navigator,
+                                    navItems = navItems,
+                                    keys = keys,
+                                    selectedIndex = selectedIndex,
+                                    bottomBarVisible = false,
+                                    showBottomBar = false,
+                                    allocationOverlayMounted = allocationOverlayMounted,
+                                    modifier = Modifier.padding(top = windowChrome.titleBarHeight),
+                                )
+                            }
                         }
                     }
                 } else {
