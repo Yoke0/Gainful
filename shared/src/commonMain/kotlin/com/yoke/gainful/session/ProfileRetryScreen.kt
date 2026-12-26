@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,11 +17,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
@@ -37,16 +34,11 @@ import gainful.shared.generated.resources.profile_retry_title
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun ProfileRetryScreen(
     profileSync: ProfileSyncState,
     onRetry: suspend () -> Unit,
 ) {
-    val isLargeScreen =
-        currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(
-            WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,
-        )
     val scope = rememberCoroutineScope()
     var retrying by remember { mutableStateOf(false) }
 
@@ -62,8 +54,8 @@ internal fun ProfileRetryScreen(
         Column(
             modifier =
                 Modifier
-                    .fillMaxWidth()
-                    .then(if (isLargeScreen) Modifier.widthIn(max = PageContentMaxWidth) else Modifier),
+                    .widthIn(max = PageContentMaxWidth)
+                    .fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {

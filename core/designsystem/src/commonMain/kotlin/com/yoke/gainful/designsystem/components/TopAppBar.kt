@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -38,12 +37,6 @@ val CompactTopAppBarHeight = 40.dp
  */
 val LocalTopAppBarHeight = compositionLocalOf { DefaultTopAppBarHeight }
 
-/**
- * Vertical offset for the title area. Hosts with overlay title-bar chrome can move the title into
- * that chrome while keeping navigation and action controls below it.
- */
-val LocalTopAppBarTitleOffset = compositionLocalOf { 0.dp }
-
 @Composable
 fun GainfulTopAppBar(
     title: String,
@@ -53,7 +46,6 @@ fun GainfulTopAppBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val topAppBarHeight = LocalTopAppBarHeight.current
-    val titleOffset = LocalTopAppBarTitleOffset.current
 
     Row(
         modifier =
@@ -68,10 +60,7 @@ fun GainfulTopAppBar(
         }
 
         Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .offset(y = titleOffset),
+            modifier = Modifier.weight(1f),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(

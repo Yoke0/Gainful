@@ -57,12 +57,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
+import com.yoke.gainful.designsystem.components.FormContentMaxWidth
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
@@ -197,7 +197,7 @@ private fun AddTransactionScreen(
     onIntent: (AddTransactionIntent) -> Unit,
 ) {
     GainfulScaffold(
-        contentMaxWidth = PageContentMaxWidth,
+        contentMaxWidth = FormContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.add_transaction_title),

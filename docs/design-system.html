@@ -796,14 +796,14 @@ fun TotalAssetsCard() {
       <div class="subsection">
         <h3 data-i18n="components.design">Design system</h3>
         <div class="component-grid">
-          <article class="component"><code class="name">GainfulScaffold</code><p data-i18n="comp.scaffold">Common screen container with 16dp horizontal padding and an optional top bar.</p><code class="path">core/designsystem/components/Scaffold.kt</code></article>
+          <article class="component"><code class="name">GainfulScaffold</code><p data-i18n="comp.scaffold">Common screen container with centered top bar and content max widths.</p><code class="path">core/designsystem/components/Scaffold.kt</code></article>
           <article class="component"><code class="name">GainfulTheme</code><p data-i18n="comp.theme">Material 3 dark theme: colorScheme, typography, and shapes.</p><code class="path">core/designsystem/theme/Theme.kt</code></article>
           <article class="component"><code class="name">PrimaryButton / SecondaryButton / NavIconButton / SquareIconButton / SelectChip</code><p data-i18n="comp.buttons">Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.</p><code class="path">core/designsystem/components/Button.kt</code></article>
           <article class="component"><code class="name">GainfulDropdownMenu / GainfulDropdownMenuItem</code><p data-i18n="comp.dropdown">Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and explicit hover/pressed/focus feedback.</p><code class="path">core/designsystem/components/DropdownMenu.kt</code></article>
-          <article class="component"><code class="name">GainfulDialog / ConfirmDialog</code><p data-i18n="comp.dialogs">Generic and confirmation dialogs; extraLarge radius and 24dp padding.</p><code class="path">core/designsystem/components/Dialog.kt</code></article>
+          <article class="component"><code class="name">GainfulDialog / ConfirmDialog</code><p data-i18n="comp.dialogs">Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.</p><code class="path">core/designsystem/components/Dialog.kt</code></article>
           <article class="component"><code class="name">GainfulTopAppBar / BackNavigationIcon</code><p data-i18n="comp.topbar">Top app bar and back icon.</p><code class="path">core/designsystem/components/TopAppBar.kt</code></article>
           <article class="component"><code class="name">BottomBar / NavigationRail</code><p data-i18n="comp.navigation">Bottom bar and wide-screen navigation rail; labels use labelMedium.</p><code class="path">core/designsystem/components/BottomBar.kt · NavigationRail.kt</code></article>
-          <article class="component"><code class="name">GainfulBottomSheet / GainfulAdaptiveSheet / GainfulCenteredSheet / GainfulExpandableSheet</code><p data-i18n="comp.sheets">Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; expandable workspaces follow the same breakpoints.</p><code class="path">core/designsystem/components/BottomSheet.kt · AdaptiveSheet.kt · CenteredSheet.kt · ExpandableSheet.kt</code></article>
+          <article class="component"><code class="name">GainfulBottomSheet / GainfulAdaptiveSheet / GainfulCenteredSheet / GainfulExpandableSheet</code><p data-i18n="comp.sheets">Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; all modal states use 640dp.</p><code class="path">core/designsystem/components/BottomSheet.kt · AdaptiveSheet.kt · CenteredSheet.kt · ExpandableSheet.kt</code></article>
           <article class="component"><code class="name">GainfulFilterChip / GainfulSectionHeading</code><p data-i18n="comp.filters">Filter chips and section headings.</p><code class="path">core/designsystem/components/FilterChip.kt · SectionHeading.kt</code></article>
           <article class="component"><code class="name">GainfulTextField / LabeledTextField / LabeledPasswordField</code><p data-i18n="comp.textfields">Stateful, labeled, and password text fields.</p><code class="path">core/designsystem/components/TextField.kt</code></article>
           <article class="component"><code class="name">LoadingDots / LoadingSpinner / NavIcons</code><p data-i18n="comp.loading">Loading indicators and animated navigation icons.</p><code class="path">core/designsystem/components/Loading.kt · NavIcons.kt</code></article>
@@ -961,14 +961,14 @@ fun TotalAssetsCard() {
         "components.lead": "设计系统组件在 core/designsystem，图表、选择器和业务组件在 core/ui。",
         "components.design": "设计系统",
         "components.ui": "图表、选择器与业务组件",
-        "comp.scaffold": "通用页面布局容器，默认 16dp 水平边距，可选顶栏。",
+        "comp.scaffold": "通用页面布局容器，顶栏与内容区分别居中并限制最大宽度。",
         "comp.theme": "Material 3 深色主题：colorScheme、typography、shapes。",
         "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon 与 SelectChip；按钮使用 labelLarge，高度 40/48dp。",
         "comp.dropdown": "带可选标题的锚定菜单；紧凑选项行（至少 40dp）、金色选中态，以及显式悬停/按下/焦点反馈。",
-        "comp.dialogs": "通用对话框与确认对话框；圆角 extraLarge、内边距 24dp。",
+        "comp.dialogs": "通用对话框与确认对话框；圆角 extraLarge、内边距 24dp，统一使用 640dp 最大宽度。",
         "comp.topbar": "页面顶部标题栏与返回图标。",
         "comp.navigation": "底部导航与宽屏侧边导航；标签使用 labelMedium。",
-        "comp.sheets": "自适应面板宿主：窄窗口用底部面板，宽窗口用居中弹窗；可展开工作区遵循同样的断点。",
+        "comp.sheets": "自适应面板宿主：窄窗口用底部面板，宽窗口用居中弹窗；所有弹窗状态统一 640dp。",
         "comp.filters": "筛选 chip 与分区标题。",
         "comp.textfields": "状态化输入框、带标签输入框与密码输入框。",
         "comp.loading": "加载指示器与导航图标形变。",
@@ -1098,14 +1098,14 @@ fun TotalAssetsCard() {
         "components.lead": "Design-system components live in core/designsystem; charts, pickers, and business components live in core/ui.",
         "components.design": "Design system",
         "components.ui": "Charts, pickers and business UI",
-        "comp.scaffold": "Common screen container with 16dp horizontal padding and an optional top bar.",
+        "comp.scaffold": "Common screen container with centered top bar and content max widths.",
         "comp.theme": "Material 3 dark theme: colorScheme, typography, and shapes.",
         "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.",
         "comp.dropdown": "Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and explicit hover/pressed/focus feedback.",
-        "comp.dialogs": "Generic and confirmation dialogs; extraLarge radius and 24dp padding.",
+        "comp.dialogs": "Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.",
         "comp.topbar": "Top app bar and back icon.",
         "comp.navigation": "Bottom bar and wide-screen navigation rail; labels use labelMedium.",
-        "comp.sheets": "Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; expandable workspaces follow the same breakpoints.",
+        "comp.sheets": "Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; all modal states use 640dp.",
         "comp.filters": "Filter chips and section headings.",
         "comp.textfields": "Stateful, labeled, and password text fields.",
         "comp.loading": "Loading indicators and animated navigation icons.",

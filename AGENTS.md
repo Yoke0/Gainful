@@ -244,7 +244,8 @@ GainfulScaffold(
 - `appTopBar` is optional — omit when no top bar needed (e.g., Loading/Error states)
 - `modifier` defaults to horizontal padding; callers override for additional modifiers
 - `GainfulScaffold` already applies 16dp horizontal padding by default; do not add another horizontal 16dp inside the screen
-- Wide layouts center the top bar and content with `contentMaxWidth = PageContentMaxWidth` (960dp) on every page, including Dashboard, forms, and auth.
+- The top bar and content are centered independently. `topBarMaxWidth` defaults to `PageContentMaxWidth` (960dp); `contentMaxWidth` defaults to 960dp. Single-column forms use `FormContentMaxWidth` (560dp) for content; auth content uses `AuthContentMaxWidth` (420dp); the top bar always keeps the page width. Pass `null` only for intentional full-bleed regions.
+- `appTopBar` is for navigation chrome and shares `topBarMaxWidth`.
 - Located in `core/designsystem/components/Scaffold.kt`
 
 ### Inner Column
@@ -262,6 +263,7 @@ GainfulScaffold(
 ### Sheets
 
 - Modal sheets use `GainfulAdaptiveSheet`: bottom sheet below the expanded width breakpoint (840dp), centered dialog at expanded widths. The host is fixed while the sheet is open.
+- Standard dialogs and sheets share `OverlayMaxWidth` (640dp), including `GainfulExpandableSheet`. Do not add per-sheet width overrides.
 - Use `GainfulExpandableSheet` for multi-step workspaces such as CSV import: an expandable bottom sheet on compact widths and a large centered dialog at expanded widths.
 
 ## Gotchas

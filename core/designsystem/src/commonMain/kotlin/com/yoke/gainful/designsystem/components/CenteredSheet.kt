@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.sheet_close
@@ -47,7 +46,7 @@ import org.jetbrains.compose.resources.stringResource
  * but renders as an extra-large rounded card in the middle of the window. There is no grab handle
  * or drag-to-dismiss; dismissal comes from the close button, the scrim, or the platform back
  * gesture. The dialog host's own transition animates the card in and out. The card is capped at
- * [maxWidth], which defaults to [SheetMaxWidth].
+ * [OverlayMaxWidth].
  */
 @Composable
 fun GainfulCenteredSheet(
@@ -58,7 +57,6 @@ fun GainfulCenteredSheet(
     dismissRequested: Boolean = false,
     dismissEnabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
-    maxWidth: Dp = SheetMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
@@ -108,7 +106,7 @@ fun GainfulCenteredSheet(
                 Column(
                     modifier =
                         Modifier
-                            .widthIn(max = maxWidth)
+                            .widthIn(max = OverlayMaxWidth)
                             .fillMaxWidth()
                             .heightIn(max = panelMaxHeight)
                             .clip(cardShape)

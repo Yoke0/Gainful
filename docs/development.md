@@ -104,8 +104,14 @@ CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each m
 - **Bottom spacing**: pages use a 16dp tail. `Modifier.pageBottomPadding()` handles the 80dp
   bottom bar on compact top-level pages and the platform bottom inset. IME pages use
   `Modifier.platformImePadding()`.
-- **Wide content width**: pages cap content at 960dp through
-  `GainfulScaffold(contentMaxWidth = PageContentMaxWidth)`.
+- **Content width**: the top bar and content are centered independently. `GainfulScaffold`
+  defaults both `topBarMaxWidth` and `contentMaxWidth` to `PageContentMaxWidth` (960dp);
+  single-column forms use `FormContentMaxWidth` (560dp) for content, auth content uses
+  `AuthContentMaxWidth` (420dp), the top bar keeps the page width, and intentional
+  full-bleed regions pass `null`. On desktop the default 1120dp window leaves about 872dp
+  after the sidebar, so ordinary pages fill that width until the window grows past 960dp.
+- **Modal width**: dialogs and sheets share `OverlayMaxWidth` (640dp), including expandable
+  workspaces. Do not add per-sheet width overrides.
 - **Network clients**: `publicHttpClient` includes a platform-specific User-Agent
   (Android/iOS/Desktop); other clients do not.
 

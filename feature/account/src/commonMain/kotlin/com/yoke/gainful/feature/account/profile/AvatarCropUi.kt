@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
+import com.yoke.gainful.designsystem.components.OverlayMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
@@ -154,7 +155,7 @@ internal fun AvatarCropHost(
                 modifier = Modifier.fillMaxSize().padding(16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val cardWidth = minOf(maxWidth, 690.dp)
+                val cardWidth = minOf(maxWidth, OverlayMaxWidth)
                 val cardHeight = minOf(maxHeight, 780.dp)
                 Box(
                     modifier =

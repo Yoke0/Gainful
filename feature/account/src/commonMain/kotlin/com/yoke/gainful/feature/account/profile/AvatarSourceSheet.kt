@@ -66,7 +66,6 @@ internal fun AvatarSourceSheet(
                 onClick = onDismiss,
             )
         },
-        maxWidth = 520.dp,
     ) {
         val imagePicker = rememberImagePickerLauncher(onImageResult)
         val cameraLauncher = rememberCameraLauncher(onImageResult, accountId)

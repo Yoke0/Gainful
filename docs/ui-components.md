@@ -8,21 +8,21 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 
 | Component | File | Description |
 |---|---|---|
-| `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with optional top bar |
+| `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with centered top bar and content max widths |
 | `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) |
 | `NavIconButton` | `components/Button.kt` | Circular icon button |
 | `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
 | `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
 | `SquareIconButton` | `components/Button.kt` | Square icon button |
 | `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and explicit interaction feedback |
-| `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog |
+| `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog with the shared 640dp overlay max width |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item, width, and collapsed width |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area and 12dp bottom inset |
-| `GainfulAdaptiveSheet` / `GainfulCenteredSheet` | `components/AdaptiveSheet.kt` / `components/CenteredSheet.kt` | Adaptive sheet host: bottom sheet below 840dp, centered dialog at expanded widths; centered variant supports a per-sheet max width |
-| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Multi-step workspace: expandable bottom sheet on compact widths, large centered dialog at expanded widths |
+| `GainfulAdaptiveSheet` / `GainfulCenteredSheet` | `components/AdaptiveSheet.kt` / `components/CenteredSheet.kt` | Adaptive sheet host: bottom sheet below 840dp, centered dialog at expanded widths; standard overlays use `OverlayMaxWidth` (640dp) |
+| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Multi-step workspace: expandable bottom sheet on compact widths, large centered dialog at expanded widths; all modal states use `OverlayMaxWidth` (640dp) |
 | `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
 | `GainfulFilterChip` | `components/FilterChip.kt` | Compact pill filter with optional count |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
