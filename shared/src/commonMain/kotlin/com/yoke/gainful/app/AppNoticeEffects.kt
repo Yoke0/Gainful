@@ -15,7 +15,9 @@ import com.yoke.gainful.data.repository.AuthNoticeMessage
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.sync.SyncCoordinator
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.account_switch_server_session_notice
 import gainful.shared.generated.resources.logout_account_data_clear_failed
@@ -42,8 +44,9 @@ private fun AuthNoticeEffect() {
     LaunchedEffect(authRepository) {
         authRepository.notice.filterNotNull().collect { notice ->
             authRepository.consumeNotice(notice.id)
-            snackbarHostState.showSnackbar(
-                notice.toNoticeMessage(serverSessionNotice, accountSwitchSessionNotice, accountDataClearFailed),
+            snackbarHostState.showGainfulSnackbar(
+                message = notice.toNoticeMessage(serverSessionNotice, accountSwitchSessionNotice, accountDataClearFailed),
+                tone = SnackbarTone.Info,
             )
         }
     }
@@ -85,8 +88,9 @@ private fun SyncErrorEffect() {
     LaunchedEffect(syncErrorEvent?.id) {
         if (syncErrorEvent == null) return@LaunchedEffect
         val result =
-            snackbarHostState.showSnackbar(
+            snackbarHostState.showGainfulSnackbar(
                 message = syncErrorText,
+                tone = SnackbarTone.Error,
                 actionLabel = syncRetryAction,
                 withDismissAction = true,
                 duration = SnackbarDuration.Long,

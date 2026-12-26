@@ -37,7 +37,9 @@ import com.yoke.gainful.feature.account.components.AccountStatusBadge
 import com.yoke.gainful.feature.account.components.AccountStatusTone
 import com.yoke.gainful.feature.account.components.formatAccountTimeAgo
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.ic_edit_pen
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_mail
@@ -84,15 +86,21 @@ fun AccountSecurityScreen(
         viewModel.onIntent(AccountSecurityIntent.Refresh)
         viewModel.events.collect { event ->
             when (event) {
-                AccountSecurityEvent.SessionRevoked -> snackbarHostState.showSnackbar(sessionRevoked)
+                AccountSecurityEvent.SessionRevoked -> {
+                    snackbarHostState.showGainfulSnackbar(
+                        message = sessionRevoked,
+                        tone = SnackbarTone.Success,
+                    )
+                }
             }
         }
     }
     LaunchedEffect(uiState.sessionsErrorId) {
         if (uiState.sessionsErrorId > 0L) {
             val result =
-                snackbarHostState.showSnackbar(
+                snackbarHostState.showGainfulSnackbar(
                     message = sessionsErrorText,
+                    tone = SnackbarTone.Error,
                     actionLabel = retry,
                 )
             if (result == SnackbarResult.ActionPerformed) {
