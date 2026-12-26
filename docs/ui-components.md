@@ -14,6 +14,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
 | `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
 | `SquareIconButton` | `components/Button.kt` | Square icon button |
+| `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and explicit interaction feedback |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
