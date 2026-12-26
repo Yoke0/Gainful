@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.model.StockPnlDetail
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
@@ -49,7 +49,7 @@ internal fun StockPnlDetailDialog(
     dateLabel: String? = null,
     onDismiss: () -> Unit,
 ) {
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = onDismiss,
         header = {
             Column {

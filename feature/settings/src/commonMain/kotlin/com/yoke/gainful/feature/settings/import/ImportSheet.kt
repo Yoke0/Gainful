@@ -2,24 +2,14 @@
 
 package com.yoke.gainful.feature.settings.`import`
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,11 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulExpandableSheet
-import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.model.ImportPresentation
 import com.yoke.gainful.feature.settings.model.ImportStep
@@ -43,17 +30,13 @@ import com.yoke.gainful.feature.settings.util.CsvUtil
 import com.yoke.gainful.file.CsvPickResult
 import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.file.rememberCsvFileUtil
-import gainful.core.designsystem.generated.resources.ic_close
 import gainful.feature.settings.generated.resources.Res
-import gainful.feature.settings.generated.resources.import_close
 import gainful.feature.settings.generated.resources.import_dialog_title
 import gainful.feature.settings.generated.resources.import_loading
 import gainful.feature.settings.generated.resources.import_loading_hint
 import gainful.feature.settings.generated.resources.import_success
 import gainful.feature.settings.generated.resources.import_template_save_title
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
 fun ImportSheet(
@@ -107,9 +90,15 @@ fun ImportSheet(
     }
 
     GainfulExpandableSheet(
-        expanded = false,
+        expanded = uiState.presentation == ImportPresentation.FULL,
         dismissRequested = uiState.dismissRequested,
-        onCloseRequest = { onIntent(ImportIntent.RequestClose) },
+        onCloseRequest = {
+            if (uiState.presentation == ImportPresentation.FULL && uiState.step == ImportStep.RESULT) {
+                onIntent(ImportIntent.Close)
+            } else {
+                onIntent(ImportIntent.RequestClose)
+            }
+        },
         onDismissed = { onIntent(ImportIntent.Close) },
         onCollapseRequest = { onIntent(ImportIntent.Collapse) },
         header = {
@@ -122,24 +111,8 @@ fun ImportSheet(
         progress = { ImportProgress(step = uiState.progressStep) },
         overlay = {
             val overlayFileUtil = rememberCsvFileUtil(accountId)
-            val overlayPickFile: () -> Unit = {
-                filePickError = false
-                overlayFileUtil.pickFile(handlePickResult)
-            }
 
-            if (uiState.presentation == ImportPresentation.FULL) {
-                ImportFullScreenContent(
-                    uiState = uiState,
-                    onIntent = onIntent,
-                    onPickFile = overlayPickFile,
-                    onViewTransactions = {
-                        onIntent(ImportIntent.Close)
-                        onNavigateToTransactions()
-                    },
-                    onReimport = { onIntent(ImportIntent.Reimport) },
-                    filePickError = filePickError,
-                )
-            } else if (uiState.guideExpanded) {
+            if (uiState.guideExpanded) {
                 ImportGuideOverlay(
                     headers = csvConfig.headers,
                     buyType = csvConfig.buyType,
@@ -165,7 +138,7 @@ fun ImportSheet(
                 )
             }
         },
-    ) { _, animatedVisibilityScope ->
+    ) { expanded, animatedVisibilityScope ->
         // Resolve the presenter in the sheet dialog, not its already-presenting parent on iOS.
         val fileUtil = rememberCsvFileUtil(accountId)
         val pickFile: () -> Unit = {
@@ -183,144 +156,85 @@ fun ImportSheet(
             }
         }
 
-        ImportEntryContent(
-            parseError = uiState.parseError,
-            parseErrorFileName = uiState.parseErrorFileName,
-            lastImport = uiState.lastImport,
-            sharedTransitionScope = this,
-            animatedVisibilityScope = animatedVisibilityScope,
-            onPick = pickFile,
-            onTemplate = saveTemplate,
-            onOpenGuide = { onIntent(ImportIntent.ToggleGuide) },
-            filePickError = filePickError,
-            templateSaveError = templateSaveError,
-        )
+        if (expanded) {
+            ImportWorkspaceContent(
+                uiState = uiState,
+                onIntent = onIntent,
+                onPickFile = pickFile,
+                onViewTransactions = {
+                    onIntent(ImportIntent.Close)
+                    onNavigateToTransactions()
+                },
+                onReimport = { onIntent(ImportIntent.Reimport) },
+                filePickError = filePickError,
+                sharedTransitionScope = this,
+                animatedVisibilityScope = animatedVisibilityScope,
+            )
+        } else {
+            ImportEntryContent(
+                parseError = uiState.parseError,
+                parseErrorFileName = uiState.parseErrorFileName,
+                lastImport = uiState.lastImport,
+                sharedTransitionScope = this,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onPick = pickFile,
+                onTemplate = saveTemplate,
+                onOpenGuide = { onIntent(ImportIntent.ToggleGuide) },
+                filePickError = filePickError,
+                templateSaveError = templateSaveError,
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-private fun ImportFullScreenContent(
+private fun ImportWorkspaceContent(
     uiState: ImportUiState,
     onIntent: (ImportIntent) -> Unit,
     onPickFile: () -> Unit,
     onViewTransactions: () -> Unit,
     onReimport: () -> Unit,
     filePickError: Boolean,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
-    val title =
-        stringResource(
-            if (uiState.step == ImportStep.RESULT) {
-                Res.string.import_success
-            } else {
-                Res.string.import_dialog_title
-            },
-        )
-    val requestClose: () -> Unit = {
-        if (uiState.step == ImportStep.RESULT) {
-            onIntent(ImportIntent.Close)
-        } else {
-            onIntent(ImportIntent.RequestClose)
+    when {
+        uiState.isParsing -> {
+            ImportParsingContent()
         }
-    }
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface)
-                // Keep taps on empty full-screen areas from reaching the half sheet behind.
-                .pointerInput(Unit) { detectTapGestures { } },
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                    ),
-        ) {
-            ImportFullScreenGrabHandle()
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 20.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = title,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                NavIconButton(
-                    icon = painterResource(DsRes.drawable.ic_close),
-                    contentDescription = stringResource(Res.string.import_close),
-                    onClick = requestClose,
-                )
-            }
-            Box(modifier = Modifier.padding(horizontal = 24.dp)) {
-                ImportProgress(step = uiState.progressStep)
-            }
-            Box(modifier = Modifier.weight(1f)) {
-                when {
-                    uiState.isParsing -> {
-                        ImportParsingContent()
-                    }
 
-                    uiState.step == ImportStep.RESULT && uiState.result != null -> {
-                        ImportResultContent(
-                            result = uiState.result,
-                            onViewTransactions = onViewTransactions,
-                            onReimport = onReimport,
-                        )
-                    }
-
-                    uiState.preview != null -> {
-                        ImportPreviewContent(
-                            preview = uiState.preview,
-                            displayItems = uiState.displayItems,
-                            problemsExpanded = uiState.problemsExpanded,
-                            isImporting = uiState.isImporting,
-                            writeError = uiState.writeError,
-                            undoVisible = uiState.undoVisible,
-                            undoCount = uiState.lastRemoved?.indices?.size ?: 0,
-                            sharedTransitionScope = null,
-                            animatedVisibilityScope = null,
-                            onPickFile = onPickFile,
-                            onSetProblemsExpanded = { onIntent(ImportIntent.SetProblemsExpanded(it)) },
-                            onImport = { onIntent(ImportIntent.ConfirmImport) },
-                            onRemove = { onIntent(ImportIntent.RemoveRow(it)) },
-                            onUndo = { onIntent(ImportIntent.UndoRemove) },
-                            filePickError = filePickError,
-                        )
-                    }
-
-                    else -> {
-                        ImportParsingContent()
-                    }
-                }
-            }
+        uiState.step == ImportStep.RESULT && uiState.result != null -> {
+            ImportResultContent(
+                result = uiState.result,
+                onViewTransactions = onViewTransactions,
+                onReimport = onReimport,
+            )
         }
-    }
-}
 
-@Composable
-private fun ImportFullScreenGrabHandle() {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(28.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .width(38.dp)
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.32f)),
-        )
+        uiState.preview != null -> {
+            ImportPreviewContent(
+                preview = uiState.preview,
+                displayItems = uiState.displayItems,
+                problemsExpanded = uiState.problemsExpanded,
+                isImporting = uiState.isImporting,
+                writeError = uiState.writeError,
+                undoVisible = uiState.undoVisible,
+                undoCount = uiState.lastRemoved?.indices?.size ?: 0,
+                sharedTransitionScope = sharedTransitionScope,
+                animatedVisibilityScope = animatedVisibilityScope,
+                onPickFile = onPickFile,
+                onSetProblemsExpanded = { onIntent(ImportIntent.SetProblemsExpanded(it)) },
+                onImport = { onIntent(ImportIntent.ConfirmImport) },
+                onRemove = { onIntent(ImportIntent.RemoveRow(it)) },
+                onUndo = { onIntent(ImportIntent.UndoRemove) },
+                filePickError = filePickError,
+            )
+        }
+
+        else -> {
+            ImportParsingContent()
+        }
     }
 }
 

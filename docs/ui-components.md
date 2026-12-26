@@ -21,7 +21,8 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item, width, and collapsed width |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area and 12dp bottom inset |
-| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
+| `GainfulAdaptiveSheet` / `GainfulCenteredSheet` | `components/AdaptiveSheet.kt` / `components/CenteredSheet.kt` | Adaptive sheet host: bottom sheet below 840dp, centered dialog at expanded widths; centered variant supports a per-sheet max width |
+| `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Multi-step workspace: expandable bottom sheet on compact widths, large centered dialog at expanded widths |
 | `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
 | `GainfulFilterChip` | `components/FilterChip.kt` | Compact pill filter with optional count |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |

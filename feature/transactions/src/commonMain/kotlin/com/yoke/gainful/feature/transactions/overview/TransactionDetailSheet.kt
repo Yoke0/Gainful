@@ -35,7 +35,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.model.TransactionType
@@ -74,7 +74,7 @@ internal fun TransactionDetailSheet(
     var pendingDelete by remember(item.id) { mutableStateOf(false) }
     var closeRequested by remember(item.id) { mutableStateOf(false) }
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         dismissRequested = closeRequested || pendingDelete,
         onDismissRequest = { if (pendingDelete) onDelete(item.id) else onDismiss() },
         header = { TransactionSheetTitle(item = item) },

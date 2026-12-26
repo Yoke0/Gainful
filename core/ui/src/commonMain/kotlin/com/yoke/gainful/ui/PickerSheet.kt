@@ -40,7 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatTimeText
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import gainful.core.designsystem.generated.resources.ic_calendar
@@ -211,7 +211,7 @@ internal fun PickerSheet(
         dismissRequested = true
     }
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = {
             if (pendingConfirm) {
                 pendingConfirm = false

@@ -17,6 +17,7 @@ kotlin {
             implementation(projects.core.network)
             implementation(projects.core.datastore)
             implementation(projects.core.file)
+            implementation(libs.compose.material3.adaptive)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

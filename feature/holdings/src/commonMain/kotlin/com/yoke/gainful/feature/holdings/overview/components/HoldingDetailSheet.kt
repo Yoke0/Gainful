@@ -33,7 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.components.GainfulBottomSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.model.Transaction
@@ -73,7 +73,7 @@ internal fun HoldingDetailSheet(
 ) {
     var dismissRequested by remember { mutableStateOf(false) }
 
-    GainfulBottomSheet(
+    GainfulAdaptiveSheet(
         onDismissRequest = onDismiss,
         dismissRequested = dismissRequested,
         header = { SheetTitle(data = data) },
