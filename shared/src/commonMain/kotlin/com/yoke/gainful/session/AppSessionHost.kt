@@ -20,6 +20,7 @@ import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
+import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.navigation.ViewModelStoreRegistry
 import com.yoke.gainful.ui.PrefetchUserAvatar
 import com.yoke.gainful.widget.clearWidgetData
@@ -31,7 +32,7 @@ import org.koin.compose.koinInject
 @Composable
 internal fun AppSessionHost(
     syncLifecycle: @Composable (AppSessionState) -> Unit,
-    navigation: @Composable (Long, String?, () -> Unit) -> Unit,
+    navigation: @Composable (Long, String?, () -> Unit, UserProfile?) -> Unit,
 ) {
     val authRepository = koinInject<AuthRepository>()
     val accountSessionManager = koinInject<AccountSessionManager>()
@@ -100,11 +101,16 @@ internal fun AppSessionHost(
                 }
 
                 SessionContent.Local -> {
-                    navigation(LOCAL_SESSION_KEY, pendingLoginEmail, authEntryCoordinator::consumeLoginRequest)
+                    navigation(
+                        LOCAL_SESSION_KEY,
+                        pendingLoginEmail,
+                        authEntryCoordinator::consumeLoginRequest,
+                        null,
+                    )
                 }
 
                 is SessionContent.Account -> {
-                    navigation(content.sessionKey, null, {})
+                    navigation(content.sessionKey, null, {}, profile)
                 }
             }
         }

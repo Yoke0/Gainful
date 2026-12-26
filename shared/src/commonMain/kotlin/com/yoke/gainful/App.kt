@@ -25,8 +25,14 @@ fun App(onTitleReady: (String) -> Unit = {}) {
             syncLifecycle = { session ->
                 PeriodicSyncEffect(session.showSplash, session.periodicSyncEnabled, isForeground)
             },
-        ) { key, email, onConsumed ->
-            MainNavigationHost(key, isForeground, email, onConsumed)
+        ) { key, email, onConsumed, profile ->
+            MainNavigationHost(
+                sessionKey = key,
+                isForeground = isForeground,
+                pendingLoginEmail = email,
+                onPendingLoginConsumed = onConsumed,
+                profile = profile,
+            )
         }
         AppSyncPrompt()
     }

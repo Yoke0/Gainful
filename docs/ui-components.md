@@ -18,6 +18,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
+| `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item, width, and collapsed width |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area and 12dp bottom inset |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Content-sized entry sheet that expands into a full-height workspace |
 | `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
