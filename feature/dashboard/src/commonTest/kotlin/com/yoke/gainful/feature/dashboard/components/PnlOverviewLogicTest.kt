@@ -92,6 +92,16 @@ class PnlOverviewLogicTest {
     }
 
     @Test
+    fun weekMonthAndYearShareTheThreeOrFourColumnLayout() {
+        assertEquals(7, pnlGridColumns(PnlPeriodType.DAY, expanded = false))
+        assertEquals(7, pnlGridColumns(PnlPeriodType.DAY, expanded = true))
+        listOf(PnlPeriodType.WEEK, PnlPeriodType.MONTH, PnlPeriodType.YEAR).forEach { periodType ->
+            assertEquals(3, pnlGridColumns(periodType, expanded = false))
+            assertEquals(4, pnlGridColumns(periodType, expanded = true))
+        }
+    }
+
+    @Test
     fun dayGridReservesSixRowsForStableMonthHeight() {
         assertEquals(36.dp, pnlCellHeight(columns = 7, expanded = false))
         assertEquals(44.dp, pnlCellHeight(columns = 7, expanded = true))

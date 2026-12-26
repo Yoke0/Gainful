@@ -283,13 +283,7 @@ internal fun PnlPeriodContent(
     onCellClick: (PnlCell, PnlPeriodType) -> Unit,
 ) {
     val periodType = data.period.type
-    val columns =
-        when (periodType) {
-            PnlPeriodType.DAY -> 7
-            PnlPeriodType.WEEK -> if (expanded) 4 else 3
-            PnlPeriodType.MONTH -> if (expanded) 6 else 3
-            PnlPeriodType.YEAR -> if (expanded) 4 else 3
-        }
+    val columns = pnlGridColumns(periodType, expanded)
     // Day/Week months can need fewer than six rows. Reserving the six-row height keeps pager pages
     // equally tall; shorter months distribute the extra space between rows in PnlGrid.
     val fixedHeight =
