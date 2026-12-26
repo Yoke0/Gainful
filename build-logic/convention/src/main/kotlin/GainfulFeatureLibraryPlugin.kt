@@ -40,6 +40,7 @@ class GainfulFeatureLibraryPlugin : Plugin<Project> {
                         implementation(catalog.findLibrary("koin-core").get())
                         // Navigation
                         api(catalog.findLibrary("jetbrains-navigation3-ui").get())
+                        implementation(catalog.findLibrary("navigationevent-compose").get())
                         implementation(project(":core:navigation"))
                         // Core shared
                         implementation(project(":core:common"))

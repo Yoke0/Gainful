@@ -48,7 +48,6 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.compose.material3.adaptive)
             implementation(libs.compose.material3.adaptive.layout)
-            implementation(libs.compose.uiBackhandler)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
