@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -59,7 +59,7 @@ class DashboardViewModel internal constructor(
     private val syncWidget: suspend () -> Unit,
     private val computePnl: suspend () -> Unit,
     private val warmupKLines: suspend () -> Boolean = { false },
-    private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date },
+    private val today: () -> LocalDate = { Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date },
 ) : ViewModel() {
     constructor(
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
@@ -437,7 +437,10 @@ class DashboardViewModel internal constructor(
             }
     }
 
-    private fun Long.toLocalDate(): LocalDate = Instant.fromEpochMilliseconds(this).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    private fun Long.toLocalDate(): LocalDate =
+        Instant.fromEpochMilliseconds(
+            this,
+        ).toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
 
     private companion object {
         const val DEFAULT_REFRESH_SECONDS = 180

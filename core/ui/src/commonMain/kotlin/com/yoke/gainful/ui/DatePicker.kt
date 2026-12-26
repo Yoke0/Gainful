@@ -82,6 +82,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -210,7 +211,7 @@ fun DatePickerSheet(
         onDismiss = onDismiss,
         onConfirmDate = { date ->
             onDateSelected(
-                LocalDateTime(date, LocalTime(0, 0)).toInstant(zone).toEpochMilliseconds(),
+                LocalDateTime(date, LocalTime(0, 0)).toInstant(zone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds(),
             )
         },
     )

@@ -26,6 +26,7 @@ import com.yoke.gainful.server.util.PasswordStrengthEvaluator
 import com.yoke.gainful.server.util.PasswordUtils
 import com.yoke.gainful.server.util.UserValidation
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
@@ -149,7 +150,7 @@ class AuthService(
                 ?: throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
         val now = clock()
         val nowUtc = now.toLocalDateTime(TimeZone.UTC)
-        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val intent =
             transaction {
                 RegistrationIntents
@@ -320,7 +321,7 @@ class AuthService(
                 ?: throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
         val now = clock()
         val nowUtc = now.toLocalDateTime(TimeZone.UTC)
-        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val user =
             transaction {
                 Users.selectAll().where { Users.id eq userId }.singleOrNull()
@@ -364,7 +365,7 @@ class AuthService(
         validateNewPassword(newPassword)
         val now = clock()
         val nowUtc = now.toLocalDateTime(TimeZone.UTC)
-        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         val passwordHash = passwordUtils.hashPassword(newPassword)
         val passwordStrength = PasswordStrengthEvaluator.evaluate(newPassword).name
         transaction {

@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -172,7 +173,7 @@ class ComputePnlUseCaseTest {
         val localDate = LocalDate.parse(date)
         val millis =
             LocalDateTime(localDate.year, localDate.month.ordinal + 1, localDate.day, 12, 0)
-                .toInstant(TimeZone.currentSystemDefault())
+                .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
                 .toEpochMilliseconds()
         return Transaction(
             id = "$assetId-$type-$millis",

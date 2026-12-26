@@ -4,13 +4,14 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TradePnlChartTest {
-    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeZone = TimeZoneContext.System.get("Asia/Shanghai")
 
     @Test
     fun barsAreSortedNewestFirstAndUseCurrentPricePnl() {
@@ -116,7 +117,7 @@ class TradePnlChartTest {
     }
 
     private fun epoch(year: Int, month: Int, day: Int): Long {
-        return LocalDateTime(year, month, day, 12, 0).toInstant(timeZone).toEpochMilliseconds()
+        return LocalDateTime(year, month, day, 12, 0).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
     }
 
     private fun transaction(

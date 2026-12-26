@@ -51,7 +51,8 @@ import gainful.core.ui.generated.resources.delete_confirm_text
 import gainful.core.ui.generated.resources.trade_fee_label
 import gainful.core.ui.generated.resources.trade_shares_value_format
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import org.jetbrains.compose.resources.stringResource
 
@@ -326,7 +327,7 @@ private fun TransactionDeleteDialog(
 private fun TransactionCardPreview() {
     val tradeDate =
         LocalDateTime(2026, 1, 1, 10, 0, 0)
-            .toInstant(TimeZone.of("Asia/Shanghai"))
+            .toInstant(TimeZoneContext.System.get("Asia/Shanghai"), TransitionHandler.USE_OFFSET_BEFORE)
             .toEpochMilliseconds()
 
     GainfulTheme {

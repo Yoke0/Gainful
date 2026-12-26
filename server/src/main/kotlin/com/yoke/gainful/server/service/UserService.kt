@@ -7,7 +7,8 @@ import com.yoke.gainful.server.db.Users
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.util.UserValidation
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.ResultRow
@@ -34,14 +35,18 @@ class UserService {
             email = user[Users.email],
             nickname = user[Users.nickname],
             avatarUrl = user[Users.avatarUrl],
-            createdAt = user[Users.createdAt].toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds(),
+            createdAt =
+                user[Users.createdAt].toInstant(
+                    TimeZoneContext.System.currentTimeZone(),
+                    TransitionHandler.USE_OFFSET_BEFORE,
+                ).toEpochMilliseconds(),
             emailVerifiedAt =
                 user[Users.emailVerifiedAt]
-                    ?.toInstant(TimeZone.currentSystemDefault())
+                    ?.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
                     ?.toEpochMilliseconds(),
             passwordUpdatedAt =
                 user[Users.passwordUpdatedAt]
-                    ?.toInstant(TimeZone.currentSystemDefault())
+                    ?.toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
                     ?.toEpochMilliseconds(),
             passwordStrength =
                 user[Users.passwordStrength]?.let { value ->
@@ -57,12 +62,13 @@ class UserService {
         val nickname = request.nickname?.let { UserValidation.validateNickname(it) }
 
         transaction {
-            Users.selectAll().where { Users.id eq userId }.singleOrNull()
-                ?: throw NotFoundException("User not found")
+            if (Users.selectAll().where { Users.id eq userId }.singleOrNull() == null) {
+                throw NotFoundException("User not found")
+            }
 
             Users.update({ Users.id eq userId }) {
                 if (nickname != null) it[this.nickname] = nickname
-                it[updatedAt] = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                it[updatedAt] = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             }
         }
 

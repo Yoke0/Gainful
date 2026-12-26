@@ -17,6 +17,7 @@ import com.yoke.gainful.server.util.PasswordStrengthEvaluator
 import com.yoke.gainful.server.util.PasswordUtils
 import com.yoke.gainful.server.util.UserValidation
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -169,7 +170,7 @@ class AccountSecurityService(
         val oldEmail = user[Users.email]
         val now = clock()
         val nowUtc = now.toLocalDateTime(TimeZone.UTC)
-        val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
 
         val conflict =
             transaction {
@@ -293,7 +294,7 @@ class AccountSecurityService(
         if (user[Users.emailNormalized] != verified.targetEmail) {
             throw VerificationException("VERIFICATION_INVALID", "Verification code is invalid")
         }
-        val nowLocal = clock().toLocalDateTime(TimeZone.currentSystemDefault())
+        val nowLocal = clock().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
         transaction {
             Users.update({ Users.id eq userId }) {
                 if (user[Users.emailVerifiedAt] == null) {
@@ -364,7 +365,7 @@ class AccountSecurityService(
 
             val now = clock()
             val nowUtc = now.toLocalDateTime(TimeZone.UTC)
-            val nowLocal = now.toLocalDateTime(TimeZone.currentSystemDefault())
+            val nowLocal = now.toLocalDateTime(TimeZoneContext.System.currentTimeZone())
             val passwordStrength = PasswordStrengthEvaluator.evaluate(newPassword).name
             val passwordHash = passwordUtils.hashPassword(newPassword)
             transaction {

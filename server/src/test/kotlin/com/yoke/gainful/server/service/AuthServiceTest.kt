@@ -30,6 +30,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.eq
@@ -727,7 +728,7 @@ class AuthServiceTest {
         val sessionExpiresAt =
             transaction {
                 UserSessions.selectAll().where { UserSessions.id eq sessionId }.single()[UserSessions.expiresAt]!!
-                    .toInstant(TimeZone.UTC)
+                    .toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE)
             }
         assertTrue(firstRefresh.expiresAt.time <= sessionExpiresAt.toEpochMilliseconds())
 

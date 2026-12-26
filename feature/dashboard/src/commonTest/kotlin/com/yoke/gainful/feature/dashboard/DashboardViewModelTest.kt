@@ -29,7 +29,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -622,7 +623,14 @@ class DashboardViewModelTest {
         )
 
     private fun transaction(date: LocalDate): Transaction {
-        val millis = LocalDateTime(date.year, date.month, date.day, 12, 0).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+        val millis =
+            LocalDateTime(
+                date.year,
+                date.month,
+                date.day,
+                12,
+                0,
+            ).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         return Transaction(
             id = "buy",
             assetId = "A",

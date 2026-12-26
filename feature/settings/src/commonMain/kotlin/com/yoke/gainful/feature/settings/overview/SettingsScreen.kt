@@ -74,6 +74,7 @@ import gainful.feature.settings.generated.resources.trading_hours_group
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
@@ -136,7 +137,7 @@ fun SettingsScreen(
             LocalDateTime(
                 Clock.System.now().toLocalDateTime(LocalTimeZone.current).date,
                 LocalTime(initHour, initMinute),
-            ).toInstant(LocalTimeZone.current).toEpochMilliseconds()
+            ).toInstant(LocalTimeZone.current, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 
         TimePickerSheet(
             initialSelectedTimeMillis = initMillis,

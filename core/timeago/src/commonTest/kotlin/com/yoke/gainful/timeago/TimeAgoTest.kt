@@ -1,7 +1,7 @@
 package com.yoke.gainful.timeago
 
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
@@ -12,7 +12,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 class TimeAgoTest {
-    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeZone = TimeZoneContext.System.get("Asia/Shanghai")
     private val now = Instant.parse("2026-12-24T12:00:00Z")
 
     @Test
@@ -120,7 +120,7 @@ class TimeAgoTest {
 
     @Test
     fun absoluteDateUsesLocalDateAcrossDstTransition() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         val localNow = Instant.parse("2026-03-09T04:30:00Z")
         val timestamp = localNow - 7.days
 
@@ -228,7 +228,7 @@ class TimeAgoTest {
 
     @Test
     fun nextChangeForAbsoluteDateUsesNewYearOffset() {
-        val newYork = TimeZone.of("America/New_York")
+        val newYork = TimeZoneContext.System.get("America/New_York")
         val localNow = Instant.parse("2026-12-31T05:00:00Z")
         val timestamp = localNow - 8.days
 

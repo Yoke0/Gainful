@@ -190,32 +190,33 @@ class AvatarEditorViewModel(
                         crop(sourceBytes, cropRect, AVATAR_OUTPUT_SIZE)
                     }
                 val result = authRepository.uploadAvatar(cropped, "avatar.jpg")
-                result.fold(
-                    onSuccess = {
-                        _uiState.update {
-                            it.copy(
-                                isUploading = false,
-                                sourceBytes = null,
-                                cropOpen = false,
-                                zoom = MIN_ZOOM,
-                                offsetX = 0f,
-                                offsetY = 0f,
-                                error = null,
-                            )
-                        }
-                        _events.tryEmit(AvatarEditorEvent.Updated)
-                    },
-                    onFailure = { failure ->
-                        _uiState.update {
-                            it.copy(
-                                isUploading = false,
-                                error =
-                                    (failure as? Failure)?.toAvatarError()
-                                        ?: AvatarError.Failed(Failure.Transport.Unknown(failure)),
-                            )
-                        }
-                    },
-                )
+                val _ =
+                    result.fold(
+                        onSuccess = {
+                            _uiState.update {
+                                it.copy(
+                                    isUploading = false,
+                                    sourceBytes = null,
+                                    cropOpen = false,
+                                    zoom = MIN_ZOOM,
+                                    offsetX = 0f,
+                                    offsetY = 0f,
+                                    error = null,
+                                )
+                            }
+                            _events.tryEmit(AvatarEditorEvent.Updated)
+                        },
+                        onFailure = { failure ->
+                            _uiState.update {
+                                it.copy(
+                                    isUploading = false,
+                                    error =
+                                        (failure as? Failure)?.toAvatarError()
+                                            ?: AvatarError.Failed(Failure.Transport.Unknown(failure)),
+                                )
+                            }
+                        },
+                    )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

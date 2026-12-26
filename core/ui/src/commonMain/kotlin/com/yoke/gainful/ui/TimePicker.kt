@@ -62,6 +62,7 @@ import gainful.core.ui.generated.resources.scroll_time
 import gainful.core.ui.generated.resources.select_time
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
@@ -534,7 +535,7 @@ fun TimePickerPreview() {
                         LocalDateTime(
                             currentDate,
                             LocalTime(h, m),
-                        ).toInstant(timeZone).toEpochMilliseconds()
+                        ).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
                     showSheet = false
                 },
                 onDismiss = { showSheet = false },

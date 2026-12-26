@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 
 internal class JvmTimeZoneMonitor : TimeZoneMonitor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -16,7 +17,7 @@ internal class JvmTimeZoneMonitor : TimeZoneMonitor {
     override val currentTimeZone: Flow<TimeZone> =
         flow {
             while (currentCoroutineContext().isActive) {
-                emit(TimeZone.currentSystemDefault())
+                emit(TimeZoneContext.System.currentTimeZone())
                 delay(POLL_INTERVAL_MS)
             }
         }.shareTimeZoneChanges(scope)

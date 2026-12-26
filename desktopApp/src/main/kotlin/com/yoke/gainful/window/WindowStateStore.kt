@@ -43,7 +43,7 @@ internal class WindowStateStore(
             preferences.remove(KEY_X)
             preferences.remove(KEY_Y)
         }
-        runCatching { preferences.flush() }
+        val _ = runCatching { preferences.flush() }
     }
 
     private fun loadPlacement(): WindowPlacement =

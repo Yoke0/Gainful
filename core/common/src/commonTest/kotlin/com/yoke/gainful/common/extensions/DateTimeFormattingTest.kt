@@ -3,15 +3,18 @@ package com.yoke.gainful.common.extensions
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class DateTimeFormattingTest {
-    private val timeZone = TimeZone.of("Asia/Shanghai")
+    private val timeZone = TimeZoneContext.System.get("Asia/Shanghai")
 
     @Test
     fun pad2SingleDigit() {
@@ -104,6 +107,24 @@ class DateTimeFormattingTest {
     }
 
     @Test
+    fun parseUsesOffsetBeforeAtDstGap() {
+        val newYork = TimeZoneContext.System.get("America/New_York")
+        assertEquals(
+            Instant.parse("2026-03-08T07:30:00Z").toEpochMilliseconds(),
+            "2026-03-08 02:30".parseLocalizedDateTimeToEpochMillis(newYork),
+        )
+    }
+
+    @Test
+    fun parseUsesOffsetBeforeAtDstOverlap() {
+        val newYork = TimeZoneContext.System.get("America/New_York")
+        assertEquals(
+            Instant.parse("2026-11-01T05:30:00Z").toEpochMilliseconds(),
+            "2026-11-01 01:30".parseLocalizedDateTimeToEpochMillis(newYork),
+        )
+    }
+
+    @Test
     fun tryParseAcceptsFullDatetime() {
         assertNotNull("2025-01-01 12:00:00".tryParseLocalizedDateTimeToEpochMillis(timeZone))
     }
@@ -147,8 +168,8 @@ class DateTimeFormattingTest {
 
     companion object {
         private fun referenceInstant(localDateTimeString: String): Long {
-            val tz = TimeZone.of("Asia/Shanghai")
-            return LocalDateTime.parse(localDateTimeString).toInstant(tz).toEpochMilliseconds()
+            val tz = TimeZoneContext.System.get("Asia/Shanghai")
+            return LocalDateTime.parse(localDateTimeString).toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
         }
     }
 }

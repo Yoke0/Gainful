@@ -5,7 +5,7 @@ import com.yoke.gainful.model.PnlData
 import com.yoke.gainful.model.PnlPeriodType
 import com.yoke.gainful.model.StockPnlDetail
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
 
@@ -55,7 +55,7 @@ data class DashboardUiState(
 
     companion object {
         fun now(): DashboardUiState {
-            val date = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val date = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone()).date
             return DashboardUiState(pnlYear = date.year, pnlMonth = date.month.ordinal + 1)
         }
     }

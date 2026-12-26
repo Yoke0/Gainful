@@ -24,7 +24,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,7 +150,7 @@ class GetHoldingsDisplayUseCaseTest {
         }
 
     private fun localInstant(date: String): Instant =
-        LocalDateTime.parse(date).toInstant(TimeZone.currentSystemDefault())
+        LocalDateTime.parse(date).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
 
     private fun tx(
         type: TransactionType,

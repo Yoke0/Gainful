@@ -11,7 +11,8 @@ import com.yoke.gainful.server.plugins.ConflictException
 import com.yoke.gainful.server.plugins.NotFoundException
 import com.yoke.gainful.server.plugins.ValidationException
 import com.yoke.gainful.server.testPasswordHash
-import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.v1.core.eq
@@ -119,7 +120,7 @@ class TransactionServiceTest {
         assetCode: String = "600519",
         tradeDate: Instant = Instant.fromEpochMilliseconds(1736955000000L),
     ): Uuid {
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         transaction(database) {
             Transactions.insert {
                 it[Transactions.id] = id
@@ -161,10 +162,20 @@ class TransactionServiceTest {
         assertTrue(result.transaction.createdAt <= after.toEpochMilliseconds())
         assertEquals(result.transaction.createdAt, result.transaction.updatedAt)
 
-        val tz = TimeZone.currentSystemDefault()
+        val tz = TimeZoneContext.System.currentTimeZone()
         val row = transactionRow(Uuid.parse(request.id))
-        assertTrue(row[Transactions.createdAt].toInstant(tz).toEpochMilliseconds() >= before.toEpochMilliseconds())
-        assertTrue(row[Transactions.createdAt].toInstant(tz).toEpochMilliseconds() <= after.toEpochMilliseconds())
+        assertTrue(
+            row[Transactions.createdAt].toInstant(
+                tz,
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds() >= before.toEpochMilliseconds(),
+        )
+        assertTrue(
+            row[Transactions.createdAt].toInstant(
+                tz,
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ).toEpochMilliseconds() <= after.toEpochMilliseconds(),
+        )
         assertEquals(row[Transactions.createdAt], row[Transactions.updatedAt])
     }
 
@@ -262,7 +273,7 @@ class TransactionServiceTest {
         assertEquals(
             created.transaction.tradeDate,
             transactionRow(Uuid.parse(created.transaction.id))[Transactions.tradeDate]
-                .toInstant(TimeZone.currentSystemDefault())
+                .toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
                 .toEpochMilliseconds(),
         )
     }
@@ -468,7 +479,7 @@ class TransactionServiceTest {
         val row = transactionRow(id)
         assertEquals(
             Instant.fromEpochMilliseconds(1737041400000L),
-            row[Transactions.tradeDate].toInstant(TimeZone.currentSystemDefault()),
+            row[Transactions.tradeDate].toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE),
         )
     }
 
@@ -484,7 +495,10 @@ class TransactionServiceTest {
                 UpdateTransactionRequest(quantity = 250.0),
             )
 
-        val stored = transactionRow(id)[Transactions.updatedAt].toInstant(TimeZone.currentSystemDefault())
+        val stored =
+            transactionRow(
+                id,
+            )[Transactions.updatedAt].toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
         assertEquals(future.plus(1.milliseconds), stored)
         assertEquals(stored.toEpochMilliseconds(), updated.updatedAt)
     }
@@ -515,7 +529,12 @@ class TransactionServiceTest {
             assertTrue(results.all { it.isSuccess })
             val initial = Instant.fromEpochMilliseconds(created.transaction.updatedAt)
             assertTrue(
-                transactionRow(id)[Transactions.updatedAt].toInstant(TimeZone.currentSystemDefault()) > initial,
+                transactionRow(
+                    id,
+                )[Transactions.updatedAt].toInstant(
+                    TimeZoneContext.System.currentTimeZone(),
+                    TransitionHandler.USE_OFFSET_BEFORE,
+                ) > initial,
             )
         } finally {
             executor.shutdownNow()
@@ -553,7 +572,11 @@ class TransactionServiceTest {
             val row = transactionRow(id)
             assertNotNull(row[Transactions.deletedAt])
             val initial = Instant.fromEpochMilliseconds(created.transaction.updatedAt)
-            val storedUpdatedAt = row[Transactions.updatedAt].toInstant(TimeZone.currentSystemDefault())
+            val storedUpdatedAt =
+                row[Transactions.updatedAt].toInstant(
+                    TimeZoneContext.System.currentTimeZone(),
+                    TransitionHandler.USE_OFFSET_BEFORE,
+                )
             assertTrue(storedUpdatedAt > initial)
             updateResult.getOrNull()?.let { updated ->
                 assertTrue(storedUpdatedAt >= Instant.fromEpochMilliseconds(updated.updatedAt))
@@ -593,11 +616,16 @@ class TransactionServiceTest {
 
         transactionService.deleteTransaction(testUserId, id)
         val firstDelete = transactionRow(id)
-        val tz = TimeZone.currentSystemDefault()
-        val deletedAt = firstDelete[Transactions.deletedAt]?.toInstant(tz)
+        val tz = TimeZoneContext.System.currentTimeZone()
+        val deletedAt = firstDelete[Transactions.deletedAt]?.toInstant(tz, TransitionHandler.USE_OFFSET_BEFORE)
         assertNotNull(deletedAt)
         assertTrue(deletedAt.toEpochMilliseconds() >= beforeDelete.toEpochMilliseconds())
-        assertTrue(firstDelete[Transactions.updatedAt].toInstant(tz) > Instant.fromEpochMilliseconds(created.updatedAt))
+        assertTrue(
+            firstDelete[Transactions.updatedAt].toInstant(
+                tz,
+                TransitionHandler.USE_OFFSET_BEFORE,
+            ) > Instant.fromEpochMilliseconds(created.updatedAt),
+        )
         assertTrue(deletedAt.toEpochMilliseconds() >= created.updatedAt)
 
         transactionService.deleteTransaction(testUserId, id)

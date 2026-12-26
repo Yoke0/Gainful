@@ -4,6 +4,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.TimeZoneContext
+import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.number
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -57,49 +59,49 @@ fun LocalDateTime.formatCompactDateTime(): String = "${date.formatCompactDate()}
 
 /** Formats epoch milliseconds as `yyyy-MM-dd` in [timeZone]. */
 fun Long.formatLocalizedDate(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date.formatIsoDate()
 }
 
 /** Formats epoch milliseconds as `MM-dd` in [timeZone]. */
 fun Long.formatLocalizedMonthDay(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).date.formatIsoMonthDay()
 }
 
 /** Returns the local calendar year of epoch milliseconds in [timeZone], e.g. `2026`. */
 fun Long.localYear(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): Int {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).year
 }
 
 /** Formats epoch milliseconds as `HH:mm` in [timeZone]. */
 fun Long.formatLocalizedTime(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatClockTime()
 }
 
 /** Formats epoch milliseconds as local date-time text separated by a space in [timeZone]. */
 fun Long.formatLocalizedDateTime(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatIsoDateTime()
 }
 
 /** Formats epoch milliseconds as `yyyy-MM-dd HH:mm` in [timeZone]. */
 fun Long.formatLocalizedDateTimeMinute(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     return Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone).formatIsoDateTimeMinute()
 }
 
 /** Formats epoch milliseconds as `MM-dd HH:mm` in [timeZone]. */
 fun Long.formatLocalizedMonthDayTime(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): String {
     val dateTime = Instant.fromEpochMilliseconds(this).toLocalDateTime(timeZone)
     return "${dateTime.date.formatIsoMonthDay()} ${formatTimeText(dateTime.hour, dateTime.minute)}"
@@ -109,10 +111,10 @@ fun Long.formatLocalizedMonthDayTime(
 
 /** Parses `yyyy-MM-dd HH:mm` or `yyyy-MM-dd HH:mm:ss` in [timeZone]. */
 fun String.parseLocalizedDateTimeToEpochMillis(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): Long {
     val dt = LocalDateTime.parse(this.replace(" ", "T"))
-    return dt.toInstant(timeZone).toEpochMilliseconds()
+    return dt.toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
 }
 
 /**
@@ -126,7 +128,7 @@ fun String.parseLocalizedDateTimeToEpochMillis(
  * Returns `null` instead of throwing on malformed input.
  */
 fun String.tryParseLocalizedDateTimeToEpochMillis(
-    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+    timeZone: TimeZone = TimeZoneContext.System.currentTimeZone(),
 ): Long? {
     val normalized = this.trim().replace(" ", "T")
     if (normalized.isBlank()) return null
@@ -144,7 +146,10 @@ fun String.tryParseLocalizedDateTimeToEpochMillis(
         }
 
     for (candidate in candidates) {
-        val millis = runCatching { LocalDateTime.parse(candidate).toInstant(timeZone).toEpochMilliseconds() }.getOrNull()
+        val millis =
+            runCatching {
+                LocalDateTime.parse(candidate).toInstant(timeZone, TransitionHandler.USE_OFFSET_BEFORE).toEpochMilliseconds()
+            }.getOrNull()
         if (millis != null) return millis
     }
     return null
