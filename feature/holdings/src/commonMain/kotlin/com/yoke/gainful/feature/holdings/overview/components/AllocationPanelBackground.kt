@@ -38,8 +38,8 @@ internal fun rememberAllocationProgress(open: Boolean): State<Float> {
 }
 
 /**
- * The card/full-screen surface. At 0 it is the card (14dp, Midnight850, 1dp border); at 1 it is
- * the full-screen background (0dp, Midnight950, no border).
+ * The card/expanded surface. At 0 it is the card (14dp, Midnight850, 1dp border); at 1 it is
+ * the expanded background (0dp, Midnight950, no border).
  *
  * The shape and colors are resolved in the layer/draw phase so the 500ms morph does not
  * recompose either side of the transition.

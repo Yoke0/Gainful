@@ -12,7 +12,7 @@ import androidx.compose.ui.geometry.Rect
 val LocalSharedTransitionScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
 /**
- * Geometry shared by the allocation card and its full-screen overlay so label shared elements can
+ * Geometry shared by the allocation card and its expanded overlay so label shared elements can
  * be clipped to the card's scrolling viewport while the surface expands.
  */
 class SharedLabelOverlayState {
