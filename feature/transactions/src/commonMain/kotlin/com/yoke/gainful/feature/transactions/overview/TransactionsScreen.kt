@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -217,30 +218,36 @@ private fun TransactionsScreen(
                     enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                 ) {
-                    ActiveFiltersRow(
-                        filter = uiState.filter,
-                        stockLabel = selectedStockLabel,
-                        onRemoveType = {
-                            onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(type = null)))
-                        },
-                        onRemoveDate = {
-                            onIntent(
-                                TransactionsIntent.SetFilter(
-                                    uiState.filter.copy(
-                                        datePreset = TransactionDatePreset.ALL,
-                                        customStartDate = null,
-                                        customEndDate = null,
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        ActiveFiltersRow(
+                            filter = uiState.filter,
+                            stockLabel = selectedStockLabel,
+                            onRemoveType = {
+                                onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(type = null)))
+                            },
+                            onRemoveDate = {
+                                onIntent(
+                                    TransactionsIntent.SetFilter(
+                                        uiState.filter.copy(
+                                            datePreset = TransactionDatePreset.ALL,
+                                            customStartDate = null,
+                                            customEndDate = null,
+                                        ),
                                     ),
-                                ),
-                            )
-                        },
-                        onRemoveStock = {
-                            onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(assetId = null)))
-                        },
-                        onClear = {
-                            onIntent(TransactionsIntent.SetFilter(TransactionFilter()))
-                        },
-                    )
+                                )
+                            },
+                            onRemoveStock = {
+                                onIntent(TransactionsIntent.SetFilter(uiState.filter.copy(assetId = null)))
+                            },
+                            onClear = {
+                                onIntent(TransactionsIntent.SetFilter(TransactionFilter()))
+                            },
+                            modifier = Modifier.widthIn(max = PageContentMaxWidth).fillMaxWidth(),
+                        )
+                    }
                 }
             }
         },
@@ -404,10 +411,11 @@ private fun ActiveFiltersRow(
     onRemoveDate: () -> Unit,
     onRemoveStock: () -> Unit,
     onClear: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Row(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(vertical = 8.dp),

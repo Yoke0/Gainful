@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.api.Failure
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
+import com.yoke.gainful.designsystem.components.FormContentMaxWidth
 import com.yoke.gainful.designsystem.components.GainfulDialog
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -80,6 +81,7 @@ private fun AccountEntryScreen(
     onBack: (() -> Unit)?,
 ) {
     GainfulScaffold(
+        contentMaxWidth = FormContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.account_entry_title),

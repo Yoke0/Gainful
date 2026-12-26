@@ -11,50 +11,82 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Content width for pages on wide layouts. */
+/** Default maximum width for page content. */
 val PageContentMaxWidth = 960.dp
 
-/** True on expanded-width layouts; content max widths apply only there. */
-val LocalWideLayout = compositionLocalOf { false }
+/** Maximum width for single-column forms. */
+val FormContentMaxWidth = 560.dp
 
+/**
+ * Common page layout.
+ *
+ * [appTopBar] and [content] are centered independently. [appTopBar] is capped at
+ * [topBarMaxWidth] and [content] at [contentMaxWidth]. Pass `null` for intentional full-bleed
+ * content.
+ */
 @Composable
 fun GainfulScaffold(
     modifier: Modifier = Modifier.padding(horizontal = 16.dp),
-    contentMaxWidth: Dp? = null,
+    contentMaxWidth: Dp? = PageContentMaxWidth,
+    topBarMaxWidth: Dp? = PageContentMaxWidth,
     appTopBar: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val effectiveMaxWidth = contentMaxWidth.takeIf { LocalWideLayout.current }
-
     Box(
         modifier =
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
-        contentAlignment = Alignment.TopCenter,
     ) {
-        Column(
-            modifier =
-                modifier
-                    .then(
-                        if (effectiveMaxWidth != null) {
-                            Modifier.widthIn(max = effectiveMaxWidth)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .fillMaxWidth()
-                    .fillMaxHeight(),
-        ) {
-            appTopBar()
+        Column(modifier = modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .then(
+                                if (topBarMaxWidth != null) {
+                                    Modifier.widthIn(max = topBarMaxWidth)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .fillMaxWidth(),
+                ) {
+                    appTopBar()
+                }
+            }
 
-            content()
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    modifier =
+                        Modifier
+                            .then(
+                                if (contentMaxWidth != null) {
+                                    Modifier.widthIn(max = contentMaxWidth)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .fillMaxWidth()
+                            .fillMaxHeight(),
+                ) {
+                    content()
+                }
+            }
         }
     }
 }

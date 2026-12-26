@@ -26,7 +26,7 @@ import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_alert
 import org.jetbrains.compose.resources.painterResource
 
-/** Narrow phone-like column used by the login and registration forms on wide layouts. */
+/** Narrow phone-like content width used by authentication forms. */
 internal val AuthContentMaxWidth = 420.dp
 
 @Composable

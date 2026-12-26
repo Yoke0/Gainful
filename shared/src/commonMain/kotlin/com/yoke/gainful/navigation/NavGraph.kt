@@ -50,8 +50,6 @@ import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
-import com.yoke.gainful.designsystem.components.LocalTopAppBarTitleOffset
-import com.yoke.gainful.designsystem.components.LocalWideLayout
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
 import com.yoke.gainful.designsystem.components.NavigationRailItem
@@ -138,7 +136,6 @@ fun GainfulNavGraph(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
             LocalBottomBarVisible provides bottomBarVisible,
-            LocalWideLayout provides (isLargeScreen || isDesktop),
         ) {
             Box(
                 modifier =
@@ -191,14 +188,6 @@ fun GainfulNavGraph(
                                         CompactTopAppBarHeight
                                     } else {
                                         DefaultTopAppBarHeight
-                                    },
-                                LocalTopAppBarTitleOffset provides
-                                    if (windowChrome.titleBarHeight > 0.dp) {
-                                        // Center the title in the combined title-bar and top-bar
-                                        // height while keeping controls below the native title bar.
-                                        -(windowChrome.titleBarHeight * 0.5f)
-                                    } else {
-                                        0.dp
                                     },
                             ) {
                                 NavContentHost(

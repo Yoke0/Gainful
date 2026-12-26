@@ -62,7 +62,8 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-val SheetMaxWidth = 640.dp
+/** Maximum width for standard modal overlays: dialogs, bottom sheets, and centered sheets. */
+val OverlayMaxWidth = 640.dp
 private val SheetBottomPadding = 12.dp
 
 @Composable
@@ -157,7 +158,7 @@ fun GainfulBottomSheet(
             // The panel only reaches the window edges when it fills the available width. On wider
             // windows it is centered, so window horizontal insets (for example a landscape cutout)
             // must not be added to its content or the left and right margins become asymmetric.
-            val panelFillsWidth = maxWidth <= SheetMaxWidth
+            val panelFillsWidth = maxWidth <= OverlayMaxWidth
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
             // Base this on the window height before IME avoidance. Switching the header's parent
             // when the keyboard opens detaches its text field and drops focus on Android.
@@ -183,7 +184,7 @@ fun GainfulBottomSheet(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = SheetMaxWidth)
+                        .widthIn(max = OverlayMaxWidth)
                         .fillMaxWidth()
                         .heightIn(max = maxHeight)
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }

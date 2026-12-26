@@ -135,7 +135,6 @@ fun AccountSecurityScreen(
                     onClick = { showEmailOptions = false },
                 )
             },
-            maxWidth = 520.dp,
         ) {
             Column(
                 modifier =

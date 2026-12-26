@@ -5,7 +5,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
 import androidx.window.core.layout.WindowSizeClass
 
 internal enum class SheetHost {
@@ -21,9 +20,8 @@ internal enum class SheetHost {
  * so resizing across the breakpoint does not discard local draft state; close and reopen the sheet
  * to pick up the new host.
  *
- * [maxWidth] only applies to the centered host; the compact bottom sheet keeps its existing width
- * behavior. The decision follows the window width instead of the platform, so a narrow desktop
- * window and a wide tablet follow the same rule.
+ * Both hosts use [OverlayMaxWidth]. The decision follows the window width instead of the platform,
+ * so a narrow desktop window and a wide tablet follow the same rule.
  */
 @Composable
 fun GainfulAdaptiveSheet(
@@ -34,7 +32,6 @@ fun GainfulAdaptiveSheet(
     dismissRequested: Boolean = false,
     dismissEnabled: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
-    maxWidth: Dp = SheetMaxWidth,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -63,7 +60,6 @@ fun GainfulAdaptiveSheet(
                 dismissRequested = dismissRequested,
                 dismissEnabled = dismissEnabled,
                 footer = footer,
-                maxWidth = maxWidth,
                 content = content,
             )
         }

@@ -66,8 +66,9 @@ import kotlin.math.roundToInt
  *
  * On compact widths this is an expandable bottom sheet; on expanded widths it becomes a large
  * centered dialog with the same header, progress and content. The host is fixed while the sheet is
- * open. Secondary sheets should be rendered through [overlay] inside this dialog instead of opening
- * nested dialogs, which is unreliable on iOS.
+ * open. Both the entry sheet and the expanded workspace use [OverlayMaxWidth]. Secondary sheets
+ * should be rendered through [overlay] inside this dialog instead of opening nested dialogs, which
+ * is unreliable on iOS.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -162,7 +163,7 @@ private fun ExpandableBottomSheet(
         ) {
             // Only a full-width panel reaches the window edges; a centered panel must not inherit
             // window horizontal insets or its left and right content margins become asymmetric.
-            val panelFillsWidth = maxWidth <= SheetMaxWidth
+            val panelFillsWidth = maxWidth <= OverlayMaxWidth
             val topInsetPx = WindowInsets.safeDrawing.getTop(density)
 
             val dragModifier =
@@ -206,7 +207,7 @@ private fun ExpandableBottomSheet(
                 modifier =
                     Modifier
                         .align(Alignment.BottomCenter)
-                        .widthIn(max = SheetMaxWidth)
+                        .widthIn(max = OverlayMaxWidth)
                         .fillMaxWidth()
                         .graphicsLayer { alpha = if (motion.entered) 1f else 0f }
                         .onSizeChanged { panelHeightPx = it.height }
@@ -304,7 +305,7 @@ private fun ExpandableCenteredSheet(
                 Column(
                     modifier =
                         Modifier
-                            .widthIn(max = PageContentMaxWidth)
+                            .widthIn(max = OverlayMaxWidth)
                             .fillMaxWidth()
                             .heightIn(max = panelMaxHeight)
                             .clip(cardShape)
