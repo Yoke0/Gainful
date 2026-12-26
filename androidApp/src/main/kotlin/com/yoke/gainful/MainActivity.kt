@@ -1,5 +1,6 @@
 package com.yoke.gainful
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -12,7 +13,10 @@ import com.yoke.gainful.widget.WidgetRefreshWorker
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            // The app is dark-only; keep the gesture bar transparent instead of letting the
+            // system light mode add a light navigation bar scrim behind it.
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         initKoin(applicationContext)
