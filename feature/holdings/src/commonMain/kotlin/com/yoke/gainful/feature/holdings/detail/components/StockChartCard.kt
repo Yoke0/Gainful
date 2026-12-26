@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,8 +29,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.GainfulDropdownMenu
+import com.yoke.gainful.designsystem.components.GainfulDropdownMenuItem
 import com.yoke.gainful.designsystem.components.LoadingSpinner
 import com.yoke.gainful.feature.holdings.detail.DailyChartView
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
@@ -40,7 +44,6 @@ import com.yoke.gainful.model.ChartPeriod
 import com.yoke.gainful.ui.ChartPlaceholder
 import com.yoke.gainful.ui.DailyPriceChart
 import com.yoke.gainful.ui.KLineChart
-import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.chart_daily
@@ -50,6 +53,7 @@ import gainful.feature.holdings.generated.resources.chart_min_15
 import gainful.feature.holdings.generated.resources.chart_min_30
 import gainful.feature.holdings.generated.resources.chart_min_5
 import gainful.feature.holdings.generated.resources.chart_min_60
+import gainful.feature.holdings.generated.resources.chart_minute_interval
 import gainful.feature.holdings.generated.resources.chart_monthly
 import gainful.feature.holdings.generated.resources.chart_trends
 import gainful.feature.holdings.generated.resources.chart_trends_5d
@@ -78,6 +82,22 @@ internal fun ChartPeriod.localizedLabel(): String =
         ChartPeriod.MIN_30 -> stringResource(Res.string.chart_min_30)
         ChartPeriod.MIN_60 -> stringResource(Res.string.chart_min_60)
     }
+
+internal fun splitPeriodLabel(label: String): Pair<String, String> {
+    val numberEnd = label.indexOfFirst { !it.isDigit() }.let { if (it == -1) label.length else it }
+    return label.take(numberEnd) to label.drop(numberEnd)
+}
+
+@Composable
+private fun ChartPeriod.menuLabel(): AnnotatedString {
+    val (number, unit) = splitPeriodLabel(localizedLabel())
+    return buildAnnotatedString {
+        withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) {
+            append(number)
+        }
+        append(unit)
+    }
+}
 
 @Composable
 internal fun StockChartCard(
@@ -228,49 +248,21 @@ private fun PeriodTabs(
                 showChevron = true,
                 chevronUp = minutesExpanded,
             )
-            DropdownMenu(
+            GainfulDropdownMenu(
                 expanded = minutesExpanded,
                 onDismissRequest = { minutesExpanded = false },
-                modifier =
-                    Modifier
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+                width = 152.dp,
+                header = stringResource(Res.string.chart_minute_interval),
             ) {
                 listOf(ChartPeriod.MIN_1, ChartPeriod.MIN_5, ChartPeriod.MIN_15, ChartPeriod.MIN_30, ChartPeriod.MIN_60)
                     .forEach { period ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = period.localizedLabel(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontFamily = FontFamily.Monospace,
-                                    color =
-                                        if (selectedPeriod == period) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            },
+                        GainfulDropdownMenuItem(
+                            label = period.menuLabel(),
+                            selected = selectedPeriod == period,
                             onClick = {
                                 minutesExpanded = false
                                 onPeriodSelected(period)
                             },
-                            trailingIcon =
-                                if (selectedPeriod == period) {
-                                    {
-                                        Icon(
-                                            painter = painterResource(DsRes.drawable.ic_check),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(11.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
                         )
                     }
             }
@@ -300,10 +292,10 @@ private fun PeriodTab(
                 .border(
                     width = 1.dp,
                     color =
-                        if (isActive) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                        when {
+                            chevronUp -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                            isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            else -> MaterialTheme.colorScheme.outlineVariant
                         },
                     shape = shape,
                 )

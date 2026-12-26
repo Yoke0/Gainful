@@ -11,6 +11,7 @@
     <string name="chart_min_15">15min</string>
     <string name="chart_min_30">30min</string>
     <string name="chart_min_60">60min</string>
+    <string name="chart_minute_interval">Minute interval</string>
     <string name="holdings_title">Holdings</string>
     <string name="holdings_detail_header">Holdings Detail</string>
     <string name="total_assets">Total Assets</string>
@@ -25,7 +26,7 @@
     <string name="count_unit">holdings</string>
     <string name="holdings_count">%1$d holdings</string>
     <string name="closed_count">%1$d closed</string>
-    <string name="sort_by">Sort</string>
+    <string name="sort_by">Sort by</string>
     <string name="sort_quantity">Quantity</string>
     <string name="sort_market_value">Market value</string>
     <string name="sort_day_pnl">Today\'s P&amp;L</string>

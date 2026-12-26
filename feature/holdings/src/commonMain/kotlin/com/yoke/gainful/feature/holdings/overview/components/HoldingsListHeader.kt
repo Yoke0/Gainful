@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,15 +25,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.GainfulDropdownMenu
+import com.yoke.gainful.designsystem.components.GainfulDropdownMenuItem
 import com.yoke.gainful.feature.holdings.overview.HoldingsSort
 import com.yoke.gainful.feature.holdings.overview.label
-import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.closed_count
 import gainful.feature.holdings.generated.resources.closed_positions
 import gainful.feature.holdings.generated.resources.count_unit
 import gainful.feature.holdings.generated.resources.holdings_detail_header
+import gainful.feature.holdings.generated.resources.sort_by
 import gainful.feature.holdings.generated.resources.sort_content_description
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -73,46 +73,20 @@ internal fun HoldingsListHeader(
                     expanded = expanded,
                     onClick = { expanded = true },
                 )
-                DropdownMenu(
+                GainfulDropdownMenu(
                     expanded = expanded,
                     onDismissRequest = { expanded = false },
-                    modifier =
-                        Modifier
-                            .clip(MaterialTheme.shapes.medium)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium),
+                    width = 184.dp,
+                    header = stringResource(Res.string.sort_by),
                 ) {
                     HoldingsSort.entries.forEach { option ->
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = option.label(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color =
-                                        if (option == sort) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                )
-                            },
+                        GainfulDropdownMenuItem(
+                            label = option.label(),
+                            selected = option == sort,
                             onClick = {
                                 expanded = false
                                 onSortSelected(option)
                             },
-                            trailingIcon =
-                                if (option == sort) {
-                                    {
-                                        Icon(
-                                            painter = painterResource(DsRes.drawable.ic_check),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(14.dp),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                } else {
-                                    null
-                                },
                         )
                     }
                 }
@@ -150,7 +124,7 @@ private fun CountPill(count: Int) {
     Row(
         modifier =
             Modifier
-                .height(28.dp)
+                .height(32.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
@@ -178,13 +152,32 @@ private fun SortChip(
     expanded: Boolean,
     onClick: () -> Unit,
 ) {
+    val containerColor =
+        if (expanded) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        }
+    val borderColor =
+        if (expanded) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant
+        }
+    val contentColor =
+        if (expanded) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        }
+
     Row(
         modifier =
             Modifier
                 .height(32.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                .background(containerColor)
+                .border(1.dp, borderColor, CircleShape)
                 .clickable(
                     onClickLabel = stringResource(Res.string.sort_content_description, label),
                     onClick = onClick,
@@ -195,7 +188,7 @@ private fun SortChip(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = contentColor,
             maxLines = 1,
         )
         Icon(
@@ -205,7 +198,7 @@ private fun SortChip(
                 Modifier
                     .size(10.dp)
                     .rotate(if (expanded) 180f else 0f),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = contentColor,
         )
     }
 }
