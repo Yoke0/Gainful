@@ -34,6 +34,12 @@ val SidebarWidth = 248.dp
 /** Width of the sidebar when only avatars and icons are shown. */
 val SidebarCollapsedWidth = 80.dp
 
+/** Minimum width of the expanded desktop sidebar. */
+val SidebarMinWidth = 180.dp
+
+/** Maximum width of the expanded desktop sidebar. */
+val SidebarMaxWidth = 320.dp
+
 @Composable
 fun SidebarItem(
     label: String,

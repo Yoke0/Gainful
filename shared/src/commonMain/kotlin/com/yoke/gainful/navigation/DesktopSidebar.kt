@@ -2,9 +2,17 @@ package com.yoke.gainful.navigation
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,12 +21,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -26,37 +38,44 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
 import com.yoke.gainful.designsystem.components.NavMotion
-import com.yoke.gainful.designsystem.components.SidebarCollapsedWidth
 import com.yoke.gainful.designsystem.components.SidebarItem
-import com.yoke.gainful.designsystem.components.SidebarWidth
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.ProfileAvatar
-import gainful.core.designsystem.generated.resources.ic_chevron_left
-import gainful.core.designsystem.generated.resources.ic_chevron_right
+import gainful.core.designsystem.generated.resources.app_icon
+import gainful.core.designsystem.generated.resources.ic_side_navigation
+import gainful.core.designsystem.generated.resources.ic_side_navigation_off
 import gainful.shared.generated.resources.Res
+import gainful.shared.generated.resources.app_name
 import gainful.shared.generated.resources.sidebar_collapse
 import gainful.shared.generated.resources.sidebar_expand
 import gainful.shared.generated.resources.sidebar_local_account
+import gainful.shared.generated.resources.sidebar_resize
 import gainful.shared.generated.resources.sidebar_sign_in_to_sync
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
+
+private val BrandLogoShape = RoundedCornerShape(8.dp)
 
 @Composable
 internal fun DesktopSidebar(
@@ -68,81 +87,287 @@ internal fun DesktopSidebar(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var collapsed by remember { mutableStateOf(false) }
+    val sidebarState = remember { SidebarResizeState() }
     val sidebarWidth by animateDpAsState(
-        targetValue = if (collapsed) SidebarCollapsedWidth else SidebarWidth,
-        animationSpec = NavMotion.MoveDp,
+        targetValue = sidebarState.targetWidth,
+        animationSpec = if (sidebarState.dragging) snap() else NavMotion.MoveDp,
         label = "sidebarWidth",
     )
+    val currentWidth = rememberUpdatedState(sidebarWidth)
+    val density = LocalDensity.current
+    val resizeLabel = stringResource(Res.string.sidebar_resize)
+    val handleInteraction = remember { MutableInteractionSource() }
+    val handleHovered by handleInteraction.collectIsHoveredAsState()
+    val handleColor by animateColorAsState(
+        targetValue =
+            if (handleHovered || sidebarState.dragging) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
+            },
+        animationSpec = NavMotion.LabelColor,
+        label = "sidebarResizeHandle",
+    )
 
-    Column(
+    Box(
         modifier =
             modifier
                 .fillMaxHeight()
                 .width(sidebarWidth)
-                .padding(
-                    start = 12.dp,
-                    top = titleBarHeight,
-                    end = 12.dp,
-                    bottom = 12.dp,
-                ),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+                .zIndex(1f),
     ) {
-        SidebarProfile(
-            profile = profile,
-            enabled = navigationEnabled,
-            collapsed = collapsed,
-            onProfileClick = onProfileClick,
-            onToggleCollapsed = { collapsed = !collapsed },
-        )
-
         Column(
             modifier =
                 Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .fillMaxSize()
+                    .padding(
+                        start = 12.dp,
+                        top = titleBarHeight,
+                        end = 12.dp,
+                        bottom = 12.dp,
+                    ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SidebarNavItems(
-                keys = TOP_LEVEL_NAV_ITEMS.keys.filter { it != SettingsNavKey },
-                selectedKey = selectedKey,
+            SidebarHeader(
+                expanded = sidebarState.isExpanded,
                 enabled = navigationEnabled,
-                showLabel = !collapsed,
-                onNavigate = onNavigate,
+                onCollapse = sidebarState::collapse,
+                onExpand = sidebarState::expand,
             )
+
+            Column(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                SidebarNavItems(
+                    keys = TOP_LEVEL_NAV_ITEMS.keys.filter { it != SettingsNavKey },
+                    selectedKey = selectedKey,
+                    enabled = navigationEnabled,
+                    showLabel = sidebarState.isExpanded,
+                    onNavigate = onNavigate,
+                )
+            }
+
+            if (sidebarState.isExpanded) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant,
+                )
+            }
+
+            SidebarAccount(
+                profile = profile,
+                enabled = navigationEnabled,
+                expanded = sidebarState.isExpanded,
+                onProfileClick = onProfileClick,
+            )
+
+            val settings = TOP_LEVEL_NAV_ITEMS[SettingsNavKey]
+            if (settings != null) {
+                val selected = selectedKey == SettingsNavKey
+                SidebarItem(
+                    label = settings.label(),
+                    selected = selected,
+                    onClick = { onNavigate(SettingsNavKey) },
+                    enabled = navigationEnabled,
+                    showLabel = sidebarState.isExpanded,
+                    icon = { settings.icon(selected) },
+                )
+            }
         }
 
-        if (!collapsed) {
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-        }
-
-        val settings = TOP_LEVEL_NAV_ITEMS[SettingsNavKey]
-        if (settings != null) {
-            val selected = selectedKey == SettingsNavKey
-            SidebarItem(
-                label = settings.label(),
-                selected = selected,
-                onClick = { onNavigate(SettingsNavKey) },
-                enabled = navigationEnabled,
-                showLabel = !collapsed,
-                icon = { settings.icon(selected) },
+        Box(
+            modifier =
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .offset(x = 6.dp)
+                    .fillMaxHeight()
+                    .width(12.dp)
+                    .sidebarResizeCursor()
+                    .hoverable(handleInteraction)
+                    .semantics { contentDescription = resizeLabel }
+                    .pointerInput(sidebarState) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { sidebarState.startDrag(currentWidth.value) },
+                            onHorizontalDrag = { change, dragAmount ->
+                                change.consume()
+                                sidebarState.dragBy(with(density) { dragAmount.toDp() })
+                            },
+                            onDragEnd = { sidebarState.endDrag() },
+                            onDragCancel = { sidebarState.cancelDrag() },
+                        )
+                    },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .width(4.dp)
+                        .height(44.dp)
+                        .clip(CircleShape)
+                        .background(handleColor),
             )
         }
     }
 }
 
 @Composable
-private fun SidebarProfile(
+private fun SidebarHeader(
+    expanded: Boolean,
+    enabled: Boolean,
+    onCollapse: () -> Unit,
+    onExpand: () -> Unit,
+) {
+    val appName = stringResource(Res.string.app_name)
+    val collapseLabel = stringResource(Res.string.sidebar_collapse)
+    val expandLabel = stringResource(Res.string.sidebar_expand)
+
+    Row(
+        modifier = Modifier.fillMaxWidth().height(36.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (expanded) {
+            BrandLabel(
+                appName = appName,
+                modifier = Modifier.weight(1f),
+            )
+            SidebarIconButton(
+                icon = painterResource(DsRes.drawable.ic_side_navigation_off),
+                contentDescription = collapseLabel,
+                enabled = enabled,
+                onClick = onCollapse,
+            )
+        } else {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                BrandExpandButton(
+                    expandLabel = expandLabel,
+                    enabled = enabled,
+                    onExpand = onExpand,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BrandLabel(
+    appName: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        BrandLogo()
+        Text(
+            text = appName,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun BrandExpandButton(
+    expandLabel: String,
+    enabled: Boolean,
+    onExpand: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val showExpand = enabled && (hovered || focused)
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (showExpand) 0f else 1f,
+        animationSpec = tween(durationMillis = 140),
+        label = "sidebarBrandLogoAlpha",
+    )
+    val expandAlpha by animateFloatAsState(
+        targetValue = if (showExpand) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "sidebarExpandIconAlpha",
+    )
+    val containerColor by animateColorAsState(
+        targetValue =
+            if (hovered && enabled) {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+            } else {
+                Color.Transparent
+            },
+        animationSpec = NavMotion.LabelColor,
+        label = "sidebarBrandButtonContainer",
+    )
+
+    Box(
+        modifier =
+            Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(containerColor)
+                .semantics { contentDescription = expandLabel }
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onExpand,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        BrandLogo(
+            modifier =
+                Modifier.graphicsLayer {
+                    alpha = logoAlpha
+                },
+        )
+        Icon(
+            painter = painterResource(DsRes.drawable.ic_side_navigation),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier =
+                Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        alpha = expandAlpha
+                    },
+        )
+    }
+}
+
+@Composable
+private fun BrandLogo(modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(DsRes.drawable.app_icon),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier =
+            modifier
+                .size(28.dp)
+                .clip(BrandLogoShape)
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                    shape = BrandLogoShape,
+                ),
+    )
+}
+
+@Composable
+private fun SidebarAccount(
     profile: UserProfile?,
     enabled: Boolean,
-    collapsed: Boolean,
+    expanded: Boolean,
     onProfileClick: () -> Unit,
-    onToggleCollapsed: () -> Unit,
 ) {
     val nickname = profile?.nickname?.takeIf { it.isNotBlank() }
     val username = profile?.username?.takeIf { it.isNotBlank() }
@@ -157,11 +382,44 @@ private fun SidebarProfile(
             else -> null
         }
 
-    if (collapsed) {
-        Column(
+    if (expanded) {
+        ProfileClickTarget(
+            enabled = enabled,
+            onClick = onProfileClick,
             modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        ) {
+            ProfileAvatar(
+                avatarUrl = profile?.avatarUrl,
+                size = 40.dp,
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (detail != null) {
+                    Text(
+                        text = detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    } else {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
         ) {
             ProfileClickTarget(
                 enabled = enabled,
@@ -175,60 +433,6 @@ private fun SidebarProfile(
                     size = 40.dp,
                 )
             }
-
-            SidebarIconButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_right),
-                contentDescription = stringResource(Res.string.sidebar_expand),
-                enabled = enabled,
-                onClick = onToggleCollapsed,
-            )
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            ProfileClickTarget(
-                enabled = enabled,
-                onClick = onProfileClick,
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-            ) {
-                ProfileAvatar(
-                    avatarUrl = profile?.avatarUrl,
-                    size = 40.dp,
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(
-                        text = name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (detail != null) {
-                        Text(
-                            text = detail,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-
-            SidebarIconButton(
-                icon = painterResource(DsRes.drawable.ic_chevron_left),
-                contentDescription = stringResource(Res.string.sidebar_collapse),
-                enabled = enabled,
-                onClick = onToggleCollapsed,
-            )
         }
     }
 }

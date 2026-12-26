@@ -19,7 +19,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
-| `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item, width, and collapsed width |
+| `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` / `SidebarMinWidth` / `SidebarMaxWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item and width tokens; expanded width can be dragged between 180dp and 320dp with a resize cursor, collapsed width is 80dp |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area and 12dp bottom inset |
 | `GainfulAdaptiveSheet` / `GainfulCenteredSheet` | `components/AdaptiveSheet.kt` / `components/CenteredSheet.kt` | Adaptive sheet host: bottom sheet below 840dp, centered dialog at expanded widths; standard overlays use `OverlayMaxWidth` (640dp) |
 | `GainfulExpandableSheet` | `components/ExpandableSheet.kt` | Multi-step workspace: expandable bottom sheet on compact widths, large centered dialog at expanded widths; all modal states use `OverlayMaxWidth` (640dp) |
