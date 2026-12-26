@@ -2,57 +2,73 @@ package com.yoke.gainful.file
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import gainful.core.file.generated.resources.Res
-import gainful.core.file.generated.resources.image_picker_filter
 import gainful.core.file.generated.resources.image_picker_title
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
-import java.io.File
-import javax.swing.JFileChooser
-import javax.swing.filechooser.FileNameExtensionFilter
+import java.awt.FileDialog
 
 @Composable
 actual fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): ImagePickerLauncher {
     val title = stringResource(Res.string.image_picker_title)
-    val filter = stringResource(Res.string.image_picker_filter)
     val currentOnResult = rememberUpdatedState(onResult)
-    return remember(title, filter) {
+    val scope = rememberCoroutineScope()
+    return remember(title, scope) {
         object : ImagePickerLauncher {
+            private var picking = false
+
             override fun launch() {
-                val chooser =
-                    JFileChooser().apply {
-                        dialogTitle = title
-                        fileSelectionMode = JFileChooser.FILES_ONLY
-                        isMultiSelectionEnabled = false
-                        fileFilter =
-                            FileNameExtensionFilter(
-                                filter,
-                                "jpg",
-                                "jpeg",
-                                "png",
-                                "webp",
-                            )
+                if (picking) return
+                picking = true
+                scope.launch {
+                    try {
+                        val result =
+                            try {
+                                val dialog = createFileDialog(title, FileDialog.LOAD)
+                                dialog.setExtensionFilter(IMAGE_EXTENSIONS)
+                                dialog.isVisible = true
+                                val selectedFile = dialog.selectedFile()
+                                if (selectedFile == null) {
+                                    ImagePickResult.Cancelled
+                                } else {
+                                    withContext(Dispatchers.IO) {
+                                        when {
+                                            !selectedFile.isFile ||
+                                                !selectedFile.name.hasExtension(IMAGE_EXTENSIONS) -> {
+                                                ImagePickResult.Failed
+                                            }
+
+                                            selectedFile.length() > MAX_IMAGE_PICK_BYTES -> {
+                                                ImagePickResult.TooLarge
+                                            }
+
+                                            else -> {
+                                                try {
+                                                    ImagePickResult.Success(selectedFile.readBytes(), selectedFile.name)
+                                                } catch (cancelled: CancellationException) {
+                                                    throw cancelled
+                                                } catch (_: Exception) {
+                                                    ImagePickResult.Failed
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                ImagePickResult.Failed
+                            }
+                        currentOnResult.value(result)
+                    } finally {
+                        picking = false
                     }
-                if (chooser.showOpenDialog(null) != JFileChooser.APPROVE_OPTION) {
-                    currentOnResult.value(ImagePickResult.Cancelled)
-                    return
                 }
-                val file = chooser.selectedFile ?: File("")
-                if (!file.isFile) {
-                    currentOnResult.value(ImagePickResult.Failed)
-                    return
-                }
-                currentOnResult.value(
-                    if (file.length() > MAX_IMAGE_PICK_BYTES) {
-                        ImagePickResult.TooLarge
-                    } else {
-                        try {
-                            ImagePickResult.Success(file.readBytes(), file.name)
-                        } catch (_: Exception) {
-                            ImagePickResult.Failed
-                        }
-                    },
-                )
             }
         }
     }

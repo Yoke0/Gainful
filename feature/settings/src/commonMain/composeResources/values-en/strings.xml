@@ -58,6 +58,7 @@
     <string name="import_entry_hint">CSV · UTF-8 · Buy / Sell / Dividend</string>
     <string name="import_entry_browse">Browse files</string>
     <string name="import_entry_template">Download template</string>
+    <string name="import_template_save_title">Save CSV Template</string>
     <string name="import_entry_guide">Format guide</string>
     <string name="import_guide_title">CSV format guide</string>
     <string name="import_guide_headers_label">Required columns</string>
@@ -138,6 +139,8 @@
     <string name="import_error_read_title">Could not read existing transactions</string>
     <string name="import_error_read_body">Choose the file again to retry.</string>
     <string name="import_error_view_guide">View CSV format guide</string>
+    <string name="import_file_pick_failed">Could not read the selected file. Try again.</string>
+    <string name="import_template_save_failed">Could not save the template. Try again.</string>
     <string name="option_color_subtitle">Choose how gains and losses are colored</string>
     <string name="option_color_red_desc">Gains in red, losses in green</string>
     <string name="option_color_green_desc">Gains in green, losses in red</string>

@@ -13,6 +13,7 @@ import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.testing.FakeAuthRepository
+import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
@@ -99,11 +100,11 @@ class SettingsViewModelTest {
                 assertTrue(newCsv.contains("new"))
                 oldResult.complete(listOf(item("old")))
                 runCurrent()
-                vm.onExportFileSaved(true, oldRequest)
+                vm.onExportFileSaved(CsvSaveResult.Saved, oldRequest)
                 assertEquals(newCsv, vm.uiState.value.exportCsvContent)
                 assertEquals(newRequest, vm.uiState.value.exportRequestId)
                 assertNull(vm.uiState.value.exportResult)
-                vm.onExportFileSaved(true, newRequest)
+                vm.onExportFileSaved(CsvSaveResult.Saved, newRequest)
                 assertNotNull(vm.uiState.value.exportResult)
             }
         }
@@ -128,8 +129,8 @@ class SettingsViewModelTest {
                 assertEquals(request, vm.uiState.value.exportRequestId)
                 transactions.value = listOf(item("a").transaction, item("b").transaction)
                 runCurrent()
-                vm.onExportFileSaved(true, request)
-                vm.onExportFileSaved(true, request)
+                vm.onExportFileSaved(CsvSaveResult.Saved, request)
+                vm.onExportFileSaved(CsvSaveResult.Saved, request)
                 runCurrent()
                 assertEquals(1, vm.uiState.value.exportResult?.recordCount)
                 assertEquals(2, vm.uiState.value.transactionCount)
@@ -149,10 +150,31 @@ class SettingsViewModelTest {
                 vm.onIntent(SettingsIntent.ShowExportSheet)
                 vm.onIntent(SettingsIntent.ConfirmExport(config))
                 runCurrent()
-                vm.onExportFileSaved(false, vm.uiState.value.exportRequestId)
+                vm.onExportFileSaved(CsvSaveResult.Cancelled, vm.uiState.value.exportRequestId)
                 runCurrent()
                 assertTrue(vm.uiState.value.showExportSheet)
                 assertFalse(vm.uiState.value.exportInProgress)
+                assertFalse(vm.uiState.value.exportError)
+                assertNull(vm.uiState.value.exportResult)
+                assertNull(vm.uiState.value.exportCsvContent)
+                assertEquals(0, repository.exportWrites)
+            }
+        }
+
+    @Test
+    fun failedNativeSave_reopensConfirmationWithError() =
+        runTest {
+            val repository = FakeSettingsRepository()
+            withViewModel(repository = repository) { vm ->
+                runCurrent()
+                vm.onIntent(SettingsIntent.ShowExportSheet)
+                vm.onIntent(SettingsIntent.ConfirmExport(config))
+                runCurrent()
+                vm.onExportFileSaved(CsvSaveResult.Failed, vm.uiState.value.exportRequestId)
+                runCurrent()
+                assertTrue(vm.uiState.value.showExportSheet)
+                assertFalse(vm.uiState.value.exportInProgress)
+                assertTrue(vm.uiState.value.exportError)
                 assertNull(vm.uiState.value.exportResult)
                 assertNull(vm.uiState.value.exportCsvContent)
                 assertEquals(0, repository.exportWrites)
@@ -204,7 +226,7 @@ class SettingsViewModelTest {
                 vm.onIntent(SettingsIntent.ShowExportSheet)
                 vm.onIntent(SettingsIntent.ConfirmExport(config))
                 runCurrent()
-                vm.onExportFileSaved(true, vm.uiState.value.exportRequestId)
+                vm.onExportFileSaved(CsvSaveResult.Saved, vm.uiState.value.exportRequestId)
                 runCurrent()
                 assertNotNull(vm.uiState.value.exportResult)
                 assertTrue(vm.uiState.value.exportError)

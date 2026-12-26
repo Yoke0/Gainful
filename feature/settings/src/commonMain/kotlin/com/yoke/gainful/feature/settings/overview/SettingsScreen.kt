@@ -101,8 +101,8 @@ fun SettingsScreen(
             fileUtil.saveFile(
                 fileName = "${uiState.exportFileName}.csv",
                 content = csv,
-            ) { success ->
-                viewModel.onExportFileSaved(success, requestId)
+            ) { result ->
+                viewModel.onExportFileSaved(result, requestId)
             }
         }
     }
