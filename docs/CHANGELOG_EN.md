@@ -2,6 +2,87 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-26
+
+### Added
+
+#### Accounts & Authentication
+- Added email registration and verification, with login by username or email; registration checks email/username conflicts before submitting and offers conflict recovery
+- Added forgot password, change password, dual-OTP email change, current-email verification, and account security pages; changing password, resetting password, or changing email signs out other sessions
+- Redesigned login and registration screens with swipeable recent accounts (up to 8), cached avatars, field-level errors, loading states, and generic conflict handling
+- Added profile page with inline nickname editing, gallery/camera avatar picker, gesture crop and upload, registration date, session list, and sign out; new accounts default their nickname to the username
+- Sessions report structured device metadata (platform, model, OS version, app version, installation ID), and the device list shows platform, model, OS version, a current-device badge, last sign-in and last active times, with revocation for other sessions
+- Added multi-account local data isolation: transactions, sync queue, P&L cache, settings, watchlist, sync cursors, and import summaries are stored per account; the app can be used locally without signing in
+- Added local account switching and management; switching keeps each account's data, signing out deletes the current account's local business data while keeping its account entry, and removing an account requires the password
+- Added a client session state machine for startup restoration, session expiry, sign out, account switching, keep/clear prompts for unowned local data, and sync lifecycle
+
+#### Sync
+- Transaction sync now uses server-issued `(updatedAt, id)` cursors, soft-delete tombstones, and per-account cursors; transactions use client-generated UUIDs with idempotent creates and server-authoritative `updatedAt`
+- Added an atomic local outbox, per-transaction serialized writes, bounded retries, and a one-time local transaction migration with backup, confirmation, verification, and recovery
+- Transaction sync is now foreground-aware: foreground, screen entry, and 5-minute fallback triggers, 30-second freshness checks, paused background polling, and exponential backoff on pull failures
+- Added watchlist server sync with versioned optimistic concurrency, a 100-item limit, three-way merge, and follow times
+- Sync errors, invalid cursors, and migration decisions now surface retry/confirm/cancel actions in the UI, plus a sync-error snackbar
+
+#### Server & Security
+- Unified API error responses as `code`/`message`/`requestId`, with `X-Request-Id` generated per request and carried through logs
+- Added rate limits for registration, refresh, and general API calls; persistent login-failure lockout; JSON and avatar request-body limits; and in-process serialization of concurrent logins from the same IP
+- Production startup now requires an explicit `JWT_SECRET`, and `APP_ENV` defaults to production; Swagger/OpenAPI are disabled in production; CORS denies by default with explicit allowlists and trusted-proxy configuration; added `/health`
+- Added refresh-token rotation with reuse detection, absolute session expiry, and last-active tracking; password policy of 8–128 characters, 600,000 PBKDF2 iterations, anti-enumeration login, username/email normalization, and avatar MIME/magic-byte validation
+- Added Flyway V1–V12 versioned migrations and removed startup schema mutation; added branded verification emails (SMTP outbox) and production email configuration validation
+- Unified the client `Failure` model and shared error copy, with request timeouts, idempotent GET retries, 429 `Retry-After` handling, and a single refresh for concurrent 401s
+
+#### Desktop
+- Added a collapsible immersive sidebar; macOS keeps native traffic lights while extending content to the window top, and Windows/Linux keep native title bars
+- Persisted window size, position, and floating/maximized/fullscreen placement; macOS title-bar double-click toggles maximize/restore
+- Replaced file pickers with native AWT `FileDialog`, unified CSV import/export/template results and failure feedback, and declared macOS Chinese/English localizations
+- Desktop session device label and User-Agent now use the account name, falling back to `Desktop` when it cannot be encoded safely
+
+#### Shared UI
+- Added `GainfulAdaptiveSheet`/`GainfulCenteredSheet`: bottom sheet below 840dp and centered dialog above it; expandable workspaces use a large centered dialog on wide windows
+- Added shared `GainfulDropdownMenu`; holdings sorting and stock minute-period menus now use it
+- Reworked snackbar visuals with tone icons, action/dismiss buttons, and consistent avoidance of bottom bars, IME, wide layouts, and side navigation
+- Unified page, form, auth, and overlay widths: page 960dp, form 560dp, auth 420dp, overlay 640dp; top bar and content center independently
+- Unified dashboard P&L grids to a 3/4-column rule, changed the expanded month grid to 4 columns, and made the expanded allocation panel follow content width
+- Added the `core/timeago` relative-time module and used relative labels for login-device times
+- Kept the Android gesture bar dark under system light mode
+
+### UX Improvements
+
+- Splash now restores the session only and no longer waits for quote/K-line warmup; the dashboard refreshes quotes after first content and warms K-lines, with concurrent refreshes serialized
+- Holdings total-assets card now shows holding P&L; transaction forms and CSV import share the server's transaction validation rules
+- Profile refresh now has a 5-minute freshness window, refreshes on page entry when stale, and retries after failures; avatar, nickname, and profile-refresh writes are serialized
+- Removed the follow-time badge from watchlist rows while keeping follow-time data and the unfollow confirmation timestamp
+- Desktop now uses a compact top bar with the title aligned to the native title-bar area and unified content/overlay widths
+- Added localized copy, loading/error states, retries, and accessibility semantics across login, registration, profile, device list, and sync flows
+
+### Fixed
+
+- Fixed unowned local data being silently cleared on first sign-in by offering keep-and-sign-in, clear-and-sign-in, and cancel
+- Fixed the sign-out sheet being dismissible while in progress, concurrent writes leaving orphaned or unqueued rows, and stale refreshes writing back under the wrong account
+- Fixed transaction sync cursors being cleared by startup migration, which caused a full pull on every cold start
+- Fixed returning to protected pages after session expiry and stale refresh tokens being reused with a new account
+- Fixed redundant profile refreshes, profile width constraints, and session load/revocation races
+- Fixed the light contrast scrim behind the Android gesture bar in system light mode
+- Fixed desktop file dialogs blocking the UI and system dialogs not following app localization
+- Replaced deprecated `BackHandler` calls and fixed unused-return warnings introduced by Kotlin 2.5
+
+### Upgrade & Deployment
+
+- Run Flyway migrations V1–V12 as described in `server/README.md`; databases without Flyway history are baselined at V1 before later migrations apply
+- Production must set `JWT_SECRET` and email delivery settings (`EMAIL_FROM`, SMTP, and related values), and configure `CORS_ALLOWED_ORIGINS` and `TRUSTED_PROXIES` as needed; use `/health` for health checks
+- Email login and early registration conflict detection require a server-first upgrade
+- Server transaction validation is stricter; audit existing data as described in `server/README.md` before deploying
+- The client database upgrades to Room v10; legacy local transactions prompt for a one-time migration on the next sync
+
+### Build & Dependencies
+
+- Increased Android versionCode to 13 and app version to 1.4.0
+- Increased iOS MARKETING_VERSION to 1.4.0 and CURRENT_PROJECT_VERSION to 13
+- Upgraded Gradle to 9.9.4, Kotlin to 2.5.0, KSP to 2.3.16, JVM toolchain to 17, and kotlinx-datetime to 0.9.1
+- Updated AndroidX, Coil, Exposed, H2, Jakarta Mail, Ktor, Logback, SnakeYAML, SQLite JDBC, and other dependencies
+- Added Flyway migration and build configuration; Flyway is used only for migrations and is not bundled in the server runtime
+- Updated project docs and READMEs, adding architecture, development, UI component, account data, and security references
+
 ## [1.3.5] - 2026-12-21
 
 ### Added
