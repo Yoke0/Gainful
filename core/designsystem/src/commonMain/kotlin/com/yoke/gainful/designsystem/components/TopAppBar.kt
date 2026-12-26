@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -15,6 +16,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -25,6 +27,23 @@ import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_arrow_back
 import org.jetbrains.compose.resources.painterResource
 
+val DefaultTopAppBarHeight = 56.dp
+val CompactTopAppBarHeight = 40.dp
+
+/**
+ * Height of the current top app bar.
+ *
+ * Desktop hosts with overlay title-bar chrome can provide [CompactTopAppBarHeight] so the header
+ * sits closer to the native title bar.
+ */
+val LocalTopAppBarHeight = compositionLocalOf { DefaultTopAppBarHeight }
+
+/**
+ * Vertical offset for the title area. Hosts with overlay title-bar chrome can move the title into
+ * that chrome while keeping navigation and action controls below it.
+ */
+val LocalTopAppBarTitleOffset = compositionLocalOf { 0.dp }
+
 @Composable
 fun GainfulTopAppBar(
     title: String,
@@ -33,11 +52,14 @@ fun GainfulTopAppBar(
     navigationIcon: @Composable (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val topAppBarHeight = LocalTopAppBarHeight.current
+    val titleOffset = LocalTopAppBarTitleOffset.current
+
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(topAppBarHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -46,7 +68,10 @@ fun GainfulTopAppBar(
         }
 
         Row(
-            modifier = Modifier.weight(1f),
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .offset(y = titleOffset),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
