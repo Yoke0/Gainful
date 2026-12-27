@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
+import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.SidebarItem
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
@@ -181,37 +183,45 @@ internal fun DesktopSidebar(
             }
         }
 
-        Box(
+        GainfulPlainTooltip(
+            text = resizeLabel,
+            placement = GainfulTooltipPlacement.End,
             modifier =
                 Modifier
                     .align(Alignment.CenterEnd)
                     .offset(x = 6.dp)
                     .fillMaxHeight()
-                    .width(12.dp)
-                    .sidebarResizeCursor()
-                    .hoverable(handleInteraction)
-                    .semantics { contentDescription = resizeLabel }
-                    .pointerInput(sidebarState) {
-                        detectHorizontalDragGestures(
-                            onDragStart = { sidebarState.startDrag(currentWidth.value) },
-                            onHorizontalDrag = { change, dragAmount ->
-                                change.consume()
-                                sidebarState.dragBy(with(density) { dragAmount.toDp() })
-                            },
-                            onDragEnd = { sidebarState.endDrag() },
-                            onDragCancel = { sidebarState.cancelDrag() },
-                        )
-                    },
-            contentAlignment = Alignment.Center,
+                    .width(12.dp),
         ) {
             Box(
                 modifier =
                     Modifier
-                        .width(4.dp)
-                        .height(44.dp)
-                        .clip(CircleShape)
-                        .background(handleColor),
-            )
+                        .fillMaxSize()
+                        .sidebarResizeCursor()
+                        .hoverable(handleInteraction)
+                        .semantics { contentDescription = resizeLabel }
+                        .pointerInput(sidebarState) {
+                            detectHorizontalDragGestures(
+                                onDragStart = { sidebarState.startDrag(currentWidth.value) },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    change.consume()
+                                    sidebarState.dragBy(with(density) { dragAmount.toDp() })
+                                },
+                                onDragEnd = { sidebarState.endDrag() },
+                                onDragCancel = { sidebarState.cancelDrag() },
+                            )
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .width(4.dp)
+                            .height(44.dp)
+                            .clip(CircleShape)
+                            .background(handleColor),
+                )
+            }
         }
     }
 }
@@ -309,38 +319,43 @@ private fun BrandExpandButton(
         label = "sidebarBrandButtonContainer",
     )
 
-    Box(
-        modifier =
-            Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(containerColor)
-                .semantics { contentDescription = expandLabel }
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onExpand,
-                ),
-        contentAlignment = Alignment.Center,
+    GainfulPlainTooltip(
+        text = expandLabel,
+        placement = GainfulTooltipPlacement.End,
     ) {
-        BrandLogo(
-            modifier =
-                Modifier.graphicsLayer {
-                    alpha = logoAlpha
-                },
-        )
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_side_navigation),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
+        Box(
             modifier =
                 Modifier
-                    .size(20.dp)
-                    .graphicsLayer {
-                        alpha = expandAlpha
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(containerColor)
+                    .semantics { contentDescription = expandLabel }
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onExpand,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            BrandLogo(
+                modifier =
+                    Modifier.graphicsLayer {
+                        alpha = logoAlpha
                     },
-        )
+            )
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_side_navigation),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier =
+                    Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            alpha = expandAlpha
+                        },
+            )
+        }
     }
 }
 
@@ -421,17 +436,22 @@ private fun SidebarAccount(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            ProfileClickTarget(
-                enabled = enabled,
-                onClick = onProfileClick,
-                modifier = Modifier.size(48.dp),
-                description = name,
-                centerContent = true,
+            GainfulPlainTooltip(
+                text = listOfNotNull(name, detail).joinToString(" · "),
+                placement = GainfulTooltipPlacement.End,
             ) {
-                ProfileAvatar(
-                    avatarUrl = profile?.avatarUrl,
-                    size = 40.dp,
-                )
+                ProfileClickTarget(
+                    enabled = enabled,
+                    onClick = onProfileClick,
+                    modifier = Modifier.size(48.dp),
+                    description = name,
+                    centerContent = true,
+                ) {
+                    ProfileAvatar(
+                        avatarUrl = profile?.avatarUrl,
+                        size = 40.dp,
+                    )
+                }
             }
         }
     }
@@ -511,26 +531,31 @@ private fun SidebarIconButton(
         label = "sidebarIconButtonContainer",
     )
 
-    Box(
-        modifier =
-            modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(containerColor)
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
+    GainfulPlainTooltip(
+        text = contentDescription,
+        placement = GainfulTooltipPlacement.End,
     ) {
-        Icon(
-            painter = icon,
-            contentDescription = contentDescription,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
+        Box(
+            modifier =
+                modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(containerColor)
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 

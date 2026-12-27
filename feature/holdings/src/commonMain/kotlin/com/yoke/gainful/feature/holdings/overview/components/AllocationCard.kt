@@ -57,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_fullscreen
@@ -380,55 +381,57 @@ internal fun AllocationButton(
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val borderColor = MaterialTheme.colorScheme.outlineVariant
 
-    Box(
-        modifier =
-            modifier
-                .graphicsLayer {
-                    shape = RoundedCornerShape(lerpDp(8f, 18f, progress.value))
-                    clip = true
-                }
-                .drawBehind {
-                    drawRect(surfaceColor)
-                    val borderWidth = 1.dp.toPx()
-                    val inset = borderWidth / 2f
-                    val radius = lerpDp(8f, 18f, progress.value).toPx()
-                    drawRoundRect(
-                        color = borderColor,
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - borderWidth, size.height - borderWidth),
-                        cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
-                        style = Stroke(borderWidth),
-                    )
-                }
-                .semantics {
-                    contentDescription = if (isCloseButton) closeLabel else fullscreenLabel
-                }
-                .clickable(
-                    role = Role.Button,
-                    onClickLabel = if (isCloseButton) closeLabel else fullscreenLabel,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_fullscreen),
-            contentDescription = null,
+    GainfulPlainTooltip(text = if (isCloseButton) closeLabel else fullscreenLabel) {
+        Box(
             modifier =
-                Modifier
-                    .graphicsLayer { alpha = 1f - faceProgress.value }
-                    .padding(horizontal = 8.dp)
-                    .size(11.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_close),
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .size(16.dp)
-                    .graphicsLayer { alpha = faceProgress.value },
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+                modifier
+                    .graphicsLayer {
+                        shape = RoundedCornerShape(lerpDp(8f, 18f, progress.value))
+                        clip = true
+                    }
+                    .drawBehind {
+                        drawRect(surfaceColor)
+                        val borderWidth = 1.dp.toPx()
+                        val inset = borderWidth / 2f
+                        val radius = lerpDp(8f, 18f, progress.value).toPx()
+                        drawRoundRect(
+                            color = borderColor,
+                            topLeft = Offset(inset, inset),
+                            size = Size(size.width - borderWidth, size.height - borderWidth),
+                            cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
+                            style = Stroke(borderWidth),
+                        )
+                    }
+                    .semantics {
+                        contentDescription = if (isCloseButton) closeLabel else fullscreenLabel
+                    }
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = if (isCloseButton) closeLabel else fullscreenLabel,
+                        onClick = onClick,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_fullscreen),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .graphicsLayer { alpha = 1f - faceProgress.value }
+                        .padding(horizontal = 8.dp)
+                        .size(11.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_close),
+                contentDescription = null,
+                modifier =
+                    Modifier
+                        .size(16.dp)
+                        .graphicsLayer { alpha = faceProgress.value },
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

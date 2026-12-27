@@ -201,6 +201,7 @@ Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/y
 - `AutoSizeText` takes a `style` (default `bodyMedium`); for large numeric values use `MaterialTheme.typography.displaySmall`/`displayMedium` and `fontFamily = FontFamily.Monospace` where the slot is not numeric.
 - `PrimaryButton` / `SecondaryButton` use `labelLarge`; they expose `height` (40dp standard, 48dp large) but not `fontSize`/`fontWeight`. Use `color`/`contentColor` for variants such as danger.
 - Button naming follows Material3 conventions: `PrimaryButton` (filled), `SecondaryButton` (outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), `SquareIconButton` (square icon).
+- Tooltips use `GainfulPlainTooltip` for icon-only controls and `GainfulRichTooltip` / `GainfulInfoTooltip` for metric definitions. Keep chart data tooltips custom; do not use tooltips for critical information, drag handles, or controls that already have visible labels. Tooltips do not replace `contentDescription`.
 
 ## Screen Composition
 

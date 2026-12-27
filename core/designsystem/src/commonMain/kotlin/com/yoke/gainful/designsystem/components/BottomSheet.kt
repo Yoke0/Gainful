@@ -324,21 +324,26 @@ internal fun SheetGrabHandle(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SheetCloseButton(onClick: () -> Unit) {
-    Box(
-        modifier =
-            Modifier
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    GainfulPlainTooltip(
+        text = stringResource(Res.string.sheet_close),
+        placement = GainfulTooltipPlacement.Below,
     ) {
-        Icon(
-            painter = painterResource(Res.drawable.ic_close),
-            contentDescription = stringResource(Res.string.sheet_close),
-            modifier = Modifier.size(13.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Box(
+            modifier =
+                Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_close),
+                contentDescription = stringResource(Res.string.sheet_close),
+                modifier = Modifier.size(13.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

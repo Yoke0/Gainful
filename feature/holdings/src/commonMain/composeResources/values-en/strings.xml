@@ -64,6 +64,8 @@
     <string name="trade_bar_content_description">%1$s %2$s %3$d %4$s @ %5$s, current-price P&amp;L %6$s</string>
     <string name="trade_bar_dividend_content_description">%1$s %2$s %3$s</string>
     <string name="refresh_quotes">Refresh quotes</string>
+    <string name="refresh_in_progress">Refreshing quotes</string>
+    <string name="refresh_unavailable">Nothing to refresh</string>
     <string name="quotes_refreshed">Quotes refreshed</string>
     <string name="quotes_refresh_failed">Failed to refresh quotes</string>
 

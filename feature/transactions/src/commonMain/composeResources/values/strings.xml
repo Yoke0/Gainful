@@ -14,6 +14,7 @@
 
     <!-- Filter / Empty States -->
     <string name="filter_open">筛选交易</string>
+    <string name="filter_active_tooltip">筛选交易 · 已启用 %1$d 项</string>
     <string name="filter_title">筛选交易</string>
     <string name="filter_subtitle">按类型、时间与股票缩小范围</string>
     <string name="filter_type">交易类型</string>

@@ -2,12 +2,18 @@
     <string name="dashboard_title">Dashboard</string>
     <string name="syncing_badge">Syncing</string>
     <string name="countdown_badge">%1$ds</string>
+    <string name="dashboard_countdown_tooltip">Next refresh in %1$d s</string>
+    <string name="dashboard_syncing_tooltip">Syncing quotes</string>
     <string name="refresh_data">Refresh quotes</string>
+    <string name="refresh_unavailable">Nothing to refresh</string>
 
     <!-- Portfolio summary -->
     <string name="total_assets">Total Assets</string>
     <string name="today_pnl">Today</string>
     <string name="historical_pnl">Historical P&amp;L</string>
+    <string name="historical_pnl_tooltip_content_description">About historical P&amp;L</string>
+    <string name="historical_pnl_tooltip_body">Calculated from all transaction cash flows: unrealized P&amp;L on open positions + realized P&amp;L from closed positions, including dividends. This differs from Holdings\' Position P&amp;L, which covers open positions only.</string>
+    <string name="historical_pnl_tooltip_action">View calculation rules</string>
 
     <!-- P&L overview -->
     <string name="pnl_overview">P&amp;L Overview</string>

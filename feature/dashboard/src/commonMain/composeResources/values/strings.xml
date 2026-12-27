@@ -2,12 +2,18 @@
     <string name="dashboard_title">仪表盘</string>
     <string name="syncing_badge">同步中</string>
     <string name="countdown_badge">%1$d秒</string>
+    <string name="dashboard_countdown_tooltip">距离下次自动刷新 %1$d 秒</string>
+    <string name="dashboard_syncing_tooltip">正在同步行情</string>
     <string name="refresh_data">刷新行情</string>
+    <string name="refresh_unavailable">暂无可刷新行情</string>
 
     <!-- Portfolio summary -->
     <string name="total_assets">总资产</string>
     <string name="today_pnl">今日盈亏</string>
     <string name="historical_pnl">历史盈亏</string>
+    <string name="historical_pnl_tooltip_content_description">历史盈亏说明</string>
+    <string name="historical_pnl_tooltip_body">按全部交易现金流计算：当前持仓浮盈 + 已清仓已实现盈亏，包含股息现金流。与持仓页「持仓盈亏」口径不同。</string>
+    <string name="historical_pnl_tooltip_action">查看计算规则</string>
 
     <!-- P&L overview -->
     <string name="pnl_overview">盈亏概览</string>

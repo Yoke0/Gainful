@@ -61,8 +61,11 @@ import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_eye_closed
 import gainful.core.designsystem.generated.resources.ic_eye_open
+import gainful.core.designsystem.generated.resources.password_hide
+import gainful.core.designsystem.generated.resources.password_show
 import kotlinx.coroutines.flow.collectLatest
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Gap kept between a focused field and the keyboard when scrolling it into view. */
 private val KeyboardFieldMargin = 12.dp
@@ -318,6 +321,7 @@ fun LabeledPasswordField(
     val textFieldState = state ?: rememberTextFieldState(initialText)
     ReportTextFieldChanges(textFieldState, onTextChanged)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val visibilityLabel = stringResource(if (isPasswordVisible) Res.string.password_hide else Res.string.password_show)
 
     Column(modifier = modifier) {
         Row(
@@ -377,15 +381,17 @@ fun LabeledPasswordField(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
                             trailingIcon = {
-                                Icon(
-                                    painter =
-                                        painterResource(
-                                            if (isPasswordVisible) Res.drawable.ic_eye_closed else Res.drawable.ic_eye_open,
-                                        ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(24.dp).clickable(enabled = enabled) { onToggleVisibility() },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                                GainfulPlainTooltip(text = visibilityLabel) {
+                                    Icon(
+                                        painter =
+                                            painterResource(
+                                                if (isPasswordVisible) Res.drawable.ic_eye_closed else Res.drawable.ic_eye_open,
+                                            ),
+                                        contentDescription = visibilityLabel,
+                                        modifier = Modifier.size(24.dp).clickable(enabled = enabled) { onToggleVisibility() },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             },
                             innerTextField = innerTextField,
                         )

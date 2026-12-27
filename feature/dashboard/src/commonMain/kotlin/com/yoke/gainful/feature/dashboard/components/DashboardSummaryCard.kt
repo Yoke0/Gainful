@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -33,14 +34,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.designsystem.components.GainfulInfoTooltip
+import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.historical_pnl
+import gainful.feature.dashboard.generated.resources.historical_pnl_tooltip_action
+import gainful.feature.dashboard.generated.resources.historical_pnl_tooltip_body
+import gainful.feature.dashboard.generated.resources.historical_pnl_tooltip_content_description
 import gainful.feature.dashboard.generated.resources.today_pnl
 import gainful.feature.dashboard.generated.resources.total_assets
 import org.jetbrains.compose.resources.stringResource
+
+private const val HISTORICAL_PNL_RULES_URL =
+    "https://github.com/Yoke0/Gainful/blob/master/docs/stock-calculation-rules.md"
 
 @Composable
 internal fun DashboardSummaryCard(
@@ -166,6 +175,7 @@ private fun CompactSummary(
                     value = historicalPnl,
                     percent = historicalPnlPercent,
                     stacked = stacked,
+                    info = { HistoricalPnlInfo() },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -219,6 +229,7 @@ private fun ExpandedSummary(
                 value = historicalPnl,
                 percent = historicalPnlPercent,
                 stacked = stacked,
+                info = { HistoricalPnlInfo() },
                 modifier = Modifier.weight(1f).padding(horizontal = 16.dp),
             )
         }
@@ -244,17 +255,35 @@ private fun SummaryPnlColumn(
     percent: Double,
     stacked: Boolean,
     modifier: Modifier = Modifier,
+    info: (@Composable () -> Unit)? = null,
 ) {
     val color = if (value >= 0) gainColor else lossColor
 
     Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (info == null) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = label,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                info()
+            }
+        }
         Spacer(modifier = Modifier.height(4.dp))
         SummaryPnlValue(
             value = value,
@@ -263,6 +292,20 @@ private fun SummaryPnlColumn(
             stacked = stacked,
         )
     }
+}
+
+@Composable
+private fun HistoricalPnlInfo() {
+    val uriHandler = LocalUriHandler.current
+
+    GainfulInfoTooltip(
+        contentDescription = stringResource(Res.string.historical_pnl_tooltip_content_description),
+        title = stringResource(Res.string.historical_pnl),
+        body = stringResource(Res.string.historical_pnl_tooltip_body),
+        placement = GainfulTooltipPlacement.Below,
+        actionLabel = stringResource(Res.string.historical_pnl_tooltip_action),
+        onAction = { uriHandler.openUri(HISTORICAL_PNL_RULES_URL) },
+    )
 }
 
 /**

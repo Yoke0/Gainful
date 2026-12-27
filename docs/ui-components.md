@@ -10,13 +10,14 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 |---|---|---|
 | `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with centered top bar and content max widths |
 | `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) |
-| `NavIconButton` | `components/Button.kt` | Circular icon button |
+| `NavIconButton` | `components/Button.kt` | Circular icon button with optional plain tooltip |
 | `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
 | `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
 | `SquareIconButton` | `components/Button.kt` | Square icon button |
 | `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and explicit interaction feedback |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog with the shared 640dp overlay max width |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
+| `GainfulPlainTooltip` / `GainfulRichTooltip` / `GainfulInfoTooltip` / `GainfulTooltipPlacement` | `components/Tooltip.kt` | Material 3 plain and rich tooltip wrappers; info icon trigger; placement enum |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` / `SidebarMinWidth` / `SidebarMaxWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item and width tokens; expanded width can be dragged between 180dp and 320dp with a resize cursor, collapsed width is 80dp |
@@ -43,6 +44,24 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 - Exceptions: chart palette and dense chart typography, fixed success color `Green`, market
   gain/loss colors in `LocalGainLossColors`, dense import preview typography, brand icon radius,
   and the Glance widget.
+
+## Tooltips
+
+- `GainfulPlainTooltip` labels icon-only controls with no visible text. It uses the Material 3
+  `inverseSurface` container, 4dp corners, 200dp max width, and no action. Keep the anchor's
+  `contentDescription`; a tooltip is not an accessibility label.
+- `GainfulRichTooltip` explains a metric's scope, formula, or follow-up. It uses
+  a slightly lighter `surfaceContainerHigh` container with a neutral 1px border, 12dp corners,
+  320dp max width, and stays visible while hovered or focused. Use `GainfulInfoTooltip` when the
+  anchor should be an explicit info icon; tapping the icon opens the tooltip in addition to hover,
+  focus, and long press.
+- Placement: top-bar actions use `Below`; collapsed sidebar items use `End`; inline metrics default
+  to `Above`. Material 3 handles edge flipping.
+- Do not use tooltips for critical information (fees, deletion consequences, sync conflicts),
+  already-labeled controls, chart data that needs pointer tracking, or drag handles. Keep the
+  custom chart tooltips and inline/dialog copy for those cases.
+- Add new strings to both `values/strings.xml` and `values-en/strings.xml`; reuse existing keys
+  where possible.
 
 ## Charts and pickers (`core/ui`)
 

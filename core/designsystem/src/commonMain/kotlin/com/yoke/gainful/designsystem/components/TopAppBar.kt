@@ -23,8 +23,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.Res
+import gainful.core.designsystem.generated.resources.back
 import gainful.core.designsystem.generated.resources.ic_arrow_back
 import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 
 val DefaultTopAppBarHeight = 56.dp
 val CompactTopAppBarHeight = 40.dp
@@ -96,25 +98,30 @@ fun GainfulTopAppBar(
 fun BackNavigationIcon(
     onClick: () -> Unit,
     enabled: Boolean = true,
+    contentDescription: String? = null,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .size(32.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(Res.drawable.ic_arrow_back),
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint =
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(
-                    alpha = if (enabled) 1f else 0.4f,
-                ),
-        )
+    val label = contentDescription ?: stringResource(Res.string.back)
+
+    GainfulPlainTooltip(text = label, placement = GainfulTooltipPlacement.Below) {
+        Box(
+            modifier =
+                Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_arrow_back),
+                contentDescription = label,
+                modifier = Modifier.size(18.dp),
+                tint =
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                        alpha = if (enabled) 1f else 0.4f,
+                    ),
+            )
+        }
     }
 }
 

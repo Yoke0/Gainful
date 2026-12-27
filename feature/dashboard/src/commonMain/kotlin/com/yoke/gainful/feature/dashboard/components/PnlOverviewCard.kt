@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.common.extensions.pad2
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.feature.dashboard.DashboardIntent
 import com.yoke.gainful.feature.dashboard.DashboardUiState
@@ -459,42 +460,44 @@ private fun PeriodNavButton(
     onClick: () -> Unit,
 ) {
     val shape = CircleShape
-    Box(
-        modifier =
-            Modifier
-                .size(32.dp)
-                .clip(shape)
-                .background(
-                    if (enabled) {
-                        MaterialTheme.colorScheme.surfaceContainer
-                    } else {
-                        Color.Transparent
-                    },
-                )
-                .border(
-                    width = 1.dp,
-                    color =
+    GainfulPlainTooltip(text = contentDescription) {
+        Box(
+            modifier =
+                Modifier
+                    .size(32.dp)
+                    .clip(shape)
+                    .background(
                         if (enabled) {
-                            MaterialTheme.colorScheme.outlineVariant
+                            MaterialTheme.colorScheme.surfaceContainer
                         } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                            Color.Transparent
                         },
-                    shape = shape,
-                )
-                .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(14.dp),
-            tint =
-                if (enabled) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
-                },
-        )
+                    )
+                    .border(
+                        width = 1.dp,
+                        color =
+                            if (enabled) {
+                                MaterialTheme.colorScheme.outlineVariant
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)
+                            },
+                        shape = shape,
+                    )
+                    .clickable(enabled = enabled, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(14.dp),
+                tint =
+                    if (enabled) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    },
+            )
+        }
     }
 }
 

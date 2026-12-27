@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.model.WatchlistItem
 import gainful.core.designsystem.generated.resources.ic_drag_handle
 import gainful.core.designsystem.generated.resources.ic_minus
@@ -91,20 +92,22 @@ internal fun WatchlistRemoveButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier =
-            modifier
-                .size(24.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.errorContainer)
-                .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_minus),
-            contentDescription = stringResource(Res.string.remove_description, item.name),
-            modifier = Modifier.size(12.dp),
-            tint = MaterialTheme.colorScheme.error,
-        )
+    GainfulPlainTooltip(text = stringResource(Res.string.remove_description, item.name)) {
+        Box(
+            modifier =
+                modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_minus),
+                contentDescription = stringResource(Res.string.remove_description, item.name),
+                modifier = Modifier.size(12.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
     }
 }
