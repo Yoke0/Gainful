@@ -2,6 +2,42 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.1] - 2026-12-27
+
+### Added
+
+#### Desktop
+- Added app-drawn title bars for Windows and Linux, with the brand and sidebar header on the left, window controls on the right, drag and double-click maximize support, and system window-control icons where available
+- Kept the macOS immersive content panel and matched the Windows/Linux top bar height; title-bar double-click maximize is limited to the sidebar strip
+
+#### Legal
+- Added built-in Chinese and English Terms of Service and Privacy Policy pages with document version, last-updated date, effective date, and version history
+- Registration terms/privacy links and the Settings → About entries now open in-app
+
+#### Shared UI
+- Added tooltip support for icon-only controls and metric definitions, including a rich historical P&L tooltip with a calculation rules action
+- Added a shared interaction feedback system with consistent hover/pressed states and a keyboard-only focus ring, replacing Material 3 Ripple and manual interaction state
+
+### Improvements
+
+- Refined the desktop sidebar with a brand header, separate collapse/expand icons, an account row above Settings, and resizable 180–320dp width with a boundary resize cursor
+- Moved account switching into an adaptive sheet from Profile and made the current account non-selectable; local account removal now uses a confirmation dialog instead of asking for the target account's password
+- Sheets now choose between a bottom sheet and a 400dp end-anchored modal side sheet using the official window width classes; unified sheet footers and removed the centered and expandable sheet hosts
+- Migrated CSV import to the general adaptive sheet with host-managed scrolling and pinned footer actions; import guides and leave confirmations use standard dialogs
+- Kept watchlist search results in the keyboard focus loop and restored focus after clearing; removed long-press delete and press scale from transaction cards
+
+### Fixed
+
+- Devices without a camera now open the gallery picker directly instead of showing the avatar source sheet
+- Fixed full-bleed list row focus rings being clipped by rounded corners or scroll containers by using inset rounded focus rings
+- Restored accessibility labels for password visibility and back navigation
+- Fixed the dashboard view-all row alignment with card content
+
+### Build & Dependencies
+
+- Increased Android versionCode to 14 and app version to 1.4.1
+- Increased iOS MARKETING_VERSION to 1.4.1 and CURRENT_PROJECT_VERSION to 14
+
 ## [1.4.0] - 2026-12-26
 
 ### Added
