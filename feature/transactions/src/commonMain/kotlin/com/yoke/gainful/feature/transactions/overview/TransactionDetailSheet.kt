@@ -36,8 +36,7 @@ import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.cashSign
@@ -79,28 +78,13 @@ internal fun TransactionDetailSheet(
         onDismissRequest = { if (pendingDelete) onDelete(item.id) else onDismiss() },
         header = { TransactionSheetTitle(item = item) },
         footer = {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SecondaryButton(
-                    label = stringResource(Res.string.close),
-                    modifier = Modifier.width(82.dp),
-                    height = 48.dp,
-                    onClick = { closeRequested = true },
-                )
-                PrimaryButton(
-                    label = stringResource(UiRes.string.delete),
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError,
-                    height = 48.dp,
-                    onClick = { showDeleteConfirm = true },
-                )
-            }
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.close),
+                onSecondary = { closeRequested = true },
+                primaryLabel = stringResource(UiRes.string.delete),
+                onPrimary = { showDeleteConfirm = true },
+                primaryDanger = true,
+            )
         },
     ) {
         Column(

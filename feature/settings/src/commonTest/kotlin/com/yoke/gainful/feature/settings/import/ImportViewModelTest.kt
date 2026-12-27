@@ -168,11 +168,11 @@ class ImportViewModelTest {
                 val preview = assertNotNull(vm.uiState.value.preview)
                 val items = vm.uiState.value.displayItems
                 vm.onIntent(ImportIntent.Reimport)
-                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.ENTRY, vm.uiState.value.presentation)
                 assertEquals(ImportStep.RESULT, vm.uiState.value.returnTo)
                 vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.RequestClose)
-                assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.WORKSPACE, vm.uiState.value.presentation)
                 assertEquals(ImportStep.RESULT, vm.uiState.value.step)
                 assertSame(result, vm.uiState.value.result)
                 assertSame(preview, vm.uiState.value.preview)
@@ -182,46 +182,20 @@ class ImportViewModelTest {
         }
 
     @Test
-    fun collapseCancel_restoresPreviewThenRequiresDiscardConfirmation() =
-        runTest {
-            withViewModel { vm ->
-                select(vm)
-                vm.onIntent(ImportIntent.RemoveRow(0))
-                val preview = vm.uiState.value.preview
-                vm.onIntent(ImportIntent.Collapse)
-                assertEquals(ImportStep.PREVIEW, vm.uiState.value.returnTo)
-                vm.onIntent(ImportIntent.RequestClose)
-                assertSame(preview, vm.uiState.value.preview)
-                assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
-                assertFalse(vm.uiState.value.dismissRequested)
-                vm.onIntent(ImportIntent.RequestClose)
-                assertTrue(vm.uiState.value.leaveDialogOpen)
-                vm.onIntent(ImportIntent.RequestClose)
-                assertFalse(vm.uiState.value.leaveDialogOpen)
-                assertFalse(vm.uiState.value.dismissRequested)
-                vm.onIntent(ImportIntent.RequestClose)
-                assertTrue(vm.uiState.value.leaveDialogOpen)
-                vm.onIntent(ImportIntent.DiscardAndClose)
-                assertTrue(vm.uiState.value.dismissRequested)
-            }
-        }
-
-    @Test
-    fun busyParsing_ignoresCollapseReimportAndImport() =
+    fun busyParsing_ignoresReimportAndImport() =
         runTest {
             val read = CompletableDeferred<Unit>()
             val transactions = FakeTransactions(read = { read.await() })
             withViewModel(transactions = transactions) { vm ->
                 vm.onIntent(ImportIntent.SelectFile(csv(buy), "trades.csv", config))
                 runCurrent()
-                vm.onIntent(ImportIntent.Collapse)
                 vm.onIntent(ImportIntent.Reimport)
                 vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.RequestClose)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 vm.onIntent(ImportIntent.ToggleGuide)
                 vm.onIntent(ImportIntent.SetProblemsExpanded(true))
-                assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.WORKSPACE, vm.uiState.value.presentation)
                 assertTrue(vm.uiState.value.isParsing)
                 assertFalse(vm.uiState.value.dismissRequested)
                 assertFalse(vm.uiState.value.guideExpanded)
@@ -247,7 +221,6 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.RemoveRow(0))
                 vm.onIntent(ImportIntent.UndoRemove)
                 vm.onIntent(ImportIntent.ConfirmImport)
-                vm.onIntent(ImportIntent.Collapse)
                 vm.onIntent(ImportIntent.Reimport)
                 vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.RequestClose)
@@ -255,7 +228,7 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.SetProblemsExpanded(true))
                 vm.onIntent(ImportIntent.ToggleGuide)
                 assertTrue(vm.uiState.value.isImporting)
-                assertEquals(ImportPresentation.FULL, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.WORKSPACE, vm.uiState.value.presentation)
                 assertSame(preview, vm.uiState.value.preview)
                 assertFalse(vm.uiState.value.problemsExpanded)
                 assertFalse(vm.uiState.value.guideExpanded)
@@ -267,12 +240,12 @@ class ImportViewModelTest {
         }
 
     @Test
-    fun staleConfirm_cannotImportFromHalfDiscardOrClosedSheet() =
+    fun staleConfirm_cannotImportFromEntryDiscardOrClosedSheet() =
         runTest {
             val transactions = FakeTransactions()
             withViewModel(transactions = transactions) { vm ->
                 select(vm)
-                vm.onIntent(ImportIntent.Collapse)
+                vm.onIntent(ImportIntent.OpenEntry)
                 vm.onIntent(ImportIntent.ConfirmImport)
                 vm.onIntent(ImportIntent.RequestClose)
                 vm.onIntent(ImportIntent.RequestClose)
@@ -295,7 +268,7 @@ class ImportViewModelTest {
                 runCurrent()
                 assertEquals(ImportParseError.ReadExisting, vm.uiState.value.parseError)
                 assertEquals("trades.csv", vm.uiState.value.parseErrorFileName)
-                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.ENTRY, vm.uiState.value.presentation)
                 assertFalse(vm.uiState.value.isParsing)
                 assertNull(vm.uiState.value.preview)
                 vm.onIntent(ImportIntent.ConfirmImport)
@@ -483,7 +456,7 @@ class ImportViewModelTest {
                 assertTrue(vm.uiState.value.guideExpanded)
                 vm.onIntent(ImportIntent.RequestClose)
                 assertFalse(vm.uiState.value.guideExpanded)
-                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.ENTRY, vm.uiState.value.presentation)
                 assertFalse(vm.uiState.value.dismissRequested)
                 vm.onIntent(ImportIntent.ToggleGuide)
                 assertTrue(vm.uiState.value.guideExpanded)
@@ -507,7 +480,7 @@ class ImportViewModelTest {
                 assertEquals(listOf("Amount"), error.columns)
                 assertEquals("missing.csv", vm.uiState.value.parseErrorFileName)
                 assertNull(vm.uiState.value.preview)
-                assertEquals(ImportPresentation.HALF, vm.uiState.value.presentation)
+                assertEquals(ImportPresentation.ENTRY, vm.uiState.value.presentation)
             }
         }
 

@@ -2,13 +2,11 @@
 
 package com.yoke.gainful.feature.settings.`import`
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +20,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.GainfulExpandableSheet
+import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.feature.settings.model.CsvConfig
 import com.yoke.gainful.feature.settings.model.ImportPresentation
 import com.yoke.gainful.feature.settings.model.ImportStep
@@ -32,6 +31,8 @@ import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.file.rememberCsvFileUtil
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.import_dialog_title
+import gainful.feature.settings.generated.resources.import_done_again
+import gainful.feature.settings.generated.resources.import_done_transactions
 import gainful.feature.settings.generated.resources.import_loading
 import gainful.feature.settings.generated.resources.import_loading_hint
 import gainful.feature.settings.generated.resources.import_success
@@ -50,7 +51,7 @@ fun ImportSheet(
 
     val title =
         stringResource(
-            if (uiState.presentation == ImportPresentation.FULL && uiState.step == ImportStep.RESULT) {
+            if (uiState.presentation == ImportPresentation.WORKSPACE && uiState.step == ImportStep.RESULT) {
                 Res.string.import_success
             } else {
                 Res.string.import_dialog_title
@@ -88,57 +89,58 @@ fun ImportSheet(
             }
         }
     }
-
-    GainfulExpandableSheet(
-        expanded = uiState.presentation == ImportPresentation.FULL,
-        dismissRequested = uiState.dismissRequested,
-        onCloseRequest = {
-            if (uiState.presentation == ImportPresentation.FULL && uiState.step == ImportStep.RESULT) {
-                onIntent(ImportIntent.Close)
-            } else {
-                onIntent(ImportIntent.RequestClose)
+    val footerContent: (@Composable () -> Unit)? =
+        if (uiState.presentation == ImportPresentation.WORKSPACE &&
+            uiState.step == ImportStep.PREVIEW &&
+            uiState.preview != null
+        ) {
+            {
+                ImportDock(
+                    counts = uiState.counts,
+                    isImporting = uiState.isImporting,
+                    writeError = uiState.writeError,
+                    undoVisible = uiState.undoVisible,
+                    undoCount = uiState.lastRemoved?.indices?.size ?: 0,
+                    onUndo = { onIntent(ImportIntent.UndoRemove) },
+                    onImport = { onIntent(ImportIntent.ConfirmImport) },
+                )
             }
-        },
-        onDismissed = { onIntent(ImportIntent.Close) },
-        onCollapseRequest = { onIntent(ImportIntent.Collapse) },
-        header = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        },
-        progress = { ImportProgress(step = uiState.progressStep) },
-        overlay = {
-            val overlayFileUtil = rememberCsvFileUtil(accountId)
-
-            if (uiState.guideExpanded) {
-                ImportGuideOverlay(
-                    headers = csvConfig.headers,
-                    buyType = csvConfig.buyType,
-                    onDismiss = { onIntent(ImportIntent.ToggleGuide) },
-                    onTemplate = {
-                        templateSaveError = false
-                        overlayFileUtil.saveFile(
-                            fileName = "gainful_import_template.csv",
-                            content = CsvUtil.generateTemplate(csvConfig),
-                            title = templateSaveTitle,
-                        ) { result ->
-                            templateSaveError = result == CsvSaveResult.Failed
-                        }
+        } else if (uiState.presentation == ImportPresentation.WORKSPACE &&
+            uiState.step == ImportStep.RESULT &&
+            uiState.result != null
+        ) {
+            {
+                GainfulSheetFooter(
+                    secondaryLabel = stringResource(Res.string.import_done_again),
+                    onSecondary = { onIntent(ImportIntent.Reimport) },
+                    primaryLabel = stringResource(Res.string.import_done_transactions),
+                    onPrimary = {
+                        onIntent(ImportIntent.Close)
+                        onNavigateToTransactions()
                     },
-                    templateSaveError = templateSaveError,
                 )
             }
+        } else {
+            null
+        }
 
-            if (uiState.leaveDialogOpen) {
-                ImportLeaveDialog(
-                    onContinue = { onIntent(ImportIntent.DismissLeave) },
-                    onDiscard = { onIntent(ImportIntent.DiscardAndClose) },
+    GainfulAdaptiveSheet(
+        onDismissRequest = { onIntent(ImportIntent.Close) },
+        onCloseRequest = { onIntent(ImportIntent.RequestClose) },
+        dismissRequested = uiState.dismissRequested,
+        header = {
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                ImportProgress(step = uiState.progressStep)
             }
         },
-    ) { expanded, animatedVisibilityScope ->
+        footer = footerContent,
+        contentScrollable = true,
+    ) {
         // Resolve the presenter in the sheet dialog, not its already-presenting parent on iOS.
         val fileUtil = rememberCsvFileUtil(accountId)
         val pickFile: () -> Unit = {
@@ -156,27 +158,18 @@ fun ImportSheet(
             }
         }
 
-        if (expanded) {
+        if (uiState.presentation == ImportPresentation.WORKSPACE) {
             ImportWorkspaceContent(
                 uiState = uiState,
                 onIntent = onIntent,
                 onPickFile = pickFile,
-                onViewTransactions = {
-                    onIntent(ImportIntent.Close)
-                    onNavigateToTransactions()
-                },
-                onReimport = { onIntent(ImportIntent.Reimport) },
                 filePickError = filePickError,
-                sharedTransitionScope = this,
-                animatedVisibilityScope = animatedVisibilityScope,
             )
         } else {
             ImportEntryContent(
                 parseError = uiState.parseError,
                 parseErrorFileName = uiState.parseErrorFileName,
                 lastImport = uiState.lastImport,
-                sharedTransitionScope = this,
-                animatedVisibilityScope = animatedVisibilityScope,
                 onPick = pickFile,
                 onTemplate = saveTemplate,
                 onOpenGuide = { onIntent(ImportIntent.ToggleGuide) },
@@ -185,19 +178,34 @@ fun ImportSheet(
             )
         }
     }
+
+    if (uiState.guideExpanded) {
+        ImportGuideDialog(
+            headers = csvConfig.headers,
+            buyType = csvConfig.buyType,
+            csvConfig = csvConfig,
+            accountId = accountId,
+            templateSaveTitle = templateSaveTitle,
+            templateSaveError = templateSaveError,
+            onTemplateSaveError = { templateSaveError = it },
+            onDismiss = { onIntent(ImportIntent.ToggleGuide) },
+        )
+    }
+
+    if (uiState.leaveDialogOpen) {
+        ImportLeaveDialog(
+            onContinue = { onIntent(ImportIntent.DismissLeave) },
+            onDiscard = { onIntent(ImportIntent.DiscardAndClose) },
+        )
+    }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ImportWorkspaceContent(
     uiState: ImportUiState,
     onIntent: (ImportIntent) -> Unit,
     onPickFile: () -> Unit,
-    onViewTransactions: () -> Unit,
-    onReimport: () -> Unit,
     filePickError: Boolean,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     when {
         uiState.isParsing -> {
@@ -205,11 +213,7 @@ private fun ImportWorkspaceContent(
         }
 
         uiState.step == ImportStep.RESULT && uiState.result != null -> {
-            ImportResultContent(
-                result = uiState.result,
-                onViewTransactions = onViewTransactions,
-                onReimport = onReimport,
-            )
+            ImportResultContent(result = uiState.result)
         }
 
         uiState.preview != null -> {
@@ -218,16 +222,9 @@ private fun ImportWorkspaceContent(
                 displayItems = uiState.displayItems,
                 problemsExpanded = uiState.problemsExpanded,
                 isImporting = uiState.isImporting,
-                writeError = uiState.writeError,
-                undoVisible = uiState.undoVisible,
-                undoCount = uiState.lastRemoved?.indices?.size ?: 0,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
                 onPickFile = onPickFile,
                 onSetProblemsExpanded = { onIntent(ImportIntent.SetProblemsExpanded(it)) },
-                onImport = { onIntent(ImportIntent.ConfirmImport) },
                 onRemove = { onIntent(ImportIntent.RemoveRow(it)) },
-                onUndo = { onIntent(ImportIntent.UndoRemove) },
                 filePickError = filePickError,
             )
         }
@@ -240,7 +237,10 @@ private fun ImportWorkspaceContent(
 
 @Composable
 private fun ImportParsingContent() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),

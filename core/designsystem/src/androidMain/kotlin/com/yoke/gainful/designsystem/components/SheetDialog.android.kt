@@ -13,8 +13,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 @Composable
+@Suppress("UNUSED_PARAMETER")
 internal actual fun PlatformSheetDialog(
     onDismissRequest: () -> Unit,
+    animateHostTransition: Boolean,
     content: @Composable () -> Unit,
 ) {
     Dialog(

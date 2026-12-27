@@ -52,8 +52,8 @@ data class ImportCounts(
 
 enum class ImportPresentation {
     CLOSED,
-    HALF,
-    FULL,
+    ENTRY,
+    WORKSPACE,
 }
 
 enum class ImportStep {

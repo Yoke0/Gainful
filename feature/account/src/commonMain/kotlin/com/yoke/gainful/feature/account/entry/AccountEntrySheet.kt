@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulDialog
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
@@ -182,11 +183,9 @@ private fun AccountEntryFooter(
 ) {
     when (step) {
         AccountEntryStep.List -> {
-            SecondaryButton(
-                label = stringResource(Res.string.account_entry_add),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                height = 48.dp,
-                onClick = {
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.account_entry_add),
+                onSecondary = {
                     onIntent(AccountEntryIntent.Close)
                     onAddAccount()
                 },
@@ -194,8 +193,8 @@ private fun AccountEntryFooter(
         }
 
         AccountEntryStep.Verify -> {
-            PrimaryButton(
-                label =
+            GainfulSheetFooter(
+                primaryLabel =
                     stringResource(
                         if (uiState.isLoading) {
                             Res.string.account_entry_loading
@@ -203,11 +202,9 @@ private fun AccountEntryFooter(
                             Res.string.account_entry_submit
                         },
                     ),
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                height = 48.dp,
-                enabled = !uiState.isLoading && uiState.password.isNotBlank(),
-                loading = uiState.isLoading,
-                onClick = { onIntent(AccountEntryIntent.Submit) },
+                onPrimary = { onIntent(AccountEntryIntent.Submit) },
+                primaryEnabled = !uiState.isLoading && uiState.password.isNotBlank(),
+                primaryLoading = uiState.isLoading,
             )
         }
     }

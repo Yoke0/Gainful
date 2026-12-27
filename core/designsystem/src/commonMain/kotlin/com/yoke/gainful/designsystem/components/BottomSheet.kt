@@ -51,6 +51,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.theme.GainfulSheetShape
@@ -62,7 +63,7 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** Maximum width for standard modal overlays: dialogs, bottom sheets, and centered sheets. */
+/** Maximum width for dialogs and bottom sheets; side sheets use [SideSheetWidth]. */
 val OverlayMaxWidth = 640.dp
 private val SheetBottomPadding = 12.dp
 
@@ -82,21 +83,25 @@ internal fun sheetPanelBrush(): Brush =
  *
  * Built on top of a plain platform dialog (not Material3) so every platform gets the same dark-gold
  * panel: rounded top corners, gradient surface, grab handle, optional header row with a close button
- * and a scrollable content area. A [footer] stays pinned below the scroll area, which is useful for
- * primary actions that must remain reachable while the body scrolls.
+ * and a scrollable or caller-managed content area. A [footer] stays pinned below the content, which
+ * is useful for primary actions that must remain reachable while the body scrolls.
  *
  * The panel is edge-to-edge (background reaches the bottom of the screen) and slides fully off the
  * bottom before [onDismissRequest] is invoked. The grab handle can be dragged down to dismiss.
- * Set [dismissRequested] for programmatic dismissal through the same exit animation.
+ * Set [dismissRequested] for programmatic dismissal through the same exit animation. When
+ * [onCloseRequest] is provided, close button, scrim, back/escape and drag requests are routed there
+ * and the host waits for [dismissRequested] before running the exit animation.
  */
 @Composable
 fun GainfulBottomSheet(
     onDismissRequest: () -> Unit,
+    onCloseRequest: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     header: (@Composable () -> Unit)? = null,
     showCloseButton: Boolean = true,
     dismissRequested: Boolean = false,
     dismissEnabled: Boolean = true,
+    contentScrollable: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -108,14 +113,31 @@ fun GainfulBottomSheet(
         } else {
             null
         }
+    val footerWindowInsets =
+        if (footer == null) {
+            null
+        } else {
+            WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Bottom)
+        }
     val scope = rememberCoroutineScope()
-    val motion = remember(scope) { BottomSheetMotion(scope) }
+    val motion = remember(scope) { SheetMotion(scope) }
     val sheetBrush = sheetPanelBrush()
     val currentOnDismiss by rememberUpdatedState(onDismissRequest)
+    val currentOnCloseRequest by rememberUpdatedState(onCloseRequest)
     val currentDismissEnabled by rememberUpdatedState(dismissEnabled)
     val requestDismiss: () -> Unit = {
         if (currentDismissEnabled) {
             motion.dismiss { currentOnDismiss() }
+        }
+    }
+    val requestClose: () -> Unit = {
+        if (currentDismissEnabled) {
+            val closeRequest = currentOnCloseRequest
+            if (closeRequest != null) {
+                closeRequest()
+            } else {
+                motion.dismiss { currentOnDismiss() }
+            }
         }
     }
 
@@ -139,7 +161,10 @@ fun GainfulBottomSheet(
                 },
                 onDragEnd = {
                     if (currentDismissEnabled) {
-                        motion.endDrag { currentOnDismiss() }
+                        motion.endDrag(
+                            onDismiss = { currentOnDismiss() },
+                            onCloseRequest = currentOnCloseRequest,
+                        )
                     } else {
                         motion.cancelDrag()
                     }
@@ -148,7 +173,7 @@ fun GainfulBottomSheet(
             )
         }
 
-    PlatformSheetDialog(onDismissRequest = requestDismiss) {
+    PlatformSheetDialog(onDismissRequest = requestClose) {
         val density = LocalDensity.current
         // Reserve the keyboard before measuring the panel, not in an unweighted child that may
         // itself be clipped when the header is taller than the remaining landscape viewport.
@@ -176,7 +201,7 @@ fun GainfulBottomSheet(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             onClickLabel = stringResource(Res.string.sheet_close),
-                            onClick = requestDismiss,
+                            onClick = requestClose,
                         ),
             )
 
@@ -218,62 +243,111 @@ fun GainfulBottomSheet(
                             },
                         ),
             ) {
-                Spacer(modifier = Modifier.height(topInset))
-                SheetGrabHandle(modifier = dragModifier)
-
-                if (!compact) {
-                    SheetHeader(
-                        header = header,
-                        showCloseButton = showCloseButton && dismissEnabled,
-                        onDismiss = requestDismiss,
-                        modifier = Modifier.padding(horizontal = 24.dp),
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
-
-                Column(
-                    modifier =
+                SheetPanelContent(
+                    header = header,
+                    showCloseButton = showCloseButton && dismissEnabled,
+                    onClose = requestClose,
+                    footer = footer,
+                    contentScrollable = contentScrollable,
+                    compact = compact,
+                    topInset = topInset,
+                    fillContentHeight = false,
+                    fixedHeaderModifier = Modifier.padding(horizontal = 24.dp),
+                    contentWindowInsets = contentWindowInsets,
+                    contentBottomPadding = if (footer == null) SheetBottomPadding else 0.dp,
+                    footerWindowInsets = footerWindowInsets,
+                    footerModifier =
                         Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
                             .padding(horizontal = 24.dp)
-                            // Reserve IME space outside the scroll area, preserving other safe
-                            // insets without adding a keyboard-sized empty scroll tail.
-                            .then(
-                                contentWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
-                            )
-                            .padding(bottom = if (footer == null) SheetBottomPadding else 0.dp),
-                ) {
-                    if (compact) {
-                        // In short windows the header must scroll too, so search and results remain
-                        // reachable even when the keyboard leaves less space than the header needs.
-                        SheetHeader(
-                            header = header,
-                            showCloseButton = showCloseButton && dismissEnabled,
-                            onDismiss = requestDismiss,
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                    }
-                    content()
-                }
-
-                if (footer != null) {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .windowInsetsPadding(
-                                    WindowInsets.safeDrawing
-                                        .exclude(WindowInsets.ime)
-                                        .only(WindowInsetsSides.Bottom),
-                                ).padding(horizontal = 24.dp)
-                                .padding(bottom = SheetBottomPadding),
-                    ) {
-                        footer()
-                    }
-                }
+                            .padding(bottom = SheetBottomPadding),
+                    leading = { SheetGrabHandle(modifier = dragModifier) },
+                    content = content,
+                )
             }
+        }
+    }
+}
+
+/**
+ * Shared header, body and footer layout for the bottom and side sheet hosts.
+ *
+ * The host owns panel geometry, shape, motion and any drag handle. This function owns the slots,
+ * scroll behavior, safe-area padding and compact-header placement.
+ */
+@Composable
+internal fun ColumnScope.SheetPanelContent(
+    header: (@Composable () -> Unit)?,
+    showCloseButton: Boolean,
+    onClose: () -> Unit,
+    footer: (@Composable () -> Unit)?,
+    contentScrollable: Boolean,
+    compact: Boolean,
+    topInset: Dp,
+    fillContentHeight: Boolean,
+    fixedHeaderModifier: Modifier,
+    contentWindowInsets: WindowInsets?,
+    contentBottomPadding: Dp,
+    footerWindowInsets: WindowInsets?,
+    footerModifier: Modifier,
+    scrollHeaderModifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val headerInScroll = compact && contentScrollable
+    Spacer(modifier = Modifier.height(topInset))
+    leading?.invoke()
+    if (!headerInScroll) {
+        SheetHeader(
+            header = header,
+            showCloseButton = showCloseButton,
+            onDismiss = onClose,
+            modifier = fixedHeaderModifier,
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+    }
+
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = fillContentHeight)
+                .then(
+                    if (contentScrollable) {
+                        Modifier.verticalScroll(rememberScrollState())
+                    } else {
+                        Modifier
+                    },
+                ).padding(horizontal = 24.dp)
+                // Reserve IME space outside the scroll area, preserving other safe
+                // insets without adding a keyboard-sized empty scroll tail.
+                .then(
+                    contentWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
+                ).padding(bottom = contentBottomPadding),
+    ) {
+        if (headerInScroll) {
+            // In short windows the header must scroll too, so search and results remain
+            // reachable even when the keyboard leaves less space than the header needs.
+            SheetHeader(
+                header = header,
+                showCloseButton = showCloseButton,
+                onDismiss = onClose,
+                modifier = scrollHeaderModifier,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+        }
+        content()
+    }
+
+    if (footer != null) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .then(
+                        footerWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
+                    ).then(footerModifier),
+        ) {
+            footer()
         }
     }
 }

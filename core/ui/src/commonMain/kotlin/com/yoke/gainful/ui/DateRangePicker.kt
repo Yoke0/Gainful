@@ -72,12 +72,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.ui.generated.resources.Res
+import gainful.core.ui.generated.resources.cancel
 import gainful.core.ui.generated.resources.date_range_between
 import gainful.core.ui.generated.resources.date_range_days
 import gainful.core.ui.generated.resources.date_range_end
@@ -419,10 +421,11 @@ fun DateRangePickerSheet(
                         .fillMaxWidth()
                         .then(if (dismissRequested) Modifier.blockPointerInput() else Modifier),
             ) {
-                PickerFooter(
-                    confirmLabel = resolvedConfirmLabel,
-                    onCancel = { requestDismiss(false) },
-                    onConfirm = { requestDismiss(true) },
+                GainfulSheetFooter(
+                    primaryLabel = resolvedConfirmLabel,
+                    onPrimary = { requestDismiss(true) },
+                    secondaryLabel = stringResource(Res.string.cancel),
+                    onSecondary = { requestDismiss(false) },
                 )
             }
         },

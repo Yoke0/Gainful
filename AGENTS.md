@@ -263,9 +263,13 @@ GainfulScaffold(
 
 ### Sheets
 
-- Modal sheets use `GainfulAdaptiveSheet`: bottom sheet below the expanded width breakpoint (840dp), centered dialog at expanded widths. The host is fixed while the sheet is open.
-- Standard dialogs and sheets share `OverlayMaxWidth` (640dp), including `GainfulExpandableSheet`. Do not add per-sheet width overrides.
-- Use `GainfulExpandableSheet` for multi-step workspaces such as CSV import: an expandable bottom sheet on compact widths and a large centered dialog at expanded widths.
+- Modal sheets use `GainfulAdaptiveSheet`. Choose the host from the official Material 3 adaptive width size class (`currentWindowAdaptiveInfoV2().windowSizeClass`): compact/medium widths use the bottom sheet; expanded and larger widths use the end-anchored `GainfulSideSheet`. Do not use a raw dp breakpoint, device-type check, or centered dialog for a sheet. The host is fixed while the sheet is open.
+- `GainfulSideSheet` is full-height, end-anchored, and 400dp wide. `OverlayMaxWidth` (640dp) applies to dialogs and bottom sheets; do not add per-sheet width overrides.
+- Sheets with lazy or custom scrolling content pass `contentScrollable = false`; the content manages its own scroll and the header stays fixed. Use the normal scrollable body otherwise.
+- Sheets that intercept close (unsaved work, multi-step flows) pass `onCloseRequest`; the host calls it for close button, scrim, back/escape, or drag, and waits for `dismissRequested` before running the exit animation. `onDismissRequest` runs after the exit animation. Do not add a sheet-specific host for this.
+- Sheet bottom actions use `GainfulSheetFooter`: one action fills the footer width; with two actions the secondary keeps `SheetFooterSecondaryWidth` (96dp) and the primary fills the remaining width; both stack when the footer is narrow or the font scale is large. Use its supporting-content slot for notes or progress instead of hand-rolling footer button rows.
+- True dialogs (confirmations, CSV guide/leave) use `GainfulDialog`/`ConfirmDialog`, not a sheet.
+- CSV import uses the general `GainfulAdaptiveSheet` with header progress, a footer action bar, and entry/preview/result content states. The old expandable and centered sheet hosts are removed.
 
 ## Gotchas
 

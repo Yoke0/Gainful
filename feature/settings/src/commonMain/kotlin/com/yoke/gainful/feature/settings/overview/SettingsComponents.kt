@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -44,8 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.ProfileAvatar
 import gainful.core.designsystem.generated.resources.ic_check
@@ -406,77 +404,6 @@ internal fun SettingsSheet(
 }
 
 @Composable
-internal fun SettingsSheetFooter(
-    confirmLabel: String,
-    onConfirm: () -> Unit,
-    onCancel: (() -> Unit)? = null,
-    cancelLabel: String? = null,
-    danger: Boolean = false,
-    confirmEnabled: Boolean = true,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val density = LocalDensity.current
-            val buttonHeight = maxOf(48.dp, with(density) { 24.sp.toDp() } + 16.dp)
-            val stacked = maxWidth / density.fontScale < 250.dp
-            val cancel = onCancel
-            val cancelText = cancelLabel
-            val cancelButton: @Composable (Modifier) -> Unit = { modifier ->
-                if (cancel != null && cancelText != null) {
-                    SecondaryButton(
-                        label = cancelText,
-                        modifier = modifier,
-                        height = buttonHeight,
-                        onClick = cancel,
-                    )
-                }
-            }
-            val confirmButton: @Composable (Modifier) -> Unit = { modifier ->
-                if (danger) {
-                    DangerButton(
-                        label = confirmLabel,
-                        modifier = modifier,
-                        enabled = confirmEnabled,
-                        height = buttonHeight,
-                        onClick = onConfirm,
-                    )
-                } else {
-                    PrimaryButton(
-                        label = confirmLabel,
-                        modifier = modifier,
-                        height = buttonHeight,
-                        enabled = confirmEnabled,
-                        onClick = onConfirm,
-                    )
-                }
-            }
-            if (stacked) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    cancelButton(Modifier.fillMaxWidth())
-                    confirmButton(Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    cancelButton(Modifier.widthIn(min = 76.dp))
-                    confirmButton(Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-@Composable
 internal fun OptionRow(
     selected: Boolean,
     onClick: () -> Unit,
@@ -566,11 +493,11 @@ internal fun <T> OptionSheet(
         subtitle = subtitle,
         onDismiss = onDismiss,
         footer = { requestDismiss ->
-            SettingsSheetFooter(
-                cancelLabel = stringResource(Res.string.cancel),
-                confirmLabel = stringResource(Res.string.save),
-                onCancel = requestDismiss,
-                onConfirm = {
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.cancel),
+                primaryLabel = stringResource(Res.string.save),
+                onSecondary = requestDismiss,
+                onPrimary = {
                     onSave(draft)
                     requestDismiss()
                 },
@@ -598,23 +525,4 @@ internal fun <T> OptionSheet(
             modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
-}
-
-@Composable
-internal fun DangerButton(
-    label: String,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    height: Dp = 48.dp,
-    onClick: () -> Unit,
-) {
-    PrimaryButton(
-        label = label,
-        modifier = modifier,
-        color = MaterialTheme.colorScheme.error,
-        contentColor = MaterialTheme.colorScheme.onError,
-        enabled = enabled,
-        height = height,
-        onClick = onClick,
-    )
 }

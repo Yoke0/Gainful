@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulScaffold
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
-import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AccountRow
@@ -137,10 +137,9 @@ fun AccountSecurityScreen(
                 }
             },
             footer = {
-                SecondaryButton(
-                    label = stringResource(Res.string.account_security_cancel),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { showEmailOptions = false },
+                GainfulSheetFooter(
+                    secondaryLabel = stringResource(Res.string.account_security_cancel),
+                    onSecondary = { showEmailOptions = false },
                 )
             },
         ) {
