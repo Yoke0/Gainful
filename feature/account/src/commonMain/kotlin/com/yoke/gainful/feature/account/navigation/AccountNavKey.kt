@@ -13,9 +13,6 @@ data object RegisterNavKey : NavKey
 data object ProfileNavKey : NavKey
 
 @Serializable
-data object AccountsNavKey : NavKey
-
-@Serializable
 data object AccountSecurityNavKey : NavKey
 
 @Serializable
