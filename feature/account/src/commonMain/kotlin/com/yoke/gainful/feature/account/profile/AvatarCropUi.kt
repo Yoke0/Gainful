@@ -3,7 +3,6 @@ package com.yoke.gainful.feature.account.profile
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -71,6 +70,7 @@ import com.yoke.gainful.designsystem.components.OverlayMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.file.ImageCrop
 import com.yoke.gainful.file.decodeImageBitmap
@@ -603,7 +603,7 @@ private fun CropControls(
             modifier =
                 Modifier
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(enabled = enabled && canReset, onClick = onReset)
+                    .gainfulClickable(shape = MaterialTheme.shapes.small, enabled = enabled && canReset, onClick = onReset)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
         )
     }

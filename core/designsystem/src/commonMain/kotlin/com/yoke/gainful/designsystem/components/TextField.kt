@@ -2,7 +2,6 @@ package com.yoke.gainful.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_eye_closed
@@ -388,7 +389,10 @@ fun LabeledPasswordField(
                                                 if (isPasswordVisible) Res.drawable.ic_eye_closed else Res.drawable.ic_eye_open,
                                             ),
                                         contentDescription = visibilityLabel,
-                                        modifier = Modifier.size(24.dp).clickable(enabled = enabled) { onToggleVisibility() },
+                                        modifier =
+                                            Modifier
+                                                .size(24.dp)
+                                                .gainfulClickable(shape = CircleShape, enabled = enabled) { onToggleVisibility() },
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }

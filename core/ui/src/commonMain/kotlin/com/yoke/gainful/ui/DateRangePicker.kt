@@ -11,7 +11,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -54,6 +53,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
@@ -193,7 +194,7 @@ fun DateRangePickerField(
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                    .clickable(onClick = onClick)
+                    .gainfulClickable(shape = shape, onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -602,7 +603,7 @@ private fun DateRangePickerSummaryCell(
                     } else {
                         Modifier
                     },
-                ).clickable(onClick = onClick)
+                ).gainfulClickable(shape = RectangleShape, onClick = onClick)
                 .semantics { selected = active },
     ) {
         Column(
@@ -744,7 +745,7 @@ private fun DateRangeCalendarPanel(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(onClick = onOpenMonth),
+                            .gainfulClickable(shape = MaterialTheme.shapes.small, onClick = onOpenMonth),
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

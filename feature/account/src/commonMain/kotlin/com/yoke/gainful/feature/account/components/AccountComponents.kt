@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.account.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +20,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.timeago.rememberTimeAgoText
 import gainful.core.designsystem.generated.resources.Res
@@ -83,7 +84,11 @@ internal fun AccountRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                .then(
+                    onClick?.let {
+                        Modifier.gainfulClickable(shape = RectangleShape, onClick = it)
+                    } ?: Modifier,
+                )
                 .heightIn(min = 58.dp)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

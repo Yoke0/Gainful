@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,6 +45,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.holdings.detail.StockDetailIntent
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.feature.holdings.detail.TradeFilter
@@ -306,7 +306,13 @@ private fun TradeRow(
                     )
                 }
                 .animateContentSize(animationSpec = tween(durationMillis = 200))
-                .then(if (isDividend) Modifier else Modifier.clickable(onClick = onClick))
+                .then(
+                    if (isDividend) {
+                        Modifier
+                    } else {
+                        Modifier.gainfulClickable(shape = rowShape, onClick = onClick)
+                    },
+                )
                 .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Row(

@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.transactions.add
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -67,6 +66,8 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulSelectable
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.TransactionType
@@ -343,7 +344,8 @@ private fun TransactionTypeTab(
                 .clip(CircleShape)
                 .background(background)
                 .border(1.dp, borderColor, CircleShape)
-                .selectable(
+                .gainfulSelectable(
+                    shape = CircleShape,
                     selected = isSelected,
                     role = Role.Tab,
                     onClick = onClick,
@@ -449,7 +451,7 @@ private fun SelectedAssetCard(
                 Modifier
                     .height(44.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .clickable(onClick = onChange)
+                    .gainfulClickable(shape = MaterialTheme.shapes.small, onClick = onChange)
                     .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
@@ -490,7 +492,7 @@ private fun AssetSelectCard(
                 .clip(MaterialTheme.shapes.medium)
                 .background(MaterialTheme.colorScheme.surfaceContainer)
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                .clickable(onClick = onClick)
+                .gainfulClickable(shape = MaterialTheme.shapes.medium, onClick = onClick)
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1223,7 +1225,7 @@ private fun AssetSearchField(
                         Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .clickable(onClick = onClear),
+                            .gainfulClickable(shape = CircleShape, onClick = onClear),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
@@ -1390,7 +1392,7 @@ private fun AssetPickerRowItem(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .clickable(onClick = onClick)
+                    .gainfulClickable(shape = RectangleShape, onClick = onClick)
                     .padding(horizontal = 4.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),

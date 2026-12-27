@@ -1,6 +1,5 @@
 package com.yoke.gainful.feature.account.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.PrimaryButton
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.register_code_content_description
 import gainful.feature.account.generated.resources.register_otp_expired
@@ -132,7 +132,7 @@ internal fun OtpVerificationContent(
                     },
                 modifier =
                     Modifier
-                        .clickable(enabled = canResend) { onResend() }
+                        .gainfulClickable(shape = MaterialTheme.shapes.small, enabled = canResend) { onResend() }
                         .padding(horizontal = 4.dp, vertical = 4.dp),
             )
         }
@@ -146,7 +146,7 @@ internal fun OtpVerificationContent(
                 color = MaterialTheme.colorScheme.primary,
                 modifier =
                     Modifier
-                        .clickable(enabled = !isLoading) { onChange() }
+                        .gainfulClickable(shape = MaterialTheme.shapes.small, enabled = !isLoading) { onChange() }
                         .padding(4.dp),
             )
         }

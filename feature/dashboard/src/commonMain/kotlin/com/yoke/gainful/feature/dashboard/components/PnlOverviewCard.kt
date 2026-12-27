@@ -14,7 +14,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +51,7 @@ import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.LoadingDots
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.dashboard.DashboardIntent
 import com.yoke.gainful.feature.dashboard.DashboardUiState
 import com.yoke.gainful.feature.dashboard.PnlPeriodRequest
@@ -357,7 +357,7 @@ private fun PnlPeriodTabs(
                                 },
                             shape = shape,
                         )
-                        .clickable { onPeriodSelected(period) },
+                        .gainfulClickable(shape = shape) { onPeriodSelected(period) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -483,7 +483,7 @@ private fun PeriodNavButton(
                             },
                         shape = shape,
                     )
-                    .clickable(enabled = enabled, onClick = onClick),
+                    .gainfulClickable(shape = shape, enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -677,7 +677,8 @@ private fun PnlCellItem(
                     } else {
                         Modifier
                     },
-                ).clickable(
+                ).gainfulClickable(
+                    shape = shape,
                     enabled = enabled && !isDisabled,
                     onClickLabel = detailsLabel,
                     onClick = onClick,

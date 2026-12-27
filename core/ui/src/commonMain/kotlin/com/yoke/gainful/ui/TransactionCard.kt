@@ -1,11 +1,8 @@
 package com.yoke.gainful.ui
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -40,6 +36,9 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDayTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
+import com.yoke.gainful.designsystem.interaction.GainfulInteractionTokens
+import com.yoke.gainful.designsystem.interaction.gainfulCombinedClickable
+import com.yoke.gainful.designsystem.interaction.gainfulPressScale
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.model.TransactionType
 import gainful.core.ui.generated.resources.Res
@@ -79,8 +78,7 @@ fun TransactionCard(
 ) {
     var showDeleteDialog by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (isPressed) 0.99f else 1f, label = "cardScale")
+    val enabled = onClick != null || onDelete != null
 
     if (showDeleteDialog) {
         TransactionDeleteDialog(
@@ -97,7 +95,6 @@ fun TransactionCard(
         when {
             isInvalid -> MaterialTheme.colorScheme.primary
             isDuplicate -> MaterialTheme.colorScheme.error
-            isPressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
             else -> MaterialTheme.colorScheme.outlineVariant
         }
     val shape = MaterialTheme.shapes.medium
@@ -107,10 +104,11 @@ fun TransactionCard(
             modifier
                 .fillMaxWidth()
                 // Press feedback is read in the draw phase.
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
+                .gainfulPressScale(
+                    interactionSource = interactionSource,
+                    pressedScale = GainfulInteractionTokens.CARD_PRESS_SCALE,
+                    enabled = enabled,
+                )
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
@@ -121,10 +119,10 @@ fun TransactionCard(
                             ),
                     ),
                 ).border(1.dp, borderColor, shape)
-                .combinedClickable(
-                    enabled = onClick != null || onDelete != null,
+                .gainfulCombinedClickable(
+                    shape = shape,
+                    enabled = enabled,
                     interactionSource = interactionSource,
-                    indication = null,
                     onClick = { onClick?.invoke() },
                     onLongClick = if (onDelete != null) ({ showDeleteDialog = true }) else null,
                 ).padding(horizontal = 16.dp, vertical = 12.dp),

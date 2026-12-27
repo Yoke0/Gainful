@@ -9,12 +9,12 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | Component | File | Description |
 |---|---|---|
 | `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with centered top bar and content max widths |
-| `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) |
+| `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) plus the shared quiet `LocalIndication` fallback |
 | `NavIconButton` | `components/Button.kt` | Circular icon button with optional plain tooltip |
-| `PrimaryButton` / `SecondaryButton` | `components/Button.kt` | Filled / outlined button |
+| `PrimaryButton` / `SecondaryButton` / `GainfulTextButton` | `components/Button.kt` | Filled / outlined / text-only buttons |
 | `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
 | `SquareIconButton` | `components/Button.kt` | Square icon button |
-| `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and explicit interaction feedback |
+| `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and shared interaction feedback |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog with the shared 640dp overlay max width |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
 | `GainfulPlainTooltip` / `GainfulRichTooltip` / `GainfulInfoTooltip` / `GainfulTooltipPlacement` | `components/Tooltip.kt` | Material 3 plain and rich tooltip wrappers; info icon trigger; placement enum |
@@ -30,6 +30,31 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
 | `DashboardIcon` / `HoldingsIcon` / `WatchlistIcon` / `RecordsIcon` / `SettingsIcon` | `components/NavIcons.kt` | Navigation icons driven by a single progress value |
+
+## Interaction feedback
+
+`GainfulTheme` provides a shared `GainfulIndication` fallback instead of Material 3 Ripple.
+Interactive components should use the shared modifiers in
+`core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/interaction/`:
+
+| API | Description |
+|---|---|
+| `Modifier.gainfulClickable` | Click target with hover 5% / press 10% state layer and a keyboard-only focus ring |
+| `Modifier.gainfulSelectable` | Selectable target with the shared state layer and focus ring |
+| `Modifier.gainfulToggleable` | Toggleable target with the shared state layer and focus ring |
+| `Modifier.gainfulCombinedClickable` | Click + long-press target with the shared feedback |
+| `Modifier.gainfulPressScale` | Optional press scale for navigation icons and large cards; apply before clip/background/border |
+| `Modifier.gainfulScrimClickable` | Silent click target for scrims and click absorbers; the only supported `indication = null` entry point |
+| `GainfulInteractionTokens` | Shared state-layer alphas, focus-ring dimensions, scale values, and timing |
+
+Rules:
+
+- Use the shape already used by the component's clip/background; full-bleed rows use `RectangleShape`.
+- Filled buttons pass their content color as `stateLayerColor` so press darkens instead of lightens.
+- Press scale is limited to `NAV_PRESS_SCALE` (0.93) for navigation icons and `CARD_PRESS_SCALE` (0.99)
+  for large cards. Buttons, chips, and rows do not scale.
+- Selected, validation, and error states remain component-owned.
+- Scrims and click absorbers have no feedback by design.
 
 ## Theme and Styling
 
@@ -55,6 +80,9 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
   320dp max width, and stays visible while hovered or focused. Use `GainfulInfoTooltip` when the
   anchor should be an explicit info icon; tapping the icon opens the tooltip in addition to hover,
   focus, and long press.
+- Rich tooltip actions use `GainfulTextButton` with `labelLarge`, primary color, and zero horizontal
+  content padding so the label aligns with the tooltip body while still getting the shared state
+  layer and keyboard focus ring.
 - Placement: top-bar actions use `Below`; collapsed sidebar items use `End`; inline metrics default
   to `Above`. Material 3 handles edge flipping.
 - Do not use tooltips for critical information (fees, deletion consequences, sync conflicts),
@@ -99,5 +127,5 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 ## Button naming
 
 Button naming follows Material 3 conventions: `PrimaryButton` (filled), `SecondaryButton`
-(outlined), `NavIconButton` (circular icon), `SelectChip` (toggleable chip), and
-`SquareIconButton` (square icon).
+(outlined), `GainfulTextButton` (text-only), `NavIconButton` (circular icon), `SelectChip`
+(toggleable chip), and `SquareIconButton` (square icon).

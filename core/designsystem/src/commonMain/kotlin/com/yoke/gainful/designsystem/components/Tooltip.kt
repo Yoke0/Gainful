@@ -1,7 +1,6 @@
 package com.yoke.gainful.designsystem.components
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -12,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RichTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
@@ -27,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_info
 import kotlinx.coroutines.launch
@@ -137,7 +136,7 @@ fun GainfulInfoTooltip(
                     Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .clickable(role = Role.Button) {
+                        .gainfulClickable(shape = CircleShape, role = Role.Button) {
                             if (!state.isVisible) {
                                 scope.launch { state.show() }
                             }
@@ -187,15 +186,14 @@ private fun GainfulRichTooltipBox(
                     action =
                         if (hasAction) {
                             {
-                                TextButton(
+                                GainfulTextButton(
+                                    label = actionLabel.orEmpty(),
+                                    contentPadding = PaddingValues(0.dp),
                                     onClick = {
                                         onAction()
                                         state.dismiss()
                                     },
-                                    contentPadding = PaddingValues(0.dp),
-                                ) {
-                                    Text(actionLabel.orEmpty())
-                                }
+                                )
                             }
                         } else {
                             null

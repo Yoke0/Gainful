@@ -1,29 +1,15 @@
 package com.yoke.gainful.designsystem.theme
 
-import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.node.DrawModifierNode
-
-private object NoOpIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = NoOpNode()
-
-    override fun hashCode(): Int = -1
-
-    override fun equals(other: Any?) = other === this
-}
-
-private class NoOpNode : Modifier.Node(), DrawModifierNode {
-    override fun ContentDrawScope.draw() = drawContent()
-}
+import androidx.compose.ui.graphics.RectangleShape
+import com.yoke.gainful.designsystem.interaction.GainfulIndication
 
 private val DarkColorScheme =
     darkColorScheme(
@@ -74,7 +60,21 @@ fun GainfulTheme(
         typography = GainfulTypography,
         shapes = GainfulShapes,
     ) {
-        CompositionLocalProvider(LocalIndication provides NoOpIndication) {
+        val onSurface = MaterialTheme.colorScheme.onSurface
+        val primary = MaterialTheme.colorScheme.primary
+        val background = MaterialTheme.colorScheme.background
+        val showFocusRing = remember { mutableStateOf(false) }
+        val fallbackIndication =
+            remember(onSurface, primary, background, showFocusRing) {
+                GainfulIndication(
+                    shape = RectangleShape,
+                    stateLayerColor = onSurface,
+                    focusRingColor = primary,
+                    focusRingGapColor = background,
+                    showFocusRing = showFocusRing,
+                )
+            }
+        CompositionLocalProvider(LocalIndication provides fallbackIndication) {
             content()
         }
     }

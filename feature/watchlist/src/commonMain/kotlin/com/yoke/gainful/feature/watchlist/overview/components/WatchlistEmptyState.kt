@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.WatchlistIcon
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.empty_action
 import gainful.feature.watchlist.generated.resources.empty_desc
@@ -101,7 +101,7 @@ private fun WatchlistEmptyCard(
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
                         CircleShape,
                     )
-                    .clickable(onClick = onAction)
+                    .gainfulClickable(shape = CircleShape, onClick = onAction)
                     .padding(horizontal = 16.dp),
             contentAlignment = Alignment.Center,
         ) {

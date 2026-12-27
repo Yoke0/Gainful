@@ -9,7 +9,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -39,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.transactions.overview.TransactionDatePreset
 import com.yoke.gainful.feature.transactions.overview.TransactionFilter
 import com.yoke.gainful.feature.transactions.overview.TransactionItem
@@ -286,7 +286,7 @@ private fun StockFilterAllOption(
                     1.dp,
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                     shape,
-                ).clickable(onClick = onClick)
+                ).gainfulClickable(shape = shape, onClick = onClick)
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -365,7 +365,7 @@ private fun StockFilterCard(
                     1.dp,
                     if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
                     shape,
-                ).clickable(onClick = onClick)
+                ).gainfulClickable(shape = shape, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

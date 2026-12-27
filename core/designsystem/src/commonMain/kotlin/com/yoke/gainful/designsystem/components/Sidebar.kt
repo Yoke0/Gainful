@@ -2,9 +2,6 @@ package com.yoke.gainful.designsystem.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -18,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,6 +23,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 
 /** Width of the persistent desktop navigation sidebar. */
 val SidebarWidth = 248.dp
@@ -50,15 +47,8 @@ fun SidebarItem(
     showLabel: Boolean = true,
     icon: @Composable () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
     val containerColor by animateColorAsState(
-        targetValue =
-            when {
-                selected -> MaterialTheme.colorScheme.primaryContainer
-                hovered && enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-                else -> Color.Transparent
-            },
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
         animationSpec = NavMotion.LabelColor,
         label = "sidebarItemContainer",
     )
@@ -93,9 +83,8 @@ fun SidebarItem(
                             Modifier.semantics { contentDescription = label }
                         },
                     )
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
+                    .gainfulClickable(
+                        shape = MaterialTheme.shapes.medium,
                         enabled = enabled,
                         onClick = onClick,
                     ),

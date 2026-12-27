@@ -1,7 +1,6 @@
 package com.yoke.gainful.feature.dashboard.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +17,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.PnlSparkline
 import com.yoke.gainful.ui.StockRow
@@ -158,7 +159,7 @@ private fun ViewAllRow(onClick: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .clickable(onClick = onClick),
+                    .gainfulClickable(shape = RectangleShape, onClick = onClick),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

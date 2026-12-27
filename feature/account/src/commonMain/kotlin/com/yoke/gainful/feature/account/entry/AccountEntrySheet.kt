@@ -1,17 +1,14 @@
 package com.yoke.gainful.feature.account.entry
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,9 +19,11 @@ import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulDialog
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.components.GainfulTextButton
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountAvatar
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
 import com.yoke.gainful.feature.account.components.AccountStatusTone
@@ -221,7 +220,13 @@ private fun AccountRow(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .then(if (isCurrent) Modifier else Modifier.clickable(onClick = onSelect)),
+                .then(
+                    if (isCurrent) {
+                        Modifier
+                    } else {
+                        Modifier.gainfulClickable(shape = MaterialTheme.shapes.medium, onClick = onSelect)
+                    },
+                ),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -268,15 +273,12 @@ private fun AccountRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            TextButton(
+            GainfulTextButton(
+                label = stringResource(Res.string.account_entry_remove),
+                color = MaterialTheme.colorScheme.error,
+                textStyle = MaterialTheme.typography.labelMedium,
                 onClick = onRemove,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(
-                    text = stringResource(Res.string.account_entry_remove),
-                    style = MaterialTheme.typography.labelMedium,
-                )
-            }
+            )
         }
     }
 }

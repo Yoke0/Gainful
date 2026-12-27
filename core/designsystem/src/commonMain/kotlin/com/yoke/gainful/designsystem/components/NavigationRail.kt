@@ -3,9 +3,7 @@ package com.yoke.gainful.designsystem.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,9 +29,11 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.GainfulInteractionTokens
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulPressScale
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.app_icon
 import org.jetbrains.compose.resources.painterResource
@@ -104,21 +104,15 @@ fun NavigationRailItem(
         label = "railItemIndicator",
     )
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val iconScale by animateFloatAsState(
-        targetValue = if (pressed) NavMotion.PRESS_SCALE else 1f,
-        animationSpec = NavMotion.Press,
-        label = "railItemPress",
-    )
 
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .clip(MaterialTheme.shapes.medium)
-                .clickable(
+                .gainfulClickable(
+                    shape = MaterialTheme.shapes.medium,
                     interactionSource = interaction,
-                    indication = null,
                     onClick = onClick,
                 )
                 .drawBehind {
@@ -145,10 +139,10 @@ fun NavigationRailItem(
         ) {
             Box(
                 modifier =
-                    Modifier.graphicsLayer {
-                        scaleX = iconScale
-                        scaleY = iconScale
-                    },
+                    Modifier.gainfulPressScale(
+                        interactionSource = interaction,
+                        pressedScale = GainfulInteractionTokens.NAV_PRESS_SCALE,
+                    ),
             ) {
                 icon()
             }

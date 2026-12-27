@@ -1,6 +1,5 @@
 package com.yoke.gainful.feature.account.security
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +36,7 @@ import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
@@ -314,7 +314,7 @@ private fun ChangeEmailContent(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = !uiState.isLoading) { onBack() }
+                                    .gainfulClickable(shape = MaterialTheme.shapes.small, enabled = !uiState.isLoading) { onBack() }
                                     .padding(4.dp),
                         )
                     }

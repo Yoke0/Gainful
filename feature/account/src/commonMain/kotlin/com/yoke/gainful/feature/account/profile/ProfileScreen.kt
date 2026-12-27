@@ -11,7 +11,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +50,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -76,6 +76,7 @@ import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountRow
 import com.yoke.gainful.feature.account.components.AccountSection
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
@@ -398,7 +399,7 @@ private fun ProfileActionRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .clickable(role = Role.Button, onClick = onClick)
+                .gainfulClickable(shape = RectangleShape, role = Role.Button, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -536,7 +537,7 @@ internal fun ProfileIconButton(
                         } else {
                             Modifier
                         },
-                    ).clickable(enabled = enabled, onClick = onClick)
+                    ).gainfulClickable(shape = CircleShape, enabled = enabled, onClick = onClick)
                     .alpha(if (enabled) 1f else 0.45f),
             contentAlignment = Alignment.Center,
         ) {
@@ -593,7 +594,8 @@ private fun ProfileHero(
     ) {
         Box(
             modifier =
-                Modifier.clickable(
+                Modifier.gainfulClickable(
+                    shape = CircleShape,
                     onClickLabel = actionLabel,
                     onClick = onAvatarClick,
                 ).size(84.dp)
@@ -642,7 +644,7 @@ private fun ProfileActionButton(
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
                 .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                .clickable(onClick = onClick)
+                .gainfulClickable(shape = CircleShape, onClick = onClick)
                 .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -746,7 +748,7 @@ private fun NicknameSection(
                         modifier =
                             Modifier
                                 .clip(CircleShape)
-                                .clickable(onClick = onStartEdit)
+                                .gainfulClickable(shape = CircleShape, onClick = onStartEdit)
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp),

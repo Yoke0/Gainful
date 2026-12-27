@@ -2,7 +2,6 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 
 @Composable
 internal fun PickerQuickChip(
@@ -52,7 +52,7 @@ internal fun PickerQuickChip(
                             MaterialTheme.colorScheme.outlineVariant
                         },
                     shape = MaterialTheme.shapes.small,
-                ).clickable(enabled = enabled, onClick = onClick)
+                ).gainfulClickable(shape = MaterialTheme.shapes.small, enabled = enabled, onClick = onClick)
                 .semantics { this.selected = selected }
                 .padding(horizontal = 9.dp),
         contentAlignment = Alignment.Center,
@@ -87,7 +87,7 @@ internal fun PickerNavButton(
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .clickable(enabled = enabled, onClick = onClick),
+                    .gainfulClickable(shape = CircleShape, enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

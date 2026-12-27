@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.account.security
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.LoadingDots
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AccountSection
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
@@ -195,7 +195,7 @@ private fun SessionRow(
                                 MaterialTheme.colorScheme.outlineVariant,
                                 CircleShape,
                             )
-                            .clickable(onClick = onRevoke)
+                            .gainfulClickable(shape = CircleShape, onClick = onRevoke)
                             .padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center,
                 ) {

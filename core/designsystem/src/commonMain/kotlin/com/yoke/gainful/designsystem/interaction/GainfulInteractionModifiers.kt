@@ -1,0 +1,203 @@
+package com.yoke.gainful.designsystem.interaction
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.Role
+
+/**
+ * Click target with a quiet state layer and a keyboard-only focus ring.
+ *
+ * [shape] is used for the feedback only; callers remain responsible for clipping their own content.
+ * Pass the control's content color as [stateLayerColor] for filled surfaces so the press layer
+ * darkens instead of lightens.
+ */
+@Composable
+fun Modifier.gainfulClickable(
+    shape: Shape,
+    enabled: Boolean = true,
+    role: Role? = null,
+    onClickLabel: String? = null,
+    stateLayerColor: Color = MaterialTheme.colorScheme.onSurface,
+    interactionSource: MutableInteractionSource? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = rememberInteractionSource(interactionSource)
+    val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
+    return clickable(
+        interactionSource = source,
+        indication = indication,
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        role = role,
+        onClick = onClick,
+    )
+}
+
+/** Selectable control with the shared state layer and keyboard focus ring. */
+@Composable
+fun Modifier.gainfulSelectable(
+    selected: Boolean,
+    shape: Shape,
+    enabled: Boolean = true,
+    role: Role? = null,
+    stateLayerColor: Color = MaterialTheme.colorScheme.onSurface,
+    interactionSource: MutableInteractionSource? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = rememberInteractionSource(interactionSource)
+    val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
+    return selectable(
+        selected = selected,
+        interactionSource = source,
+        indication = indication,
+        enabled = enabled,
+        role = role,
+        onClick = onClick,
+    )
+}
+
+/** Toggleable control with the shared state layer and keyboard focus ring. */
+@Composable
+fun Modifier.gainfulToggleable(
+    value: Boolean,
+    shape: Shape,
+    enabled: Boolean = true,
+    role: Role? = null,
+    stateLayerColor: Color = MaterialTheme.colorScheme.onSurface,
+    interactionSource: MutableInteractionSource? = null,
+    onValueChange: (Boolean) -> Unit,
+): Modifier {
+    val source = rememberInteractionSource(interactionSource)
+    val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
+    return toggleable(
+        value = value,
+        interactionSource = source,
+        indication = indication,
+        enabled = enabled,
+        role = role,
+        onValueChange = onValueChange,
+    )
+}
+
+/** Clickable surface that also supports a long press, with the shared feedback. */
+@Composable
+fun Modifier.gainfulCombinedClickable(
+    shape: Shape,
+    enabled: Boolean = true,
+    role: Role? = null,
+    onClickLabel: String? = null,
+    onLongClickLabel: String? = null,
+    stateLayerColor: Color = MaterialTheme.colorScheme.onSurface,
+    interactionSource: MutableInteractionSource? = null,
+    onLongClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = rememberInteractionSource(interactionSource)
+    val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
+    return combinedClickable(
+        interactionSource = source,
+        indication = indication,
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        role = role,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick,
+        onClick = onClick,
+    )
+}
+
+/**
+ * Applies the navigation/card press scale.
+ *
+ * Apply this before the visual root's clip, background, and border so the whole surface scales.
+ * The same [interactionSource] must be passed to the matching clickable modifier.
+ */
+@Composable
+fun Modifier.gainfulPressScale(
+    interactionSource: InteractionSource,
+    pressedScale: Float,
+    enabled: Boolean = true,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by
+        animateFloatAsState(
+            targetValue = if (pressed && enabled) pressedScale else 1f,
+            animationSpec = GainfulInteractionTokens.PressScale,
+            label = "gainfulPressScale",
+        )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+/** Silent click target for scrims and click-absorbing surfaces; intentionally has no indication. */
+@Composable
+fun Modifier.gainfulScrimClickable(
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = remember { MutableInteractionSource() }
+    return clickable(
+        interactionSource = source,
+        indication = null,
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun rememberInteractionSource(
+    interactionSource: MutableInteractionSource?,
+): MutableInteractionSource =
+    remember(interactionSource) {
+        interactionSource ?: MutableInteractionSource()
+    }
+
+@Composable
+private fun rememberGainfulIndication(
+    shape: Shape,
+    stateLayerColor: Color,
+): GainfulIndication {
+    val inputModeManager = LocalInputModeManager.current
+    val keyboardInput =
+        remember(inputModeManager) {
+            derivedStateOf { inputModeManager.inputMode == InputMode.Keyboard }
+        }
+    val focusRingColor = MaterialTheme.colorScheme.primary
+    val focusRingGapColor = MaterialTheme.colorScheme.background
+    return remember(
+        shape,
+        stateLayerColor,
+        keyboardInput,
+        focusRingColor,
+        focusRingGapColor,
+    ) {
+        GainfulIndication(
+            shape = shape,
+            stateLayerColor = stateLayerColor,
+            focusRingColor = focusRingColor,
+            focusRingGapColor = focusRingGapColor,
+            showFocusRing = keyboardInput,
+        )
+    }
+}

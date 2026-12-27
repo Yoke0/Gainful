@@ -1,9 +1,7 @@
 package com.yoke.gainful.designsystem.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -42,6 +40,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulScrimClickable
 import com.yoke.gainful.designsystem.theme.GainfulSideSheetShape
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.sheet_close
@@ -141,9 +140,7 @@ fun GainfulSideSheet(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                        .gainfulScrimClickable(
                             onClickLabel = stringResource(Res.string.sheet_close),
                             onClick = requestClose,
                         ),

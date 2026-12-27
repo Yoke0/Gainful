@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.account.register
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
@@ -49,6 +49,7 @@ import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
@@ -565,7 +566,10 @@ private fun RegisterScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .clickable(enabled = !uiState.isLoading) {
+                                    .gainfulClickable(
+                                        shape = RectangleShape,
+                                        enabled = !uiState.isLoading,
+                                    ) {
                                         onIntent(RegisterIntent.ToggleAgreement)
                                     }.padding(vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -618,7 +622,10 @@ private fun RegisterScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     textDecoration = TextDecoration.Underline,
                                     modifier =
-                                        Modifier.clickable(enabled = !uiState.isLoading) {
+                                        Modifier.gainfulClickable(
+                                            shape = MaterialTheme.shapes.small,
+                                            enabled = !uiState.isLoading,
+                                        ) {
                                             onNavigateToLegal(LegalDocument.TERMS_OF_SERVICE)
                                         },
                                 )
@@ -633,7 +640,10 @@ private fun RegisterScreen(
                                     color = MaterialTheme.colorScheme.primary,
                                     textDecoration = TextDecoration.Underline,
                                     modifier =
-                                        Modifier.clickable(enabled = !uiState.isLoading) {
+                                        Modifier.gainfulClickable(
+                                            shape = MaterialTheme.shapes.small,
+                                            enabled = !uiState.isLoading,
+                                        ) {
                                             onNavigateToLegal(LegalDocument.PRIVACY_POLICY)
                                         },
                                 )
@@ -685,7 +695,10 @@ private fun RegisterScreen(
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier =
                                     Modifier
-                                        .clickable(enabled = !uiState.isLoading) { onNavigateToLogin(null) }
+                                        .gainfulClickable(
+                                            shape = MaterialTheme.shapes.small,
+                                            enabled = !uiState.isLoading,
+                                        ) { onNavigateToLogin(null) }
                                         .padding(start = 4.dp),
                             )
                         }

@@ -1,7 +1,6 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +23,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.model.StockTrend
 
 /** Height of every [StockRow]; reorderable lists use it to map drag offsets to row slots. */
@@ -156,7 +157,11 @@ fun StockRow(
                 )
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(onClickLabel = onClickLabel, onClick = onClick)
+                        Modifier.gainfulClickable(
+                            shape = RectangleShape,
+                            onClickLabel = onClickLabel,
+                            onClick = onClick,
+                        )
                     } else {
                         Modifier
                     },

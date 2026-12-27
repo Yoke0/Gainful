@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.account.login
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +44,7 @@ import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
@@ -386,7 +386,7 @@ private fun LoginScreen(
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
-                                .clickable(enabled = !uiState.isLoading) {
+                                .gainfulClickable(shape = MaterialTheme.shapes.small, enabled = !uiState.isLoading) {
                                     onNavigateToForgotPassword(
                                         identifierState.text.toString().trim().takeIf { AccountRules.isValidEmail(it) },
                                     )
@@ -437,7 +437,10 @@ private fun LoginScreen(
                         color = MaterialTheme.colorScheme.primary,
                         modifier =
                             Modifier
-                                .clickable(enabled = !uiState.isLoading) { onNavigateToRegister() }
+                                .gainfulClickable(
+                                    shape = MaterialTheme.shapes.small,
+                                    enabled = !uiState.isLoading,
+                                ) { onNavigateToRegister() }
                                 .padding(start = 4.dp),
                     )
                 }
@@ -491,18 +494,19 @@ private fun ClearUsernameButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    GainfulPlainTooltip(text = stringResource(Res.string.login_clear_username)) {
+    val clearLabel = stringResource(Res.string.login_clear_username)
+    GainfulPlainTooltip(text = clearLabel) {
         Box(
             modifier =
                 Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .clickable(enabled = enabled, onClick = onClick),
+                    .gainfulClickable(shape = CircleShape, enabled = enabled, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_close),
-                contentDescription = stringResource(Res.string.login_clear_username),
+                contentDescription = clearLabel,
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
