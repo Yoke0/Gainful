@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import org.slf4j.LoggerFactory
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 data class EmailOutboxWorkerConfig(
@@ -80,7 +81,7 @@ class EmailOutboxWorker(
             } catch (e: Exception) {
                 log.warn("Email outbox worker iteration failed", e)
             }
-            delay(config.pollIntervalMillis)
+            delay(config.pollIntervalMillis.milliseconds)
         }
     }
 }

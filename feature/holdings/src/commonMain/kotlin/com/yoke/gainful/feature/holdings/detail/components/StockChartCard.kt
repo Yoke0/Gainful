@@ -64,6 +64,7 @@ import gainful.feature.holdings.generated.resources.trend
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private const val CHART_LOADING_DELAY_MS = 200L
@@ -124,7 +125,7 @@ internal fun StockChartCard(
             if (!isWaitingForChart) {
                 showChartLoading = false
             } else if (!showChartLoading) {
-                delay(CHART_LOADING_DELAY_MS)
+                delay(CHART_LOADING_DELAY_MS.milliseconds)
                 showChartLoading = true
             }
         }

@@ -58,6 +58,7 @@ import gainful.feature.account.generated.resources.verify_email_verifying
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
@@ -88,7 +89,7 @@ private fun VerifyEmailContent(
     LaunchedEffect(Unit) {
         while (true) {
             now = Clock.System.now().toEpochMilliseconds()
-            delay(1000)
+            delay(1000.milliseconds)
         }
     }
     LaunchedEffect(uiState.challengeId) {

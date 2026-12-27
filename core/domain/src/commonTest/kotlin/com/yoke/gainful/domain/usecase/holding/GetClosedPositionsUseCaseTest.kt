@@ -24,6 +24,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class GetClosedPositionsUseCaseTest {
     @Test
@@ -189,7 +190,7 @@ class GetClosedPositionsUseCaseTest {
                     market = FakeMarketRepository { pendingQuote.await() },
                 )
 
-            val position = withTimeout(100) { useCase().first().single() }
+            val position = withTimeout(100.milliseconds) { useCase().first().single() }
 
             assertEquals(500.0, position.realizedGain)
             assertFalse(position.hasQuote)

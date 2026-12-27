@@ -91,7 +91,8 @@ Run the relevant tests after changes. CI runs all three plus `:androidApp:assemb
 - iOS framework name: `Shared` (static)
 - Compose resources in each UI module's `src/commonMain/composeResources/`
 - Generated resource IDs: `gainful.<module>.generated.resources.*`
-- **No fully-qualified references** — always import then use directly. E.g. `delay(1000)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
+- **No fully-qualified references** — always import then use directly. E.g. `delay(1000.milliseconds)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
+- **Duration overloads for time APIs** — use the `Duration` overloads for coroutine and flow timing APIs (`delay`, `withTimeout`, `withTimeoutOrNull`, `advanceTimeBy`, `debounce`, `sample`, `timeout`, etc.): `delay(1000.milliseconds)`, not `delay(1000)`. Keep `Long` constants and config fields as-is and convert at the call site.
 - **English-only source code and comments** — use English for identifiers, comments, docstrings, and developer-facing text. Keep localized UI copy in `composeResources/`; do not hardcode Chinese text in source files. Preserve Chinese UI translations in `values/strings.xml` and provide English translations in `values-en/strings.xml`.
 - **Shared API failures** — use `Failure` in `api/contract` (`Failure.Http` carries Ktor `HttpStatusCode`; `Failure.Transport` covers client transport failures) and `FailureResponse` on the wire. Feature UI keeps only local validation errors and uses `FailureMessage` from `core/ui`; do not reintroduce `ApiError`/`ApiFailure` or duplicate generic API error enums.
 

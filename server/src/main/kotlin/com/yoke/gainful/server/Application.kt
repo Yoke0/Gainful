@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import org.koin.ktor.ext.inject
 import org.koin.ktor.plugin.Koin
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 fun main() {
     val appConfig = loadConfig()
@@ -72,7 +73,7 @@ fun Application.module(appConfig: AppConfig) {
     val emailOutboxService by inject<EmailOutboxService>()
     launch {
         while (isActive) {
-            delay(appConfig.rateLimit.cleanupIntervalMillis)
+            delay(appConfig.rateLimit.cleanupIntervalMillis.milliseconds)
             try {
                 verificationService.cleanupExpired()
                 emailOutboxService.cleanupExpired(Clock.System.now())

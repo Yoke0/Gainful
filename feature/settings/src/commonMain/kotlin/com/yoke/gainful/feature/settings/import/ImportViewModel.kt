@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 
 class ImportViewModel(
     private val transactionRepository: TransactionRepository,
@@ -406,7 +407,7 @@ class ImportViewModel(
         undoJob?.cancel()
         undoJob =
             viewModelScope.launch {
-                delay(4_000L)
+                delay(4_000L.milliseconds)
                 _uiState.update { it.copy(lastRemoved = null, undoVisible = false) }
             }
     }

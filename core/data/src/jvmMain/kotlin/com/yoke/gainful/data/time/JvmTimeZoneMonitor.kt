@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.TimeZoneContext
+import kotlin.time.Duration.Companion.milliseconds
 
 internal class JvmTimeZoneMonitor : TimeZoneMonitor {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -18,7 +19,7 @@ internal class JvmTimeZoneMonitor : TimeZoneMonitor {
         flow {
             while (currentCoroutineContext().isActive) {
                 emit(TimeZoneContext.System.currentTimeZone())
-                delay(POLL_INTERVAL_MS)
+                delay(POLL_INTERVAL_MS.milliseconds)
             }
         }.shareTimeZoneChanges(scope)
 

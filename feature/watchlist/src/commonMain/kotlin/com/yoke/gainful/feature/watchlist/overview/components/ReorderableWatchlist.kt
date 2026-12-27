@@ -58,6 +58,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Fixed-height watchlist card: rows scroll inside it while the dragged row is rendered in a
@@ -118,7 +119,7 @@ internal fun ReorderableWatchlist(
                     settleProgress.animateTo(1f, tween(180))
                     currentOnCommitOrder(newOrder)
                     // A rejected/stale commit must not lock the handles forever.
-                    withTimeoutOrNull(ORDER_ACK_TIMEOUT_MS) {
+                    withTimeoutOrNull(ORDER_ACK_TIMEOUT_MS.milliseconds) {
                         snapshotFlow { currentItemIds }.first { it == newOrder }
                     }
                 } finally {

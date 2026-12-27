@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SheetMotionTest {
@@ -151,7 +152,7 @@ class SheetMotionTest {
     private fun TestScope.frames(clock: BroadcastFrameClock, count: Int) {
         repeat(count) {
             runCurrent()
-            advanceTimeBy(16)
+            advanceTimeBy(16.milliseconds)
             clock.sendFrame(testScheduler.currentTime * 1_000_000L)
             runCurrent()
         }

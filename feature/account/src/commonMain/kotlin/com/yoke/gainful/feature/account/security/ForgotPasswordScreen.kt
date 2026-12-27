@@ -102,6 +102,7 @@ import gainful.feature.account.generated.resources.register_password_meta
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
@@ -160,7 +161,7 @@ private fun ForgotPasswordContent(
     LaunchedEffect(Unit) {
         while (true) {
             now = Clock.System.now().toEpochMilliseconds()
-            delay(1000)
+            delay(1000.milliseconds)
         }
     }
     LaunchedEffect(uiState.step) {

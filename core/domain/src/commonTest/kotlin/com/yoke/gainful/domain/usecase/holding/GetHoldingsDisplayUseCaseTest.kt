@@ -30,6 +30,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
 class GetHoldingsDisplayUseCaseTest {
@@ -64,7 +65,7 @@ class GetHoldingsDisplayUseCaseTest {
                     EnsureQuotesUseCase(EmptyMarketRepository { pending.await() }, cache),
                 )
 
-            val holding = withTimeout(100) { useCase().first().single() }
+            val holding = withTimeout(100.milliseconds) { useCase().first().single() }
             assertEquals(600.0, holding.quantity)
             assertEquals(0.0, holding.currentPrice)
         }

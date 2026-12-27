@@ -139,7 +139,7 @@ fun ApplicationCall.clientIp(): String {
 fun Application.configureLoginAttemptCleanup(service: LoginAttemptService, intervalMillis: Long) {
     launch {
         while (isActive) {
-            delay(intervalMillis)
+            delay(intervalMillis.milliseconds)
             try {
                 val removed = service.cleanupExpired()
                 if (removed > 0) {

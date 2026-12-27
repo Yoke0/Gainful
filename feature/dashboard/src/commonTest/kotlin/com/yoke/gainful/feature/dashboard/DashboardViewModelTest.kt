@@ -38,6 +38,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
@@ -313,7 +314,7 @@ class DashboardViewModelTest {
                 assertEquals(2, refreshes)
                 assertTrue(vm.isRefreshing.value)
                 assertEquals(0, vm.countdown.value)
-                advanceTimeBy(60_000)
+                advanceTimeBy(60_000.milliseconds)
                 runCurrent()
                 assertEquals(2, refreshes)
                 gate.complete(Unit)
@@ -473,7 +474,7 @@ class DashboardViewModelTest {
                 }
             }) { vm ->
                 assertEquals(1, attempts)
-                advanceTimeBy(1000)
+                advanceTimeBy(1000.milliseconds)
                 runCurrent()
                 assertEquals(2, attempts)
                 assertEquals(1, vm.uiState.value.holdings.size)
@@ -487,7 +488,7 @@ class DashboardViewModelTest {
             val minutes = MutableStateFlow(3)
             withViewModel(minutes = minutes) { vm ->
                 assertEquals(180, vm.countdown.value)
-                advanceTimeBy(10_000)
+                advanceTimeBy(10_000.milliseconds)
                 runCurrent()
                 assertEquals(170, vm.countdown.value)
                 minutes.value = 1

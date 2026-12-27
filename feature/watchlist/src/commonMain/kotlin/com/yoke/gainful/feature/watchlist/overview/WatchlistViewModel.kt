@@ -35,6 +35,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 class WatchlistViewModel internal constructor(
@@ -136,7 +137,7 @@ class WatchlistViewModel internal constructor(
                         errorReported = true
                         _events.send(WatchlistEvent.Error(error.message))
                     }
-                    delay(OBSERVE_RETRY_MS)
+                    delay(OBSERVE_RETRY_MS.milliseconds)
                     true
                 }
                 .collect { items ->
@@ -185,7 +186,7 @@ class WatchlistViewModel internal constructor(
                 .collectLatest { query ->
                     if (query.isBlank()) return@collectLatest
                     // Delay inside collectLatest so a new keystroke cancels work immediately.
-                    delay(SEARCH_DEBOUNCE_MS)
+                    delay(SEARCH_DEBOUNCE_MS.milliseconds)
                     val results = watchlistAttempt { searchAssets(query) }.getOrDefault(emptyList())
                     val quotes =
                         if (results.isEmpty()) {
@@ -296,7 +297,7 @@ class WatchlistViewModel internal constructor(
             // A no-op/rejected write may produce no new observation. Never leave the UI
             // permanently optimistic, and do not let an older write roll back a newer one.
             viewModelScope.launch {
-                delay(ORDER_ACK_TIMEOUT_MS)
+                delay(ORDER_ACK_TIMEOUT_MS.milliseconds)
                 if (revision == orderRevision && pendingOrder != null) {
                     pendingOrder = null
                     updateObservedItems()

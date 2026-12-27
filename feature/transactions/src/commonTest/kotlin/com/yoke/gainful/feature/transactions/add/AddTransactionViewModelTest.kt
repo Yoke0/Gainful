@@ -26,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddTransactionViewModelTest {
@@ -144,13 +145,13 @@ class AddTransactionViewModelTest {
                 vm.onIntent(AddTransactionIntent.OpenSearch)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("old"))
                 runCurrent()
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertEquals(listOf("old"), queries)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("new"))
                 runCurrent()
                 assertTrue(oldCancelled)
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertEquals(listOf("old", "new"), queries)
                 assertEquals(listOf("new"), vm.uiState.value.suggestions.map { it.code })
@@ -164,14 +165,14 @@ class AddTransactionViewModelTest {
                 vm.onIntent(AddTransactionIntent.OpenSearch)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("old"))
                 runCurrent()
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertEquals(1, vm.uiState.value.suggestions.size)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("new"))
                 assertTrue(vm.uiState.value.suggestions.isEmpty())
                 runCurrent()
                 vm.onIntent(AddTransactionIntent.CloseSearch)
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertTrue(vm.uiState.value.suggestions.isEmpty())
             }
@@ -210,7 +211,7 @@ class AddTransactionViewModelTest {
                 vm.onIntent(AddTransactionIntent.OpenSearch)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("BYD"))
                 runCurrent()
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 vm.onIntent(AddTransactionIntent.CloseSearch)
                 runCurrent()
@@ -252,13 +253,13 @@ class AddTransactionViewModelTest {
                 vm.onIntent(AddTransactionIntent.OpenSearch)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("BYD"))
                 runCurrent()
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 val results = vm.uiState.value.suggestions
                 assertEquals(1, results.size)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("BYD"))
                 assertEquals(results, vm.uiState.value.suggestions)
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertEquals(1, searches)
                 assertEquals(results, vm.uiState.value.suggestions)
@@ -282,7 +283,7 @@ class AddTransactionViewModelTest {
                 vm.onIntent(AddTransactionIntent.OpenSearch)
                 vm.onIntent(AddTransactionIntent.SearchQueryChanged("000001"))
                 runCurrent()
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 assertEquals(listOf(bank), vm.uiState.value.suggestions)
                 for (type in listOf(TransactionType.SELL, TransactionType.DIVIDEND)) {

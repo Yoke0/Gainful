@@ -186,7 +186,7 @@ class DashboardViewModel internal constructor(
                     } catch (error: Exception) {
                         _uiState.update { it.copy(isLoading = false) }
                         _events.send(SnackbarEvent.Error(message = error.message))
-                        delay(RETRY_DELAY_MILLIS)
+                        delay(RETRY_DELAY_MILLIS.milliseconds)
                     }
                 }
             }

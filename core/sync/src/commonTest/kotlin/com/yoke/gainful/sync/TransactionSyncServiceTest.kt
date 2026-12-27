@@ -66,6 +66,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -109,16 +110,16 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(2, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(3, fixture.transactionApi.getTransactionsCalls)
 
             fixture.service.stopPeriodicSync()
-            advanceTimeBy(5_000)
+            advanceTimeBy(5_000.milliseconds)
             runCurrent()
             assertEquals(3, fixture.transactionApi.getTransactionsCalls)
         }
@@ -130,7 +131,7 @@ class TransactionSyncServiceTest {
 
             fixture.service.startPeriodicSync()
             runCurrent()
-            advanceTimeBy(5_000)
+            advanceTimeBy(5_000.milliseconds)
             runCurrent()
 
             assertEquals(0, fixture.transactionApi.getTransactionsCalls)
@@ -146,7 +147,7 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(0, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
         }
@@ -201,23 +202,23 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(30_000)
+            advanceTimeBy(30_000.milliseconds)
             runCurrent()
             assertEquals(2, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(60_000)
+            advanceTimeBy(60_000.milliseconds)
             runCurrent()
             assertEquals(3, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(120_000)
+            advanceTimeBy(120_000.milliseconds)
             runCurrent()
             assertEquals(4, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(240_000)
+            advanceTimeBy(240_000.milliseconds)
             runCurrent()
             assertEquals(5, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(300_000)
+            advanceTimeBy(300_000.milliseconds)
             runCurrent()
             assertEquals(6, fixture.transactionApi.getTransactionsCalls)
 
@@ -275,7 +276,7 @@ class TransactionSyncServiceTest {
             val callsBeforePause = fixture.transactionApi.getTransactionsCalls
 
             fixture.service.pausePeriodicSync()
-            advanceTimeBy(5_000)
+            advanceTimeBy(5_000.milliseconds)
             runCurrent()
 
             assertEquals(callsBeforePause, fixture.transactionApi.getTransactionsCalls)
@@ -299,7 +300,7 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(2, fixture.transactionApi.getTransactionsCalls)
         }
@@ -318,7 +319,7 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(2, fixture.transactionApi.getTransactionsCalls)
         }
@@ -348,7 +349,7 @@ class TransactionSyncServiceTest {
 
             assertTrue(cancelled)
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
-            advanceTimeBy(5_000)
+            advanceTimeBy(5_000.milliseconds)
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
         }
@@ -507,7 +508,7 @@ class TransactionSyncServiceTest {
             assertEquals(1, fixture.authRepository.notifySessionExpiredCalls)
             assertTrue(errors.isEmpty())
 
-            advanceTimeBy(5_000)
+            advanceTimeBy(5_000.milliseconds)
             runCurrent()
             assertEquals(1, fixture.transactionApi.getTransactionsCalls)
         }
@@ -634,7 +635,7 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(2, fixture.transactionApi.getTransactionsCalls)
 
-            advanceTimeBy(1_000)
+            advanceTimeBy(1_000.milliseconds)
             runCurrent()
             assertEquals(3, fixture.transactionApi.getTransactionsCalls)
         }

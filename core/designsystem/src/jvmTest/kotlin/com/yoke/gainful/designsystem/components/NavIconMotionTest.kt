@@ -20,6 +20,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NavIconMotionTest {
@@ -71,7 +72,7 @@ class NavIconMotionTest {
             val harness = IconComposition(this, false)
             try {
                 harness.select(true)
-                advanceTimeBy(NavMotion.ENTER_DELAY_MS - 1)
+                advanceTimeBy((NavMotion.ENTER_DELAY_MS - 1).milliseconds)
                 runCurrent()
                 assertEquals(0f, harness.progress.value)
                 harness.select(false)
@@ -140,10 +141,10 @@ class NavIconMotionTest {
             val harness = IconComposition(this, false, motionScale = 10f)
             try {
                 harness.select(true)
-                advanceTimeBy(NavMotion.ENTER_DELAY_MS * 10 - 1)
+                advanceTimeBy((NavMotion.ENTER_DELAY_MS * 10 - 1).milliseconds)
                 runCurrent()
                 assertEquals(0f, harness.progress.targetValue)
-                advanceTimeBy(1)
+                advanceTimeBy(1.milliseconds)
                 runCurrent()
                 assertEquals(1f, harness.progress.targetValue)
             } finally {
@@ -185,7 +186,7 @@ class NavIconMotionTest {
         fun frames(count: Int) {
             repeat(count) {
                 scope.runCurrent()
-                scope.advanceTimeBy(16)
+                scope.advanceTimeBy(16.milliseconds)
                 clock.sendFrame(scope.testScheduler.currentTime * 1_000_000L)
                 scope.runCurrent()
             }
