@@ -23,6 +23,7 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
+import com.yoke.gainful.feature.legal.LegalDocument
 import com.yoke.gainful.feature.settings.import.ImportIntent
 import com.yoke.gainful.feature.settings.import.ImportSheet
 import com.yoke.gainful.feature.settings.import.ImportViewModel
@@ -37,13 +38,17 @@ import com.yoke.gainful.ui.TimePickerSheet
 import com.yoke.gainful.ui.formatMonthDayText
 import gainful.core.designsystem.generated.resources.ic_clock
 import gainful.core.designsystem.generated.resources.ic_download
+import gainful.core.designsystem.generated.resources.ic_info
 import gainful.core.designsystem.generated.resources.ic_palette
 import gainful.core.designsystem.generated.resources.ic_refresh
+import gainful.core.designsystem.generated.resources.ic_shield
 import gainful.core.designsystem.generated.resources.ic_upload
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.about_app_name
 import gainful.feature.settings.generated.resources.about_group
+import gainful.feature.settings.generated.resources.about_privacy_policy
 import gainful.feature.settings.generated.resources.about_slogan
+import gainful.feature.settings.generated.resources.about_terms_of_service
 import gainful.feature.settings.generated.resources.close_time
 import gainful.feature.settings.generated.resources.close_time_desc
 import gainful.feature.settings.generated.resources.color_green_up
@@ -90,6 +95,7 @@ fun SettingsScreen(
     onNavigateToTransactions: () -> Unit = {},
     onNavigateToLogin: () -> Unit = {},
     onNavigateToProfile: () -> Unit = {},
+    onNavigateToLegal: (LegalDocument) -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val importUiState by importViewModel.uiState.collectAsState()
@@ -115,6 +121,7 @@ fun SettingsScreen(
         lastImport = importUiState.lastImport,
         onNavigateToLogin = onNavigateToLogin,
         onNavigateToProfile = onNavigateToProfile,
+        onNavigateToLegal = onNavigateToLegal,
     )
 
     if (importUiState.presentation != ImportPresentation.CLOSED) {
@@ -200,6 +207,7 @@ private fun SettingsScreen(
     lastImport: LastImportSummary,
     onNavigateToLogin: () -> Unit,
     onNavigateToProfile: () -> Unit,
+    onNavigateToLegal: (LegalDocument) -> Unit,
 ) {
     val nowMillis = rememberMinuteNow()
 
@@ -352,8 +360,34 @@ private fun SettingsScreen(
                     value = "v${BuildConfig.APP_VERSION}",
                     monoValue = true,
                     showChevron = false,
-                    showDivider = false,
+                    showDivider = true,
                     onClick = null,
+                )
+                SettingsRow(
+                    leading = {
+                        Icon(
+                            painter = painterResource(DsRes.drawable.ic_info),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    title = stringResource(Res.string.about_terms_of_service),
+                    showDivider = true,
+                    onClick = { onNavigateToLegal(LegalDocument.TERMS_OF_SERVICE) },
+                )
+                SettingsRow(
+                    leading = {
+                        Icon(
+                            painter = painterResource(DsRes.drawable.ic_shield),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    title = stringResource(Res.string.about_privacy_policy),
+                    showDivider = false,
+                    onClick = { onNavigateToLegal(LegalDocument.PRIVACY_POLICY) },
                 )
             }
 

@@ -47,8 +47,8 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
   - `widget/` — Widget data bridge (iOS/Android home screen widgets)
   - `proto/` — Protobuf data models (Wire)
 
-- `feature/` — Feature modules (per business)
-  - `dashboard/`, `watchlist/`, `holdings/`, `transactions/`, `settings/`, `account/`
+- `feature/` — Feature modules (per business or shared flow)
+  - `dashboard/`, `watchlist/`, `holdings/`, `transactions/`, `settings/`, `account/`, `legal/`
   - Sub-packages: `overview/` (main list), `add/` / `detail/` / `import/` (secondary screens), `components/` (screen-local UI), `di/` (Koin modules)
 - `androidApp/` — Android entry point (`MainActivity`)
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
@@ -97,7 +97,7 @@ Run the relevant tests after changes. CI runs all three plus `:androidApp:assemb
 
 ## Dependency Rules
 
-- `feature/` primarily depends on `core/domain/`, `core/model/`, `core/ui/`, and `core/designsystem/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists
+- `feature/` primarily depends on `core/domain/`, `core/model/`, `core/ui/`, and `core/designsystem/`; feature ViewModels may use narrowly scoped `core/data/` or `core/sync/` services when no domain wrapper exists; features may depend on shared feature modules such as `feature/legal/` for cross-cutting content
 - `core/domain/` depends on `core/data/` and `core/model/`
 - `core/data/` defines repository interfaces and offline implementations; `core/database/` and `core/network/` provide lower-level storage and network implementations
 - `core/timeago/` depends on `core/ui/` for `LocalTimeZone` and localized date helpers; features that display relative time add it explicitly

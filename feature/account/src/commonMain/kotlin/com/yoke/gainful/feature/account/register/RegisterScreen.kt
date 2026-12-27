@@ -36,7 +36,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -62,6 +61,7 @@ import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
+import com.yoke.gainful.feature.legal.LegalDocument
 import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_mail
@@ -127,9 +127,6 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
-private const val TERMS_URL = "https://gainful.app/terms"
-private const val PRIVACY_URL = "https://gainful.app/privacy"
-
 @Composable
 fun RegisterScreen(
     viewModel: RegisterViewModel,
@@ -137,6 +134,7 @@ fun RegisterScreen(
     onNavigateToLogin: (String?) -> Unit,
     onNavigateToForgotPassword: (String) -> Unit,
     onReturnToCurrentAccount: () -> Unit,
+    onNavigateToLegal: (LegalDocument) -> Unit,
     onRegisterSuccess: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -154,6 +152,7 @@ fun RegisterScreen(
         onNavigateToLogin = onNavigateToLogin,
         onNavigateToForgotPassword = onNavigateToForgotPassword,
         onReturnToCurrentAccount = onReturnToCurrentAccount,
+        onNavigateToLegal = onNavigateToLegal,
     )
 }
 
@@ -165,8 +164,8 @@ private fun RegisterScreen(
     onNavigateToLogin: (String?) -> Unit,
     onNavigateToForgotPassword: (String) -> Unit,
     onReturnToCurrentAccount: () -> Unit,
+    onNavigateToLegal: (LegalDocument) -> Unit,
 ) {
-    val uriHandler = LocalUriHandler.current
     val focusManager = LocalFocusManager.current
     val usernameFocus = remember { FocusRequester() }
     val emailFocus = remember { FocusRequester() }
@@ -620,7 +619,7 @@ private fun RegisterScreen(
                                     textDecoration = TextDecoration.Underline,
                                     modifier =
                                         Modifier.clickable(enabled = !uiState.isLoading) {
-                                            uriHandler.openUri(TERMS_URL)
+                                            onNavigateToLegal(LegalDocument.TERMS_OF_SERVICE)
                                         },
                                 )
                                 Text(
@@ -635,7 +634,7 @@ private fun RegisterScreen(
                                     textDecoration = TextDecoration.Underline,
                                     modifier =
                                         Modifier.clickable(enabled = !uiState.isLoading) {
-                                            uriHandler.openUri(PRIVACY_URL)
+                                            onNavigateToLegal(LegalDocument.PRIVACY_POLICY)
                                         },
                                 )
                             }

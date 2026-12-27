@@ -22,6 +22,8 @@
     <!-- Keep in sync with shared app_name. -->
     <string name="about_app_name">Gainful</string>
     <string name="about_slogan">Track every growth, trace every gain.</string>
+    <string name="about_terms_of_service">Terms of Service</string>
+    <string name="about_privacy_policy">Privacy Policy</string>
     <string name="minutes_format">%1$d minutes</string>
     <string name="color_red_up">Red Up, Green Down</string>
     <string name="color_green_up">Green Up, Red Down</string>

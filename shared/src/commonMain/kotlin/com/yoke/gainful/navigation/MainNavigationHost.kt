@@ -15,6 +15,8 @@ import com.yoke.gainful.feature.dashboard.navigation.dashboardEntry
 import com.yoke.gainful.feature.holdings.navigation.HoldingsFeatureHost
 import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
+import com.yoke.gainful.feature.legal.navigation.LegalDocumentNavKey
+import com.yoke.gainful.feature.legal.navigation.legalEntry
 import com.yoke.gainful.feature.settings.navigation.settingsEntry
 import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
@@ -77,8 +79,10 @@ internal fun MainNavigationHost(
                         onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
                         onNavigateToLogin = { navigator.navigate(LoginNavKey) },
                         onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
+                        onNavigateToLegal = { navigator.navigate(LegalDocumentNavKey(it)) },
                     )
                     accountEntry(navigator)
+                    legalEntry(navigator)
                 }
 
             GainfulNavGraph(

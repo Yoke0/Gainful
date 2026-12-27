@@ -62,6 +62,7 @@ include(":feature:watchlist")
 include(":feature:transactions")
 include(":feature:settings")
 include(":feature:account")
+include(":feature:legal")
 
 include(":api:contract")
 include(":server")
