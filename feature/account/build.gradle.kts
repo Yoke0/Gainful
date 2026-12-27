@@ -16,6 +16,7 @@ kotlin {
             implementation(projects.core.data)
             implementation(projects.core.file)
             implementation(projects.core.timeago)
+            implementation(projects.feature.legal)
             implementation(libs.compose.material3.adaptive)
         }
         commonTest.dependencies {

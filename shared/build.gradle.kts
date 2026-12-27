@@ -39,6 +39,7 @@ kotlin {
             implementation(projects.feature.transactions)
             implementation(projects.feature.settings)
             implementation(projects.feature.account)
+            implementation(projects.feature.legal)
             implementation(libs.compose.material3)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.androidx.lifecycle.viewmodelCompose)

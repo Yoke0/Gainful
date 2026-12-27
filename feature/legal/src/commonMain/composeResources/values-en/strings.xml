@@ -1,0 +1,92 @@
+<resources>
+    <string name="legal_terms_title">Terms of Service</string>
+    <string name="legal_privacy_title">Privacy Policy</string>
+
+    <!-- Array items support light markup: "## " heading, "> " meta, "- " bullet. -->
+    <string-array name="legal_terms_content">
+        <item>&gt; Version: v1.0</item>
+        <item>&gt; Last updated: December 27, 2026</item>
+        <item>&gt; Effective date: December 27, 2026</item>
+        <item>Welcome to Gainful (“the App”). This agreement is between you and the developer of the App (“we”, “us”, or “our”) regarding your use of the App and related services. Please read it carefully before use, especially the sections on service content, disclaimers, limitation of liability, and dispute resolution. By checking the agreement box, registering an account, or using the App, you agree to be bound by this agreement.</item>
+        <item>## 1. Service content</item>
+        <item>The App is a personal investment record and market data tool. It provides transaction record management, holdings and profit/loss calculations, watchlists, market quotes and candlestick charts, transaction data import and export, and account synchronization.</item>
+        <item>Market quotes, charts, valuations, and other market information displayed in the App come from third-party data services and may be delayed, incomplete, or inaccurate. They are provided for reference only. The App does not provide securities trading, investment advisory, asset management, or discretionary portfolio services, and nothing in the App constitutes investment advice. You should make independent judgments and bear the risks of your investment decisions.</item>
+        <item>## 2. Account registration and security</item>
+        <item>To use features such as account synchronization, you need to register an account and provide information such as your email address, username, and password. You must provide true, accurate, and complete information and keep it up to date.</item>
+        <item>You are responsible for keeping your account information, password, and verification codes secure. You may not lend, transfer, or share your account with others. Actions performed through your account are deemed to be your actions. If you discover unauthorized use of your account, please contact us promptly using the method at the end of this agreement.</item>
+        <item>You can log out, switch accounts, or remove a local account at any time in the App. Logging out deletes the current account’s business data on this device while keeping its account entry; removing a local account deletes that account’s local data. These actions do not automatically delete your account on the server. To delete your server account, please contact us using the method at the end of this agreement.</item>
+        <item>## 3. User conduct</item>
+        <item>You must comply with the laws and regulations of the People’s Republic of China and any other applicable laws in your region. You may not use the App for any unlawful or prohibited activity.</item>
+        <item>You may not interfere with or disrupt the normal operation of the App, bypass security mechanisms, reverse engineer, decompile, scrape data in bulk, or distribute malicious code. You may not impersonate others or upload unlawful or infringing content.</item>
+        <item>If you violate this agreement, we may, depending on the circumstances, issue a warning, restrict features, suspend or terminate the service, and reserve the right to pursue legal liability.</item>
+        <item>## 4. Data and local storage</item>
+        <item>You can use the App in local mode without signing in. In that mode, transaction records, watchlists, and preferences are stored only on your device. After you sign in, transaction records, watchlists, and profile information are synchronized with the server so you can use them across devices.</item>
+        <item>Due to network, device, or synchronization limitations, data on different devices may be delayed or inconsistent. Use the export feature in the App to back up important data when needed.</item>
+        <item>We process your personal information in accordance with the Privacy Policy. Please read that policy as well to understand how we collect, use, store, and protect information.</item>
+        <item>## 5. Intellectual property</item>
+        <item>The App’s interface design, text, icons, program code, and related content are owned by us or the relevant rights holders. You may not copy, modify, distribute, or use them for commercial purposes without permission.</item>
+        <item>Market data and third-party content are owned by their respective providers. You retain legitimate rights in the transaction records, watchlists, and other data you enter, and you authorize us to use, store, and process that data to the extent necessary to provide the service.</item>
+        <item>## 6. Third-party services</item>
+        <item>Some features of the App rely on third-party services, including market data services, email delivery services, and server hosting services. These services are operated independently by their providers and may be subject to their own terms of service and privacy policies. We make reasonable efforts to choose reliable partners but are not responsible for interruptions, errors, or data accuracy issues caused by third-party services.</item>
+        <item>## 7. Disclaimers and limitation of liability</item>
+        <item>The App is provided on an “as is” and “as available” basis. We work to keep the service stable and secure, but we do not guarantee that the service will be uninterrupted or error-free, or that market data, calculation results, or exported content will be accurate, complete, or timely.</item>
+        <item>Investing involves risk. You should make decisions based on your own judgment. You are solely responsible for any investment actions you take based on information in the App and for any resulting losses.</item>
+        <item>To the extent permitted by law, we are not liable for service interruptions, data loss, or other losses caused by force majeure, network failures, device failures, third-party service issues, system maintenance, or your own misuse. This limitation does not apply to losses caused by our intentional misconduct or gross negligence, or to liability that cannot be limited by law.</item>
+        <item>## 8. Changes, suspension, and termination</item>
+        <item>We may update this agreement based on laws, regulations, product features, or operational needs. Updated versions will be published in the App, and material changes will be highlighted. If you do not agree to the updated agreement, you may stop using the App. Continued use constitutes acceptance of the updated agreement.</item>
+        <item>You may stop using the App or request account deletion using the method at the end of this agreement. If you violate this agreement or applicable law, we may suspend or terminate your access to the service.</item>
+        <item>## 9. Minors</item>
+        <item>The App is primarily intended for adults. If you are under 18, please read this agreement with your guardian and use the App only with your guardian’s consent.</item>
+        <item>## 10. Governing law and dispute resolution</item>
+        <item>This agreement is governed by the laws of the People’s Republic of China, excluding conflict-of-law rules. Disputes arising from this agreement should first be resolved through friendly negotiation. If negotiation fails, either party may file a lawsuit in a competent court at the defendant’s domicile. If mandatory consumer protection laws provide otherwise, those provisions apply.</item>
+        <item>## 11. Contact us</item>
+        <item>If you have questions, comments, or complaints about this agreement, please contact us through the project page at https://github.com/Yoke0/Gainful. We will handle requests as promptly as possible.</item>
+        <item>## Supplementary provisions</item>
+        <item>This agreement and the Privacy Policy together constitute the entire agreement between you and us regarding the App. If any provision of this agreement is found invalid or unenforceable, the remaining provisions remain in effect.</item>
+        <item>## Version history</item>
+        <item>v1.0 (December 27, 2026): Initial release.</item>
+    </string-array>
+
+    <!-- Array items support light markup: "## " heading, "> " meta, "- " bullet. -->
+    <string-array name="legal_privacy_content">
+        <item>&gt; Version: v1.0</item>
+        <item>&gt; Last updated: December 27, 2026</item>
+        <item>&gt; Effective date: December 27, 2026</item>
+        <item>We care about your personal information and privacy. This policy explains how we collect, use, store, share, and protect information when you use Gainful (“the App”), and the rights you have. Please read this policy carefully before using the App. By using the App or registering an account, you confirm that you have read and agree to this policy.</item>
+        <item>If you do not agree to this policy, you may use the App in local mode only, without registering an account or enabling synchronization.</item>
+        <item>## 1. Information we collect</item>
+        <item>1. Account information: When you register, sign in, edit your profile, or reset your password, we collect your email address, username, nickname, avatar, password, and verification results. Passwords are hashed before storage; we do not store your plaintext password.</item>
+        <item>2. Device and security information: When you register, sign in, or use synchronization, we collect your device installation ID, platform, device model, operating system version, app version, User-Agent, and IP address. We use this information to create login sessions, protect account security, limit abnormal requests, troubleshoot issues, and comply with legal obligations.</item>
+        <item>3. Investment records and preferences: Transaction records you enter (including date, asset code, name, type, shares, price, amount, and notes), watchlists, holdings and profit/loss calculation results, import/export records, and preferences such as refresh interval, trading hours, and gain/loss colors. After you sign in, transaction records, watchlists, and profile information are synchronized with the server.</item>
+        <item>4. Local data: When you are not signed in or synchronization is not enabled, transaction records, watchlists, and preferences are stored only on your device. We do not actively collect your contacts, text messages, call logs, precise location, or other information unrelated to the App’s features. The App reads an image only when you actively choose an avatar through the system photo picker or camera.</item>
+        <item>5. Market data requests: When you view quotes or candlestick charts, the App sends asset codes and necessary network request information (such as IP address and User-Agent) to third-party market data services to obtain the corresponding market data.</item>
+        <item>## 2. How we use information</item>
+        <item>We use your information only for the following purposes: providing account registration, sign-in, email verification, password recovery, and account synchronization; displaying quotes, charts, holdings and profit/loss, transaction records, and watchlists; protecting service security, identifying and preventing abnormal sign-ins and abuse, and troubleshooting; responding to your inquiries, complaints, and rights requests; and complying with laws and regulatory requirements.</item>
+        <item>We do not use your personal information for personalized advertising. The App currently does not include advertising, third-party analytics, or push notification SDKs. If we introduce such services in the future, we will update this policy and explain how they process information.</item>
+        <item>## 3. Local storage and login credentials</item>
+        <item>The App does not use cookies or similar tracking technologies for cross-app tracking. To provide its features, the App uses local databases, DataStore, and system secure storage (such as Android Keystore and iOS Keychain) on your device to store transaction records, watchlists, preferences, and login credentials. Login credentials are stored only in system secure storage and are used only within the currently signed-in account.</item>
+        <item>## 4. Sharing, transfer, and public disclosure</item>
+        <item>We do not sell your personal information.</item>
+        <item>To provide the App’s features, we may share necessary information with the following types of service providers: server hosting or cloud service providers (to store accounts and synchronized data), email delivery providers (to send verification codes and account security emails, involving your email address and verification code content), and third-party market data providers (to obtain market data, involving asset codes and necessary network request information). We require service providers to process information in accordance with this policy and confidentiality requirements and not to use it for other purposes.</item>
+        <item>We will not publicly disclose your personal information except in the following circumstances: with your explicit consent; when required by laws, regulations, judicial authorities, or administrative authorities; or when necessary to protect the lawful rights and interests of you, us, or others.</item>
+        <item>If a merger, division, restructuring, or asset transfer occurs, we will inform you in advance of the recipient’s name and contact details and require the recipient to continue to be bound by this policy. If the recipient changes the original processing purpose or method, we will obtain your consent again as required by law.</item>
+        <item>## 5. Storage location and retention</item>
+        <item>We determine where information is stored to the extent necessary to provide the service. If cross-border transfers occur, we will fulfill our notification and consent obligations under applicable law and take appropriate security measures.</item>
+        <item>We retain your information for the period necessary to achieve the purposes described in this policy: account information is retained while the account exists; transaction records, watchlists, and synchronized data are retained while the account exists; login sessions and device information are retained for the session’s validity period and for a necessary period for security auditing. After the retention period expires, we will delete or anonymize the information.</item>
+        <item>## 6. Your rights</item>
+        <item>You have the right to access, correct, copy, or delete your personal information, withdraw consent, delete your account, and file complaints or reports about personal information processing. You can exercise some of these rights through in-app features such as editing your profile, changing your password, logging out, removing a local account, and exporting transaction records, or you can contact us using the method at the end of this policy.</item>
+        <item>We will process your request as soon as possible after verifying your identity, usually within fifteen business days. If we cannot fulfill your request, we will explain why.</item>
+        <item>## 7. Information security</item>
+        <item>We take reasonable technical and organizational measures to protect your information, including encrypted transmission over HTTPS/TLS in production, password hashing, storing login credentials in system secure storage, and restricting access to server data. However, the internet is not absolutely secure. Please use strong passwords, keep your device and verification codes secure, and contact us promptly if you notice anything unusual.</item>
+        <item>## 8. Protection of minors</item>
+        <item>The App is primarily intended for adults. If you are under 14, please read this policy with your guardian and use the App only with your guardian’s consent. We do not actively collect children’s personal information. If we discover that we have collected children’s personal information without guardian consent, we will delete it as soon as possible.</item>
+        <item>## 9. Updates to this policy</item>
+        <item>We may update this policy based on changes in laws, product features, or information processing practices. Updated versions will be published in the App, and material changes will be highlighted. If you do not agree to the updated policy, you may stop using the App. Continued use constitutes acceptance of the updated policy.</item>
+        <item>## 10. Contact us</item>
+        <item>If you have questions, comments, or complaints about this policy or personal information processing, please contact us through the project page at https://github.com/Yoke0/Gainful. We will handle requests as promptly as possible.</item>
+        <item>## Supplementary provisions</item>
+        <item>This policy and the Terms of Service together constitute the entire agreement between you and us regarding the App. This policy does not apply to third-party services; please refer to their published policies for their information processing rules.</item>
+        <item>## Version history</item>
+        <item>v1.0 (December 27, 2026): Initial release.</item>
+    </string-array>
+</resources>

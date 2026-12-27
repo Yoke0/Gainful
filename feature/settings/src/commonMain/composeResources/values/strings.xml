@@ -22,6 +22,8 @@
     <!-- Keep in sync with shared app_name. -->
     <string name="about_app_name">盈迹</string>
     <string name="about_slogan">让每一次增长，都有迹可循。</string>
+    <string name="about_terms_of_service">用户服务协议</string>
+    <string name="about_privacy_policy">隐私政策</string>
     <string name="minutes_format">%1$d 分钟</string>
     <string name="color_red_up">红涨绿跌</string>
     <string name="color_green_up">绿涨红跌</string>

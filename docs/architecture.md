@@ -54,7 +54,8 @@ Gainful/
 │   ├── holdings/              # Holdings (overview, detail, charts, allocation)
 │   ├── transactions/          # Transactions (filters, add, detail)
 │   ├── settings/              # Settings (preferences, CSV import/export)
-│   └── account/               # Account (login, registration, profile, security)
+│   ├── account/               # Account (login, registration, profile, security)
+│   └── legal/                 # Legal documents (terms of service, privacy policy)
 ├── api/                       # API contracts
 │   └── contract/              # Shared DTOs, API path constants, failure types
 ├── androidApp/                # Android application entry point
@@ -67,7 +68,8 @@ Gainful/
 
 - `feature/` primarily depends on `core/domain/`, `core/model/`, `core/ui/`, and
   `core/designsystem/`. Feature ViewModels may use narrowly scoped `core/data/` or `core/sync/`
-  services when no domain wrapper exists.
+  services when no domain wrapper exists. Features may depend on shared feature modules such as
+  `feature/legal/` for cross-cutting content.
 - `core/domain/` depends on `core/data/` and `core/model/`.
 - `core/data/` defines repository interfaces and offline implementations; `core/database/` and
   `core/network/` provide lower-level storage and network implementations.

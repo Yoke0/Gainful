@@ -14,6 +14,7 @@ import com.yoke.gainful.feature.account.navigation.VerifyEmailNavKey
 import com.yoke.gainful.feature.dashboard.navigation.DashboardNavKey
 import com.yoke.gainful.feature.holdings.navigation.HoldingsNavKey
 import com.yoke.gainful.feature.holdings.navigation.StockDetailNavKey
+import com.yoke.gainful.feature.legal.navigation.LegalDocumentNavKey
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.feature.transactions.navigation.AddTransactionNavKey
 import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
@@ -43,6 +44,7 @@ val serializersConfig =
                     subclass(ForgotPasswordNavKey::class, ForgotPasswordNavKey.serializer())
                     subclass(ChangeEmailNavKey::class, ChangeEmailNavKey.serializer())
                     subclass(VerifyEmailNavKey::class, VerifyEmailNavKey.serializer())
+                    subclass(LegalDocumentNavKey::class, LegalDocumentNavKey.serializer())
                 }
             }
     }

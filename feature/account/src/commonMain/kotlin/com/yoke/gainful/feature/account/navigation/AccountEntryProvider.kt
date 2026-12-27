@@ -21,6 +21,7 @@ import com.yoke.gainful.feature.account.security.ForgotPasswordScreen
 import com.yoke.gainful.feature.account.security.ForgotPasswordViewModel
 import com.yoke.gainful.feature.account.security.VerifyEmailScreen
 import com.yoke.gainful.feature.account.security.VerifyEmailViewModel
+import com.yoke.gainful.feature.legal.navigation.LegalDocumentNavKey
 import com.yoke.gainful.navigation.Navigator
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -84,6 +85,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             onReturnToCurrentAccount = {
                 navigator.resetSubStackTo(navigator.state.currentTopLevelKey)
             },
+            onNavigateToLegal = { navigator.navigate(LegalDocumentNavKey(it)) },
             onRegisterSuccess = {},
         )
     }
