@@ -85,6 +85,7 @@ import com.yoke.gainful.feature.account.entry.AccountEntryIntent
 import com.yoke.gainful.feature.account.entry.AccountEntrySheet
 import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.file.isCameraAvailable
+import com.yoke.gainful.file.rememberImagePickerLauncher
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.FailureMessage
@@ -174,6 +175,10 @@ fun ProfileScreen(
     val avatarErrorText = avatarErrorText(avatarError)
 
     val cameraAvailable = isCameraAvailable()
+    val imagePicker =
+        rememberImagePickerLauncher { result ->
+            avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
+        }
 
     LaunchedEffect(profileViewModel) {
         profileViewModel.events.collect { event ->
@@ -231,7 +236,13 @@ fun ProfileScreen(
             onCancelNicknameEdit = { profileViewModel.onIntent(ProfileIntent.CancelNicknameEdit) },
             onNicknameDraftChange = { profileViewModel.onIntent(ProfileIntent.SetNicknameDraft(it)) },
             onSaveNickname = { profileViewModel.onIntent(ProfileIntent.SaveNickname) },
-            onOpenAvatarSheet = { avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet) },
+            onPickAvatar = {
+                if (cameraAvailable) {
+                    avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet)
+                } else if (avatarState.canPickAvatar) {
+                    imagePicker.launch()
+                }
+            },
             onOpenAccountSwitcher = { accountEntryViewModel.onIntent(AccountEntryIntent.Open) },
             onNavigateToAccountSecurity = onNavigateToAccountSecurity,
             onRequestLogout = { profileViewModel.onIntent(ProfileIntent.RequestLogout) },
@@ -240,11 +251,11 @@ fun ProfileScreen(
         if (avatarState.sourceSheetVisible) {
             AvatarSourceSheet(
                 hasAvatar = !profileState.profile?.avatarUrl.isNullOrBlank(),
-                cameraAvailable = cameraAvailable,
                 accountId = profileState.profile?.id,
-                onImageResult = { result ->
+                onCameraResult = { result ->
                     avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
                 },
+                onPickFromGallery = { imagePicker.launch() },
                 onDismiss = { avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissSourceSheet) },
             )
         }
@@ -300,7 +311,7 @@ private fun ProfileContent(
     onCancelNicknameEdit: () -> Unit,
     onNicknameDraftChange: (String) -> Unit,
     onSaveNickname: () -> Unit,
-    onOpenAvatarSheet: () -> Unit,
+    onPickAvatar: () -> Unit,
     onOpenAccountSwitcher: () -> Unit,
     onNavigateToAccountSecurity: () -> Unit,
     onRequestLogout: () -> Unit,
@@ -324,7 +335,7 @@ private fun ProfileContent(
         ) {
             ProfileHero(
                 profile = state.profile,
-                onAvatarClick = onOpenAvatarSheet,
+                onAvatarClick = onPickAvatar,
             )
             ProfileSection(title = stringResource(Res.string.profile_basic_info)) {
                 NicknameSection(

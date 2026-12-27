@@ -56,7 +56,7 @@ class AvatarEditorViewModel(
 
     private fun openSourceSheet() {
         val state = _uiState.value
-        if (state.cropOpen || state.isPreparing || state.isUploading) return
+        if (!state.canPickAvatar) return
         _uiState.update { it.copy(sourceSheetVisible = true, error = null) }
     }
 
@@ -275,7 +275,10 @@ data class AvatarEditorUiState(
     val offsetY: Float = 0f,
     val isUploading: Boolean = false,
     val error: AvatarError? = null,
-)
+) {
+    val canPickAvatar: Boolean
+        get() = !cropOpen && !isPreparing && !isUploading
+}
 
 sealed interface AvatarError {
     data object ImageProcess : AvatarError
