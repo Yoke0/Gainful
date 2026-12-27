@@ -38,6 +38,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulScaffold
+import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.NavIconButton
@@ -83,7 +84,9 @@ import gainful.feature.holdings.generated.resources.profit_loss_rate
 import gainful.feature.holdings.generated.resources.quotes_refresh_failed
 import gainful.feature.holdings.generated.resources.quotes_refreshed
 import gainful.feature.holdings.generated.resources.realized_pnl
+import gainful.feature.holdings.generated.resources.refresh_in_progress
 import gainful.feature.holdings.generated.resources.refresh_quotes
+import gainful.feature.holdings.generated.resources.refresh_unavailable
 import gainful.feature.holdings.generated.resources.return_rate
 import gainful.feature.holdings.generated.resources.today_pnl
 import gainful.feature.holdings.generated.resources.trade_note_closed
@@ -360,6 +363,13 @@ private fun RefreshAction(
     NavIconButton(
         icon = painterResource(DsRes.drawable.ic_refresh),
         contentDescription = stringResource(Res.string.refresh_quotes),
+        tooltip =
+            when {
+                isRefreshing -> stringResource(Res.string.refresh_in_progress)
+                !enabled -> stringResource(Res.string.refresh_unavailable)
+                else -> stringResource(Res.string.refresh_quotes)
+            },
+        tooltipPlacement = GainfulTooltipPlacement.Below,
         containerColor =
             if (isRefreshing) {
                 MaterialTheme.colorScheme.primaryContainer

@@ -60,6 +60,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.GainfulScaffold
+import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
@@ -96,6 +97,7 @@ import gainful.feature.transactions.generated.resources.add_button
 import gainful.feature.transactions.generated.resources.add_first_trade
 import gainful.feature.transactions.generated.resources.delete_failed
 import gainful.feature.transactions.generated.resources.delete_success
+import gainful.feature.transactions.generated.resources.filter_active_tooltip
 import gainful.feature.transactions.generated.resources.filter_clear
 import gainful.feature.transactions.generated.resources.filter_clear_all
 import gainful.feature.transactions.generated.resources.filter_no_match_hint
@@ -366,6 +368,12 @@ private fun FilterButton(
     onClick: () -> Unit,
 ) {
     val isActive = activeCount > 0
+    val tooltipText =
+        if (isActive) {
+            stringResource(Res.string.filter_active_tooltip, activeCount)
+        } else {
+            stringResource(Res.string.filter_open)
+        }
     BadgedBox(
         badge = {
             if (isActive) {
@@ -384,6 +392,8 @@ private fun FilterButton(
         NavIconButton(
             icon = painterResource(DsRes.drawable.ic_filter),
             contentDescription = stringResource(Res.string.filter_open),
+            tooltip = tooltipText,
+            tooltipPlacement = GainfulTooltipPlacement.Below,
             containerColor =
                 if (isActive) {
                     MaterialTheme.colorScheme.primaryContainer

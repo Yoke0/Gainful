@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BottomBarHeight
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.PageBottomPadding
 import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_alert
@@ -264,26 +265,28 @@ private fun SnackbarCloseButton(onClick: () -> Unit) {
             hovered || focused -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
             else -> Color.Transparent
         }
-    Box(
-        modifier =
-            Modifier
-                .size(48.dp)
-                .clip(MaterialTheme.shapes.small)
-                .background(feedbackColor)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = painterResource(DsRes.drawable.ic_close),
-            contentDescription = stringResource(Res.string.snackbar_dismiss),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(16.dp),
-        )
+    GainfulPlainTooltip(text = stringResource(Res.string.snackbar_dismiss)) {
+        Box(
+            modifier =
+                Modifier
+                    .size(48.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(feedbackColor)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick,
+                    ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_close),
+                contentDescription = stringResource(Res.string.snackbar_dismiss),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

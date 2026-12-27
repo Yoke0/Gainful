@@ -64,6 +64,8 @@
     <string name="trade_bar_content_description">%1$s %2$s %3$d %4$s @ %5$s，现价盈亏 %6$s</string>
     <string name="trade_bar_dividend_content_description">%1$s %2$s %3$s</string>
     <string name="refresh_quotes">刷新行情</string>
+    <string name="refresh_in_progress">正在刷新行情</string>
+    <string name="refresh_unavailable">暂无可刷新行情</string>
     <string name="quotes_refreshed">行情已刷新</string>
     <string name="quotes_refresh_failed">行情刷新失败</string>
 

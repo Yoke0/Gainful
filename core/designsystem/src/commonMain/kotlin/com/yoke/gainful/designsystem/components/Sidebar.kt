@@ -78,61 +78,74 @@ fun SidebarItem(
         label = "sidebarItemIndicator",
     )
 
-    Box(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(44.dp)
-                .clip(MaterialTheme.shapes.medium)
-                .background(containerColor)
-                .then(
-                    if (showLabel) {
-                        Modifier
-                    } else {
-                        Modifier.semantics { contentDescription = label }
-                    },
-                )
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    enabled = enabled,
-                    onClick = onClick,
-                ),
-    ) {
+    val itemContent: @Composable () -> Unit = {
         Box(
             modifier =
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .width(3.dp)
-                    .height(20.dp)
-                    .clip(CircleShape)
-                    .background(indicatorColor),
-        )
-
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = if (showLabel) 12.dp else 0.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement =
-                if (showLabel) {
-                    Arrangement.spacedBy(12.dp)
-                } else {
-                    Arrangement.Center
-                },
+                modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(containerColor)
+                    .then(
+                        if (showLabel) {
+                            Modifier
+                        } else {
+                            Modifier.semantics { contentDescription = label }
+                        },
+                    )
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        enabled = enabled,
+                        onClick = onClick,
+                    ),
         ) {
-            icon()
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .width(3.dp)
+                        .height(20.dp)
+                        .clip(CircleShape)
+                        .background(indicatorColor),
+            )
 
-            if (showLabel) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = contentColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = if (showLabel) 12.dp else 0.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement =
+                    if (showLabel) {
+                        Arrangement.spacedBy(12.dp)
+                    } else {
+                        Arrangement.Center
+                    },
+            ) {
+                icon()
+
+                if (showLabel) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+        }
+    }
+
+    if (showLabel) {
+        itemContent()
+    } else {
+        GainfulPlainTooltip(
+            text = label,
+            placement = GainfulTooltipPlacement.End,
+        ) {
+            itemContent()
         }
     }
 }

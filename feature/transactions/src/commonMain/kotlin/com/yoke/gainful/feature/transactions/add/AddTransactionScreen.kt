@@ -59,6 +59,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.FormContentMaxWidth
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulTextField
@@ -1216,28 +1217,30 @@ private fun AssetSearchField(
             onKeyboardAction = KeyboardActionHandler { focusManager.clearFocus() },
         )
         if (state.text.isNotBlank()) {
-            Box(
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onClear),
-                contentAlignment = Alignment.Center,
-            ) {
+            GainfulPlainTooltip(text = stringResource(Res.string.clear_search)) {
                 Box(
                     modifier =
                         Modifier
-                            .size(22.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f)),
+                            .clickable(onClick = onClear),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        painter = painterResource(DsRes.drawable.ic_close),
-                        contentDescription = stringResource(Res.string.clear_search),
-                        modifier = Modifier.size(11.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(DsRes.drawable.ic_close),
+                            contentDescription = stringResource(Res.string.clear_search),
+                            modifier = Modifier.size(11.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

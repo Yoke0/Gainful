@@ -22,16 +22,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
+import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.countdown_badge
+import gainful.feature.dashboard.generated.resources.dashboard_countdown_tooltip
+import gainful.feature.dashboard.generated.resources.dashboard_syncing_tooltip
 import gainful.feature.dashboard.generated.resources.dashboard_title
 import gainful.feature.dashboard.generated.resources.refresh_data
+import gainful.feature.dashboard.generated.resources.refresh_unavailable
 import gainful.feature.dashboard.generated.resources.syncing_badge
 import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.painterResource
@@ -68,39 +75,52 @@ private fun SyncCountdown(
     seconds: Int,
     refreshing: Boolean,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .height(24.dp)
-                .padding(horizontal = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    val tooltipText =
+        if (refreshing) {
+            stringResource(Res.string.dashboard_syncing_tooltip)
+        } else {
+            stringResource(Res.string.dashboard_countdown_tooltip, seconds)
+        }
+
+    GainfulPlainTooltip(
+        text = tooltipText,
+        placement = GainfulTooltipPlacement.Below,
     ) {
-        Box(
+        Row(
             modifier =
                 Modifier
-                    .size(4.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (refreshing) MaterialTheme.colorScheme.primary else Green,
-                    ),
-        )
-        Text(
-            text =
-                if (refreshing) {
-                    stringResource(Res.string.syncing_badge)
-                } else {
-                    stringResource(Res.string.countdown_badge, seconds)
-                },
-            style = MaterialTheme.typography.labelSmall,
-            fontFamily = FontFamily.Monospace,
-            color =
-                if (refreshing) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-        )
+                    .height(24.dp)
+                    .padding(horizontal = 2.dp)
+                    .clearAndSetSemantics { contentDescription = tooltipText },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (refreshing) MaterialTheme.colorScheme.primary else Green,
+                        ),
+            )
+            Text(
+                text =
+                    if (refreshing) {
+                        stringResource(Res.string.syncing_badge)
+                    } else {
+                        stringResource(Res.string.countdown_badge, seconds)
+                    },
+                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                color =
+                    if (refreshing) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+            )
+        }
     }
 }
 
@@ -132,6 +152,13 @@ private fun RefreshButton(
     NavIconButton(
         icon = painterResource(DsRes.drawable.ic_refresh),
         contentDescription = stringResource(Res.string.refresh_data),
+        tooltip =
+            when {
+                refreshing -> stringResource(Res.string.dashboard_syncing_tooltip)
+                !enabled -> stringResource(Res.string.refresh_unavailable)
+                else -> stringResource(Res.string.refresh_data)
+            },
+        tooltipPlacement = GainfulTooltipPlacement.Below,
         containerColor =
             if (refreshing) {
                 MaterialTheme.colorScheme.primaryContainer

@@ -126,6 +126,7 @@ internal fun ImportGuideOverlay(
                 NavIconButton(
                     icon = painterResource(DsRes.drawable.ic_close),
                     contentDescription = stringResource(Res.string.import_close),
+                    tooltip = stringResource(Res.string.import_close),
                     onClick = onDismiss,
                 )
             }

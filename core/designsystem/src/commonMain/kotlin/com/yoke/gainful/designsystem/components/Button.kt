@@ -52,24 +52,37 @@ fun NavIconButton(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+    tooltip: String? = null,
+    tooltipPlacement: GainfulTooltipPlacement = GainfulTooltipPlacement.Above,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier =
-            modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClick)
-                .background(containerColor)
-                .border(1.dp, borderColor, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painter = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(16.dp),
-            tint = contentColor,
-        )
+    val resolvedContentDescription = contentDescription ?: tooltip
+    val button: @Composable () -> Unit = {
+        Box(
+            modifier =
+                modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onClick)
+                    .background(containerColor)
+                    .border(1.dp, borderColor, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = icon,
+                contentDescription = resolvedContentDescription,
+                modifier = Modifier.size(16.dp),
+                tint = contentColor,
+            )
+        }
+    }
+
+    if (tooltip != null) {
+        GainfulPlainTooltip(text = tooltip, placement = tooltipPlacement) {
+            button()
+        }
+    } else {
+        button()
     }
 }
 

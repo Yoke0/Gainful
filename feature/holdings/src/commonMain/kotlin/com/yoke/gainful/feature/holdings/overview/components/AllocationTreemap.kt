@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.ui.TreemapItem
 import com.yoke.gainful.ui.computeTreemapRects
 import kotlin.math.sqrt
@@ -69,6 +71,16 @@ internal fun allocationBlockTypography(
         visible = visible,
     )
 }
+
+internal fun allocationTooltipLabel(
+    name: String,
+    percentage: Float,
+): String = "$name ${percentage.formatPercentage()}%"
+
+internal fun shouldShowAllocationTooltip(
+    labelVisible: Boolean,
+    labelTruncated: Boolean,
+): Boolean = !labelVisible || labelTruncated
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -109,6 +121,7 @@ internal fun AllocationTreemap(
                     gapPx = 3f * densityValue,
                 )
             }
+        val truncatedNames = remember(items) { mutableStateMapOf<String, Boolean>() }
 
         rects.forEach { rect ->
             val item = itemsByKey[rect.item.key] ?: return@forEach
@@ -116,35 +129,62 @@ internal fun AllocationTreemap(
             val yDp = with(density) { rect.y.toDp() }
             val widthDp = with(density) { rect.width.toDp() }
             val heightDp = with(density) { rect.height.toDp() }
-            Box(
-                modifier =
-                    Modifier
-                        .offset { IntOffset(xDp.roundToPx(), yDp.roundToPx()) }
-                        .size(widthDp, heightDp)
-                        .graphicsLayer {
-                            shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress.value))
-                            clip = true
-                        }
-                        .semantics {
-                            contentDescription = "${item.name} ${item.percentage.formatPercentage()}%"
-                        },
-            ) {
+            val typography =
+                remember(rect.width, rect.height, densityValue) {
+                    allocationBlockTypography(rect.width, rect.height, densityValue)
+                }
+            val showTooltip =
+                shouldShowAllocationTooltip(
+                    labelVisible = typography.visible,
+                    labelTruncated = truncatedNames[item.assetId] == true,
+                )
+            val blockModifier =
+                Modifier
+                    .offset { IntOffset(xDp.roundToPx(), yDp.roundToPx()) }
+                    .size(widthDp, heightDp)
+            val blockContent: @Composable () -> Unit = {
                 Box(
                     modifier =
                         Modifier
-                            .matchParentSize()
-                            .allocationSharedElement(
-                                key = AllocationSharedKey(item.assetId),
-                                sharedTransitionScope = sharedTransitionScope,
-                                visible = allocationOpen,
-                                zIndexInOverlay = 1f,
-                            ),
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                shape = RoundedCornerShape(lerpDp(3f, AllocationBlockRadius.value, progress.value))
+                                clip = true
+                            }
+                            .semantics {
+                                contentDescription = "${item.name} ${item.percentage.formatPercentage()}%"
+                            },
                 ) {
-                    AllocationSegment(
-                        progress = progress,
-                        color = item.color,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+                    Box(
+                        modifier =
+                            Modifier
+                                .matchParentSize()
+                                .allocationSharedElement(
+                                    key = AllocationSharedKey(item.assetId),
+                                    sharedTransitionScope = sharedTransitionScope,
+                                    visible = allocationOpen,
+                                    zIndexInOverlay = 1f,
+                                ),
+                    ) {
+                        AllocationSegment(
+                            progress = progress,
+                            color = item.color,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                }
+            }
+
+            if (showTooltip) {
+                GainfulPlainTooltip(
+                    text = allocationTooltipLabel(item.name, item.percentage),
+                    modifier = blockModifier,
+                ) {
+                    blockContent()
+                }
+            } else {
+                Box(modifier = blockModifier) {
+                    blockContent()
                 }
             }
         }
@@ -181,6 +221,9 @@ internal fun AllocationTreemap(
                             lineHeight = (typography.nameSp * 1.08f).sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { result ->
+                                truncatedNames[item.assetId] = result.hasVisualOverflow
+                            },
                             modifier =
                                 Modifier.allocationSharedBounds(
                                     key = AllocationNameKey(item.assetId),
