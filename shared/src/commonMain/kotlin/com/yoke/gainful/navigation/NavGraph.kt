@@ -3,6 +3,8 @@ package com.yoke.gainful.navigation
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
@@ -18,34 +20,31 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.ui.NavDisplay
 import androidx.window.core.layout.WindowSizeClass
 import com.yoke.gainful.app.LocalAppWindowChrome
+import com.yoke.gainful.app.LocalDesktopTitleBarNavigationEnabled
+import com.yoke.gainful.app.desktopShellBackground
 import com.yoke.gainful.designsystem.components.BottomBar
 import com.yoke.gainful.designsystem.components.BottomBarItem
-import com.yoke.gainful.designsystem.components.CompactTopAppBarHeight
-import com.yoke.gainful.designsystem.components.DefaultTopAppBarHeight
 import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
-import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
 import com.yoke.gainful.designsystem.components.LocalWindowTitleBarHeight
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
@@ -82,13 +81,30 @@ fun GainfulNavGraph(
     val isTopLevel = navigationState.currentKey == navigationState.currentTopLevelKey
     val selectedIndex = keys.indexOf(navigationState.currentTopLevelKey).coerceAtLeast(0)
     val windowChrome = LocalAppWindowChrome.current
+    val titleBarNavigationEnabled = LocalDesktopTitleBarNavigationEnabled.current
+    SideEffect { titleBarNavigationEnabled?.value = !allocationOverlayMounted }
     val isDesktop = windowChrome.isDesktop
+    val customTitleBarActions = windowChrome.titleBarActions
+    val titleBarInset =
+        if (customTitleBarActions == null) {
+            windowChrome.titleBarHeight
+        } else {
+            0.dp
+        }
+    val providedSidebarLayout = LocalDesktopSidebarLayout.current
+    val sidebarState = providedSidebarLayout?.state ?: remember { SidebarResizeState() }
+    val sidebarWidth =
+        providedSidebarLayout?.width
+            ?: animateDpAsState(
+                targetValue = sidebarState.targetWidth,
+                animationSpec = if (sidebarState.dragging) snap() else NavMotion.MoveDp,
+                label = "sidebarWidth",
+            ).value
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isLargeScreen = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
     val bottomBarVisible = !isDesktop && !isLargeScreen && isTopLevel
     val selectedLabelColor = MaterialTheme.colorScheme.primary
     val unselectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val desktopAccent = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
     val overlayBlockingModifier =
         Modifier
             .semantics {
@@ -101,100 +117,43 @@ fun GainfulNavGraph(
             }
             .focusGroup()
             .onPreviewKeyEvent { allocationOverlayMounted }
-    val desktopBackgroundModifier =
-        Modifier
-            .background(
-                Brush.verticalGradient(
-                    colors =
-                        listOf(
-                            MaterialTheme.colorScheme.surfaceContainer,
-                            MaterialTheme.colorScheme.surfaceContainerLow,
-                        ),
-                ),
-            )
-            .drawBehind {
-                drawRect(
-                    brush =
-                        Brush.radialGradient(
-                            colors = listOf(desktopAccent, Color.Transparent),
-                            center = Offset(size.width * 0.08f, 0f),
-                            radius = 420.dp.toPx(),
-                        ),
-                )
-            }
 
     SharedTransitionLayout {
         CompositionLocalProvider(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
             LocalBottomBarVisible provides bottomBarVisible,
-            // Root-level overlays need the same window chrome metrics as the content pane.
-            LocalWindowTitleBarHeight provides windowChrome.titleBarHeight,
-            LocalTopAppBarHeight provides
-                if (windowChrome.titleBarHeight > 0.dp) {
-                    CompactTopAppBarHeight
-                } else {
-                    DefaultTopAppBarHeight
-                },
+            // Overlays keep clear of native title-bar chrome while the content panel stays immersive.
+            LocalWindowTitleBarHeight provides titleBarInset,
         ) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
                         .then(
-                            if (isDesktop) {
-                                desktopBackgroundModifier
-                            } else {
-                                Modifier.background(MaterialTheme.colorScheme.background)
+                            when {
+                                customTitleBarActions != null -> Modifier
+                                isDesktop -> Modifier.desktopShellBackground()
+                                else -> Modifier.background(MaterialTheme.colorScheme.background)
                             },
                         ),
             ) {
                 if (isDesktop) {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .then(overlayBlockingModifier),
-                    ) {
-                        DesktopSidebar(
-                            profile = profile,
-                            selectedKey = navigationState.currentTopLevelKey,
-                            titleBarHeight = windowChrome.titleBarHeight,
-                            navigationEnabled = !allocationOverlayMounted,
-                            onNavigate = { key ->
-                                if (!allocationOverlayMounted) navigator.navigate(key)
-                            },
-                            onProfileClick = {
-                                if (!allocationOverlayMounted) {
-                                    navigator.navigate(
-                                        if (profile == null) LoginNavKey else ProfileNavKey,
-                                    )
-                                }
-                            },
-                        )
-
-                        Box(
-                            modifier =
-                                Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(topStart = 20.dp))
-                                    .background(MaterialTheme.colorScheme.background),
-                        ) {
-                            NavContentHost(
-                                entries = entries,
-                                navigator = navigator,
-                                navItems = navItems,
-                                keys = keys,
-                                selectedIndex = selectedIndex,
-                                bottomBarVisible = false,
-                                showBottomBar = false,
-                                wideLayout = true,
-                                allocationOverlayMounted = allocationOverlayMounted,
-                                modifier = Modifier.padding(top = windowChrome.titleBarHeight),
-                            )
-                        }
-                    }
+                    DesktopContentRow(
+                        profile = profile,
+                        selectedKey = navigationState.currentTopLevelKey,
+                        entries = entries,
+                        navigator = navigator,
+                        navItems = navItems,
+                        keys = keys,
+                        selectedIndex = selectedIndex,
+                        allocationOverlayMounted = allocationOverlayMounted,
+                        overlayBlockingModifier = overlayBlockingModifier,
+                        sidebarState = sidebarState,
+                        sidebarWidth = sidebarWidth,
+                        sidebarTitleBarHeight = titleBarInset,
+                        showSidebarHeader = customTitleBarActions == null,
+                    )
                 } else {
                     Row(
                         modifier =
@@ -255,6 +214,71 @@ fun GainfulNavGraph(
 
                 allocationOverlay()
             }
+        }
+    }
+}
+
+@Composable
+private fun DesktopContentRow(
+    profile: UserProfile?,
+    selectedKey: NavKey,
+    entries: List<NavEntry<NavKey>>,
+    navigator: Navigator,
+    navItems: List<TopLevelNavItem>,
+    keys: List<NavKey>,
+    selectedIndex: Int,
+    allocationOverlayMounted: Boolean,
+    overlayBlockingModifier: Modifier,
+    sidebarState: SidebarResizeState,
+    sidebarWidth: Dp,
+    sidebarTitleBarHeight: Dp,
+    showSidebarHeader: Boolean,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .then(overlayBlockingModifier),
+    ) {
+        DesktopSidebar(
+            profile = profile,
+            selectedKey = selectedKey,
+            titleBarHeight = sidebarTitleBarHeight,
+            sidebarState = sidebarState,
+            sidebarWidth = sidebarWidth,
+            navigationEnabled = !allocationOverlayMounted,
+            onNavigate = { key ->
+                if (!allocationOverlayMounted) navigator.navigate(key)
+            },
+            onProfileClick = {
+                if (!allocationOverlayMounted) {
+                    navigator.navigate(
+                        if (profile == null) LoginNavKey else ProfileNavKey,
+                    )
+                }
+            },
+            showHeader = showSidebarHeader,
+        )
+
+        Box(
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(topStart = 20.dp))
+                    .background(MaterialTheme.colorScheme.background),
+        ) {
+            NavContentHost(
+                entries = entries,
+                navigator = navigator,
+                navItems = navItems,
+                keys = keys,
+                selectedIndex = selectedIndex,
+                bottomBarVisible = false,
+                showBottomBar = false,
+                wideLayout = true,
+                allocationOverlayMounted = allocationOverlayMounted,
+            )
         }
     }
 }

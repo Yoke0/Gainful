@@ -29,21 +29,17 @@ import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 
 val DefaultTopAppBarHeight = 56.dp
-val CompactTopAppBarHeight = 40.dp
 
 /**
- * Height of the current top app bar.
- *
- * Desktop hosts with overlay title-bar chrome can provide [CompactTopAppBarHeight] so the header
- * sits closer to the native title bar.
+ * Height of the current top app bar. Defaults to [DefaultTopAppBarHeight].
  */
 val LocalTopAppBarHeight = compositionLocalOf { DefaultTopAppBarHeight }
 
 /**
- * Height of the native window title bar that app content must keep clear of.
+ * Top inset reserved for window chrome that app overlays must keep clear of.
  *
- * Desktop hosts with overlay title-bar chrome provide their title-bar height so app surfaces can
- * align below the native window controls. Mobile keeps the default.
+ * Desktop hosts provide this inset so overlays align below the window's title bar or content top.
+ * Mobile keeps the default.
  */
 val LocalWindowTitleBarHeight = compositionLocalOf { 0.dp }
 

@@ -1,9 +1,7 @@
 package com.yoke.gainful.navigation
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -54,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.navigation3.runtime.NavKey
+import com.yoke.gainful.app.DesktopWindowTitleBarHeight
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.NavMotion
@@ -83,17 +82,14 @@ internal fun DesktopSidebar(
     profile: UserProfile?,
     selectedKey: NavKey,
     titleBarHeight: Dp,
+    sidebarState: SidebarResizeState,
+    sidebarWidth: Dp,
     navigationEnabled: Boolean,
     onNavigate: (NavKey) -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showHeader: Boolean = true,
 ) {
-    val sidebarState = remember { SidebarResizeState() }
-    val sidebarWidth by animateDpAsState(
-        targetValue = sidebarState.targetWidth,
-        animationSpec = if (sidebarState.dragging) snap() else NavMotion.MoveDp,
-        label = "sidebarWidth",
-    )
     val currentWidth = rememberUpdatedState(sidebarWidth)
     val density = LocalDensity.current
     val resizeLabel = stringResource(Res.string.sidebar_resize)
@@ -129,12 +125,14 @@ internal fun DesktopSidebar(
                     ),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            SidebarHeader(
-                expanded = sidebarState.isExpanded,
-                enabled = navigationEnabled,
-                onCollapse = sidebarState::collapse,
-                onExpand = sidebarState::expand,
-            )
+            if (showHeader) {
+                SidebarHeader(
+                    expanded = sidebarState.isExpanded,
+                    enabled = navigationEnabled,
+                    onCollapse = sidebarState::collapse,
+                    onExpand = sidebarState::expand,
+                )
+            }
 
             Column(
                 modifier =
@@ -226,7 +224,7 @@ internal fun DesktopSidebar(
 }
 
 @Composable
-private fun SidebarHeader(
+internal fun SidebarHeader(
     expanded: Boolean,
     enabled: Boolean,
     onCollapse: () -> Unit,
@@ -237,7 +235,7 @@ private fun SidebarHeader(
     val expandLabel = stringResource(Res.string.sidebar_expand)
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(36.dp),
+        modifier = Modifier.fillMaxWidth().height(DesktopWindowTitleBarHeight),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (expanded) {

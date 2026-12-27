@@ -15,8 +15,15 @@ import androidx.compose.ui.window.WindowState
  */
 internal interface WindowPlatform {
     /**
-     * Height of native chrome that overlaps Compose content. Most platforms keep content below
-     * the native title bar, so this is zero unless the platform opts into overlay chrome.
+     * Whether the platform hides native decorations so the app shell can draw its own title bar.
+     * When true, [titleBarHeight] describes the app-drawn title bar.
+     */
+    val customTitleBar: Boolean get() = false
+
+    /**
+     * Height of native chrome that overlaps Compose content, or of the app-drawn title bar when
+     * [customTitleBar] is true. Most platforms keep content below the native title bar, so this
+     * is zero unless the platform opts into overlay or custom chrome.
      */
     fun titleBarHeight(placement: WindowPlacement): Dp = 0.dp
 
@@ -31,6 +38,7 @@ internal interface WindowPlatform {
         window: ComposeWindow,
         state: WindowState,
         onToggleMaximized: () -> Unit,
+        sidebarWidth: () -> Dp = { 0.dp },
     ): () -> Unit = {}
 }
 
