@@ -24,7 +24,6 @@ import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.file.ImagePickResult
 import com.yoke.gainful.file.rememberCameraLauncher
-import com.yoke.gainful.file.rememberImagePickerLauncher
 import gainful.core.designsystem.generated.resources.ic_camera
 import gainful.core.designsystem.generated.resources.ic_image
 import gainful.feature.account.generated.resources.Res
@@ -41,9 +40,9 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 @Composable
 internal fun AvatarSourceSheet(
     hasAvatar: Boolean,
-    cameraAvailable: Boolean,
     accountId: String?,
-    onImageResult: (ImagePickResult) -> Unit,
+    onCameraResult: (ImagePickResult) -> Unit,
+    onPickFromGallery: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val title =
@@ -66,30 +65,22 @@ internal fun AvatarSourceSheet(
             )
         },
     ) {
-        val imagePicker = rememberImagePickerLauncher(onImageResult)
-        val cameraLauncher = rememberCameraLauncher(onImageResult, accountId)
+        val cameraLauncher = rememberCameraLauncher(onCameraResult, accountId)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (cameraAvailable) {
-                SourceOptionCard(
-                    icon = DsRes.drawable.ic_camera,
-                    label = stringResource(Res.string.avatar_source_camera),
-                    modifier = Modifier.weight(1f),
-                    onClick = { cameraLauncher.launch() },
-                )
-            }
+            SourceOptionCard(
+                icon = DsRes.drawable.ic_camera,
+                label = stringResource(Res.string.avatar_source_camera),
+                modifier = Modifier.weight(1f),
+                onClick = { cameraLauncher.launch() },
+            )
             SourceOptionCard(
                 icon = DsRes.drawable.ic_image,
                 label = stringResource(Res.string.avatar_source_gallery),
-                modifier =
-                    if (cameraAvailable) {
-                        Modifier.weight(1f)
-                    } else {
-                        Modifier.fillMaxWidth()
-                    },
-                onClick = { imagePicker.launch() },
+                modifier = Modifier.weight(1f),
+                onClick = onPickFromGallery,
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
