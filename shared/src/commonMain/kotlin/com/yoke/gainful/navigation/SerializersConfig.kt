@@ -3,7 +3,6 @@ package com.yoke.gainful.navigation
 import androidx.navigation3.runtime.NavKey
 import androidx.savedstate.serialization.SavedStateConfiguration
 import com.yoke.gainful.feature.account.navigation.AccountSecurityNavKey
-import com.yoke.gainful.feature.account.navigation.AccountsNavKey
 import com.yoke.gainful.feature.account.navigation.ChangeEmailNavKey
 import com.yoke.gainful.feature.account.navigation.ChangePasswordNavKey
 import com.yoke.gainful.feature.account.navigation.ForgotPasswordNavKey
@@ -39,7 +38,6 @@ val serializersConfig =
                     subclass(LoginWithIdentifierNavKey::class, LoginWithIdentifierNavKey.serializer())
                     subclass(RegisterNavKey::class, RegisterNavKey.serializer())
                     subclass(ProfileNavKey::class, ProfileNavKey.serializer())
-                    subclass(AccountsNavKey::class, AccountsNavKey.serializer())
                     subclass(AccountSecurityNavKey::class, AccountSecurityNavKey.serializer())
                     subclass(ChangePasswordNavKey::class, ChangePasswordNavKey.serializer())
                     subclass(ForgotPasswordNavKey::class, ForgotPasswordNavKey.serializer())

@@ -40,21 +40,57 @@ class AccountEntryViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            accountSessionManager.currentScope.collect { scope ->
+                _uiState.update { it.copy(currentAccountId = scope?.accountId) }
+            }
+        }
     }
 
     fun onIntent(intent: AccountEntryIntent) {
         when (intent) {
+            AccountEntryIntent.Open -> {
+                _uiState.update {
+                    it.copy(
+                        isOpen = true,
+                        currentAccountId = accountSessionManager.currentScope.value?.accountId,
+                        selectedAccount = null,
+                        password = "",
+                        isPasswordVisible = false,
+                        error = null,
+                        removeCandidate = null,
+                        removeError = null,
+                        isLoading = false,
+                        removeLoading = false,
+                    )
+                }
+            }
+
+            AccountEntryIntent.Close -> {
+                val state = _uiState.value
+                if (state.isLoading || state.removeLoading) return
+                _uiState.update {
+                    it.copy(
+                        isOpen = false,
+                        selectedAccount = null,
+                        password = "",
+                        isPasswordVisible = false,
+                        error = null,
+                        removeCandidate = null,
+                        removeError = null,
+                    )
+                }
+            }
+
             is AccountEntryIntent.SelectAccount -> {
+                if (intent.account.id == _uiState.value.currentAccountId) return
                 _uiState.update {
                     it.copy(
                         selectedAccount = intent.account,
                         password = "",
                         isPasswordVisible = false,
                         error = null,
-                        loginSuccess = false,
                         removeCandidate = null,
-                        removePassword = "",
-                        removePasswordVisible = false,
                         removeError = null,
                     )
                 }
@@ -94,9 +130,9 @@ class AccountEntryViewModel(
                     it.copy(
                         selectedAccount = null,
                         password = "",
+                        isPasswordVisible = false,
+                        error = null,
                         removeCandidate = intent.account,
-                        removePassword = "",
-                        removePasswordVisible = false,
                         removeError = null,
                     )
                 }
@@ -107,27 +143,13 @@ class AccountEntryViewModel(
                 _uiState.update {
                     it.copy(
                         removeCandidate = null,
-                        removePassword = "",
-                        removePasswordVisible = false,
                         removeError = null,
                     )
                 }
             }
 
-            is AccountEntryIntent.SetRemovePassword -> {
-                _uiState.update { it.copy(removePassword = intent.value, removeError = null) }
-            }
-
-            AccountEntryIntent.ToggleRemovePasswordVisibility -> {
-                _uiState.update { it.copy(removePasswordVisible = !it.removePasswordVisible) }
-            }
-
             AccountEntryIntent.SubmitRemove -> {
                 submitRemove()
-            }
-
-            AccountEntryIntent.ClearRemoveError -> {
-                _uiState.update { it.copy(removeError = null) }
             }
         }
     }
@@ -145,9 +167,10 @@ class AccountEntryViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                selectedAccount = null,
                                 password = "",
                                 error = null,
-                                loginSuccess = true,
+                                isOpen = false,
                             )
                         }
                     }
@@ -156,14 +179,14 @@ class AccountEntryViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                error = Failure.Http(HttpStatusCode.Unauthorized, "Session expired"),
+                                error = AccountEntryError.SessionExpired,
                             )
                         }
                     }
 
                     is AccountSessionResult.Failed -> {
                         _uiState.update {
-                            it.copy(isLoading = false, error = result.failure)
+                            it.copy(isLoading = false, error = result.toAccountEntryError())
                         }
                     }
                 }
@@ -174,7 +197,7 @@ class AccountEntryViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = Failure.Transport.Unknown(e),
+                        error = AccountEntryError.Failed(Failure.Transport.Unknown(e)),
                     )
                 }
             }
@@ -184,17 +207,16 @@ class AccountEntryViewModel(
     private fun submitRemove() {
         val state = _uiState.value
         val account = state.removeCandidate ?: return
-        if (state.removeLoading || state.removePassword.isBlank()) return
+        if (state.removeLoading) return
         _uiState.update { it.copy(removeLoading = true, removeError = null) }
         viewModelScope.launch {
             try {
-                val removed = accountSessionManager.removeAccount(account.id, state.removePassword)
+                val removed = accountSessionManager.removeAccount(account.id)
                 if (removed) {
                     _uiState.update {
                         it.copy(
                             removeLoading = false,
                             removeCandidate = null,
-                            removePassword = "",
                             removeError = null,
                         )
                     }
@@ -202,11 +224,7 @@ class AccountEntryViewModel(
                     _uiState.update {
                         it.copy(
                             removeLoading = false,
-                            removeError =
-                                Failure.Http(
-                                    HttpStatusCode.Unauthorized,
-                                    "Invalid credentials",
-                                ),
+                            removeError = AccountEntryError.RemoveFailed,
                         )
                     }
                 }
@@ -217,7 +235,7 @@ class AccountEntryViewModel(
                 _uiState.update {
                     it.copy(
                         removeLoading = false,
-                        removeError = Failure.Transport.Unknown(e),
+                        removeError = AccountEntryError.Failed(Failure.Transport.Unknown(e)),
                     )
                 }
             }
@@ -226,21 +244,41 @@ class AccountEntryViewModel(
 }
 
 data class AccountEntryUiState(
+    val isOpen: Boolean = false,
     val accounts: List<LocalAccount> = emptyList(),
+    val currentAccountId: String? = null,
     val selectedAccount: LocalAccount? = null,
     val password: String = "",
     val isPasswordVisible: Boolean = false,
     val isLoading: Boolean = false,
-    val error: Failure? = null,
-    val loginSuccess: Boolean = false,
+    val error: AccountEntryError? = null,
     val removeCandidate: LocalAccount? = null,
-    val removePassword: String = "",
-    val removePasswordVisible: Boolean = false,
     val removeLoading: Boolean = false,
-    val removeError: Failure? = null,
+    val removeError: AccountEntryError? = null,
 )
 
+sealed interface AccountEntryError {
+    data object InvalidCredentials : AccountEntryError
+
+    data object SessionExpired : AccountEntryError
+
+    data object RemoveFailed : AccountEntryError
+
+    data class Failed(val failure: Failure) : AccountEntryError
+}
+
+private fun AccountSessionResult.Failed.toAccountEntryError(): AccountEntryError =
+    if (failure is Failure.Http && failure.status == HttpStatusCode.Unauthorized) {
+        AccountEntryError.InvalidCredentials
+    } else {
+        AccountEntryError.Failed(failure)
+    }
+
 sealed interface AccountEntryIntent {
+    data object Open : AccountEntryIntent
+
+    data object Close : AccountEntryIntent
+
     data class SelectAccount(val account: LocalAccount) : AccountEntryIntent
 
     data object DismissSelection : AccountEntryIntent
@@ -257,11 +295,5 @@ sealed interface AccountEntryIntent {
 
     data object DismissRemove : AccountEntryIntent
 
-    data class SetRemovePassword(val value: String) : AccountEntryIntent
-
-    data object ToggleRemovePasswordVisibility : AccountEntryIntent
-
     data object SubmitRemove : AccountEntryIntent
-
-    data object ClearRemoveError : AccountEntryIntent
 }

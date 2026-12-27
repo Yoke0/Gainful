@@ -79,6 +79,9 @@ import com.yoke.gainful.feature.account.components.AccountRow
 import com.yoke.gainful.feature.account.components.AccountSection
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
 import com.yoke.gainful.feature.account.components.AccountStatusTone
+import com.yoke.gainful.feature.account.entry.AccountEntryIntent
+import com.yoke.gainful.feature.account.entry.AccountEntrySheet
+import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.file.isCameraAvailable
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.AutoSizeText
@@ -151,12 +154,14 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     avatarEditorViewModel: AvatarEditorViewModel,
+    accountEntryViewModel: AccountEntryViewModel,
     onBack: () -> Unit,
-    onNavigateToAccounts: () -> Unit,
+    onAddAccount: () -> Unit,
     onNavigateToAccountSecurity: () -> Unit,
 ) {
     val profileState by profileViewModel.uiState.collectAsState()
     val avatarState by avatarEditorViewModel.uiState.collectAsState()
+    val accountEntryState by accountEntryViewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
@@ -225,7 +230,7 @@ fun ProfileScreen(
             onNicknameDraftChange = { profileViewModel.onIntent(ProfileIntent.SetNicknameDraft(it)) },
             onSaveNickname = { profileViewModel.onIntent(ProfileIntent.SaveNickname) },
             onOpenAvatarSheet = { avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet) },
-            onNavigateToAccounts = onNavigateToAccounts,
+            onOpenAccountSwitcher = { accountEntryViewModel.onIntent(AccountEntryIntent.Open) },
             onNavigateToAccountSecurity = onNavigateToAccountSecurity,
             onRequestLogout = { profileViewModel.onIntent(ProfileIntent.RequestLogout) },
         )
@@ -239,6 +244,14 @@ fun ProfileScreen(
                     avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
                 },
                 onDismiss = { avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissSourceSheet) },
+            )
+        }
+
+        if (accountEntryState.isOpen) {
+            AccountEntrySheet(
+                uiState = accountEntryState,
+                onIntent = accountEntryViewModel::onIntent,
+                onAddAccount = onAddAccount,
             )
         }
 
@@ -286,7 +299,7 @@ private fun ProfileContent(
     onNicknameDraftChange: (String) -> Unit,
     onSaveNickname: () -> Unit,
     onOpenAvatarSheet: () -> Unit,
-    onNavigateToAccounts: () -> Unit,
+    onOpenAccountSwitcher: () -> Unit,
     onNavigateToAccountSecurity: () -> Unit,
     onRequestLogout: () -> Unit,
 ) {
@@ -355,7 +368,7 @@ private fun ProfileContent(
                     icon = DsRes.drawable.ic_user,
                     title = stringResource(Res.string.profile_switch_account),
                     subtitle = stringResource(Res.string.profile_switch_account_desc),
-                    onClick = onNavigateToAccounts,
+                    onClick = onOpenAccountSwitcher,
                 )
                 ProfileDivider()
                 ProfileActionRow(

@@ -111,7 +111,7 @@ class AccountSessionManagerTest {
                 it.copy(watchlist = WatchlistProto(quote_ids = listOf("b")))
             }
 
-            val removed = fixture.manager.removeAccount("user-b", "password")
+            val removed = fixture.manager.removeAccount("user-b")
 
             assertTrue(removed)
             assertNull(fixture.localAccounts.get("user-b"))
@@ -129,7 +129,7 @@ class AccountSessionManagerTest {
             val fixture = fixture()
             fixture.manager.enterAccount("alice", "password")
 
-            val removed = fixture.manager.removeAccount("user-a", "password")
+            val removed = fixture.manager.removeAccount("user-a")
 
             assertTrue(removed)
             assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
@@ -183,23 +183,13 @@ class AccountSessionManagerTest {
         }
 
     @Test
-    fun removeAccountWithWrongPasswordKeepsTheAccountAndItsData() =
+    fun removeAccountReturnsFalseWhenMissing() =
         runTest {
             val fixture = fixture()
-            fixture.manager.enterAccount("alice", "password")
-            fixture.localAccounts.upsert(profile("user-b", "bob"), now = 20L, touchLastUsed = false)
-            fixture.accountData("user-b").update {
-                it.copy(watchlist = WatchlistProto(quote_ids = listOf("b")))
-            }
 
-            val removed = fixture.manager.removeAccount("user-b", "wrong")
+            val removed = fixture.manager.removeAccount("missing")
 
             assertFalse(removed)
-            assertEquals("bob", fixture.localAccounts.get("user-b")?.username)
-            assertEquals(
-                listOf("b"),
-                fixture.accountData("user-b").data.first().watchlist?.quote_ids,
-            )
         }
 
     private fun fixture(): Fixture {

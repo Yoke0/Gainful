@@ -141,21 +141,9 @@ class AccountSessionManager(
      * Marks the account removing, clears only its data, and removes the registry entry last.
      * A failure leaves the entry hidden in the removing state for startup recovery/retry.
      */
-    suspend fun removeAccount(
-        accountId: String,
-        password: String,
-    ): Boolean =
+    suspend fun removeAccount(accountId: String): Boolean =
         withContext(NonCancellable) {
-            val account = localAccounts.get(accountId) ?: return@withContext false
-            val verification = auth.verifyAccount(account.username, password)
-            if (
-                verification !is AccountVerificationResult.Success ||
-                verification.accountId != accountId
-            ) {
-                auth.cancelVerifiedAccount()
-                return@withContext false
-            }
-            auth.cancelVerifiedAccount()
+            if (localAccounts.get(accountId) == null) return@withContext false
             removeAccountInternal(accountId)
         }
 

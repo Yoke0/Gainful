@@ -62,7 +62,7 @@ restoring accounts.
   account data and does not switch accounts.
 - Logout stops sync, removes the current account's business data, revokes the server session
   best-effort, clears the token and marker, and returns to local mode. The registry entry stays.
-- Removing an account verifies the target and logs it out if it is active. The app then marks
+- Removing an account logs it out if it is active. The app then marks
   the registry entry `removing`, clears the account's Room/DataStore data, deletes the registry
   entry, and finally removes the account from recent login history.
 - Switching stops and awaits the current sync, clears the old token and marker, commits the
