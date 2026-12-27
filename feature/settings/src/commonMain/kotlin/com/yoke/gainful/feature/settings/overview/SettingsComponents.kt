@@ -32,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulListRowClickable
 import com.yoke.gainful.designsystem.interaction.gainfulSelectable
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.ProfileAvatar
@@ -181,7 +181,7 @@ internal fun SettingsRow(
                     .fillMaxWidth()
                     .then(
                         onClick?.let {
-                            Modifier.gainfulClickable(shape = RectangleShape, onClick = it)
+                            Modifier.gainfulListRowClickable(onClick = it)
                         } ?: Modifier,
                     )
                     .heightIn(min = 58.dp)

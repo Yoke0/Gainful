@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -17,13 +18,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
-import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulListRowClickable
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.ui.PnlSparkline
 import com.yoke.gainful.ui.StockRow
@@ -76,9 +76,13 @@ internal fun DashboardHoldingsSection(
     val sorted = remember(holdings) { holdings.sortedByDescending { it.totalMarketValue } }
     val visible = sorted.take(DashboardHoldingRowLimit)
 
-    DashboardCard(modifier = modifier) {
+    DashboardCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = DashboardCardPadding),
+    ) {
         DashboardCardHeader(
             title = stringResource(Res.string.holdings_overview),
+            modifier = Modifier.padding(horizontal = DashboardCardPadding),
             trailing = { CountPill(count = holdings.size) },
         )
 
@@ -139,7 +143,7 @@ private fun DashboardHoldingRow(
         data = holding.toStockRowData(),
         values = values,
         showDivider = showDivider,
-        contentPadding = PaddingValues(0.dp),
+        contentPadding = PaddingValues(horizontal = DashboardCardPadding),
         trailing = trailing,
     )
 }
@@ -151,6 +155,7 @@ private fun ViewAllRow(onClick: () -> Unit) {
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = DashboardCardPadding)
                     .height(1.dp)
                     .background(MaterialTheme.colorScheme.outlineVariant),
         )
@@ -159,7 +164,8 @@ private fun ViewAllRow(onClick: () -> Unit) {
                 Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .gainfulClickable(shape = RectangleShape, onClick = onClick),
+                    .gainfulListRowClickable(onClick = onClick)
+                    .padding(horizontal = DashboardCardPadding),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {

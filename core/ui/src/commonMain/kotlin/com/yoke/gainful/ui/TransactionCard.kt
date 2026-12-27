@@ -2,7 +2,6 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,10 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,25 +24,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatLocalizedMonthDayTime
-import com.yoke.gainful.designsystem.components.ConfirmDialog
-import com.yoke.gainful.designsystem.interaction.GainfulInteractionTokens
-import com.yoke.gainful.designsystem.interaction.gainfulCombinedClickable
-import com.yoke.gainful.designsystem.interaction.gainfulPressScale
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import com.yoke.gainful.model.TransactionType
 import gainful.core.ui.generated.resources.Res
-import gainful.core.ui.generated.resources.cancel
-import gainful.core.ui.generated.resources.confirm_delete
-import gainful.core.ui.generated.resources.delete
-import gainful.core.ui.generated.resources.delete_confirm_suffix
-import gainful.core.ui.generated.resources.delete_confirm_text
 import gainful.core.ui.generated.resources.trade_fee_label
 import gainful.core.ui.generated.resources.trade_shares_value_format
 import kotlinx.datetime.LocalDateTime
@@ -71,25 +58,11 @@ fun TransactionCard(
     item: TransactionDisplayItem,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null,
     isDuplicate: Boolean = false,
     isInvalid: Boolean = false,
     showYear: Boolean = true,
 ) {
-    var showDeleteDialog by remember { mutableStateOf(false) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val enabled = onClick != null || onDelete != null
-
-    if (showDeleteDialog) {
-        TransactionDeleteDialog(
-            item = item,
-            onConfirm = {
-                showDeleteDialog = false
-                onDelete?.invoke()
-            },
-            onDismiss = { showDeleteDialog = false },
-        )
-    }
+    val enabled = onClick != null
 
     val borderColor =
         when {
@@ -103,12 +76,6 @@ fun TransactionCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                // Press feedback is read in the draw phase.
-                .gainfulPressScale(
-                    interactionSource = interactionSource,
-                    pressedScale = GainfulInteractionTokens.CARD_PRESS_SCALE,
-                    enabled = enabled,
-                )
                 .clip(shape)
                 .background(
                     Brush.verticalGradient(
@@ -119,12 +86,10 @@ fun TransactionCard(
                             ),
                     ),
                 ).border(1.dp, borderColor, shape)
-                .gainfulCombinedClickable(
+                .gainfulClickable(
                     shape = shape,
                     enabled = enabled,
-                    interactionSource = interactionSource,
                     onClick = { onClick?.invoke() },
-                    onLongClick = if (onDelete != null) ({ showDeleteDialog = true }) else null,
                 ).padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         TransactionCardHeader(item = item, showYear = showYear)
@@ -272,53 +237,6 @@ private fun TransactionDisplayItem.fee(): Double =
         TransactionType.SELL -> price * quantity - amount
         TransactionType.DIVIDEND -> 0.0
     }
-
-@Composable
-private fun TransactionDeleteDialog(
-    item: TransactionDisplayItem,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ConfirmDialog(
-        title = stringResource(Res.string.confirm_delete),
-        confirmText = stringResource(Res.string.delete),
-        dismissText = stringResource(Res.string.cancel),
-        onConfirm = onConfirm,
-        onDismiss = onDismiss,
-        content = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.delete_confirm_text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    TransactionTypeBadge(type = item.type)
-                    Text(
-                        text = item.name,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                Text(
-                    text = stringResource(Res.string.delete_confirm_suffix),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        },
-    )
-}
 
 @Preview
 @Composable

@@ -40,19 +40,23 @@ Interactive components should use the shared modifiers in
 | API | Description |
 |---|---|
 | `Modifier.gainfulClickable` | Click target with hover 5% / press 10% state layer and a keyboard-only focus ring |
+| `Modifier.gainfulListRowClickable` | Full-bleed list row click target with an inset rounded keyboard focus ring; keep at least 6dp content padding |
 | `Modifier.gainfulSelectable` | Selectable target with the shared state layer and focus ring |
 | `Modifier.gainfulToggleable` | Toggleable target with the shared state layer and focus ring |
 | `Modifier.gainfulCombinedClickable` | Click + long-press target with the shared feedback |
-| `Modifier.gainfulPressScale` | Optional press scale for navigation icons and large cards; apply before clip/background/border |
+| `Modifier.gainfulPressScale` | Optional press scale for navigation icons; apply before clip/background/border |
 | `Modifier.gainfulScrimClickable` | Silent click target for scrims and click absorbers; the only supported `indication = null` entry point |
 | `GainfulInteractionTokens` | Shared state-layer alphas, focus-ring dimensions, scale values, and timing |
 
 Rules:
 
-- Use the shape already used by the component's clip/background; full-bleed rows use `RectangleShape`.
+- Use the shape already used by the component's clip/background for the state layer. Full-bleed
+  rows inside clipped or scrollable containers use `gainfulListRowClickable`; its focus ring is
+  inset and rounded so rounded corners and scroll viewports do not clip it. Keep at least 6dp
+  content padding on those rows.
 - Filled buttons pass their content color as `stateLayerColor` so press darkens instead of lightens.
-- Press scale is limited to `NAV_PRESS_SCALE` (0.93) for navigation icons and `CARD_PRESS_SCALE` (0.99)
-  for large cards. Buttons, chips, and rows do not scale.
+- Press scale is limited to `NAV_PRESS_SCALE` (0.93) for navigation icons. Buttons, chips, cards,
+  and rows do not scale.
 - Selected, validation, and error states remain component-owned.
 - Scrims and click absorbers have no feedback by design.
 

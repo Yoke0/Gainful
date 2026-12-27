@@ -50,7 +50,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -77,6 +76,7 @@ import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformImePadding
 import com.yoke.gainful.designsystem.components.rememberTextFieldStateWithCallback
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulListRowClickable
 import com.yoke.gainful.feature.account.components.AccountRow
 import com.yoke.gainful.feature.account.components.AccountSection
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
@@ -410,7 +410,7 @@ private fun ProfileActionRow(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 60.dp)
-                .gainfulClickable(shape = RectangleShape, role = Role.Button, onClick = onClick)
+                .gainfulListRowClickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
