@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -466,6 +467,9 @@ internal fun TimeWheelColumn(
                         Modifier
                             .fillMaxWidth()
                             .height(TIME_ITEM_HEIGHT)
+                            // The wheel is pointer-driven; keeping its rows out of focus
+                            // traversal prevents keyboard focus from cycling through the values.
+                            .focusProperties { canFocus = false }
                             .gainfulClickable(shape = RectangleShape) {
                                 selectionHaptic()
                                 onValueChanged(value)

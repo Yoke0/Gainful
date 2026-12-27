@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,12 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +58,7 @@ import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulListRowClickable
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.ui.gainColor
@@ -81,10 +82,14 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 internal fun WatchlistSearchBar(
     state: TextFieldState,
     focusRequester: FocusRequester,
+    clearFocusRequester: FocusRequester,
+    previousFocusRequester: FocusRequester,
+    firstResultFocusRequester: FocusRequester?,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = MaterialTheme.shapes.small
     val focusManager = LocalFocusManager.current
+    val hasText = state.text.isNotEmpty()
 
     Row(
         modifier =
@@ -114,6 +119,11 @@ internal fun WatchlistSearchBar(
             modifier =
                 Modifier
                     .weight(1f)
+                    .focusProperties {
+                        if (hasText) {
+                            previous = previousFocusRequester
+                        }
+                    }
                     .focusRequester(focusRequester)
                     .onFocusChanged { focused = it.isFocused },
             placeholder = stringResource(Res.string.search_placeholder),
@@ -125,7 +135,7 @@ internal fun WatchlistSearchBar(
             onKeyboardAction = KeyboardActionHandler { focusManager.clearFocus() },
         )
 
-        if (state.text.isNotEmpty()) {
+        if (hasText) {
             val clearLabel = stringResource(Res.string.clear_search)
             GainfulPlainTooltip(text = clearLabel) {
                 Box(
@@ -134,7 +144,20 @@ internal fun WatchlistSearchBar(
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .gainfulClickable(shape = CircleShape) { state.clearText() },
+                            .focusRequester(clearFocusRequester)
+                            .focusProperties {
+                                // With no focusable result, keep Tab on the search field.
+                                if (firstResultFocusRequester == null) {
+                                    next = focusRequester
+                                }
+                            }
+                            .gainfulClickable(shape = CircleShape) {
+                                state.clearText()
+                                // The clear button disappears once the field is empty; return
+                                // focus to the field instead of letting focus fall through to the
+                                // page behind the search panel.
+                                focusRequester.requestFocus()
+                            },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -162,10 +185,13 @@ internal fun WatchlistSearchPanel(
     atLimit: Boolean,
     isSearching: Boolean,
     onResultClick: (Asset) -> Unit,
+    listState: LazyListState,
+    firstResultFocusRequester: FocusRequester,
+    lastResultFocusRequester: FocusRequester,
+    searchFocusRequester: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.large
-    val listState = rememberLazyListState()
     val canScrollForward by remember(listState) {
         derivedStateOf { listState.canScrollForward }
     }
@@ -173,6 +199,8 @@ internal fun WatchlistSearchPanel(
         derivedStateOf { listState.canScrollBackward }
     }
     var lastResetQuery by rememberSaveable { mutableStateOf("") }
+    val firstFocusableIndex = results.indexOfFirst { it.quoteId !in followedQuoteIds && !atLimit }
+    val lastFocusableIndex = results.indexOfLast { it.quoteId !in followedQuoteIds && !atLimit }
 
     // A new query starts at the top instead of inheriting the previous scroll position. The last
     // reset query is saved so a configuration change does not overwrite the restored scroll.
@@ -248,6 +276,11 @@ internal fun WatchlistSearchPanel(
                             isFollowed = asset.quoteId in followedQuoteIds,
                             canAdd = !atLimit,
                             showDivider = index > 0,
+                            isFirstFocusable = index == firstFocusableIndex,
+                            isLastFocusable = index == lastFocusableIndex,
+                            firstResultFocusRequester = firstResultFocusRequester,
+                            lastResultFocusRequester = lastResultFocusRequester,
+                            searchFocusRequester = searchFocusRequester,
                             onClick = { onResultClick(asset) },
                         )
                     }
@@ -334,6 +367,11 @@ private fun SearchResultRow(
     isFollowed: Boolean,
     canAdd: Boolean,
     showDivider: Boolean,
+    isFirstFocusable: Boolean,
+    isLastFocusable: Boolean,
+    firstResultFocusRequester: FocusRequester,
+    lastResultFocusRequester: FocusRequester,
+    searchFocusRequester: FocusRequester,
     onClick: () -> Unit,
 ) {
     val changeColor =
@@ -362,7 +400,26 @@ private fun SearchResultRow(
                     } else {
                         Modifier
                     },
-                ).gainfulClickable(shape = RectangleShape, enabled = !isFollowed && canAdd, onClick = onClick)
+                ).then(
+                    if (isFirstFocusable) {
+                        Modifier.focusRequester(firstResultFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                ).then(
+                    if (isLastFocusable) {
+                        Modifier.focusRequester(lastResultFocusRequester)
+                    } else {
+                        Modifier
+                    },
+                ).then(
+                    if (isLastFocusable) {
+                        // Wrap Tab back to the field instead of entering the page behind the panel.
+                        Modifier.focusProperties { next = searchFocusRequester }
+                    } else {
+                        Modifier
+                    },
+                ).gainfulListRowClickable(enabled = !isFollowed && canAdd, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

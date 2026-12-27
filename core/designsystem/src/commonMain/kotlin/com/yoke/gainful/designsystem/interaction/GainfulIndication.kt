@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -33,6 +35,8 @@ internal class GainfulIndication(
     private val focusRingColor: Color,
     private val focusRingGapColor: Color,
     private val showFocusRing: State<Boolean>,
+    private val focusRingShape: Shape = shape,
+    private val focusRingInset: Dp = 0.dp,
 ) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
         GainfulIndicationNode(
@@ -42,6 +46,8 @@ internal class GainfulIndication(
             focusRingColor = focusRingColor,
             focusRingGapColor = focusRingGapColor,
             showFocusRing = showFocusRing,
+            focusRingShape = focusRingShape,
+            focusRingInset = focusRingInset,
         )
 
     override fun equals(other: Any?): Boolean =
@@ -50,7 +56,9 @@ internal class GainfulIndication(
             stateLayerColor == other.stateLayerColor &&
             focusRingColor == other.focusRingColor &&
             focusRingGapColor == other.focusRingGapColor &&
-            showFocusRing == other.showFocusRing
+            showFocusRing == other.showFocusRing &&
+            focusRingShape == other.focusRingShape &&
+            focusRingInset == other.focusRingInset
 
     override fun hashCode(): Int {
         var result = shape.hashCode()
@@ -58,6 +66,8 @@ internal class GainfulIndication(
         result = 31 * result + focusRingColor.hashCode()
         result = 31 * result + focusRingGapColor.hashCode()
         result = 31 * result + showFocusRing.hashCode()
+        result = 31 * result + focusRingShape.hashCode()
+        result = 31 * result + focusRingInset.hashCode()
         return result
     }
 }
@@ -69,6 +79,8 @@ private class GainfulIndicationNode(
     private val focusRingColor: Color,
     private val focusRingGapColor: Color,
     private val showFocusRing: State<Boolean>,
+    private val focusRingShape: Shape,
+    private val focusRingInset: Dp,
 ) : Modifier.Node(),
     DrawModifierNode {
     private val activePresses = mutableSetOf<PressInteraction.Press>()
@@ -167,12 +179,13 @@ private class GainfulIndicationNode(
     private fun DrawScope.drawFocusRing() {
         val ringWidth = GainfulInteractionTokens.FocusRingWidth.toPx()
         val gapWidth = GainfulInteractionTokens.FocusRingGap.toPx()
-        val outerInset = ringWidth / 2f
-        val gapInset = ringWidth + gapWidth / 2f
+        val focusInsetPx = focusRingInset.toPx()
+        val outerInset = focusInsetPx + ringWidth / 2f
+        val gapInset = focusInsetPx + ringWidth + gapWidth / 2f
         val outerSize = Size(size.width - outerInset * 2f, size.height - outerInset * 2f)
         if (outerSize.width <= 0f || outerSize.height <= 0f) return
 
-        val outerOutline = shape.createOutline(outerSize, layoutDirection, this)
+        val outerOutline = focusRingShape.createOutline(outerSize, layoutDirection, this)
         translate(left = outerInset, top = outerInset) {
             drawOutline(
                 outline = outerOutline,
@@ -183,7 +196,7 @@ private class GainfulIndicationNode(
 
         val gapSize = Size(size.width - gapInset * 2f, size.height - gapInset * 2f)
         if (gapSize.width <= 0f || gapSize.height <= 0f) return
-        val gapOutline = shape.createOutline(gapSize, layoutDirection, this)
+        val gapOutline = focusRingShape.createOutline(gapSize, layoutDirection, this)
         translate(left = gapInset, top = gapInset) {
             drawOutline(
                 outline = gapOutline,

@@ -15,11 +15,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /**
  * Click target with a quiet state layer and a keyboard-only focus ring.
@@ -40,6 +43,40 @@ fun Modifier.gainfulClickable(
 ): Modifier {
     val source = rememberInteractionSource(interactionSource)
     val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
+    return clickable(
+        interactionSource = source,
+        indication = indication,
+        enabled = enabled,
+        onClickLabel = onClickLabel,
+        role = role,
+        onClick = onClick,
+    )
+}
+
+/**
+ * Click target for a full-bleed list row.
+ *
+ * The state layer fills the row and relies on the parent for clipping, while the keyboard focus
+ * ring is inset and rounded so rounded containers and scroll viewports cannot clip it. Keep at
+ * least 6dp of content padding so the ring does not overlap the row content.
+ */
+@Composable
+fun Modifier.gainfulListRowClickable(
+    enabled: Boolean = true,
+    role: Role? = null,
+    onClickLabel: String? = null,
+    stateLayerColor: Color = MaterialTheme.colorScheme.onSurface,
+    interactionSource: MutableInteractionSource? = null,
+    onClick: () -> Unit,
+): Modifier {
+    val source = rememberInteractionSource(interactionSource)
+    val indication =
+        rememberGainfulIndication(
+            shape = RectangleShape,
+            stateLayerColor = stateLayerColor,
+            focusRingShape = MaterialTheme.shapes.medium,
+            focusRingInset = GainfulInteractionTokens.ListRowFocusRingInset,
+        )
     return clickable(
         interactionSource = source,
         indication = indication,
@@ -124,7 +161,7 @@ fun Modifier.gainfulCombinedClickable(
 }
 
 /**
- * Applies the navigation/card press scale.
+ * Applies the navigation press scale.
  *
  * Apply this before the visual root's clip, background, and border so the whole surface scales.
  * The same [interactionSource] must be passed to the matching clickable modifier.
@@ -177,6 +214,8 @@ private fun rememberInteractionSource(
 private fun rememberGainfulIndication(
     shape: Shape,
     stateLayerColor: Color,
+    focusRingShape: Shape = shape,
+    focusRingInset: Dp = 0.dp,
 ): GainfulIndication {
     val inputModeManager = LocalInputModeManager.current
     val keyboardInput =
@@ -188,6 +227,8 @@ private fun rememberGainfulIndication(
     return remember(
         shape,
         stateLayerColor,
+        focusRingShape,
+        focusRingInset,
         keyboardInput,
         focusRingColor,
         focusRingGapColor,
@@ -198,6 +239,8 @@ private fun rememberGainfulIndication(
             focusRingColor = focusRingColor,
             focusRingGapColor = focusRingGapColor,
             showFocusRing = keyboardInput,
+            focusRingShape = focusRingShape,
+            focusRingInset = focusRingInset,
         )
     }
 }

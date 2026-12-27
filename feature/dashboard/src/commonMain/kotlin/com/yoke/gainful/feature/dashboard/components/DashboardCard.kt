@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -29,9 +30,11 @@ internal val DashboardCardHeaderSpacing = 12.dp
 /**
  * Shared shell for dashboard cards.
  *
- * Every dashboard card uses the same radius, background, border, padding and header
- * rhythm. [decoration] draws behind the content, so callers can cache gradients and strokes
- * in `drawWithCache` instead of adding a decoration canvas node.
+ * Every dashboard card uses the same radius, background, border and header rhythm. [contentPadding]
+ * defaults to [DashboardCardPadding] on all sides; cards with a full-bleed footer row can pass a
+ * vertical-only padding and inset their own content horizontally. [decoration] draws behind the
+ * content, so callers can cache gradients and strokes in `drawWithCache` instead of adding a
+ * decoration canvas node.
  */
 @Composable
 internal fun DashboardCard(
@@ -39,6 +42,7 @@ internal fun DashboardCard(
     fillContentHeight: Boolean = false,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     decoration: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(DashboardCardPadding),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -55,7 +59,7 @@ internal fun DashboardCard(
                 Modifier
                     .fillMaxWidth()
                     .then(if (fillContentHeight) Modifier.fillMaxHeight() else Modifier)
-                    .padding(DashboardCardPadding),
+                    .padding(contentPadding),
             horizontalAlignment = horizontalAlignment,
             content = content,
         )

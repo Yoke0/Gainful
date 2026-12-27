@@ -21,9 +21,13 @@ object GainfulInteractionTokens {
 
     val FocusRingGap: Dp = 2.dp
 
-    const val NAV_PRESS_SCALE = 0.93f
+    /**
+     * Inset of the rounded focus ring used by full-bleed list rows. Keeping the ring away from the
+     * row bounds prevents rounded containers and scroll viewports from clipping it.
+     */
+    val ListRowFocusRingInset: Dp = 2.dp
 
-    const val CARD_PRESS_SCALE = 0.99f
+    const val NAV_PRESS_SCALE = 0.93f
 
     val PressIn: FiniteAnimationSpec<Float> =
         tween(durationMillis = 90, easing = LinearOutSlowInEasing)

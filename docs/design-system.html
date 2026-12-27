@@ -521,11 +521,11 @@
         </article>
         <article class="card">
           <h3 data-i18n="interaction.focus.title">Focus ring</h3>
-          <p data-i18n="interaction.focus.body">Keyboard only: 2dp primary ring with a 2dp background gap, following the component shape.</p>
+          <p data-i18n="interaction.focus.body">Keyboard only: 2dp primary ring with a 2dp background gap. Controls follow their own shape; full-bleed list rows use an inset rounded ring so rounded containers and scroll viewports do not clip it.</p>
         </article>
         <article class="card">
           <h3 data-i18n="interaction.scale.title">Press scale</h3>
-          <p data-i18n="interaction.scale.body">Navigation icons 0.93 and large cards 0.99; buttons, chips, and rows do not scale.</p>
+          <p data-i18n="interaction.scale.body">Navigation icons 0.93; buttons, chips, cards, and rows do not scale.</p>
         </article>
         <article class="card">
           <h3 data-i18n="interaction.scrim.title">Scrims</h3>
@@ -547,21 +547,21 @@
             </thead>
             <tbody>
               <tr>
-                <td data-i18n="interaction.matrix.controls">Buttons, chips, menu rows, list rows</td>
+                <td data-i18n="interaction.matrix.controls">Buttons, chips, menu rows</td>
                 <td>onSurface / contentColor</td>
                 <td data-i18n="interaction.matrix.none">None</td>
                 <td data-i18n="interaction.matrix.yes">Keyboard only</td>
               </tr>
               <tr>
+                <td data-i18n="interaction.matrix.listRows">List rows</td>
+                <td>onSurface</td>
+                <td data-i18n="interaction.matrix.none">None</td>
+                <td data-i18n="interaction.matrix.insetRing">Inset rounded, keyboard only</td>
+              </tr>
+              <tr>
                 <td data-i18n="interaction.matrix.nav">Bottom bar / navigation rail</td>
                 <td>onSurface</td>
                 <td>0.93</td>
-                <td data-i18n="interaction.matrix.yes">Keyboard only</td>
-              </tr>
-              <tr>
-                <td data-i18n="interaction.matrix.cards">Large tappable cards</td>
-                <td>onSurface</td>
-                <td>0.99</td>
                 <td data-i18n="interaction.matrix.yes">Keyboard only</td>
               </tr>
               <tr>
@@ -580,6 +580,10 @@
         <pre class="code-block"><code>Modifier.gainfulClickable(
     shape = CircleShape,
     stateLayerColor = contentColor,
+    onClick = onClick,
+)
+
+Modifier.gainfulListRowClickable(
     onClick = onClick,
 )
 
@@ -991,9 +995,9 @@ fun TotalAssetsCard() {
         "interaction.state.title": "状态层",
         "interaction.state.body": "Hover 5%、Press 10%、键盘焦点 5%；在 draw 阶段绘制，不扩散。",
         "interaction.focus.title": "焦点环",
-        "interaction.focus.body": "仅键盘输入：2dp primary 环 + 2dp background 间隙，跟随组件形状。",
+        "interaction.focus.body": "仅键盘输入：2dp primary 环 + 2dp background 间隙。普通控件跟随自身形状；全宽列表行使用内缩圆角焦点环，避免被圆角容器和滚动视口裁切。",
         "interaction.scale.title": "按下缩放",
-        "interaction.scale.body": "导航图标 0.93，大卡片 0.99；按钮、chip、列表行不缩放。",
+        "interaction.scale.body": "导航图标 0.93；按钮、chip、卡片、列表行不缩放。",
         "interaction.scrim.title": "Scrim",
         "interaction.scrim.body": "Scrim 和点击吸收层使用 gainfulScrimClickable，故意不显示反馈。",
         "interaction.matrix.title": "组件反馈",
@@ -1001,9 +1005,10 @@ fun TotalAssetsCard() {
         "interaction.matrix.layer": "状态层",
         "interaction.matrix.scale": "按下缩放",
         "interaction.matrix.focus": "焦点环",
-        "interaction.matrix.controls": "按钮、chip、菜单行、列表行",
+        "interaction.matrix.controls": "按钮、chip、菜单行",
+        "interaction.matrix.listRows": "列表行",
+        "interaction.matrix.insetRing": "内缩圆角，仅键盘",
         "interaction.matrix.nav": "底部导航 / Navigation rail",
-        "interaction.matrix.cards": "大号可点卡片",
         "interaction.matrix.scrim": "Scrim / 点击吸收层",
         "interaction.matrix.none": "无",
         "interaction.matrix.yes": "仅键盘",
@@ -1151,9 +1156,9 @@ fun TotalAssetsCard() {
         "interaction.state.title": "State layer",
         "interaction.state.body": "Hover 5%, press 10%, keyboard focus 5%. Drawn in the draw phase without ripple expansion.",
         "interaction.focus.title": "Focus ring",
-        "interaction.focus.body": "Keyboard only: 2dp primary ring with a 2dp background gap, following the component shape.",
+        "interaction.focus.body": "Keyboard only: 2dp primary ring with a 2dp background gap. Controls follow their own shape; full-bleed list rows use an inset rounded ring so rounded containers and scroll viewports do not clip it.",
         "interaction.scale.title": "Press scale",
-        "interaction.scale.body": "Navigation icons 0.93 and large cards 0.99; buttons, chips, and rows do not scale.",
+        "interaction.scale.body": "Navigation icons 0.93; buttons, chips, cards, and rows do not scale.",
         "interaction.scrim.title": "Scrims",
         "interaction.scrim.body": "Scrims and click absorbers use gainfulScrimClickable and intentionally have no feedback.",
         "interaction.matrix.title": "Component feedback",
@@ -1161,9 +1166,10 @@ fun TotalAssetsCard() {
         "interaction.matrix.layer": "State layer",
         "interaction.matrix.scale": "Press scale",
         "interaction.matrix.focus": "Focus ring",
-        "interaction.matrix.controls": "Buttons, chips, menu rows, list rows",
+        "interaction.matrix.controls": "Buttons, chips, menu rows",
+        "interaction.matrix.listRows": "List rows",
+        "interaction.matrix.insetRing": "Inset rounded, keyboard only",
         "interaction.matrix.nav": "Bottom bar / navigation rail",
-        "interaction.matrix.cards": "Large tappable cards",
         "interaction.matrix.scrim": "Scrims / click absorbers",
         "interaction.matrix.none": "None",
         "interaction.matrix.yes": "Keyboard only",

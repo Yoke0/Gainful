@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.yoke.gainful.common.extensions.formatLocalizedTime
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulDialog
@@ -95,6 +97,9 @@ private fun WatchlistScreen(
     val focusManager = LocalFocusManager.current
     val scrollState = rememberScrollState()
     val focusRequester = remember { FocusRequester() }
+    val clearSearchFocusRequester = remember { FocusRequester() }
+    val firstSearchResultFocusRequester = remember { FocusRequester() }
+    val lastSearchResultFocusRequester = remember { FocusRequester() }
     val density = LocalDensity.current
     val imeInsets = WindowInsets.ime
     val imeVisible by remember(imeInsets, density) {
@@ -105,6 +110,35 @@ private fun WatchlistScreen(
             initialText = uiState.query,
             onTextChanged = { onIntent(WatchlistIntent.QueryChanged(it)) },
         )
+    val searchListState = rememberLazyListState()
+    val firstFocusableSearchResultIndex =
+        uiState.searchResults.indexOfFirst { it.quoteId !in uiState.followedQuoteIds && !uiState.isAtLimit }
+    val lastFocusableSearchResultIndex =
+        uiState.searchResults.indexOfLast { it.quoteId !in uiState.followedQuoteIds && !uiState.isAtLimit }
+    val hasFocusableSearchResults = firstFocusableSearchResultIndex >= 0
+    val firstSearchResultVisible by remember(searchListState, firstFocusableSearchResultIndex) {
+        derivedStateOf {
+            firstFocusableSearchResultIndex >= 0 &&
+                searchListState.layoutInfo.visibleItemsInfo.any { it.index == firstFocusableSearchResultIndex }
+        }
+    }
+    val lastSearchResultVisible by remember(searchListState, lastFocusableSearchResultIndex) {
+        derivedStateOf {
+            lastFocusableSearchResultIndex >= 0 &&
+                searchListState.layoutInfo.visibleItemsInfo.any { it.index == lastFocusableSearchResultIndex }
+        }
+    }
+    // The results panel is an inline overlay, not a modal, so keep keyboard focus inside the
+    // search UI while it is open. Shift+Tab returns to the last visible result when it is on
+    // screen, otherwise to the first visible result or the clear button, instead of escaping to
+    // the page behind the panel.
+    val previousSearchFocusRequester =
+        when {
+            !hasFocusableSearchResults -> clearSearchFocusRequester
+            lastSearchResultVisible -> lastSearchResultFocusRequester
+            firstSearchResultVisible -> firstSearchResultFocusRequester
+            else -> clearSearchFocusRequester
+        }
 
     var highlightedQuoteId by remember { mutableStateOf<String?>(null) }
     var pendingScrollToBottom by remember { mutableStateOf(false) }
@@ -250,6 +284,9 @@ private fun WatchlistScreen(
             WatchlistSearchBar(
                 state = searchState,
                 focusRequester = focusRequester,
+                clearFocusRequester = clearSearchFocusRequester,
+                previousFocusRequester = previousSearchFocusRequester,
+                firstResultFocusRequester = if (hasFocusableSearchResults) firstSearchResultFocusRequester else null,
             )
 
             if (uiState.overLimitCount > 0) {
@@ -270,6 +307,39 @@ private fun WatchlistScreen(
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
+                if (uiState.isSearchPanelVisible) {
+                    // Compose the overlay before the page content so keyboard focus enters the
+                    // results immediately after the search field. zIndex keeps it drawn on top.
+                    // Bound it to the viewport above the keyboard (or the floating bar) so the
+                    // full result list can scroll instead of being clipped by the screen edge.
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .zIndex(1f)
+                                .imePadding()
+                                .pageBottomPadding(bottomBarVisible = !imeVisible),
+                    ) {
+                        WatchlistSearchPanel(
+                            query = uiState.query,
+                            results = uiState.searchResults,
+                            quotes = uiState.searchQuotes,
+                            followedQuoteIds = uiState.followedQuoteIds,
+                            atLimit = uiState.isAtLimit,
+                            isSearching = uiState.isSearching,
+                            onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
+                            listState = searchListState,
+                            firstResultFocusRequester = firstSearchResultFocusRequester,
+                            lastResultFocusRequester = lastSearchResultFocusRequester,
+                            searchFocusRequester = focusRequester,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(top = 8.dp),
+                        )
+                    }
+                }
+
                 Column(
                     modifier =
                         Modifier
@@ -330,32 +400,6 @@ private fun WatchlistScreen(
 
                     if (uiState.items.isNotEmpty()) {
                         WatchlistFootnote(lastUpdated = uiState.lastUpdated)
-                    }
-                }
-
-                if (uiState.isSearchPanelVisible) {
-                    // Bound the overlay to the viewport above the keyboard (or the floating bar) so
-                    // the full result list can scroll instead of being clipped by the screen edge.
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .imePadding()
-                                .pageBottomPadding(bottomBarVisible = !imeVisible),
-                    ) {
-                        WatchlistSearchPanel(
-                            query = uiState.query,
-                            results = uiState.searchResults,
-                            quotes = uiState.searchQuotes,
-                            followedQuoteIds = uiState.followedQuoteIds,
-                            atLimit = uiState.isAtLimit,
-                            isSearching = uiState.isSearching,
-                            onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
-                            modifier =
-                                Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 8.dp),
-                        )
                     }
                 }
             }
