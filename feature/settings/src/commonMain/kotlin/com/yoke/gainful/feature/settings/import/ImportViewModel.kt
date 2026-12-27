@@ -99,13 +99,9 @@ class ImportViewModel(
                 close()
             }
 
-            ImportIntent.Collapse -> {
-                collapse()
-            }
-
             ImportIntent.ToggleGuide -> {
                 val state = _uiState.value
-                if (state.presentation == ImportPresentation.HALF && !state.isImporting && !state.isParsing) {
+                if (state.presentation == ImportPresentation.ENTRY && !state.isImporting && !state.isParsing) {
                     _uiState.update { it.copy(guideExpanded = !it.guideExpanded) }
                 }
             }
@@ -154,8 +150,8 @@ class ImportViewModel(
         if (_uiState.value.isImporting || _uiState.value.isParsing) return
         _uiState.update {
             it.copy(
-                presentation = ImportPresentation.HALF,
-                returnTo = if (it.presentation == ImportPresentation.FULL) it.step else it.returnTo,
+                presentation = ImportPresentation.ENTRY,
+                returnTo = if (it.presentation == ImportPresentation.WORKSPACE) it.step else it.returnTo,
                 guideExpanded = false,
                 parseError = null,
                 parseErrorFileName = null,
@@ -178,17 +174,17 @@ class ImportViewModel(
                 _uiState.update { it.copy(leaveDialogOpen = false) }
             }
 
-            state.presentation == ImportPresentation.HALF && state.returnTo != null -> {
+            state.presentation == ImportPresentation.ENTRY && state.returnTo != null -> {
                 _uiState.update {
                     it.copy(
-                        presentation = ImportPresentation.FULL,
+                        presentation = ImportPresentation.WORKSPACE,
                         step = it.returnTo ?: ImportStep.PREVIEW,
                         returnTo = null,
                     )
                 }
             }
 
-            state.presentation == ImportPresentation.HALF -> {
+            state.presentation == ImportPresentation.ENTRY -> {
                 _uiState.update { it.copy(dismissRequested = true) }
             }
 
@@ -210,17 +206,6 @@ class ImportViewModel(
         _uiState.value = ImportUiState(lastImport = lastImport)
     }
 
-    private fun collapse() {
-        if (_uiState.value.isImporting || _uiState.value.isParsing) return
-        _uiState.update {
-            it.copy(
-                presentation = ImportPresentation.HALF,
-                returnTo = if (it.presentation == ImportPresentation.FULL) it.step else it.returnTo,
-                guideExpanded = false,
-            )
-        }
-    }
-
     private fun selectFile(intent: ImportIntent.SelectFile) {
         if (_uiState.value.isImporting) return
         parseJob?.cancel()
@@ -228,7 +213,7 @@ class ImportViewModel(
         val fileSizeBytes = intent.content.encodeToByteArray().size.toLong()
         _uiState.update {
             it.copy(
-                presentation = ImportPresentation.FULL,
+                presentation = ImportPresentation.WORKSPACE,
                 step = ImportStep.PREVIEW,
                 returnTo = null,
                 isParsing = true,
@@ -263,7 +248,7 @@ class ImportViewModel(
                                 isParsing = false,
                                 parseError = ImportParseError.ReadExisting,
                                 parseErrorFileName = intent.fileName,
-                                presentation = ImportPresentation.HALF,
+                                presentation = ImportPresentation.ENTRY,
                             )
                         }
                         return@launch
@@ -289,7 +274,7 @@ class ImportViewModel(
                             isParsing = false,
                             parseError = ImportParseError.Format,
                             parseErrorFileName = intent.fileName,
-                            presentation = ImportPresentation.HALF,
+                            presentation = ImportPresentation.ENTRY,
                         )
                     }
                     return@launch
@@ -300,7 +285,7 @@ class ImportViewModel(
                             isParsing = false,
                             parseError = ImportParseError.MissingColumns(result.missingColumns),
                             parseErrorFileName = intent.fileName,
-                            presentation = ImportPresentation.HALF,
+                            presentation = ImportPresentation.ENTRY,
                         )
                     }
                     return@launch
@@ -318,7 +303,7 @@ class ImportViewModel(
                         parseErrorFileName = null,
                         preview = preview,
                         displayItems = preview.toDisplayItems(),
-                        presentation = ImportPresentation.FULL,
+                        presentation = ImportPresentation.WORKSPACE,
                         step = ImportStep.PREVIEW,
                     )
                 }
@@ -429,7 +414,7 @@ class ImportViewModel(
     private fun confirmImport() {
         val state = _uiState.value
         if (state.isImporting || state.isParsing ||
-            state.presentation != ImportPresentation.FULL || state.step != ImportStep.PREVIEW ||
+            state.presentation != ImportPresentation.WORKSPACE || state.step != ImportStep.PREVIEW ||
             state.result != null || state.dismissRequested || state.leaveDialogOpen || state.guideExpanded
         ) {
             return
@@ -508,7 +493,7 @@ class ImportViewModel(
         undoJob?.cancel()
         _uiState.update {
             it.copy(
-                presentation = ImportPresentation.HALF,
+                presentation = ImportPresentation.ENTRY,
                 returnTo = it.step,
                 guideExpanded = false,
                 parseError = null,
@@ -683,7 +668,7 @@ data class ImportUiState(
     val progressStep: Int
         get() =
             when {
-                presentation == ImportPresentation.HALF -> 1
+                presentation == ImportPresentation.ENTRY -> 1
                 step == ImportStep.RESULT || result != null -> 3
                 else -> 2
             }

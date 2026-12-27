@@ -19,7 +19,7 @@ private const val EXIT_DURATION_MS = 300
 private const val DISMISS_DRAG_FRACTION = 0.3f
 
 /** One motion owner prevents entry, drag rebound and dismissal from racing over panel position. */
-internal class BottomSheetMotion(private val scope: CoroutineScope) {
+internal class SheetMotion(private val scope: CoroutineScope) {
     var offsetFraction by mutableFloatStateOf(1f)
         private set
     var entered by mutableStateOf(false)
@@ -71,10 +71,18 @@ internal class BottomSheetMotion(private val scope: CoroutineScope) {
         return true
     }
 
-    fun endDrag(onDismiss: () -> Unit) {
+    fun endDrag(
+        onCloseRequest: (() -> Unit)? = null,
+        onDismiss: () -> Unit,
+    ) {
         if (!dragging) return
         if (offsetFraction > DISMISS_DRAG_FRACTION) {
-            dismiss(onDismiss)
+            if (onCloseRequest != null) {
+                cancelDrag()
+                onCloseRequest()
+            } else {
+                dismiss(onDismiss)
+            }
         } else {
             cancelDrag()
         }

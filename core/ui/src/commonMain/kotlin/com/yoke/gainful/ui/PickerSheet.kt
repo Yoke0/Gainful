@@ -41,8 +41,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
@@ -243,10 +242,11 @@ internal fun PickerSheet(
                         .fillMaxWidth()
                         .then(if (dismissRequested) Modifier.blockPointerInput() else Modifier),
             ) {
-                PickerFooter(
-                    confirmLabel = confirmLabel,
-                    onCancel = { requestDismiss(false) },
-                    onConfirm = { requestDismiss(true) },
+                GainfulSheetFooter(
+                    primaryLabel = confirmLabel,
+                    onPrimary = { requestDismiss(true) },
+                    secondaryLabel = stringResource(Res.string.cancel),
+                    onSecondary = { requestDismiss(false) },
                 )
             }
         },
@@ -361,43 +361,6 @@ internal fun PickerSheet(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-internal fun PickerFooter(
-    confirmLabel: String,
-    onCancel: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            SecondaryButton(
-                label = stringResource(Res.string.cancel),
-                modifier = Modifier.weight(0.56f),
-                height = 48.dp,
-                onClick = onCancel,
-            )
-            PrimaryButton(
-                label = confirmLabel,
-                modifier = Modifier.weight(1f),
-                height = 48.dp,
-                onClick = onConfirm,
-            )
         }
     }
 }

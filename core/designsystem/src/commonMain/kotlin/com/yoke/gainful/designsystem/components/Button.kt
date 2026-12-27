@@ -134,6 +134,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     height: Dp = 40.dp,
     shape: Shape = CircleShape,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     Box(
@@ -141,16 +142,29 @@ fun SecondaryButton(
             modifier
                 .height(height)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                .clickable(onClick = onClick)
+                .background(
+                    MaterialTheme.colorScheme.surfaceContainer.copy(
+                        alpha = if (enabled) 1f else 0.5f,
+                    ),
+                )
+                .border(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(
+                        alpha = if (enabled) 1f else 0.5f,
+                    ),
+                    shape,
+                )
+                .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color =
+                MaterialTheme.colorScheme.onSurfaceVariant.copy(
+                    alpha = if (enabled) 1f else 0.5f,
+                ),
         )
     }
 }

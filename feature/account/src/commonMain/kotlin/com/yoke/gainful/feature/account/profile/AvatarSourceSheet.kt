@@ -21,7 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.file.ImagePickResult
 import com.yoke.gainful.file.rememberCameraLauncher
 import com.yoke.gainful.file.rememberImagePickerLauncher
@@ -60,10 +60,9 @@ internal fun AvatarSourceSheet(
             )
         },
         footer = {
-            SecondaryButton(
-                label = stringResource(Res.string.avatar_source_cancel),
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onDismiss,
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.avatar_source_cancel),
+                onSecondary = onDismiss,
             )
         },
     ) {

@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
@@ -29,10 +28,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.LoadingDots
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.ui.toColors
@@ -223,17 +220,17 @@ internal fun ExportSheet(
         onDismiss = onDismiss,
         footer = { requestDismiss ->
             if (success) {
-                SettingsSheetFooter(
-                    confirmLabel = stringResource(Res.string.export_done),
-                    onConfirm = requestDismiss,
+                GainfulSheetFooter(
+                    primaryLabel = stringResource(Res.string.export_done),
+                    onPrimary = requestDismiss,
                 )
             } else {
-                SettingsSheetFooter(
-                    cancelLabel = stringResource(Res.string.cancel),
-                    confirmLabel = stringResource(Res.string.export_confirm),
-                    confirmEnabled = !inProgress,
-                    onCancel = requestDismiss,
-                    onConfirm = onExport,
+                GainfulSheetFooter(
+                    secondaryLabel = stringResource(Res.string.cancel),
+                    primaryLabel = stringResource(Res.string.export_confirm),
+                    primaryEnabled = !inProgress,
+                    onSecondary = requestDismiss,
+                    onPrimary = onExport,
                 )
             }
         },
@@ -270,10 +267,36 @@ internal fun LogoutSheet(
         onDismiss = { if (!inProgress) onDismiss() },
         dismissEnabled = !inProgress,
         footer = { requestDismiss ->
-            LogoutSheetFooter(
-                inProgress = inProgress,
-                onSignOutOnly = onSignOutOnly,
-                onCancel = requestDismiss,
+            GainfulSheetFooter(
+                primaryLabel = stringResource(Res.string.logout_confirm_sign_out_only),
+                onPrimary = onSignOutOnly,
+                primaryEnabled = !inProgress,
+                secondaryLabel = stringResource(Res.string.cancel),
+                onSecondary = requestDismiss,
+                secondaryEnabled = !inProgress,
+                supportingContent =
+                    if (inProgress) {
+                        {
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 40.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                LoadingDots()
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(Res.string.logout_in_progress),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
             )
         },
     ) {
@@ -332,61 +355,6 @@ private fun LogoutOptionExplanation(
             text = body,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun LogoutSheetFooter(
-    inProgress: Boolean,
-    onSignOutOnly: () -> Unit,
-    onCancel: () -> Unit,
-) {
-    val density = LocalDensity.current
-    val buttonHeight = maxOf(48.dp, with(density) { 24.sp.toDp() } + 16.dp)
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        if (inProgress) {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 40.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                LoadingDots()
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(Res.string.logout_in_progress),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        PrimaryButton(
-            label = stringResource(Res.string.logout_confirm_sign_out_only),
-            modifier = Modifier.fillMaxWidth(),
-            height = buttonHeight,
-            enabled = !inProgress,
-            onClick = onSignOutOnly,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        SecondaryButton(
-            label = stringResource(Res.string.cancel),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .alpha(if (inProgress) 0.5f else 1f),
-            height = buttonHeight,
-            onClick = { if (!inProgress) onCancel() },
         )
     }
 }

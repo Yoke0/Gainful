@@ -34,8 +34,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.gainDimColor
@@ -78,26 +77,12 @@ internal fun HoldingDetailSheet(
         dismissRequested = dismissRequested,
         header = { SheetTitle(data = data) },
         footer = {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SecondaryButton(
-                    label = stringResource(Res.string.close),
-                    modifier = Modifier.width(82.dp),
-                    height = 48.dp,
-                    onClick = { dismissRequested = true },
-                )
-                PrimaryButton(
-                    label = stringResource(Res.string.view_stock_detail),
-                    modifier = Modifier.weight(1f),
-                    height = 48.dp,
-                    onClick = onViewStock,
-                )
-            }
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.close),
+                onSecondary = { dismissRequested = true },
+                primaryLabel = stringResource(Res.string.view_stock_detail),
+                onPrimary = onViewStock,
+            )
         },
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

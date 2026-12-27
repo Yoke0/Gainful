@@ -803,7 +803,7 @@ fun TotalAssetsCard() {
           <article class="component"><code class="name">GainfulDialog / ConfirmDialog</code><p data-i18n="comp.dialogs">Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.</p><code class="path">core/designsystem/components/Dialog.kt</code></article>
           <article class="component"><code class="name">GainfulTopAppBar / BackNavigationIcon</code><p data-i18n="comp.topbar">Top app bar and back icon.</p><code class="path">core/designsystem/components/TopAppBar.kt</code></article>
           <article class="component"><code class="name">BottomBar / NavigationRail</code><p data-i18n="comp.navigation">Bottom bar and wide-screen navigation rail; labels use labelMedium.</p><code class="path">core/designsystem/components/BottomBar.kt · NavigationRail.kt</code></article>
-          <article class="component"><code class="name">GainfulBottomSheet / GainfulAdaptiveSheet / GainfulCenteredSheet / GainfulExpandableSheet</code><p data-i18n="comp.sheets">Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; all modal states use 640dp.</p><code class="path">core/designsystem/components/BottomSheet.kt · AdaptiveSheet.kt · CenteredSheet.kt · ExpandableSheet.kt</code></article>
+          <article class="component"><code class="name">GainfulBottomSheet / GainfulAdaptiveSheet / GainfulSideSheet / GainfulSheetFooter / GainfulDialog</code><p data-i18n="comp.sheets">Adaptive sheet hosts: bottom sheet on compact/medium widths, end-anchored modal side sheet on expanded widths; sheet actions share one footer with a fixed secondary width and a filling primary; dialogs stay centered at 640dp.</p><code class="path">core/designsystem/components/BottomSheet.kt · AdaptiveSheet.kt · SideSheet.kt · SheetFooter.kt · Dialog.kt</code></article>
           <article class="component"><code class="name">GainfulFilterChip / GainfulSectionHeading</code><p data-i18n="comp.filters">Filter chips and section headings.</p><code class="path">core/designsystem/components/FilterChip.kt · SectionHeading.kt</code></article>
           <article class="component"><code class="name">GainfulTextField / LabeledTextField / LabeledPasswordField</code><p data-i18n="comp.textfields">Stateful, labeled, and password text fields.</p><code class="path">core/designsystem/components/TextField.kt</code></article>
           <article class="component"><code class="name">LoadingDots / LoadingSpinner / NavIcons</code><p data-i18n="comp.loading">Loading indicators and animated navigation icons.</p><code class="path">core/designsystem/components/Loading.kt · NavIcons.kt</code></article>
@@ -968,7 +968,7 @@ fun TotalAssetsCard() {
         "comp.dialogs": "通用对话框与确认对话框；圆角 extraLarge、内边距 24dp，统一使用 640dp 最大宽度。",
         "comp.topbar": "页面顶部标题栏与返回图标。",
         "comp.navigation": "底部导航与宽屏侧边导航；标签使用 labelMedium。",
-        "comp.sheets": "自适应面板宿主：窄窗口用底部面板，宽窗口用居中弹窗；所有弹窗状态统一 640dp。",
+        "comp.sheets": "自适应面板宿主：紧凑/中等宽度用底部面板，扩展及以上宽度用 end 侧模态面板；sheet 操作栏统一使用固定次按钮宽度和填充主按钮；对话框保持居中、最大 640dp。",
         "comp.filters": "筛选 chip 与分区标题。",
         "comp.textfields": "状态化输入框、带标签输入框与密码输入框。",
         "comp.loading": "加载指示器与导航图标形变。",
@@ -1105,7 +1105,7 @@ fun TotalAssetsCard() {
         "comp.dialogs": "Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.",
         "comp.topbar": "Top app bar and back icon.",
         "comp.navigation": "Bottom bar and wide-screen navigation rail; labels use labelMedium.",
-        "comp.sheets": "Adaptive sheet hosts: bottom sheet on compact widths, centered dialog on expanded widths; all modal states use 640dp.",
+        "comp.sheets": "Adaptive sheet hosts: bottom sheet on compact/medium widths, end-anchored modal side sheet on expanded widths; sheet actions share one footer with a fixed secondary width and a filling primary; dialogs stay centered at 640dp.",
         "comp.filters": "Filter chips and section headings.",
         "comp.textfields": "Stateful, labeled, and password text fields.",
         "comp.loading": "Loading indicators and animated navigation icons.",

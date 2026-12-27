@@ -2,34 +2,25 @@
 
 package com.yoke.gainful.feature.settings.`import`
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,7 +42,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
+import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulSectionHeading
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.theme.Green
@@ -79,11 +72,9 @@ import gainful.core.designsystem.generated.resources.ic_upload
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.import_change_file
 import gainful.feature.settings.generated.resources.import_dividend_entry
-import gainful.feature.settings.generated.resources.import_done_again
 import gainful.feature.settings.generated.resources.import_done_all_processed
 import gainful.feature.settings.generated.resources.import_done_invalid
 import gainful.feature.settings.generated.resources.import_done_skipped
-import gainful.feature.settings.generated.resources.import_done_transactions
 import gainful.feature.settings.generated.resources.import_empty_valid_hint
 import gainful.feature.settings.generated.resources.import_entry_browse
 import gainful.feature.settings.generated.resources.import_entry_footnote
@@ -201,14 +192,11 @@ internal fun ImportProgress(step: Int) {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun ImportEntryContent(
     parseError: ImportParseError?,
     parseErrorFileName: String?,
     lastImport: LastImportSummary,
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onPick: () -> Unit,
     onTemplate: () -> Unit,
     onOpenGuide: () -> Unit,
@@ -219,10 +207,7 @@ internal fun ImportEntryContent(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp)
-                .padding(top = 8.dp, bottom = 12.dp),
+                .padding(top = 8.dp),
     ) {
         if (filePickError) {
             Text(
@@ -250,8 +235,6 @@ internal fun ImportEntryContent(
             )
         } else {
             ImportDropzone(
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
                 onPick = onPick,
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -286,20 +269,10 @@ internal fun ImportEntryContent(
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun ImportDropzone(
-    sharedTransitionScope: SharedTransitionScope,
-    animatedVisibilityScope: AnimatedVisibilityScope,
     onPick: () -> Unit,
 ) {
-    val iconModifier =
-        with(sharedTransitionScope) {
-            Modifier.sharedElement(
-                sharedContentState = rememberSharedContentState("import-file-icon"),
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-        }
     Column(
         modifier =
             Modifier
@@ -319,8 +292,7 @@ private fun ImportDropzone(
                 Modifier
                     .size(48.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-                    .then(iconModifier),
+                    .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -574,28 +546,13 @@ private fun ImportRecentCard(lastImport: LastImportSummary) {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun ImportFileCard(
     preview: CsvPreviewData,
-    sharedTransitionScope: SharedTransitionScope?,
-    animatedVisibilityScope: AnimatedVisibilityScope?,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     onPickFile: () -> Unit,
 ) {
-    val badgeModifier =
-        if (sharedTransitionScope != null && animatedVisibilityScope != null) {
-            with(sharedTransitionScope) {
-                Modifier.sharedElement(
-                    sharedContentState = rememberSharedContentState("import-file-icon"),
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
-            }
-        } else {
-            Modifier
-        }
-
     Row(
         modifier =
             modifier
@@ -613,8 +570,7 @@ internal fun ImportFileCard(
                     .size(width = 35.dp, height = 39.dp)
                     .clip(MaterialTheme.shapes.small)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                    .then(badgeModifier),
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -1182,7 +1138,10 @@ internal fun ImportDock(
     counts: ImportCounts,
     isImporting: Boolean,
     writeError: Boolean,
+    undoVisible: Boolean,
+    undoCount: Int,
     modifier: Modifier = Modifier,
+    onUndo: () -> Unit,
     onImport: () -> Unit,
 ) {
     val showWriteError = writeError && counts.importable > 0
@@ -1201,56 +1160,34 @@ internal fun ImportDock(
             showWriteError -> stringResource(Res.string.import_footer_retry_count, counts.importable)
             else -> stringResource(Res.string.import_footer_import_count, counts.importable)
         }
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surface)
-                .navigationBarsPadding(),
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Column(
-            modifier =
-                Modifier.padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = 12.dp,
-                    bottom = 12.dp,
-                ),
-        ) {
-            Text(
-                text = note,
-                style = MaterialTheme.typography.labelSmall,
-                color =
-                    if (isErrorNote) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            PrimaryButton(
-                label = label,
-                modifier = Modifier.fillMaxWidth(),
-                enabled = counts.importable > 0 && !isImporting,
-                height = 48.dp,
-                onClick = onImport,
-            )
-        }
-    }
+    GainfulSheetFooter(
+        modifier = modifier,
+        primaryLabel = label,
+        onPrimary = onImport,
+        primaryEnabled = counts.importable > 0 && !isImporting,
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (undoVisible && !isImporting) {
+                    ImportUndoBar(count = undoCount, onUndo = onUndo)
+                }
+                Text(
+                    text = note,
+                    style = MaterialTheme.typography.labelSmall,
+                    color =
+                        if (isErrorNote) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                )
+            }
+        },
+    )
 }
 
 @Composable
 internal fun ImportResultContent(
     result: ImportResult,
-    onViewTransactions: () -> Unit,
-    onReimport: () -> Unit,
 ) {
     val buyColor = TransactionType.BUY.displayColor()
     val sellColor = TransactionType.SELL.displayColor()
@@ -1258,15 +1195,12 @@ internal fun ImportResultContent(
     Column(
         modifier =
             Modifier
-                .fillMaxSize()
-                .navigationBarsPadding(),
+                .fillMaxWidth(),
     ) {
         Column(
             modifier =
                 Modifier
-                    .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp)
+                    .fillMaxWidth()
                     .padding(top = 24.dp, bottom = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -1376,34 +1310,6 @@ internal fun ImportResultContent(
                 textAlign = TextAlign.Center,
             )
         }
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant),
-        )
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 12.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            PrimaryButton(
-                label = stringResource(Res.string.import_done_transactions),
-                modifier = Modifier.fillMaxWidth(),
-                height = 48.dp,
-                onClick = onViewTransactions,
-            )
-            SecondaryButton(
-                label = stringResource(Res.string.import_done_again),
-                modifier = Modifier.fillMaxWidth(),
-                height = 48.dp,
-                onClick = onReimport,
-            )
-        }
     }
 }
 
@@ -1462,66 +1368,23 @@ internal fun ImportLeaveDialog(
     onContinue: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            modifier =
-                Modifier
-                    .widthIn(max = 320.dp)
-                    .padding(horizontal = 24.dp)
-                    .clip(MaterialTheme.shapes.extraLarge)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .border(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.shapes.extraLarge,
-                    ).clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    ).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = stringResource(Res.string.import_leave_title),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+    ConfirmDialog(
+        title = stringResource(Res.string.import_leave_title),
+        confirmText = stringResource(Res.string.import_leave_discard),
+        dismissText = stringResource(Res.string.import_leave_continue),
+        onConfirm = onDiscard,
+        onDismiss = onContinue,
+        confirmColor = MaterialTheme.colorScheme.error,
+        content = {
             Text(
                 text = stringResource(Res.string.import_leave_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(
-                    label = stringResource(Res.string.import_leave_continue),
-                    modifier = Modifier.weight(1f),
-                    height = 44.dp,
-                    onClick = onContinue,
-                )
-                PrimaryButton(
-                    label = stringResource(Res.string.import_leave_discard),
-                    modifier = Modifier.weight(1f),
-                    color = MaterialTheme.colorScheme.error,
-                    height = 44.dp,
-                    onClick = onDiscard,
-                )
-            }
-        }
-    }
+        },
+    )
 }
 
 private fun Modifier.dashedBorder(

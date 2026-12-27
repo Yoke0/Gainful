@@ -13,6 +13,13 @@ internal val GainfulSheetShape =
         topEnd = ExtraLargeCorner,
     )
 
+/** Start-rounded shape for end-anchored modal side sheets. */
+internal val GainfulSideSheetShape =
+    RoundedCornerShape(
+        topStart = ExtraLargeCorner,
+        bottomStart = ExtraLargeCorner,
+    )
+
 internal val GainfulShapes =
     Shapes(
         extraSmall = RoundedCornerShape(4.dp),

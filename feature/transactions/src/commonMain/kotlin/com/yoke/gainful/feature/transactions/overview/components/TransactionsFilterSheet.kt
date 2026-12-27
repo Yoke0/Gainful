@@ -38,8 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulFilterChip
-import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.feature.transactions.overview.TransactionDatePreset
 import com.yoke.gainful.feature.transactions.overview.TransactionFilter
 import com.yoke.gainful.feature.transactions.overview.TransactionItem
@@ -131,26 +130,12 @@ internal fun TransactionsFilterSheet(
             }
         },
         footer = {
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SecondaryButton(
-                    label = stringResource(Res.string.filter_reset),
-                    modifier = Modifier.width(82.dp),
-                    height = 48.dp,
-                    onClick = { draft = TransactionFilter() },
-                )
-                PrimaryButton(
-                    label = stringResource(Res.string.filter_apply, resultCount),
-                    modifier = Modifier.weight(1f),
-                    height = 48.dp,
-                    onClick = { onApply(draft) },
-                )
-            }
+            GainfulSheetFooter(
+                secondaryLabel = stringResource(Res.string.filter_reset),
+                onSecondary = { draft = TransactionFilter() },
+                primaryLabel = stringResource(Res.string.filter_apply, resultCount),
+                onPrimary = { onApply(draft) },
+            )
         },
     ) {
         Column(

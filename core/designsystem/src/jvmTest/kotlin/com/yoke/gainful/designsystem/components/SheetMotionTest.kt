@@ -13,12 +13,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class BottomSheetMotionTest {
+class SheetMotionTest {
     @Test
     fun dismissDuringEntryDoesNotResumeEntryOrInvokeCallbackEarly() =
         runTest {
             val clock = BroadcastFrameClock()
-            val motion = BottomSheetMotion(CoroutineScope(coroutineContext + clock))
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
             var dismissed = 0
             motion.enter()
             frames(clock, 8)
@@ -41,7 +41,7 @@ class BottomSheetMotionTest {
     fun dismissWhileDraggingContinuesFromCurrentOffsetAndRunsOnce() =
         runTest {
             val clock = BroadcastFrameClock()
-            val motion = BottomSheetMotion(CoroutineScope(coroutineContext + clock))
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
             var dismissed = 0
             motion.enter()
             frames(clock, 24)
@@ -62,7 +62,7 @@ class BottomSheetMotionTest {
     fun regrabbingReboundPreservesPositionAndCancelsOldAnimation() =
         runTest {
             val clock = BroadcastFrameClock()
-            val motion = BottomSheetMotion(CoroutineScope(coroutineContext + clock))
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
             motion.enter()
             frames(clock, 24)
             motion.startDrag()
@@ -86,7 +86,7 @@ class BottomSheetMotionTest {
     fun dismissDuringReboundCancelsSpringWithoutJumping() =
         runTest {
             val clock = BroadcastFrameClock()
-            val motion = BottomSheetMotion(CoroutineScope(coroutineContext + clock))
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
             var dismissed = false
             motion.enter()
             frames(clock, 24)
@@ -110,7 +110,7 @@ class BottomSheetMotionTest {
     fun longDragDismissesAndPositionStaysWithinPanelHeight() =
         runTest {
             val clock = BroadcastFrameClock()
-            val motion = BottomSheetMotion(CoroutineScope(coroutineContext + clock))
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
             var dismissed = false
             assertFalse(motion.dragBy(0.5f))
             motion.enter()
@@ -124,6 +124,28 @@ class BottomSheetMotionTest {
             frames(clock, 24)
             assertTrue(dismissed)
             assertEquals(1f, motion.offsetFraction)
+        }
+
+    @Test
+    fun dragPastThresholdRequestsCloseAndReboundsWhenCloseIsIntercepted() =
+        runTest {
+            val clock = BroadcastFrameClock()
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
+            var closeRequests = 0
+            var dismissed = 0
+            motion.enter()
+            frames(clock, 24)
+            motion.startDrag()
+            motion.dragBy(0.4f)
+
+            motion.endDrag(
+                onCloseRequest = { closeRequests++ },
+                onDismiss = { dismissed++ },
+            )
+            assertEquals(1, closeRequests)
+            assertEquals(0, dismissed)
+            frames(clock, 80)
+            assertEquals(0f, motion.offsetFraction)
         }
 
     private fun TestScope.frames(clock: BroadcastFrameClock, count: Int) {

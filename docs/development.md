@@ -97,8 +97,8 @@ CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each m
   display helpers live in `core/ui`; relative time labels live in `core/timeago`. Do not assemble
   date/time strings manually in feature code.
 - **Responsive navigation**: desktop entry points use the persistent sidebar shell
-  (`DesktopSidebar`); mobile compact windows use `BottomBar` for top-level destinations, and
-  widths of 840dp or more use `NavigationRail`, including secondary destinations. Top-level
+  (`DesktopSidebar`); mobile compact/medium windows use `BottomBar` for top-level destinations, and
+  expanded-width windows use `NavigationRail`, including secondary destinations. Top-level
   destinations are defined in
   `shared/src/commonMain/kotlin/com/yoke/gainful/navigation/NavItem.kt`.
 - **Bottom spacing**: pages use a 16dp tail. `Modifier.pageBottomPadding()` handles the 80dp
@@ -110,8 +110,14 @@ CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each m
   `AuthContentMaxWidth` (420dp), the top bar keeps the page width, and intentional
   full-bleed regions pass `null`. On desktop the default 1120dp window leaves about 872dp
   after the sidebar, so ordinary pages fill that width until the window grows past 960dp.
-- **Modal width**: dialogs and sheets share `OverlayMaxWidth` (640dp), including expandable
-  workspaces. Do not add per-sheet width overrides.
+- **Adaptive sheets**: modal sheets use `GainfulAdaptiveSheet` and follow the official window
+  width size class from `currentWindowAdaptiveInfoV2()`: compact/medium widths use the bottom
+  sheet, expanded and larger widths use the end-anchored `GainfulSideSheet`. Do not use a raw dp
+  breakpoint or a centered dialog for a sheet. Use `contentScrollable = false` for lazy or custom
+  scroll content and `onCloseRequest` when a sheet must intercept dismissal. Sheet bottom actions
+  use `GainfulSheetFooter`; do not hand-roll footer button rows or widths.
+- **Modal width**: dialogs and bottom sheets share `OverlayMaxWidth` (640dp). Side sheets use
+  `SideSheetWidth` (400dp); do not add per-sheet width overrides.
 - **Network clients**: `publicHttpClient` includes a platform-specific User-Agent
   (Android/iOS/Desktop); other clients do not.
 

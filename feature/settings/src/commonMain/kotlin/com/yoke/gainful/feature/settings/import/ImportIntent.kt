@@ -13,8 +13,6 @@ sealed interface ImportIntent {
     /** Final reset after the sheet exit animation. */
     data object Close : ImportIntent
 
-    data object Collapse : ImportIntent
-
     data object ToggleGuide : ImportIntent
 
     data class SelectFile(

@@ -6,12 +6,27 @@ import kotlin.test.assertEquals
 
 class AdaptiveSheetHostTest {
     @Test
-    fun widthsBelowExpandedKeepTheBottomSheet() {
-        assertEquals(SheetHost.BottomSheet, sheetHostFor(WindowSizeClass(839, 700)))
+    fun compactAndMediumWidthsKeepTheBottomSheet() {
+        assertEquals(SheetHost.BottomSheet, sheetHostFor(WindowSizeClass(0, 700)))
+        assertEquals(
+            SheetHost.BottomSheet,
+            sheetHostFor(WindowSizeClass(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND, 700)),
+        )
+        assertEquals(
+            SheetHost.BottomSheet,
+            sheetHostFor(WindowSizeClass(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND - 1, 700)),
+        )
     }
 
     @Test
-    fun expandedWidthUsesTheCenteredDialog() {
-        assertEquals(SheetHost.CenteredDialog, sheetHostFor(WindowSizeClass(840, 700)))
+    fun expandedWidthUsesTheSideSheet() {
+        assertEquals(
+            SheetHost.SideSheet,
+            sheetHostFor(WindowSizeClass(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND, 700)),
+        )
+        assertEquals(
+            SheetHost.SideSheet,
+            sheetHostFor(WindowSizeClass(WindowSizeClass.WIDTH_DP_LARGE_LOWER_BOUND, 700)),
+        )
     }
 }

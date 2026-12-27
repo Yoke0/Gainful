@@ -17,5 +17,6 @@ internal val LocalSheetImeInset = compositionLocalOf { 0.dp }
 @Composable
 internal expect fun PlatformSheetDialog(
     onDismissRequest: () -> Unit,
+    animateHostTransition: Boolean = true,
     content: @Composable () -> Unit,
 )
