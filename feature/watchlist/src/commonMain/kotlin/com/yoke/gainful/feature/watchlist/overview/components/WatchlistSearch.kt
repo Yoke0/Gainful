@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -57,6 +57,7 @@ import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.LoadingDots
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.ui.gainColor
@@ -125,19 +126,20 @@ internal fun WatchlistSearchBar(
         )
 
         if (state.text.isNotEmpty()) {
-            GainfulPlainTooltip(text = stringResource(Res.string.clear_search)) {
+            val clearLabel = stringResource(Res.string.clear_search)
+            GainfulPlainTooltip(text = clearLabel) {
                 Box(
                     modifier =
                         Modifier
                             .size(22.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable { state.clearText() },
+                            .gainfulClickable(shape = CircleShape) { state.clearText() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         painter = painterResource(DsRes.drawable.ic_close),
-                        contentDescription = stringResource(Res.string.clear_search),
+                        contentDescription = clearLabel,
                         modifier = Modifier.size(10.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -360,7 +362,7 @@ private fun SearchResultRow(
                     } else {
                         Modifier
                     },
-                ).clickable(enabled = !isFollowed && canAdd, onClick = onClick)
+                ).gainfulClickable(shape = RectangleShape, enabled = !isFollowed && canAdd, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),

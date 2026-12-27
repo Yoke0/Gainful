@@ -2,10 +2,8 @@ package com.yoke.gainful.designsystem.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -54,6 +52,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulScrimClickable
 import com.yoke.gainful.designsystem.theme.GainfulSheetShape
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_close
@@ -197,9 +197,7 @@ fun GainfulBottomSheet(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
+                        .gainfulScrimClickable(
                             onClickLabel = stringResource(Res.string.sheet_close),
                             onClick = requestClose,
                         ),
@@ -398,10 +396,8 @@ internal fun SheetGrabHandle(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SheetCloseButton(onClick: () -> Unit) {
-    GainfulPlainTooltip(
-        text = stringResource(Res.string.sheet_close),
-        placement = GainfulTooltipPlacement.Below,
-    ) {
+    val closeLabel = stringResource(Res.string.sheet_close)
+    GainfulPlainTooltip(text = closeLabel, placement = GainfulTooltipPlacement.Below) {
         Box(
             modifier =
                 Modifier
@@ -409,12 +405,12 @@ private fun SheetCloseButton(onClick: () -> Unit) {
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .clickable(onClick = onClick),
+                    .gainfulClickable(shape = CircleShape, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(Res.drawable.ic_close),
-                contentDescription = stringResource(Res.string.sheet_close),
+                contentDescription = closeLabel,
                 modifier = Modifier.size(13.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )

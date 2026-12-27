@@ -3,7 +3,6 @@ package com.yoke.gainful.feature.watchlist.overview.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -20,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.model.WatchlistItem
 import gainful.core.designsystem.generated.resources.ic_drag_handle
 import gainful.core.designsystem.generated.resources.ic_minus
@@ -92,19 +92,20 @@ internal fun WatchlistRemoveButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    GainfulPlainTooltip(text = stringResource(Res.string.remove_description, item.name)) {
+    val removeLabel = stringResource(Res.string.remove_description, item.name)
+    GainfulPlainTooltip(text = removeLabel) {
         Box(
             modifier =
                 modifier
                     .size(24.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.errorContainer)
-                    .clickable(onClick = onClick),
+                    .gainfulClickable(shape = CircleShape, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_minus),
-                contentDescription = stringResource(Res.string.remove_description, item.name),
+                contentDescription = removeLabel,
                 modifier = Modifier.size(12.dp),
                 tint = MaterialTheme.colorScheme.error,
             )

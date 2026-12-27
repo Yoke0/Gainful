@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.holdings.detail.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulDropdownMenu
 import com.yoke.gainful.designsystem.components.GainfulDropdownMenuItem
 import com.yoke.gainful.designsystem.components.LoadingSpinner
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.holdings.detail.DailyChartView
 import com.yoke.gainful.feature.holdings.detail.StockDetailUiState
 import com.yoke.gainful.model.ChartPeriod
@@ -306,7 +306,7 @@ private fun PeriodTab(
                         MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
                     },
                 )
-                .clickable(onClick = onClick)
+                .gainfulClickable(shape = shape, onClick = onClick)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),

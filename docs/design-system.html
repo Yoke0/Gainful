@@ -439,6 +439,7 @@
     </a>
     <nav class="nav" aria-label="Sections" data-i18n-aria-label="nav.aria">
       <a href="#principles" data-i18n="nav.principles">Principles</a>
+      <a href="#interaction" data-i18n="nav.interaction">Interaction</a>
       <a href="#colors" data-i18n="nav.colors">Color</a>
       <a href="#typography" data-i18n="nav.typography">Typography</a>
       <a href="#shape" data-i18n="nav.shape">Shape</a>
@@ -505,6 +506,87 @@
           <h3 data-i18n="principles.exceptions.title">Exceptions are traceable</h3>
           <p data-i18n="principles.exceptions.body">Chart palettes, market colors, and the Glance widget are not forced into Material 3; their reasons are documented.</p>
         </article>
+      </div>
+    </section>
+
+    <section class="section" id="interaction">
+      <div class="section-head">
+        <h2 data-i18n="interaction.title">Interaction feedback</h2>
+        <p data-i18n="interaction.lead">No Material 3 ripple: shared modifiers draw a quiet state layer and a keyboard-only focus ring. Raw clickable APIs are reserved for the shared interaction package and the Glance widget.</p>
+      </div>
+      <div class="grid-4">
+        <article class="card">
+          <h3 data-i18n="interaction.state.title">State layer</h3>
+          <p data-i18n="interaction.state.body">Hover 5%, press 10%, keyboard focus 5%. Drawn in the draw phase without ripple expansion.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="interaction.focus.title">Focus ring</h3>
+          <p data-i18n="interaction.focus.body">Keyboard only: 2dp primary ring with a 2dp background gap, following the component shape.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="interaction.scale.title">Press scale</h3>
+          <p data-i18n="interaction.scale.body">Navigation icons 0.93 and large cards 0.99; buttons, chips, and rows do not scale.</p>
+        </article>
+        <article class="card">
+          <h3 data-i18n="interaction.scrim.title">Scrims</h3>
+          <p data-i18n="interaction.scrim.body">Scrims and click absorbers use gainfulScrimClickable and intentionally have no feedback.</p>
+        </article>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="interaction.matrix.title">Component feedback</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="interaction.matrix.surface">Surface</th>
+                <th data-i18n="interaction.matrix.layer">State layer</th>
+                <th data-i18n="interaction.matrix.scale">Press scale</th>
+                <th data-i18n="interaction.matrix.focus">Focus ring</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="interaction.matrix.controls">Buttons, chips, menu rows, list rows</td>
+                <td>onSurface / contentColor</td>
+                <td data-i18n="interaction.matrix.none">None</td>
+                <td data-i18n="interaction.matrix.yes">Keyboard only</td>
+              </tr>
+              <tr>
+                <td data-i18n="interaction.matrix.nav">Bottom bar / navigation rail</td>
+                <td>onSurface</td>
+                <td>0.93</td>
+                <td data-i18n="interaction.matrix.yes">Keyboard only</td>
+              </tr>
+              <tr>
+                <td data-i18n="interaction.matrix.cards">Large tappable cards</td>
+                <td>onSurface</td>
+                <td>0.99</td>
+                <td data-i18n="interaction.matrix.yes">Keyboard only</td>
+              </tr>
+              <tr>
+                <td data-i18n="interaction.matrix.scrim">Scrims / click absorbers</td>
+                <td data-i18n="interaction.matrix.none">None</td>
+                <td data-i18n="interaction.matrix.none">None</td>
+                <td data-i18n="interaction.matrix.none">None</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="subsection">
+        <h3 data-i18n="interaction.usage.title">Usage</h3>
+        <pre class="code-block"><code>Modifier.gainfulClickable(
+    shape = CircleShape,
+    stateLayerColor = contentColor,
+    onClick = onClick,
+)
+
+Modifier.gainfulPressScale(
+    interactionSource = interactionSource,
+    pressedScale = GainfulInteractionTokens.NAV_PRESS_SCALE,
+)</code></pre>
       </div>
     </section>
 
@@ -798,8 +880,8 @@ fun TotalAssetsCard() {
         <div class="component-grid">
           <article class="component"><code class="name">GainfulScaffold</code><p data-i18n="comp.scaffold">Common screen container with centered top bar and content max widths.</p><code class="path">core/designsystem/components/Scaffold.kt</code></article>
           <article class="component"><code class="name">GainfulTheme</code><p data-i18n="comp.theme">Material 3 dark theme: colorScheme, typography, and shapes.</p><code class="path">core/designsystem/theme/Theme.kt</code></article>
-          <article class="component"><code class="name">PrimaryButton / SecondaryButton / NavIconButton / SquareIconButton / SelectChip</code><p data-i18n="comp.buttons">Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.</p><code class="path">core/designsystem/components/Button.kt</code></article>
-          <article class="component"><code class="name">GainfulDropdownMenu / GainfulDropdownMenuItem</code><p data-i18n="comp.dropdown">Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and explicit hover/pressed/focus feedback.</p><code class="path">core/designsystem/components/DropdownMenu.kt</code></article>
+          <article class="component"><code class="name">PrimaryButton / SecondaryButton / GainfulTextButton / NavIconButton / SquareIconButton / SelectChip</code><p data-i18n="comp.buttons">Primary / Secondary / text-only / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.</p><code class="path">core/designsystem/components/Button.kt</code></article>
+          <article class="component"><code class="name">GainfulDropdownMenu / GainfulDropdownMenuItem</code><p data-i18n="comp.dropdown">Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and shared hover/pressed/focus feedback.</p><code class="path">core/designsystem/components/DropdownMenu.kt</code></article>
           <article class="component"><code class="name">GainfulDialog / ConfirmDialog</code><p data-i18n="comp.dialogs">Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.</p><code class="path">core/designsystem/components/Dialog.kt</code></article>
           <article class="component"><code class="name">GainfulTopAppBar / BackNavigationIcon</code><p data-i18n="comp.topbar">Top app bar and back icon.</p><code class="path">core/designsystem/components/TopAppBar.kt</code></article>
           <article class="component"><code class="name">BottomBar / NavigationRail</code><p data-i18n="comp.navigation">Bottom bar and wide-screen navigation rail; labels use labelMedium.</p><code class="path">core/designsystem/components/BottomBar.kt · NavigationRail.kt</code></article>
@@ -853,6 +935,9 @@ fun TotalAssetsCard() {
         <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Type.kt">Type.kt</a>
         <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Shape.kt">Shape.kt</a>
         <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/theme/Theme.kt">Theme.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/interaction/GainfulIndication.kt">GainfulIndication.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/interaction/GainfulInteractionModifiers.kt">GainfulInteractionModifiers.kt</a>
+        <a href="../core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/interaction/GainfulInteractionTokens.kt">GainfulInteractionTokens.kt</a>
         <a href="../README.md">README.md</a>
         <a href="../AGENTS.md">AGENTS.md</a>
       </div>
@@ -871,6 +956,7 @@ fun TotalAssetsCard() {
         "nav.aria": "章节",
         "stats.aria": "设计系统统计",
         "nav.principles": "原则",
+        "nav.interaction": "交互",
         "nav.colors": "颜色",
         "nav.typography": "字体",
         "nav.shape": "形状",
@@ -900,6 +986,28 @@ fun TotalAssetsCard() {
         "principles.density.body": "数字使用等宽字体，图表和导入预览保留紧凑排版，但只作为明确例外。",
         "principles.exceptions.title": "例外可追溯",
         "principles.exceptions.body": "图表色板、涨跌色、Glance 小组件等不强行套用 Material 3，而是在文档中列出原因。",
+        "interaction.title": "交互反馈",
+        "interaction.lead": "不使用 Material 3 Ripple：共享 modifier 绘制克制的状态层和仅键盘可见的焦点环。原始 clickable API 只保留在共享交互包和 Glance 小组件中。",
+        "interaction.state.title": "状态层",
+        "interaction.state.body": "Hover 5%、Press 10%、键盘焦点 5%；在 draw 阶段绘制，不扩散。",
+        "interaction.focus.title": "焦点环",
+        "interaction.focus.body": "仅键盘输入：2dp primary 环 + 2dp background 间隙，跟随组件形状。",
+        "interaction.scale.title": "按下缩放",
+        "interaction.scale.body": "导航图标 0.93，大卡片 0.99；按钮、chip、列表行不缩放。",
+        "interaction.scrim.title": "Scrim",
+        "interaction.scrim.body": "Scrim 和点击吸收层使用 gainfulScrimClickable，故意不显示反馈。",
+        "interaction.matrix.title": "组件反馈",
+        "interaction.matrix.surface": "表面",
+        "interaction.matrix.layer": "状态层",
+        "interaction.matrix.scale": "按下缩放",
+        "interaction.matrix.focus": "焦点环",
+        "interaction.matrix.controls": "按钮、chip、菜单行、列表行",
+        "interaction.matrix.nav": "底部导航 / Navigation rail",
+        "interaction.matrix.cards": "大号可点卡片",
+        "interaction.matrix.scrim": "Scrim / 点击吸收层",
+        "interaction.matrix.none": "无",
+        "interaction.matrix.yes": "仅键盘",
+        "interaction.usage.title": "用法",
         "colors.title": "颜色",
         "colors.lead": "调色板在 Color.kt 中按颜色命名；语义角色在 Theme.kt 中映射。UI 代码应使用 colorScheme 角色，而不是调色板常量。",
         "colors.surfaces": "深色表面",
@@ -963,8 +1071,8 @@ fun TotalAssetsCard() {
         "components.ui": "图表、选择器与业务组件",
         "comp.scaffold": "通用页面布局容器，顶栏与内容区分别居中并限制最大宽度。",
         "comp.theme": "Material 3 深色主题：colorScheme、typography、shapes。",
-        "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon 与 SelectChip；按钮使用 labelLarge，高度 40/48dp。",
-        "comp.dropdown": "带可选标题的锚定菜单；紧凑选项行（至少 40dp）、金色选中态，以及显式悬停/按下/焦点反馈。",
+        "comp.buttons": "Primary / Secondary / 文字 / NavIcon / SquareIcon 与 SelectChip；按钮使用 labelLarge，高度 40/48dp。",
+        "comp.dropdown": "带可选标题的锚定菜单；紧凑选项行（至少 40dp）、金色选中态，以及共享的悬停/按下/焦点反馈。",
         "comp.dialogs": "通用对话框与确认对话框；圆角 extraLarge、内边距 24dp，统一使用 640dp 最大宽度。",
         "comp.topbar": "页面顶部标题栏与返回图标。",
         "comp.navigation": "底部导航与宽屏侧边导航；标签使用 labelMedium。",
@@ -1008,6 +1116,7 @@ fun TotalAssetsCard() {
         "nav.aria": "Sections",
         "stats.aria": "Design system statistics",
         "nav.principles": "Principles",
+        "nav.interaction": "Interaction",
         "nav.colors": "Color",
         "nav.typography": "Typography",
         "nav.shape": "Shape",
@@ -1037,6 +1146,28 @@ fun TotalAssetsCard() {
         "principles.density.body": "Numbers use monospace; charts and import previews keep compact typography as explicit exceptions.",
         "principles.exceptions.title": "Exceptions are traceable",
         "principles.exceptions.body": "Chart palettes, market colors, and the Glance widget are not forced into Material 3; their reasons are documented.",
+        "interaction.title": "Interaction feedback",
+        "interaction.lead": "No Material 3 ripple: shared modifiers draw a quiet state layer and a keyboard-only focus ring. Raw clickable APIs are reserved for the shared interaction package and the Glance widget.",
+        "interaction.state.title": "State layer",
+        "interaction.state.body": "Hover 5%, press 10%, keyboard focus 5%. Drawn in the draw phase without ripple expansion.",
+        "interaction.focus.title": "Focus ring",
+        "interaction.focus.body": "Keyboard only: 2dp primary ring with a 2dp background gap, following the component shape.",
+        "interaction.scale.title": "Press scale",
+        "interaction.scale.body": "Navigation icons 0.93 and large cards 0.99; buttons, chips, and rows do not scale.",
+        "interaction.scrim.title": "Scrims",
+        "interaction.scrim.body": "Scrims and click absorbers use gainfulScrimClickable and intentionally have no feedback.",
+        "interaction.matrix.title": "Component feedback",
+        "interaction.matrix.surface": "Surface",
+        "interaction.matrix.layer": "State layer",
+        "interaction.matrix.scale": "Press scale",
+        "interaction.matrix.focus": "Focus ring",
+        "interaction.matrix.controls": "Buttons, chips, menu rows, list rows",
+        "interaction.matrix.nav": "Bottom bar / navigation rail",
+        "interaction.matrix.cards": "Large tappable cards",
+        "interaction.matrix.scrim": "Scrims / click absorbers",
+        "interaction.matrix.none": "None",
+        "interaction.matrix.yes": "Keyboard only",
+        "interaction.usage.title": "Usage",
         "colors.title": "Color",
         "colors.lead": "The palette is color-named in Color.kt; semantic roles are mapped in Theme.kt. UI code should use colorScheme roles, not palette constants.",
         "colors.surfaces": "Dark surfaces",
@@ -1100,8 +1231,8 @@ fun TotalAssetsCard() {
         "components.ui": "Charts, pickers and business UI",
         "comp.scaffold": "Common screen container with centered top bar and content max widths.",
         "comp.theme": "Material 3 dark theme: colorScheme, typography, and shapes.",
-        "comp.buttons": "Primary / Secondary / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.",
-        "comp.dropdown": "Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and explicit hover/pressed/focus feedback.",
+        "comp.buttons": "Primary / Secondary / text-only / NavIcon / SquareIcon buttons and SelectChip; buttons use labelLarge with 40/48dp heights.",
+        "comp.dropdown": "Anchored menu with an optional header, compact selectable rows (40dp minimum), gold selected state, and shared hover/pressed/focus feedback.",
         "comp.dialogs": "Generic and confirmation dialogs; extraLarge radius, 24dp padding, and the shared 640dp overlay max width.",
         "comp.topbar": "Top app bar and back icon.",
         "comp.navigation": "Bottom bar and wide-screen navigation rail; labels use labelMedium.",

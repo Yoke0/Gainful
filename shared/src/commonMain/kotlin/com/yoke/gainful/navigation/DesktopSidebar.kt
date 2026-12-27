@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -43,7 +42,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,6 +58,7 @@ import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.SidebarItem
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.ProfileAvatar
@@ -308,16 +307,6 @@ private fun BrandExpandButton(
         animationSpec = tween(durationMillis = 140),
         label = "sidebarExpandIconAlpha",
     )
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (hovered && enabled) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            } else {
-                Color.Transparent
-            },
-        animationSpec = NavMotion.LabelColor,
-        label = "sidebarBrandButtonContainer",
-    )
 
     GainfulPlainTooltip(
         text = expandLabel,
@@ -328,11 +317,10 @@ private fun BrandExpandButton(
                 Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(containerColor)
                     .semantics { contentDescription = expandLabel }
-                    .clickable(
+                    .gainfulClickable(
+                        shape = CircleShape,
                         interactionSource = interaction,
-                        indication = null,
                         enabled = enabled,
                         onClick = onExpand,
                     ),
@@ -467,24 +455,10 @@ private fun ProfileClickTarget(
     description: String? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (hovered && enabled) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            } else {
-                Color.Transparent
-            },
-        animationSpec = NavMotion.LabelColor,
-        label = "sidebarProfileContainer",
-    )
-
     Row(
         modifier =
             modifier
                 .clip(MaterialTheme.shapes.medium)
-                .background(containerColor)
                 .then(
                     if (description != null) {
                         Modifier.semantics { this.contentDescription = description }
@@ -492,9 +466,8 @@ private fun ProfileClickTarget(
                         Modifier
                     },
                 )
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
+                .gainfulClickable(
+                    shape = MaterialTheme.shapes.medium,
                     enabled = enabled,
                     onClick = onClick,
                 )
@@ -518,19 +491,6 @@ private fun SidebarIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    val containerColor by animateColorAsState(
-        targetValue =
-            if (hovered && enabled) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            } else {
-                Color.Transparent
-            },
-        animationSpec = NavMotion.LabelColor,
-        label = "sidebarIconButtonContainer",
-    )
-
     GainfulPlainTooltip(
         text = contentDescription,
         placement = GainfulTooltipPlacement.End,
@@ -540,10 +500,8 @@ private fun SidebarIconButton(
                 modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(containerColor)
-                    .clickable(
-                        interactionSource = interaction,
-                        indication = null,
+                    .gainfulClickable(
+                        shape = CircleShape,
                         enabled = enabled,
                         onClick = onClick,
                     ),

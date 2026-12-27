@@ -4,7 +4,6 @@ package com.yoke.gainful.feature.settings.`import`
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +28,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
@@ -47,6 +47,7 @@ import com.yoke.gainful.designsystem.components.GainfulSectionHeading
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.feature.settings.model.CsvPreviewData
 import com.yoke.gainful.feature.settings.model.DuplicateSource
@@ -283,7 +284,7 @@ private fun ImportDropzone(
                     width = 1.dp,
                     color = MaterialTheme.colorScheme.primary.copy(alpha = 0.42f),
                     cornerRadius = 16.dp,
-                ).clickable(role = Role.Button, onClick = onPick)
+                ).gainfulClickable(shape = MaterialTheme.shapes.large, role = Role.Button, onClick = onPick)
                 .padding(horizontal = 16.dp, vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -465,7 +466,12 @@ private fun ImportErrorCard(
             if (showGuideLink) {
                 Text(
                     text = stringResource(Res.string.import_error_view_guide),
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onOpenGuide),
+                    modifier =
+                        Modifier.gainfulClickable(
+                            shape = MaterialTheme.shapes.small,
+                            role = Role.Button,
+                            onClick = onOpenGuide,
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -610,7 +616,13 @@ internal fun ImportFileCard(
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 },
-            modifier = Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onPickFile),
+            modifier =
+                Modifier.gainfulClickable(
+                    shape = MaterialTheme.shapes.small,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onPickFile,
+                ),
         )
     }
 }
@@ -669,7 +681,7 @@ internal fun ImportReviewCard(
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
                         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.small)
-                        .clickable(role = Role.Button, onClick = onShowProblems)
+                        .gainfulClickable(shape = MaterialTheme.shapes.small, role = Role.Button, onClick = onShowProblems)
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -829,7 +841,7 @@ internal fun ImportGroupHeader(
     val rowModifier =
         if (handleClick != null) {
             baseModifier
-                .clickable(role = Role.Button, onClick = handleClick)
+                .gainfulClickable(shape = RectangleShape, role = Role.Button, onClick = handleClick)
                 .semantics {
                     if (stateText != null) {
                         stateDescription = stateText
@@ -939,7 +951,7 @@ internal fun ImportUndoBar(
             text = stringResource(Res.string.import_undo),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clickable(role = Role.Button, onClick = onUndo),
+            modifier = Modifier.gainfulClickable(shape = MaterialTheme.shapes.small, role = Role.Button, onClick = onUndo),
         )
     }
 }
@@ -1106,7 +1118,12 @@ internal fun ImportRowCard(
             if (onRemove != null) {
                 Text(
                     text = stringResource(Res.string.import_remove),
-                    modifier = Modifier.clickable(role = Role.Button, onClick = onRemove),
+                    modifier =
+                        Modifier.gainfulClickable(
+                            shape = MaterialTheme.shapes.small,
+                            role = Role.Button,
+                            onClick = onRemove,
+                        ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

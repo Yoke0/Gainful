@@ -11,9 +11,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +37,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.GainfulInteractionTokens
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulPressScale
 
 val BottomBarHeight = 80.dp
 val PageBottomPadding = 16.dp
@@ -143,20 +144,14 @@ fun BottomBarItem(
     label: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val iconScale by animateFloatAsState(
-        targetValue = if (pressed) NavMotion.PRESS_SCALE else 1f,
-        animationSpec = NavMotion.Press,
-        label = "bottomBarPress",
-    )
 
     Column(
         modifier =
             modifier
                 .fillMaxHeight()
-                .clickable(
+                .gainfulClickable(
+                    shape = MaterialTheme.shapes.large,
                     interactionSource = interaction,
-                    indication = null,
                     onClick = onClick,
                 )
                 .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -165,10 +160,10 @@ fun BottomBarItem(
     ) {
         Box(
             modifier =
-                Modifier.graphicsLayer {
-                    scaleX = iconScale
-                    scaleY = iconScale
-                },
+                Modifier.gainfulPressScale(
+                    interactionSource = interaction,
+                    pressedScale = GainfulInteractionTokens.NAV_PRESS_SCALE,
+                ),
         ) {
             icon()
         }

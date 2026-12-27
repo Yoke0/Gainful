@@ -9,7 +9,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.ic_calendar
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.ui.generated.resources.Res
@@ -423,7 +424,7 @@ private fun PickerSummaryCell(
         modifier =
             modifier
                 .fillMaxHeight()
-                .clickable(onClick = onClick)
+                .gainfulClickable(shape = RectangleShape, onClick = onClick)
                 .semantics { selected = active },
     ) {
         if (active) {

@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_fullscreen
 import gainful.feature.holdings.generated.resources.Res
@@ -381,7 +381,9 @@ internal fun AllocationButton(
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val borderColor = MaterialTheme.colorScheme.outlineVariant
 
-    GainfulPlainTooltip(text = if (isCloseButton) closeLabel else fullscreenLabel) {
+    val buttonLabel = if (isCloseButton) closeLabel else fullscreenLabel
+
+    GainfulPlainTooltip(text = buttonLabel) {
         Box(
             modifier =
                 modifier
@@ -403,11 +405,12 @@ internal fun AllocationButton(
                         )
                     }
                     .semantics {
-                        contentDescription = if (isCloseButton) closeLabel else fullscreenLabel
+                        contentDescription = buttonLabel
                     }
-                    .clickable(
+                    .gainfulClickable(
+                        shape = RoundedCornerShape(8.dp),
                         role = Role.Button,
-                        onClickLabel = if (isCloseButton) closeLabel else fullscreenLabel,
+                        onClickLabel = buttonLabel,
                         onClick = onClick,
                     ),
             contentAlignment = Alignment.Center,

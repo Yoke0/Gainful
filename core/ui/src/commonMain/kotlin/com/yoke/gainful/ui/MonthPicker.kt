@@ -2,7 +2,6 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +22,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.ic_chevron_left
 import gainful.core.designsystem.generated.resources.ic_chevron_right
 import gainful.core.ui.generated.resources.Res
@@ -71,7 +71,7 @@ internal fun MonthPickerPanel(
             Row(
                 modifier =
                     Modifier
-                        .clickable(onClick = onBack)
+                        .gainfulClickable(shape = MaterialTheme.shapes.small, onClick = onBack)
                         .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -176,7 +176,7 @@ private fun MonthPickerCell(
                             MaterialTheme.colorScheme.outlineVariant
                         },
                     shape = shape,
-                ).clickable(enabled = enabled, onClick = onClick)
+                ).gainfulClickable(shape = shape, enabled = enabled, onClick = onClick)
                 .semantics {
                     this.selected = selected
                     if (!enabled) disabled()

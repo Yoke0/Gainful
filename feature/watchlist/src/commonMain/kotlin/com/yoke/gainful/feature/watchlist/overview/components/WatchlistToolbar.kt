@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.watchlist.overview.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -21,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_edit_pen
 import gainful.feature.watchlist.generated.resources.Res
@@ -134,7 +134,7 @@ private fun ToolbarChip(
 
     Row(
         modifier =
-            (if (onClick != null) base.clickable(onClick = onClick) else base)
+            (if (onClick != null) base.gainfulClickable(shape = CircleShape, onClick = onClick) else base)
                 .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),

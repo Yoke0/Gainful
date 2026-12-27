@@ -1,12 +1,6 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,8 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.BottomBarHeight
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.PageBottomPadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.Green
 import gainful.core.designsystem.generated.resources.ic_alert
 import gainful.core.designsystem.generated.resources.ic_check_circle
@@ -219,25 +212,13 @@ private fun SnackbarActionButton(
     label: String,
     onClick: () -> Unit,
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val focused by interactionSource.collectIsFocusedAsState()
-    val feedbackColor =
-        when {
-            pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-            hovered || focused -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            else -> Color.Transparent
-        }
     Box(
         modifier =
             Modifier
                 .height(48.dp)
                 .clip(MaterialTheme.shapes.small)
-                .background(feedbackColor)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
+                .gainfulClickable(
+                    shape = MaterialTheme.shapes.small,
                     role = Role.Button,
                     onClick = onClick,
                 )
@@ -255,26 +236,15 @@ private fun SnackbarActionButton(
 
 @Composable
 private fun SnackbarCloseButton(onClick: () -> Unit) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val hovered by interactionSource.collectIsHoveredAsState()
-    val focused by interactionSource.collectIsFocusedAsState()
-    val feedbackColor =
-        when {
-            pressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-            hovered || focused -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-            else -> Color.Transparent
-        }
-    GainfulPlainTooltip(text = stringResource(Res.string.snackbar_dismiss)) {
+    val dismissLabel = stringResource(Res.string.snackbar_dismiss)
+    GainfulPlainTooltip(text = dismissLabel) {
         Box(
             modifier =
                 Modifier
                     .size(48.dp)
                     .clip(MaterialTheme.shapes.small)
-                    .background(feedbackColor)
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null,
+                    .gainfulClickable(
+                        shape = MaterialTheme.shapes.small,
                         role = Role.Button,
                         onClick = onClick,
                     ),
@@ -282,7 +252,7 @@ private fun SnackbarCloseButton(onClick: () -> Unit) {
         ) {
             Icon(
                 painter = painterResource(DsRes.drawable.ic_close),
-                contentDescription = stringResource(Res.string.snackbar_dismiss),
+                contentDescription = dismissLabel,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(16.dp),
             )

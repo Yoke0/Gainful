@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.account.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.file.ImagePickResult
 import com.yoke.gainful.file.rememberCameraLauncher
 import com.yoke.gainful.file.rememberImagePickerLauncher
@@ -113,7 +113,7 @@ private fun SourceOptionCard(
                     MaterialTheme.colorScheme.outlineVariant,
                     MaterialTheme.shapes.large,
                 )
-                .clickable(onClick = onClick)
+                .gainfulClickable(shape = MaterialTheme.shapes.large, onClick = onClick)
                 .padding(horizontal = 10.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),

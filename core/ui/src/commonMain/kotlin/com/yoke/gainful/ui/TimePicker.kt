@@ -2,7 +2,6 @@ package com.yoke.gainful.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.selected
@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.common.extensions.pad2
 import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_clock
@@ -149,7 +150,7 @@ fun TimePickerField(
                     .clip(MaterialTheme.shapes.medium)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.medium)
-                    .clickable(onClick = onClick)
+                    .gainfulClickable(shape = MaterialTheme.shapes.medium, onClick = onClick)
                     .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -465,7 +466,7 @@ internal fun TimeWheelColumn(
                         Modifier
                             .fillMaxWidth()
                             .height(TIME_ITEM_HEIGHT)
-                            .clickable {
+                            .gainfulClickable(shape = RectangleShape) {
                                 selectionHaptic()
                                 onValueChanged(value)
                                 pendingSyncValue = value

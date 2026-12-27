@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.dashboard.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -19,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import gainful.core.designsystem.generated.resources.ic_trending_up
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.dashboard_empty_action
@@ -75,7 +75,7 @@ internal fun DashboardEmptyState(
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primaryContainer)
                     .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f), CircleShape)
-                    .clickable(onClick = onAddTransaction)
+                    .gainfulClickable(shape = CircleShape, onClick = onAddTransaction)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {

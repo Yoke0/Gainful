@@ -8,7 +8,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +65,7 @@ import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.pageBottomPadding
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.transactions.overview.components.TransactionsFilterSheet
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
@@ -460,7 +460,7 @@ private fun ActiveFiltersRow(
             color = MaterialTheme.colorScheme.primary,
             modifier =
                 Modifier
-                    .clickable(onClick = onClear)
+                    .gainfulClickable(shape = MaterialTheme.shapes.small, onClick = onClear)
                     .padding(horizontal = 4.dp, vertical = 6.dp),
         )
     }
@@ -494,7 +494,7 @@ private fun RemovableFilterChip(
                 Modifier
                     .size(24.dp)
                     .clip(CircleShape)
-                    .clickable(onClick = onRemove),
+                    .gainfulClickable(shape = CircleShape, onClick = onRemove),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

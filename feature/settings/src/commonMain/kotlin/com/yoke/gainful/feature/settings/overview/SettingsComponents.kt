@@ -2,7 +2,6 @@ package com.yoke.gainful.feature.settings.overview
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -34,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -44,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
+import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulSelectable
 import com.yoke.gainful.ui.AutoSizeText
 import com.yoke.gainful.ui.ProfileAvatar
 import gainful.core.designsystem.generated.resources.ic_check
@@ -178,7 +179,11 @@ internal fun SettingsRow(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .then(onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier)
+                    .then(
+                        onClick?.let {
+                            Modifier.gainfulClickable(shape = RectangleShape, onClick = it)
+                        } ?: Modifier,
+                    )
                     .heightIn(min = 58.dp)
                     .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -247,7 +252,8 @@ internal fun SettingsUserCard(
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                    .clickable(
+                    .gainfulClickable(
+                        shape = shape,
                         onClickLabel = stringResource(Res.string.settings_profile_entry),
                         role = Role.Button,
                         onClick = onClickProfile,
@@ -314,7 +320,7 @@ internal fun SettingsUserCard(
                     .clip(shape)
                     .background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
-                    .clickable(role = Role.Button, onClick = onClickLogin)
+                    .gainfulClickable(shape = shape, role = Role.Button, onClick = onClickLogin)
                     .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -430,7 +436,12 @@ internal fun OptionRow(
                             MaterialTheme.colorScheme.outlineVariant
                         },
                     shape = MaterialTheme.shapes.medium,
-                ).selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+                ).gainfulSelectable(
+                    shape = MaterialTheme.shapes.medium,
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = onClick,
+                )
                 .heightIn(min = 48.dp)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
