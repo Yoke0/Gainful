@@ -33,6 +33,7 @@ internal object MacOsPlatform : WindowPlatform {
         window: ComposeWindow,
         state: WindowState,
         onToggleMaximized: () -> Unit,
+        sidebarWidth: () -> Dp,
     ): () -> Unit {
         // The macOS title bar is native chrome, so observe its clicks at the AWT level.
         val listener =
@@ -48,9 +49,11 @@ internal object MacOsPlatform : WindowPlatform {
                     return@AWTEventListener
                 }
                 val point = SwingUtilities.convertPoint(component, event.point, window)
+                val sidebarWidthPx = sidebarWidth().value.toInt()
                 if (
                     point.y in 0 until TitleBarHeight.value.toInt() &&
-                    point.x >= TitleBarControlsWidth.value.toInt()
+                    point.x >= TitleBarControlsWidth.value.toInt() &&
+                    point.x < sidebarWidthPx
                 ) {
                     onToggleMaximized()
                 }

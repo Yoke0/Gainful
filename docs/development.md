@@ -41,16 +41,21 @@ defaults to an empty string and is compiled into the client; rebuild after chang
 ```
 
 Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native traffic
-lights and extends Compose content under the transparent title bar; Windows and Linux keep their
-native title bar. On macOS, double-clicking the native title bar toggles the window between its
-floating size and a maximized window that fills the available screen area. Windows and Linux keep
-their OS-managed title-bar behavior. The window remembers its size, position, and floating,
-maximized, or fullscreen state across launches. Platform-specific window chrome lives under
-`desktopApp/src/main/kotlin/com/yoke/gainful/window/`, with a dedicated macOS implementation and
-native-title-bar fallbacks for Windows, Linux, and other desktop OSes behind
-`WindowPlatform`. When a platform overlays content under its native title bar, the app uses a
-compact top app bar; the page title overlaps the native title-bar area while navigation and action
-controls stay below it.
+lights and extends Compose content under the transparent title bar. On Windows and Linux the
+window hides native decorations and draws its own title bar with the brand and sidebar header on
+the left and window controls on the right. On macOS, Windows, and Linux, double-clicking the title
+bar toggles the window between its floating size and a maximized window that fills the available
+screen area. The window remembers its size, position, and floating, maximized, or fullscreen state
+across launches. Platform-specific window chrome lives under
+`desktopApp/src/main/kotlin/com/yoke/gainful/window/`, with dedicated macOS, Windows, and Linux
+implementations and a native-title-bar fallback for other desktop OSes behind
+`WindowPlatform`. On macOS the content panel stays immersive under the native title bar while
+page headers use the same top app bar height as Windows and Linux; the sidebar header stays below
+the native traffic lights. App-drawn title bars reserve their own row above the content, so page
+top bars and overlays keep their normal metrics. Their drag area uses Compose's
+`WindowDraggableArea`. Window controls prefer system-provided glyphs or icons (Segoe Fluent
+Icons / Segoe MDL2 Assets on Windows, the active icon theme on Linux) and fall back to bundled
+vector icons when unavailable.
 
 ### iOS
 

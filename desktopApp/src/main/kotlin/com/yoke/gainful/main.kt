@@ -2,6 +2,13 @@
 
 package com.yoke.gainful
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -9,10 +16,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.application
 import com.yoke.gainful.app.AppWindowChrome
 import com.yoke.gainful.app.LocalAppWindowChrome
+import com.yoke.gainful.app.WindowTitleBarActions
 import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.window.MIN_WINDOW_HEIGHT
 import com.yoke.gainful.window.MIN_WINDOW_WIDTH
@@ -22,6 +36,10 @@ import java.awt.Color
 import java.awt.Dimension
 
 private val WindowBackground = Color(7, 11, 21)
+
+private class SidebarWidthHolder {
+    var value: Dp = 0.dp
+}
 
 fun main() {
     initKoin()
@@ -39,13 +57,17 @@ fun main() {
             },
             title = title,
             state = state,
+            undecorated = platform.customTitleBar,
         ) {
+            val windowScope = this
+            val sidebarWidth = remember { SidebarWidthHolder() }
             DisposableEffect(window, platform, windowController.toggleMaximized) {
                 val cleanup =
                     platform.installHooks(
                         window = window,
                         state = state,
                         onToggleMaximized = windowController.toggleMaximized,
+                        sidebarWidth = { sidebarWidth.value },
                     )
                 onDispose(cleanup)
             }
@@ -58,15 +80,74 @@ fun main() {
                 platform.configure(window)
             }
 
-            CompositionLocalProvider(
-                LocalAppWindowChrome provides
+            val isMaximized =
+                platform.customTitleBar && state.placement == WindowPlacement.Maximized
+            val titleBarHeight = platform.titleBarHeight(state.placement)
+            val titleBarActions =
+                if (platform.customTitleBar) {
+                    remember(state, windowController, platform) {
+                        WindowTitleBarActions(
+                            onMinimize = { state.isMinimized = true },
+                            onToggleMaximize = windowController.toggleMaximized,
+                            onClose = {
+                                windowController.saveWindowState()
+                                exitApplication()
+                            },
+                        )
+                    }
+                } else {
+                    null
+                }
+            val windowChrome =
+                remember(isMaximized, titleBarHeight, titleBarActions) {
                     AppWindowChrome(
                         isDesktop = true,
-                        titleBarHeight = platform.titleBarHeight(state.placement),
-                    ),
-            ) {
-                App(onTitleReady = { title = it })
+                        titleBarHeight = titleBarHeight,
+                        isMaximized = isMaximized,
+                        titleBarActions = titleBarActions,
+                    )
+                }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (platform.customTitleBar) {
+                    windowScope.WindowTitleBarDragArea(
+                        height = titleBarHeight,
+                        onDoubleClick = windowController.toggleMaximized,
+                    )
+                }
+                CompositionLocalProvider(
+                    LocalAppWindowChrome provides windowChrome,
+                ) {
+                    App(
+                        onTitleReady = { title = it },
+                        onSidebarWidthChanged = { sidebarWidth.value = it },
+                    )
+                }
             }
         }
+    }
+}
+
+/**
+ * Transparent drag target behind the Compose title bar. Controls above it keep their own clicks,
+ * while the empty title-bar area drags the window and double-clicks to toggle maximize.
+ */
+@Composable
+private fun WindowScope.WindowTitleBarDragArea(
+    height: Dp,
+    onDoubleClick: () -> Unit,
+) {
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(height)
+                .pointerInput(onDoubleClick) {
+                    detectTapGestures(
+                        onDoubleTap = { onDoubleClick() },
+                    )
+                },
+    ) {
+        WindowDraggableArea(modifier = Modifier.fillMaxSize())
     }
 }
