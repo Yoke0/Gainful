@@ -28,6 +28,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StockDetailViewModelTest {
@@ -836,7 +837,7 @@ class StockDetailViewModelTest {
     }
 
     private fun TestScope.finishLoad() {
-        advanceTimeBy(801)
+        advanceTimeBy(801.milliseconds)
         runCurrent()
     }
 

@@ -65,6 +65,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ImportViewModelTest {
@@ -406,15 +407,15 @@ class ImportViewModelTest {
                 vm.onIntent(ImportIntent.UndoRemove)
                 assertEquals(2, vm.uiState.value.counts.importable)
                 assertFalse(vm.uiState.value.undoVisible)
-                advanceTimeBy(2_000L)
+                advanceTimeBy(2_000L.milliseconds)
                 select(vm, csv(buy, sell))
                 assertFalse(vm.uiState.value.undoVisible)
                 assertNull(vm.uiState.value.lastRemoved)
                 vm.onIntent(ImportIntent.RemoveRow(1))
-                advanceTimeBy(2_001L)
+                advanceTimeBy(2_001L.milliseconds)
                 runCurrent()
                 assertTrue(vm.uiState.value.undoVisible)
-                advanceTimeBy(2_000L)
+                advanceTimeBy(2_000L.milliseconds)
                 runCurrent()
                 assertFalse(vm.uiState.value.undoVisible)
             }

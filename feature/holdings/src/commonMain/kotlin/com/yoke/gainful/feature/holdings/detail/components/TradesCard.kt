@@ -80,6 +80,7 @@ import gainful.feature.holdings.generated.resources.trade_records
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
@@ -93,7 +94,7 @@ internal fun TradesCard(
     val flash = remember { Animatable(0f) }
     LaunchedEffect(state.highlightNonce, state.highlightedTradeId) {
         if (state.highlightedTradeId == null) return@LaunchedEffect
-        delay(60)
+        delay(60.milliseconds)
         highlightRequester.bringIntoView()
         flash.snapTo(1f)
         flash.animateTo(0f, animationSpec = tween(durationMillis = 1400))

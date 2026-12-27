@@ -26,6 +26,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WatchlistViewModelTest {
@@ -122,7 +123,7 @@ class WatchlistViewModelTest {
                 vm.onIntent(WatchlistIntent.CommitOrder(listOf("b", "a")))
                 runCurrent()
                 assertEquals(listOf("b", "a"), vm.uiState.value.items.map { it.quoteId })
-                advanceTimeBy(1_000)
+                advanceTimeBy(1_000.milliseconds)
                 runCurrent()
                 assertEquals(listOf("a", "b"), vm.uiState.value.items.map { it.quoteId })
             }
@@ -135,7 +136,7 @@ class WatchlistViewModelTest {
                 val events = mutableListOf<WatchlistEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
                 runCurrent()
-                advanceTimeBy(3_000)
+                advanceTimeBy(3_000.milliseconds)
                 runCurrent()
                 assertEquals(1, events.filterIsInstance<WatchlistEvent.Error>().size)
                 assertFalse(vm.uiState.value.isLoading)
@@ -156,7 +157,7 @@ class WatchlistViewModelTest {
             }) { vm ->
                 runCurrent()
                 assertFalse(vm.uiState.value.isLoading)
-                advanceTimeBy(1_000)
+                advanceTimeBy(1_000.milliseconds)
                 runCurrent()
                 assertEquals(2, attempts)
                 assertEquals(listOf("a"), vm.uiState.value.items.map { it.quoteId })
@@ -440,7 +441,7 @@ class WatchlistViewModelTest {
             }) { vm ->
                 runCurrent()
                 vm.onIntent(WatchlistIntent.QueryChanged("old"))
-                advanceTimeBy(300)
+                advanceTimeBy(300.milliseconds)
                 runCurrent()
                 vm.onIntent(WatchlistIntent.QueryChanged("new"))
                 runCurrent()

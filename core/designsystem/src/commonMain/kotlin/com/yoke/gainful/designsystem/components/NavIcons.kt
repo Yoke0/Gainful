@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.time.Duration.Companion.milliseconds
 
 /*
  * Navigation icons are authored on a 24×24 grid and driven by a single progress value per icon.
@@ -73,7 +74,7 @@ internal fun rememberNavIconProgress(isSelected: Boolean): Animatable<Float, Ani
     LaunchedEffect(isSelected) {
         if (isSelected) {
             val durationScale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-            delay((NavMotion.ENTER_DELAY_MS * durationScale).toLong())
+            delay((NavMotion.ENTER_DELAY_MS * durationScale).toLong().milliseconds)
         }
         // The keyed effect owns only the pending delay. Animatable must interrupt the old spring
         // itself: cancelling its coroutine first resets velocity and makes rapid switches stutter.

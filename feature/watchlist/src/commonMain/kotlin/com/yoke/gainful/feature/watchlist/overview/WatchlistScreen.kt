@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun WatchlistScreen(
@@ -115,7 +116,7 @@ private fun WatchlistScreen(
 
     LaunchedEffect(highlightedQuoteId) {
         if (highlightedQuoteId != null) {
-            delay(HIGHLIGHT_DURATION_MS)
+            delay(HIGHLIGHT_DURATION_MS.milliseconds)
             highlightedQuoteId = null
         }
     }
@@ -394,7 +395,7 @@ private suspend fun ScrollState.scrollToBottomWithRetry() {
     var target = maxValue
     repeat(3) {
         animateScrollTo(target)
-        delay(60)
+        delay(60.milliseconds)
         val latest = maxValue
         if (latest <= target) return
         target = latest

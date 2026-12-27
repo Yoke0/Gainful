@@ -51,6 +51,7 @@ import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -145,7 +146,7 @@ class TransactionSyncService(
                         } else {
                             periodicInterval.inWholeMilliseconds
                         }
-                    delay(delayMillis)
+                    delay(delayMillis.milliseconds)
                 }
             }
     }

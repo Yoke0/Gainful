@@ -44,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -110,7 +111,7 @@ class WatchlistSyncService(
                         ) {
                             return@collectLatest
                         }
-                        delay(DEBOUNCE_MS)
+                        delay(DEBOUNCE_MS.milliseconds)
                         if (authRepository.authState.value.canStartSync && !serverUnsupported) {
                             triggerSync()
                         }

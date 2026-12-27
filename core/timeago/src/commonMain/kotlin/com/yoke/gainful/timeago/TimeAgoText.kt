@@ -21,6 +21,7 @@ import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -52,7 +53,7 @@ fun rememberTimeAgoLabel(timestamp: Instant): TimeAgoLabel {
                 } else {
                     minOf(nextChange, 60.seconds)
                 }
-            delay(wait.inWholeMilliseconds.coerceAtLeast(1))
+            delay(wait.inWholeMilliseconds.coerceAtLeast(1).milliseconds)
         }
     }
     return label

@@ -85,6 +85,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -404,7 +405,7 @@ private fun SettingsScreen(
 private fun rememberMinuteNow(): State<Long> =
     produceState(Clock.System.now().toEpochMilliseconds()) {
         while (true) {
-            delay(60_000L)
+            delay(60_000L.milliseconds)
             value = Clock.System.now().toEpochMilliseconds()
         }
     }

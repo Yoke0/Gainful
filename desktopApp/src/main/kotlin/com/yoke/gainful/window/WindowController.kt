@@ -11,6 +11,7 @@ import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.rememberWindowState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlin.time.Duration.Companion.milliseconds
 
 private const val WINDOW_STATE_SAVE_DELAY_MILLIS = 300L
 
@@ -60,7 +61,7 @@ internal fun rememberWindowController(): WindowController {
                 floatingGeometry.size = snapshot.size
                 floatingGeometry.position = snapshot.position
             }
-            delay(WINDOW_STATE_SAVE_DELAY_MILLIS)
+            delay(WINDOW_STATE_SAVE_DELAY_MILLIS.milliseconds)
             store.save(
                 SavedWindowState(
                     placement = snapshot.placement,

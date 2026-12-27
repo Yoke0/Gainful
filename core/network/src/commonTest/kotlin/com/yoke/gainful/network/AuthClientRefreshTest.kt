@@ -37,6 +37,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 
 class AuthClientRefreshTest {
     private val json = Json { ignoreUnknownKeys = true }
@@ -277,7 +278,7 @@ class AuthClientRefreshTest {
 
         override suspend fun refreshToken(refreshToken: String): RefreshTokenResponse {
             refreshCalls++
-            delay(10)
+            delay(10.milliseconds)
             return RefreshTokenResponse("new-access", "new-refresh")
         }
 
