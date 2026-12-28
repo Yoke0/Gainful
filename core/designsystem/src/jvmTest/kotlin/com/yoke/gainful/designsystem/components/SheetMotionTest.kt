@@ -149,6 +149,33 @@ class SheetMotionTest {
             assertEquals(0f, motion.offsetFraction)
         }
 
+    @Test
+    fun isDraggingTracksDragLifecycle() =
+        runTest {
+            val clock = BroadcastFrameClock()
+            val motion = SheetMotion(CoroutineScope(coroutineContext + clock))
+            assertFalse(motion.isDragging)
+
+            motion.enter()
+            frames(clock, 24)
+            motion.startDrag()
+            assertTrue(motion.isDragging)
+            motion.dragBy(0.2f)
+            motion.endDrag { error("Short drag must rebound") }
+            assertFalse(motion.isDragging)
+
+            motion.startDrag()
+            assertTrue(motion.isDragging)
+            motion.cancelDrag()
+            assertFalse(motion.isDragging)
+
+            motion.startDrag()
+            assertTrue(motion.isDragging)
+            motion.dismiss { }
+            assertFalse(motion.isDragging)
+            frames(clock, 24)
+        }
+
     private fun TestScope.frames(clock: BroadcastFrameClock, count: Int) {
         repeat(count) {
             runCurrent()

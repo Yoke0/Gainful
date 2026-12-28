@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,8 @@ internal class GainfulIndication(
     private val focusRingColor: Color,
     private val focusRingGapColor: Color,
     private val showFocusRing: State<Boolean>,
+    private val windowFocused: State<Boolean>,
+    val desktopFocused: MutableState<Boolean>? = null,
     private val focusRingShape: Shape = shape,
     private val focusRingInset: Dp = 0.dp,
 ) : IndicationNodeFactory {
@@ -46,6 +49,8 @@ internal class GainfulIndication(
             focusRingColor = focusRingColor,
             focusRingGapColor = focusRingGapColor,
             showFocusRing = showFocusRing,
+            windowFocused = windowFocused,
+            desktopFocused = desktopFocused,
             focusRingShape = focusRingShape,
             focusRingInset = focusRingInset,
         )
@@ -57,6 +62,8 @@ internal class GainfulIndication(
             focusRingColor == other.focusRingColor &&
             focusRingGapColor == other.focusRingGapColor &&
             showFocusRing == other.showFocusRing &&
+            windowFocused == other.windowFocused &&
+            desktopFocused == other.desktopFocused &&
             focusRingShape == other.focusRingShape &&
             focusRingInset == other.focusRingInset
 
@@ -66,6 +73,8 @@ internal class GainfulIndication(
         result = 31 * result + focusRingColor.hashCode()
         result = 31 * result + focusRingGapColor.hashCode()
         result = 31 * result + showFocusRing.hashCode()
+        result = 31 * result + windowFocused.hashCode()
+        result = 31 * result + desktopFocused.hashCode()
         result = 31 * result + focusRingShape.hashCode()
         result = 31 * result + focusRingInset.hashCode()
         return result
@@ -79,6 +88,8 @@ private class GainfulIndicationNode(
     private val focusRingColor: Color,
     private val focusRingGapColor: Color,
     private val showFocusRing: State<Boolean>,
+    private val windowFocused: State<Boolean>,
+    private val desktopFocused: State<Boolean>?,
     private val focusRingShape: Shape,
     private val focusRingInset: Dp,
 ) : Modifier.Node(),
@@ -108,7 +119,7 @@ private class GainfulIndicationNode(
             }
         }
         coroutineScope.launch {
-            snapshotFlow { showFocusRing.value }
+            snapshotFlow { Triple(showFocusRing.value, windowFocused.value, desktopFocused?.value) }
                 .distinctUntilChanged()
                 .collect { updateTarget() }
         }
@@ -137,11 +148,13 @@ private class GainfulIndicationNode(
     }
 
     private fun updateTarget() {
+        val hovered = activeHovers.isNotEmpty() && windowFocused.value
+        val focused = (desktopFocused?.value ?: activeFocuses.isNotEmpty()) && windowFocused.value
         val targetAlpha =
             gainfulStateLayerAlpha(
                 pressed = activePresses.isNotEmpty(),
-                hovered = activeHovers.isNotEmpty(),
-                focused = activeFocuses.isNotEmpty(),
+                hovered = hovered,
+                focused = focused,
                 showFocusRing = showFocusRing.value,
             )
         if (targetAlpha != lastTargetAlpha) {
@@ -159,7 +172,7 @@ private class GainfulIndicationNode(
         isFocusRingVisible =
             gainfulFocusRingVisible(
                 showFocusRing = showFocusRing.value,
-                focused = activeFocuses.isNotEmpty(),
+                focused = focused,
             )
     }
 

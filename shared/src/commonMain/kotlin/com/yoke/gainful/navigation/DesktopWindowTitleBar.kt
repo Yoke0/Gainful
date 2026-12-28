@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -152,14 +153,16 @@ private fun WindowTitleBarButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val hovered by interactionSource.collectIsHoveredAsState()
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val hoveredActive = hovered && windowFocused
     val containerColor =
         when {
-            isClose && hovered -> MaterialTheme.colorScheme.error
-            hovered -> MaterialTheme.colorScheme.surfaceContainerHigh
+            isClose && hoveredActive -> MaterialTheme.colorScheme.error
+            hoveredActive -> MaterialTheme.colorScheme.surfaceContainerHigh
             else -> Color.Transparent
         }
     val contentColor =
-        if (isClose && hovered) {
+        if (isClose && hoveredActive) {
             MaterialTheme.colorScheme.onError
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant

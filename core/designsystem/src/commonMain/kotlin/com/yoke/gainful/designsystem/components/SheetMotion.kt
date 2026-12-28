@@ -25,7 +25,8 @@ internal class SheetMotion(private val scope: CoroutineScope) {
     var entered by mutableStateOf(false)
         private set
     private var closing = false
-    private var dragging = false
+    var isDragging by mutableStateOf(false)
+        private set
     private var animation: Job? = null
 
     val isClosing: Boolean get() = closing
@@ -46,7 +47,7 @@ internal class SheetMotion(private val scope: CoroutineScope) {
     fun dismiss(onDismiss: () -> Unit) {
         if (closing) return
         closing = true
-        dragging = false
+        isDragging = false
         animation?.cancel()
         animation =
             scope.launch {
@@ -62,11 +63,11 @@ internal class SheetMotion(private val scope: CoroutineScope) {
     fun startDrag() {
         if (!entered || closing) return
         animation?.cancel()
-        dragging = true
+        isDragging = true
     }
 
     fun dragBy(deltaFraction: Float): Boolean {
-        if (!dragging) return false
+        if (!isDragging) return false
         offsetFraction = (offsetFraction + deltaFraction).coerceIn(0f, 1f)
         return true
     }
@@ -75,7 +76,7 @@ internal class SheetMotion(private val scope: CoroutineScope) {
         onCloseRequest: (() -> Unit)? = null,
         onDismiss: () -> Unit,
     ) {
-        if (!dragging) return
+        if (!isDragging) return
         if (offsetFraction > DISMISS_DRAG_FRACTION) {
             if (onCloseRequest != null) {
                 cancelDrag()
@@ -89,8 +90,8 @@ internal class SheetMotion(private val scope: CoroutineScope) {
     }
 
     fun cancelDrag() {
-        if (!dragging) return
-        dragging = false
+        if (!isDragging) return
+        isDragging = false
         animation?.cancel()
         animation =
             scope.launch {

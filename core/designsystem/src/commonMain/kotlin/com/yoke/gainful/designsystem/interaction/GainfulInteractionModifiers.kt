@@ -10,16 +10,23 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,7 +50,7 @@ fun Modifier.gainfulClickable(
 ): Modifier {
     val source = rememberInteractionSource(interactionSource)
     val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
-    return clickable(
+    return gainfulFocusRestoration(indication.desktopFocused).clickable(
         interactionSource = source,
         indication = indication,
         enabled = enabled,
@@ -77,7 +84,7 @@ fun Modifier.gainfulListRowClickable(
             focusRingShape = MaterialTheme.shapes.medium,
             focusRingInset = GainfulInteractionTokens.ListRowFocusRingInset,
         )
-    return clickable(
+    return gainfulFocusRestoration(indication.desktopFocused).clickable(
         interactionSource = source,
         indication = indication,
         enabled = enabled,
@@ -100,7 +107,7 @@ fun Modifier.gainfulSelectable(
 ): Modifier {
     val source = rememberInteractionSource(interactionSource)
     val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
-    return selectable(
+    return gainfulFocusRestoration(indication.desktopFocused).selectable(
         selected = selected,
         interactionSource = source,
         indication = indication,
@@ -123,7 +130,7 @@ fun Modifier.gainfulToggleable(
 ): Modifier {
     val source = rememberInteractionSource(interactionSource)
     val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
-    return toggleable(
+    return gainfulFocusRestoration(indication.desktopFocused).toggleable(
         value = value,
         interactionSource = source,
         indication = indication,
@@ -148,7 +155,7 @@ fun Modifier.gainfulCombinedClickable(
 ): Modifier {
     val source = rememberInteractionSource(interactionSource)
     val indication = rememberGainfulIndication(shape = shape, stateLayerColor = stateLayerColor)
-    return combinedClickable(
+    return gainfulFocusRestoration(indication.desktopFocused).combinedClickable(
         interactionSource = source,
         indication = indication,
         enabled = enabled,
@@ -218,9 +225,18 @@ private fun rememberGainfulIndication(
     focusRingInset: Dp = 0.dp,
 ): GainfulIndication {
     val inputModeManager = LocalInputModeManager.current
+    val windowInfo = LocalWindowInfo.current
+    val restoration = LocalGainfulFocusRestoration.current
+    val desktopFocused = remember(restoration) { restoration?.let { mutableStateOf(false) } }
     val keyboardInput =
-        remember(inputModeManager) {
-            derivedStateOf { inputModeManager.inputMode == InputMode.Keyboard }
+        remember(inputModeManager, windowInfo, restoration) {
+            derivedStateOf {
+                inputModeManager.inputMode == InputMode.Keyboard || restoration?.keepsKeyboardRingFor(windowInfo) == true
+            }
+        }
+    val windowFocused =
+        remember(windowInfo) {
+            derivedStateOf { windowInfo.isWindowFocused }
         }
     val focusRingColor = MaterialTheme.colorScheme.primary
     val focusRingGapColor = MaterialTheme.colorScheme.background
@@ -230,6 +246,8 @@ private fun rememberGainfulIndication(
         focusRingShape,
         focusRingInset,
         keyboardInput,
+        desktopFocused,
+        windowFocused,
         focusRingColor,
         focusRingGapColor,
     ) {
@@ -239,8 +257,32 @@ private fun rememberGainfulIndication(
             focusRingColor = focusRingColor,
             focusRingGapColor = focusRingGapColor,
             showFocusRing = keyboardInput,
+            desktopFocused = desktopFocused,
+            windowFocused = windowFocused,
             focusRingShape = focusRingShape,
             focusRingInset = focusRingInset,
         )
+    }
+}
+
+/**
+ * Reports focus changes to the nearest [GainfulFocusRestorationHost] so the control can regain
+ * keyboard focus after the window is reactivated.
+ */
+@Composable
+private fun Modifier.gainfulFocusRestoration(desktopFocused: MutableState<Boolean>?): Modifier {
+    val restoration = LocalGainfulFocusRestoration.current ?: return this
+    val windowInfo = LocalWindowInfo.current
+    val requester = remember { FocusRequester() }
+    DisposableEffect(restoration, requester) {
+        onDispose { restoration.onFocusExit(requester) }
+    }
+    return focusRequester(requester).onFocusChanged { state ->
+        desktopFocused?.value = state.isFocused
+        if (state.isFocused) {
+            restoration.onFocusEnter(requester, windowInfo) { requester.requestFocus() }
+        } else {
+            restoration.onFocusExit(requester, retainForReactivation = !windowInfo.isWindowFocused)
+        }
     }
 }
