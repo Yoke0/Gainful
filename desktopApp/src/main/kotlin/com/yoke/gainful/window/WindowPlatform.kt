@@ -22,6 +22,13 @@ internal interface WindowPlatform {
     val customTitleBar: Boolean get() = false
 
     /**
+     * Whether the host window is created without native decorations. Platforms that draw their own
+     * title bar normally hide native decorations; a host that keeps native frame styles for system
+     * rounding and shadows overrides this to false and installs its own title-bar integration.
+     */
+    val undecorated: Boolean get() = customTitleBar
+
+    /**
      * Height of native chrome that overlaps Compose content, or of the app-drawn title bar when
      * [customTitleBar] is true. Most platforms keep content below the native title bar, so this
      * is zero unless the platform opts into overlay or custom chrome.
@@ -30,6 +37,9 @@ internal interface WindowPlatform {
 
     /** Applies native window properties before the first frame. */
     fun configure(window: ComposeWindow) = Unit
+
+    /** Applies host-specific window setup before the native window becomes displayable. */
+    fun prepareWindow(window: ComposeWindow) = Unit
 
     /** Prepares native bounds before the host transitions from floating to maximized. */
     fun prepareMaximize(window: ComposeWindow) = Unit

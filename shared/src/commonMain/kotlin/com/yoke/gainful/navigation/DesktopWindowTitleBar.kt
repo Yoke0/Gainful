@@ -8,6 +8,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -66,38 +67,45 @@ internal fun DesktopWindowTitleBar(
     onExpandSidebar: () -> Unit,
     actions: WindowTitleBarActions,
     modifier: Modifier = Modifier,
+    dragArea: @Composable () -> Unit = {},
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth().height(height),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .width(sidebarWidth)
-                    .fillMaxHeight()
-                    .padding(horizontal = 12.dp),
-            contentAlignment = Alignment.CenterStart,
+    Box(modifier = modifier.fillMaxWidth().height(height)) {
+        // The drag layer sits below the title-bar controls but inside the app's pointer-input
+        // subtree, so hit testing can still reach it through the window-wide cursor host.
+        dragArea()
+
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            SidebarHeader(
-                expanded = sidebarExpanded,
-                enabled = navigationEnabled,
-                onCollapse = onCollapseSidebar,
-                onExpand = onExpandSidebar,
+            Box(
+                modifier =
+                    Modifier
+                        .width(sidebarWidth)
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                SidebarHeader(
+                    expanded = sidebarExpanded,
+                    enabled = navigationEnabled,
+                    onCollapse = onCollapseSidebar,
+                    onExpand = onExpandSidebar,
+                )
+            }
+
+            Box(
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+            )
+
+            WindowTitleBarControls(
+                isMaximized = isMaximized,
+                actions = actions,
             )
         }
-
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-        )
-
-        WindowTitleBarControls(
-            isMaximized = isMaximized,
-            actions = actions,
-        )
     }
 }
 

@@ -39,6 +39,7 @@ class GainfulDesktopApplicationPlugin : Plugin<Project> {
             add("implementation", project(":shared"))
             add("implementation", project(":core:common"))
             add("implementation", catalog.findLibrary("compose-desktop").get())
+            add("implementation", catalog.findLibrary("jbr-api").get())
             add("implementation", catalog.findLibrary("jna").get())
             add("implementation", catalog.findLibrary("kotlinx-coroutines-swing").get())
             add("implementation", catalog.findLibrary("compose-uiToolingPreview").get())

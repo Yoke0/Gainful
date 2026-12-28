@@ -9,6 +9,7 @@ internal const val DESKTOP_MAIN_CLASS = "com.yoke.gainful.MainKt"
 
 internal fun JvmApplicationDistributions.configureGainfulDistribution(project: Project) {
     targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+    // The Windows shortcut localization script mirrors packageName and menuGroup.
     packageName = DESKTOP_APP_NAME
     packageVersion = project.property("VERSION_NAME").toString()
     description = "Gainful — personal portfolio tracker"
@@ -44,9 +45,10 @@ internal fun JvmApplicationDistributions.configureGainfulDistribution(project: P
         upgradeUuid = "b4128d59-66da-4bdf-a728-b21dc8398a86"
         shortcut = true
         menuGroup = "Gainful"
-        // Keep the existing per-machine scope and a predictable install directory.
+        // Keep the existing per-machine scope; the installer shows the install-directory chooser
+        // and the standard maintenance dialog when the same version is already installed.
         perUserInstall = false
-        dirChooser = false
+        dirChooser = true
     }
     linux {
         iconFile.set(project.file("src/main/resources/icon.png"))

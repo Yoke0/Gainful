@@ -5,8 +5,6 @@ package com.yoke.gainful
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -17,17 +15,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.SwingWindow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.application
 import com.yoke.gainful.app.AppWindowChrome
 import com.yoke.gainful.app.LocalAppWindowChrome
 import com.yoke.gainful.app.WindowTitleBarActions
+import com.yoke.gainful.common.DesktopOs
 import com.yoke.gainful.common.desktopAppDataDirectory
 import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.window.MIN_WINDOW_HEIGHT
@@ -48,7 +49,16 @@ private class SidebarWidthHolder {
     var value: Dp = 0.dp
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    if (
+        DesktopOs.current().isWindows &&
+        System.getProperty("skiko.rendering.windows.direct3DSynchronousLiveResize") == null
+    ) {
+        // Synchronize Skiko's Direct3D live-resize path with the native window so
+        // maximize/restore transitions render smoothly.
+        System.setProperty("skiko.rendering.windows.direct3DSynchronousLiveResize", "true")
+    }
     val dataDir = desktopAppDataDirectory()
     val activationCount = mutableStateOf(0)
     val instance =
@@ -70,14 +80,22 @@ fun main() {
             val windowController = rememberWindowController()
             val state = windowController.state
 
-            Window(
+            // Use the lower-level window so platform chrome can be installed before the native
+            // window becomes displayable.
+            SwingWindow(
                 onCloseRequest = {
                     windowController.saveWindowState()
                     exitApplication()
                 },
                 title = title,
                 state = state,
-                undecorated = platform.customTitleBar,
+                decoration =
+                    if (platform.undecorated) {
+                        WindowDecoration.Undecorated()
+                    } else {
+                        WindowDecoration.SystemDefault
+                    },
+                init = platform::prepareWindow,
             ) {
                 val windowScope = this
                 val sidebarWidth = remember { SidebarWidthHolder() }
@@ -158,21 +176,23 @@ fun main() {
                         )
                     }
 
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (platform.customTitleBar) {
-                        windowScope.WindowTitleBarDragArea(
-                            height = titleBarHeight,
-                            onDoubleClick = toggleMaximized,
-                        )
-                    }
-                    CompositionLocalProvider(
-                        LocalAppWindowChrome provides windowChrome,
-                    ) {
-                        App(
-                            onTitleReady = { title = it },
-                            onSidebarWidthChanged = { sidebarWidth.value = it },
-                        )
-                    }
+                CompositionLocalProvider(
+                    LocalAppWindowChrome provides windowChrome,
+                ) {
+                    App(
+                        onTitleReady = { title = it },
+                        onSidebarWidthChanged = { sidebarWidth.value = it },
+                        titleBarDragArea =
+                            if (platform.customTitleBar) {
+                                {
+                                    windowScope.WindowTitleBarDragArea(
+                                        onDoubleClick = toggleMaximized,
+                                    )
+                                }
+                            } else {
+                                {}
+                            },
+                    )
                 }
             }
         }
@@ -189,19 +209,18 @@ private fun loadWindowIcon(): Image? =
     }.getOrNull()
 
 /**
- * Transparent drag target behind the Compose title bar. Controls above it keep their own clicks,
- * while the empty title-bar area drags the window and double-clicks to toggle maximize.
+ * Transparent drag target for the Compose title bar. The title bar places it below its controls,
+ * so the empty area drags the window and double-clicks to toggle maximize while controls keep
+ * their own clicks.
  */
 @Composable
 private fun WindowScope.WindowTitleBarDragArea(
-    height: Dp,
     onDoubleClick: () -> Unit,
 ) {
     Box(
         modifier =
             Modifier
-                .fillMaxWidth()
-                .height(height)
+                .fillMaxSize()
                 .pointerInput(onDoubleClick) {
                     detectTapGestures(
                         onDoubleTap = { onDoubleClick() },
