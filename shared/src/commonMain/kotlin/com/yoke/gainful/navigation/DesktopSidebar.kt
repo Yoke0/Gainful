@@ -83,6 +83,7 @@ import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 private val BrandLogoShape = RoundedCornerShape(8.dp)
+private val SidebarHeaderButtonShape = RoundedCornerShape(8.dp)
 
 @Composable
 internal fun DesktopSidebar(
@@ -301,7 +302,7 @@ private fun BrandLabel(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BrandLogo()
         Text(
@@ -527,10 +528,10 @@ private fun SidebarIconButton(
         Box(
             modifier =
                 modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
+                    .size(30.dp)
+                    .clip(SidebarHeaderButtonShape)
                     .gainfulClickable(
-                        shape = CircleShape,
+                        shape = SidebarHeaderButtonShape,
                         enabled = enabled,
                         onClick = onClick,
                     ),

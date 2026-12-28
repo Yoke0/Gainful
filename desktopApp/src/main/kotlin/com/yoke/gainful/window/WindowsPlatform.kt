@@ -1,7 +1,9 @@
 package com.yoke.gainful.window
 
+import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.WindowPlacement
+import androidx.compose.ui.window.WindowState
 import com.yoke.gainful.app.DesktopWindowTitleBarHeight
 
 /**
@@ -11,5 +13,30 @@ import com.yoke.gainful.app.DesktopWindowTitleBarHeight
 internal object WindowsPlatform : WindowPlatform {
     override val customTitleBar: Boolean = true
 
+    override fun configure(window: ComposeWindow) {
+        WindowsWindowShape.updateMaximizedBounds(window)
+    }
+
+    override fun prepareMaximize(window: ComposeWindow) {
+        WindowsWindowShape.updateMaximizedBounds(window)
+    }
+
+    override fun installHooks(
+        window: ComposeWindow,
+        state: WindowState,
+        onToggleMaximized: () -> Unit,
+        sidebarWidth: () -> Dp,
+    ): () -> Unit {
+        WindowsWindowShape.normalizeMaximizedBounds(window)
+        return {}
+    }
+
     override fun titleBarHeight(placement: WindowPlacement): Dp = DesktopWindowTitleBarHeight
+
+    override fun applyWindowShape(
+        window: ComposeWindow,
+        placement: WindowPlacement,
+    ) = WindowsWindowShape.apply(window, placement)
+
+    override fun clearWindowShape(window: ComposeWindow) = WindowsWindowShape.clear(window)
 }

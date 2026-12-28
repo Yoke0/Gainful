@@ -30,6 +30,18 @@ internal interface WindowPlatform {
     /** Applies native window properties before the first frame. */
     fun configure(window: ComposeWindow) = Unit
 
+    /** Prepares native bounds before the host transitions from floating to maximized. */
+    fun prepareMaximize(window: ComposeWindow) = Unit
+
+    /** Applies the platform window outline for the current placement. */
+    fun applyWindowShape(
+        window: ComposeWindow,
+        placement: WindowPlacement,
+    ) = Unit
+
+    /** Removes any custom window outline. */
+    fun clearWindowShape(window: ComposeWindow) = Unit
+
     /**
      * Installs native listeners and returns a cleanup function that removes them.
      * Default platforms rely on their native title bar and need no extra hooks.
