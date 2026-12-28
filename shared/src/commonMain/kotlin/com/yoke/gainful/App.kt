@@ -39,6 +39,7 @@ import org.jetbrains.compose.resources.stringResource
 fun App(
     onTitleReady: (String) -> Unit = {},
     onSidebarWidthChanged: (Dp) -> Unit = {},
+    titleBarDragArea: @Composable () -> Unit = {},
 ) {
     val title = stringResource(Res.string.app_name)
     SideEffect(title) { onTitleReady(title) }
@@ -86,6 +87,7 @@ fun App(
                                     onCollapseSidebar = sidebarState::collapse,
                                     onExpandSidebar = sidebarState::expand,
                                     actions = titleBarActions,
+                                    dragArea = titleBarDragArea,
                                 )
                                 Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                                     AppContent()

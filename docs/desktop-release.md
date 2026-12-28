@@ -44,9 +44,11 @@ macOS injects localized
 `.desktop` file after `packageDeb`.
 
 macOS and Linux use the localized display names `盈迹` and `Gainful`. Windows keeps `Gainful`
-as its OS-level name (exe, MSI, and shortcuts); the in-app title still follows the system
-language. The macOS bundle keeps English as its development region, so locales without a
-Chinese or English localization fall back to English for OS metadata.
+as its exe, MSI, default install-directory, and uninstall-entry name; its installed desktop
+shortcut, Start menu group, and Start menu shortcut follow the system language (`盈迹` on
+Chinese systems, `Gainful` otherwise). The in-app title still follows the system language. The
+macOS bundle keeps English as its development region, so locales without a Chinese or English
+localization fall back to English for OS metadata.
 
 ## Signing secrets
 
@@ -123,10 +125,15 @@ Release. Release notes are generated from the tag range.
 
 ### Windows
 
-- Install and verify the launcher, Start menu, desktop shortcut, uninstall entry, taskbar/Alt+Tab
-  icon, publisher, copyright, and file description.
+- The installer shows the install-directory page, and running the same MSI again opens the
+  standard maintenance dialog instead of silently reinstalling.
+- Install and verify the launcher, Start menu group and shortcut, desktop shortcut, uninstall
+  entry, taskbar/Alt+Tab icon, publisher, copyright, and file description. On Chinese Windows
+  the desktop shortcut and Start menu group/shortcut are named `盈迹`; English Windows keeps
+  `Gainful`.
 - Install a newer build over the previous one: one uninstall entry remains and local data stays
   in `%LOCALAPPDATA%\Gainful`.
+- Uninstall removes the localized desktop shortcut and Start menu group/shortcut.
 - `signtool verify /pa /v <msi>` succeeds when signing secrets are configured.
 
 ### Linux

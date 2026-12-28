@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.common.Logger
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -9,6 +10,7 @@ import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.widget.domain.GetTodayPnlUseCase
 import com.yoke.gainful.widget.syncWidgetData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
@@ -55,7 +57,7 @@ class StockPriceFetchService(
     }
 
     private suspend fun syncWidgetDataIfNeeded() {
-        runCatching {
+        try {
             val holdingsUseCase =
                 GetHoldingsDisplayUseCase(
                     transactionRepository = transactionRepository,
@@ -66,6 +68,10 @@ class StockPriceFetchService(
             val useCase = GetTodayPnlUseCase(holdingsUseCase)
             val pnl = useCase.compute(title = "", noDataText = "")
             syncWidgetData(pnl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            Logger.warn(TAG, "Widget data sync failed: ${e.message}")
         }
     }
 
@@ -85,4 +91,8 @@ class StockPriceFetchService(
                 )
             }
         }.getOrNull()
+
+    private companion object {
+        const val TAG = "StockPriceFetch"
+    }
 }

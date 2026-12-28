@@ -30,6 +30,7 @@ internal fun Project.configureWindowsDesktopPackaging() {
             .file("compose/binaries/main/msi/$DESKTOP_APP_NAME-${project.property("VERSION_NAME")}.msi")
             .get()
             .asFile
+    val shortcutLocalizationScript = rootProject.file("scripts/localize-windows-shortcuts.ps1")
 
     val signWindowsAppImage =
         tasks.register<Exec>("signWindowsAppImage") {
@@ -59,10 +60,34 @@ internal fun Project.configureWindowsDesktopPackaging() {
 
     tasks.matching { it.name == "packageMsi" }.configureEach {
         dependsOn(signWindowsAppImage)
+        // The MSI is post-processed with this script, so script changes must rebuild it.
+        inputs.file(shortcutLocalizationScript)
+    }
+
+    val localizeWindowsShortcuts =
+        tasks.register<Exec>("localizeWindowsShortcuts") {
+            dependsOn("packageMsi")
+            inputs.file(shortcutLocalizationScript)
+            workingDir(projectRef.projectDir)
+            commandLine(
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                shortcutLocalizationScript.absolutePath,
+                msiFile.absolutePath,
+            )
+            // The script patches the MSI in place and is idempotent.
+            outputs.upToDateWhen { false }
+        }
+
+    tasks.matching { it.name == "packageMsi" }.configureEach {
+        finalizedBy(localizeWindowsShortcuts)
     }
 
     tasks.register<Exec>("signWindowsMsi") {
-        dependsOn("packageMsi")
+        dependsOn("packageMsi", localizeWindowsShortcuts)
         onlyIf { windowsSigningCert.isPresent }
         val cert = windowsSigningCert.orNull
         if (cert != null) {

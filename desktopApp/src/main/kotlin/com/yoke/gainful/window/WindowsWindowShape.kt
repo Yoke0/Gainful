@@ -1,7 +1,6 @@
 package com.yoke.gainful.window
 
 import androidx.compose.ui.awt.ComposeWindow
-import androidx.compose.ui.window.WindowPlacement
 import com.sun.jna.Memory
 import com.sun.jna.Native
 import com.sun.jna.NativeLibrary
@@ -9,11 +8,14 @@ import java.awt.Frame
 import java.awt.Rectangle
 import java.awt.Toolkit
 
-/** Uses Windows 11's native DWM corner preference instead of drawing a custom window shape. */
+/**
+ * Applies the Windows window outline. Native-frame windows use the DWM corner preference once;
+ * undecorated windows keep square corners because Windows has no anti-aliased custom outline.
+ */
 internal object WindowsWindowShape {
     private const val DWM_WINDOW_CORNER_PREFERENCE = 33
-    private const val DWMWCP_DO_NOT_ROUND = 1
     private const val DWMWCP_ROUND = 2
+    private const val ROUND_CORNERS_APPLIED = "gainful.roundCornersApplied"
 
     private val dwmapi = NativeLibrary.getInstance("dwmapi")
     private val setWindowAttribute = dwmapi.getFunction("DwmSetWindowAttribute")
@@ -45,24 +47,20 @@ internal object WindowsWindowShape {
         window.extendedState = window.extendedState or Frame.MAXIMIZED_BOTH
     }
 
-    fun apply(
-        window: ComposeWindow,
-        placement: WindowPlacement,
-    ) {
+    fun applyRoundCorners(window: ComposeWindow) {
+        if (window.rootPane.getClientProperty(ROUND_CORNERS_APPLIED) == true) {
+            return
+        }
         val hwnd = runCatching { Native.getWindowPointer(window) }.getOrNull() ?: return
-        val preference = if (placement == WindowPlacement.Floating) DWMWCP_ROUND else DWMWCP_DO_NOT_ROUND
-        val value = Memory(Int.SIZE_BYTES.toLong()).apply { setInt(0, preference) }
+        val value = Memory(Int.SIZE_BYTES.toLong()).apply { setInt(0, DWMWCP_ROUND) }
         try {
             setWindowAttribute.invoke(
                 Int::class.java,
                 arrayOf(hwnd, DWM_WINDOW_CORNER_PREFERENCE, value, Int.SIZE_BYTES),
             )
+            window.rootPane.putClientProperty(ROUND_CORNERS_APPLIED, true)
         } catch (_: RuntimeException) {
             // Windows 10 and older builds ignore the corner preference.
         }
-    }
-
-    fun clear(window: ComposeWindow) {
-        apply(window, WindowPlacement.Maximized)
     }
 }
