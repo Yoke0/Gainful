@@ -4,6 +4,7 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+  workflow_call:
 
 concurrency:
   group: release-${{ github.ref }}
@@ -15,7 +16,6 @@ permissions:
 
 jobs:
   version:
-    name: Validate version
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -38,7 +38,6 @@ jobs:
           fi
 
   android:
-    name: Android APK
     needs: version
     runs-on: ubuntu-latest
 
@@ -104,22 +103,22 @@ jobs:
           path: androidApp/build/outputs/apk/release/*.apk
 
   desktop:
-    name: Desktop (${{ matrix.platform }})
+    name: desktop-${{ matrix.platform }}
     needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: macOS
+          - platform: macos
             os: macos-15
             artifact: gainful-desktop-macos
             output: desktopApp/build/compose/binaries/main/dmg/Gainful-*-macos-arm64.dmg
-          - platform: Windows
+          - platform: windows
             os: windows-2022
             artifact: gainful-desktop-windows
             output: desktopApp/build/compose/binaries/main/msi/Gainful-*-windows-x64.msi
-          - platform: Linux
+          - platform: linux
             os: ubuntu-22.04
             artifact: gainful-desktop-linux
             output: desktopApp/build/compose/binaries/main/deb/Gainful-*-linux-x64.deb
@@ -284,7 +283,6 @@ jobs:
           if-no-files-found: error
 
   release:
-    name: GitHub Release
     needs: [version, android, desktop]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
