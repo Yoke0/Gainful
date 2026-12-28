@@ -14,7 +14,9 @@ trap 'rm -rf "$WORK"' EXIT
 
 dpkg-deb -R "$DEB" "$WORK/root"
 
-DESKTOP_FILE="$(find "$WORK/root/usr/share/applications" -maxdepth 1 -name '*.desktop' -print -quit)"
+# jpackage keeps the desktop entry in the application image and registers it from
+# the package postinst script, so it is not under /usr/share/applications in the archive.
+DESKTOP_FILE="$(find "$WORK/root" -type f -name '*.desktop' -print -quit)"
 if [ -z "$DESKTOP_FILE" ]; then
     echo "No .desktop file found in $DEB" >&2
     exit 1
