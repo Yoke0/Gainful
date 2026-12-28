@@ -5,10 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.yoke.gainful.designsystem.interaction.GainfulIndication
 
 private val DarkColorScheme =
@@ -64,14 +66,20 @@ fun GainfulTheme(
         val primary = MaterialTheme.colorScheme.primary
         val background = MaterialTheme.colorScheme.background
         val showFocusRing = remember { mutableStateOf(false) }
+        val windowInfo = LocalWindowInfo.current
+        val windowFocused =
+            remember(windowInfo) {
+                derivedStateOf { windowInfo.isWindowFocused }
+            }
         val fallbackIndication =
-            remember(onSurface, primary, background, showFocusRing) {
+            remember(onSurface, primary, background, showFocusRing, windowFocused) {
                 GainfulIndication(
                     shape = RectangleShape,
                     stateLayerColor = onSurface,
                     focusRingColor = primary,
                     focusRingGapColor = background,
                     showFocusRing = showFocusRing,
+                    windowFocused = windowFocused,
                 )
             }
         CompositionLocalProvider(LocalIndication provides fallbackIndication) {

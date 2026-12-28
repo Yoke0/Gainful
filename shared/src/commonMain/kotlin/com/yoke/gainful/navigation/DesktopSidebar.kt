@@ -9,7 +9,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,16 +34,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,7 +60,11 @@ import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.SidebarItem
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursor
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorEffect
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorPriority
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulPointerCursor
 import com.yoke.gainful.feature.settings.navigation.SettingsNavKey
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.ProfileAvatar
@@ -95,15 +102,26 @@ internal fun DesktopSidebar(
     val resizeLabel = stringResource(Res.string.sidebar_resize)
     val handleInteraction = remember { MutableInteractionSource() }
     val handleHovered by handleInteraction.collectIsHoveredAsState()
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val handleHoverActive = handleHovered && windowFocused
     val handleColor by animateColorAsState(
         targetValue =
-            if (handleHovered || sidebarState.dragging) {
+            if (handleHoverActive || sidebarState.dragging) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
             },
         animationSpec = NavMotion.LabelColor,
         label = "sidebarResizeHandle",
+    )
+    GainfulPointerCursorEffect(
+        active = handleHoverActive,
+        cursor = GainfulPointerCursor.HorizontalResize,
+        priority = GainfulPointerCursorPriority.Hover,
+    )
+    GainfulPointerCursorEffect(
+        active = sidebarState.dragging,
+        cursor = GainfulPointerCursor.HorizontalResize,
     )
 
     Box(
@@ -188,25 +206,36 @@ internal fun DesktopSidebar(
                     .align(Alignment.CenterEnd)
                     .offset(x = 6.dp)
                     .fillMaxHeight()
-                    .width(12.dp),
+                    .width(12.dp)
+                    .then(
+                        if (windowFocused) {
+                            Modifier.gainfulPointerCursor(GainfulPointerCursor.HorizontalResize)
+                        } else {
+                            Modifier
+                        },
+                    ),
         ) {
             Box(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .sidebarResizeCursor()
                         .hoverable(handleInteraction)
                         .semantics { contentDescription = resizeLabel }
                         .pointerInput(sidebarState) {
-                            detectHorizontalDragGestures(
-                                onDragStart = { sidebarState.startDrag(currentWidth.value) },
-                                onHorizontalDrag = { change, dragAmount ->
-                                    change.consume()
-                                    sidebarState.dragBy(with(density) { dragAmount.toDp() })
-                                },
-                                onDragEnd = { sidebarState.endDrag() },
-                                onDragCancel = { sidebarState.cancelDrag() },
-                            )
+                            try {
+                                detectHorizontalDragGestures(
+                                    onDragStart = { sidebarState.startDrag(currentWidth.value) },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        sidebarState.dragBy(with(density) { dragAmount.toDp() })
+                                    },
+                                    onDragEnd = sidebarState::endDrag,
+                                    onDragCancel = sidebarState::cancelDrag,
+                                )
+                            } finally {
+                                // The window owns this state and can outlive the sidebar handle.
+                                sidebarState.cancelDrag()
+                            }
                         },
                 contentAlignment = Alignment.Center,
             ) {
@@ -293,8 +322,9 @@ private fun BrandExpandButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
-    val focused by interaction.collectIsFocusedAsState()
-    val showExpand = enabled && (hovered || focused)
+    var focused by remember { mutableStateOf(false) }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val showExpand = enabled && windowFocused && (hovered || focused)
     val logoAlpha by animateFloatAsState(
         targetValue = if (showExpand) 0f else 1f,
         animationSpec = tween(durationMillis = 140),
@@ -316,6 +346,7 @@ private fun BrandExpandButton(
                     .size(36.dp)
                     .clip(CircleShape)
                     .semantics { contentDescription = expandLabel }
+                    .onFocusChanged { focused = it.isFocused }
                     .gainfulClickable(
                         shape = CircleShape,
                         interactionSource = interaction,

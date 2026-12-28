@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursor
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorEffect
+import com.yoke.gainful.designsystem.interaction.gainfulPointerCursor
 import com.yoke.gainful.model.WatchlistItem
 import com.yoke.gainful.ui.StockRow
 import com.yoke.gainful.ui.StockRowData
@@ -134,6 +137,11 @@ internal fun ReorderableWatchlist(
     val activeDrag = dragState?.takeIf { editMode && !orderApplied && it.isCompatible(itemIds) }
     val draggingIndex = activeDrag?.fromIndex ?: -1
     val targetIndex = activeDrag?.targetIndex ?: -1
+
+    GainfulPointerCursorEffect(
+        active = activeDrag != null && !settling,
+        cursor = GainfulPointerCursor.DragActive,
+    )
 
     LaunchedEffect(itemIds, editMode, pendingOrder) {
         val drag = dragState
@@ -249,6 +257,13 @@ internal fun ReorderableWatchlist(
                                     val rowData = item.toStockRowData()
                                     val dragHandleModifier =
                                         Modifier
+                                            .then(
+                                                if (editMode) {
+                                                    Modifier.gainfulPointerCursor(GainfulPointerCursor.DragIdle)
+                                                } else {
+                                                    Modifier
+                                                },
+                                            )
                                             // Coordinates are only needed while edit mode can start a
                                             // drag; keep the callback out of the normal scroll path.
                                             .then(

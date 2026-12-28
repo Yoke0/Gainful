@@ -1,5 +1,6 @@
 package com.yoke.gainful.designsystem.components
 
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,10 +18,17 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TooltipState
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,7 +57,7 @@ enum class GainfulTooltipPlacement {
  *
  * Use this when the anchor has no visible text. Do not repeat an already visible label, and keep
  * critical information out of tooltips. Hover, keyboard focus and long press are handled by
- * Material 3's [TooltipBox].
+ * Material 3's [TooltipBox]; the tooltip dismisses when the app window loses focus.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -59,11 +67,11 @@ fun GainfulPlainTooltip(
     placement: GainfulTooltipPlacement = GainfulTooltipPlacement.Above,
     content: @Composable () -> Unit,
 ) {
-    Box(modifier = modifier) {
+    WindowAwareTooltipAnchor(modifier) { state ->
         TooltipBox(
             positionProvider = TooltipDefaults.rememberTooltipPositionProvider(placement.toMaterial()),
             tooltip = { PlainTooltip { Text(text) } },
-            state = rememberTooltipState(),
+            state = state,
             content = content,
         )
     }
@@ -73,9 +81,9 @@ fun GainfulPlainTooltip(
  * A persistent Material 3 rich tooltip for definitions, scope differences or a follow-up action.
  *
  * The tooltip stays visible while hovered or focused and is dismissed by Escape, an outside tap or
- * its action. The Gainful theme raises the container to surfaceContainerHigh with a neutral border
- * so it separates from cards without adding decorative accents. Use [GainfulInfoTooltip] when the
- * tooltip needs an explicit info-icon affordance.
+ * its action, or when the app window loses focus. The Gainful theme raises the container to
+ * surfaceContainerHigh with a neutral border so it separates from cards without adding decorative
+ * accents. Use [GainfulInfoTooltip] when the tooltip needs an explicit info-icon affordance.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,8 +96,7 @@ fun GainfulRichTooltip(
     onAction: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    val state = rememberTooltipState(isPersistent = true)
-    Box(modifier = modifier) {
+    WindowAwareTooltipAnchor(modifier, isPersistent = true) { state ->
         GainfulRichTooltipBox(
             title = title,
             body = body,
@@ -119,10 +126,9 @@ fun GainfulInfoTooltip(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
-    val state = rememberTooltipState(isPersistent = true)
     val scope = rememberCoroutineScope()
 
-    Box(modifier = modifier) {
+    WindowAwareTooltipAnchor(modifier, isPersistent = true) { state ->
         GainfulRichTooltipBox(
             title = title,
             body = body,
@@ -215,6 +221,40 @@ private fun GainfulRichTooltipBox(
         },
         content = content,
     )
+}
+
+@Composable
+@OptIn(ExperimentalMaterial3Api::class)
+private fun WindowAwareTooltipAnchor(
+    modifier: Modifier,
+    isPersistent: Boolean = false,
+    content: @Composable (TooltipState) -> Unit,
+) {
+    val state = rememberTooltipState(isPersistent = isPersistent)
+    val window = LocalWindowInfo.current
+    // Keep Material's pointer handler mounted. Reattaching it turns the next in-bounds
+    // mouse move into a new Enter even if the pointer never left the anchor.
+    val gated =
+        remember(window, state) {
+            object : TooltipState by state {
+                override suspend fun show(mutatePriority: MutatePriority) {
+                    if (window.isWindowFocused) state.show(mutatePriority)
+                }
+            }
+        }
+    var anchorFocused by remember { mutableStateOf(false) }
+    var wasInactive by remember(window) { mutableStateOf(false) }
+    val windowFocused = window.isWindowFocused
+    LaunchedEffect(gated, windowFocused) {
+        if (!windowFocused) {
+            wasInactive = true
+            state.dismiss()
+        } else if (wasInactive) {
+            wasInactive = false
+            if (anchorFocused) gated.show(MutatePriority.PreventUserInput)
+        }
+    }
+    Box(modifier = modifier.onFocusChanged { anchorFocused = it.isFocused }) { content(gated) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

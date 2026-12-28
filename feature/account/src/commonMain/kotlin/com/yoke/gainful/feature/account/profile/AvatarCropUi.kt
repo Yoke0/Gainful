@@ -70,7 +70,11 @@ import com.yoke.gainful.designsystem.components.OverlayMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
 import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursor
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorEffect
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorHost
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.gainfulPointerCursor
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.file.ImageCrop
 import com.yoke.gainful.file.decodeImageBitmap
@@ -151,44 +155,46 @@ internal fun AvatarCropHost(
                     dismissOnClickOutside = !isUploading,
                 ),
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                val cardWidth = minOf(maxWidth, OverlayMaxWidth)
-                val cardHeight = minOf(maxHeight, 780.dp)
-                Box(
-                    modifier =
-                        Modifier
-                            .size(cardWidth, cardHeight)
-                            .shadow(
-                                elevation = 24.dp,
-                                shape = MaterialTheme.shapes.extraLarge,
-                                clip = false,
-                            )
-                            .clip(MaterialTheme.shapes.extraLarge)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .border(
-                                1.dp,
-                                MaterialTheme.colorScheme.outlineVariant,
-                                MaterialTheme.shapes.extraLarge,
-                            ),
+            GainfulPointerCursorHost(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    AvatarCropContent(
-                        isWide = true,
-                        image = decoded?.bitmap,
-                        imageFailed = decoded?.failed == true,
-                        zoom = zoom,
-                        offsetX = offsetX,
-                        offsetY = offsetY,
-                        isUploading = isUploading,
-                        error = error,
-                        onDismiss = dismiss,
-                        onZoom = onZoom,
-                        onOffset = onOffset,
-                        onReset = onReset,
-                        onConfirm = onConfirm,
-                    )
+                    val cardWidth = minOf(maxWidth, OverlayMaxWidth)
+                    val cardHeight = minOf(maxHeight, 780.dp)
+                    Box(
+                        modifier =
+                            Modifier
+                                .size(cardWidth, cardHeight)
+                                .shadow(
+                                    elevation = 24.dp,
+                                    shape = MaterialTheme.shapes.extraLarge,
+                                    clip = false,
+                                )
+                                .clip(MaterialTheme.shapes.extraLarge)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant,
+                                    MaterialTheme.shapes.extraLarge,
+                                ),
+                    ) {
+                        AvatarCropContent(
+                            isWide = true,
+                            image = decoded?.bitmap,
+                            imageFailed = decoded?.failed == true,
+                            zoom = zoom,
+                            offsetX = offsetX,
+                            offsetY = offsetY,
+                            isUploading = isUploading,
+                            error = error,
+                            onDismiss = dismiss,
+                            onZoom = onZoom,
+                            onOffset = onOffset,
+                            onReset = onReset,
+                            onConfirm = onConfirm,
+                        )
+                    }
                 }
             }
         }
@@ -621,11 +627,23 @@ private fun CropSlider(
     val currentOnValueChange = rememberUpdatedState(onValueChange)
     val description = stringResource(Res.string.avatar_crop_zoom)
     var widthPx by remember { mutableStateOf(0) }
+    var dragging by remember { mutableStateOf(false) }
     val fraction = ((value - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)).coerceIn(0f, 1f)
+    GainfulPointerCursorEffect(
+        active = dragging && enabled,
+        cursor = GainfulPointerCursor.DragActive,
+    )
     Canvas(
         modifier =
             modifier
                 .height(24.dp)
+                .gainfulPointerCursor(
+                    when {
+                        !enabled -> GainfulPointerCursor.Default
+                        dragging -> GainfulPointerCursor.DragActive
+                        else -> GainfulPointerCursor.DragIdle
+                    },
+                )
                 .semantics {
                     contentDescription = description
                     progressBarRangeInfo = ProgressBarRangeInfo(value, MIN_ZOOM..MAX_ZOOM)
@@ -652,14 +670,22 @@ private fun CropSlider(
                 }.pointerInput(enabled, widthPx) {
                     if (!enabled || widthPx <= 0) return@pointerInput
                     val thumbRadius = 5.dp.toPx()
-                    detectHorizontalDragGestures { change, _ ->
-                        change.consume()
-                        val fraction =
-                            ((change.position.x - thumbRadius) / (widthPx - thumbRadius * 2f))
-                                .coerceIn(0f, 1f)
-                        currentOnValueChange.value(
-                            MIN_ZOOM + fraction * (MAX_ZOOM - MIN_ZOOM),
-                        )
+                    try {
+                        detectHorizontalDragGestures(
+                            onDragStart = { dragging = true },
+                            onDragEnd = { dragging = false },
+                            onDragCancel = { dragging = false },
+                        ) { change, _ ->
+                            change.consume()
+                            val fraction =
+                                ((change.position.x - thumbRadius) / (widthPx - thumbRadius * 2f))
+                                    .coerceIn(0f, 1f)
+                            currentOnValueChange.value(
+                                MIN_ZOOM + fraction * (MAX_ZOOM - MIN_ZOOM),
+                            )
+                        }
+                    } finally {
+                        dragging = false
                     }
                 },
     ) {

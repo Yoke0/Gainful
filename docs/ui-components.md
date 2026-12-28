@@ -20,7 +20,7 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `GainfulPlainTooltip` / `GainfulRichTooltip` / `GainfulInfoTooltip` / `GainfulTooltipPlacement` | `components/Tooltip.kt` | Material 3 plain and rich tooltip wrappers; info icon trigger; placement enum |
 | `BottomBar` / `BottomBarItem` / `Modifier.pageBottomPadding()` | `components/BottomBar.kt` | Bottom navigation bar, item, and page bottom padding modifier |
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
-| `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` / `SidebarMinWidth` / `SidebarMaxWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item and width tokens; expanded width can be dragged between 180dp and 320dp with a resize cursor, collapsed width is 80dp |
+| `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` / `SidebarMinWidth` / `SidebarMaxWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item and width tokens; expanded width can be dragged between 180dp and 320dp with a resize cursor that persists during the drag, collapsed width is 80dp |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area, 12dp bottom inset, and `OverlayMaxWidth` (640dp) |
 | `GainfulAdaptiveSheet` / `GainfulSideSheet` | `components/AdaptiveSheet.kt` / `components/SideSheet.kt` | Adaptive sheet host: compact/medium widths use the bottom sheet, expanded and larger widths use the end-anchored 400dp modal side sheet. Supports `contentScrollable = false` for custom scroll bodies and `onCloseRequest` for close interception. |
 | `GainfulSheetFooter` | `components/SheetFooter.kt` | Shared sheet bottom action bar: one action fills width; two actions use a fixed `SheetFooterSecondaryWidth` (96dp) secondary plus a filling primary; stacks at narrow widths or large font scale; optional supporting content for notes/progress. |
@@ -46,6 +46,8 @@ Interactive components should use the shared modifiers in
 | `Modifier.gainfulCombinedClickable` | Click + long-press target with the shared feedback |
 | `Modifier.gainfulPressScale` | Optional press scale for navigation icons; apply before clip/background/border |
 | `Modifier.gainfulScrimClickable` | Silent click target for scrims and click absorbers; the only supported `indication = null` entry point |
+| `Modifier.gainfulPointerCursor` | Semantic desktop pointer cursor for drag handles, active drags, horizontal resizes, hand affordances, and chart crosshairs; no-op on non-desktop targets |
+| `GainfulPointerCursorHost` / `GainfulPointerCursorEffect` | Window-root host and effect for cursors that must persist while the pointer leaves the handle; higher-priority `Gesture` entries outrank `Hover` entries, and the host keeps a Default cursor mounted so descendant icons restore when the gesture ends |
 | `GainfulInteractionTokens` | Shared state-layer alphas, focus-ring dimensions, scale values, and timing |
 
 Rules:
@@ -59,6 +61,17 @@ Rules:
   and rows do not scale.
 - Selected, validation, and error states remain component-owned.
 - Scrims and click absorbers have no feedback by design.
+- Buttons, list rows, navigation items, menus, chips, switches, and tabs keep the native desktop
+  arrow cursor. Text fields, sliders, and text links keep Compose's own pointer icons.
+- Drag handles use `DragIdle`; active drags publish `DragActive` through
+  `GainfulPointerCursorEffect` so the cursor stays active after the pointer leaves the handle.
+  Custom sliders use `DragIdle` on hover and `DragActive` while dragging.
+  Resize handles use `HorizontalResize`; clear the effect on release, cancellation, and disable.
+  Hover-only effects use `GainfulPointerCursorPriority.Hover`; active gestures use the default
+  `Gesture` priority so a hover cannot override a drag.
+  Drag cursors use system hand cursors (macOS open/closed hand, other platforms Hand/Move); do not
+  bundle self-drawn cursor images.
+- Do not add raw `pointerHoverIcon` or AWT `Cursor` calls outside the design system.
 
 ## Theme and Styling
 
@@ -89,8 +102,14 @@ Rules:
   layer and keyboard focus ring.
 - Placement: top-bar actions use `Below`; collapsed sidebar items use `End`; inline metrics default
   to `Above`. Material 3 handles edge flipping.
+- Desktop tooltips dismiss when the app window loses focus. On desktop, shared focusable controls
+  restore the last keyboard focus when the window regains focus, so a focused tooltip anchor
+  restores its tooltip. Hover-only tooltips stay closed while the pointer remains over the anchor
+  (the pointer must leave and re-enter). Hover and focus state layers in `GainfulIndication` follow
+  the same focus rule; custom hover styles should check
+  `LocalWindowInfo.current.isWindowFocused`.
 - Do not use tooltips for critical information (fees, deletion consequences, sync conflicts),
-  already-labeled controls, chart data that needs pointer tracking, or drag handles. Keep the
+  already-labeled controls, chart data that needs pointer tracking, or reorder drag handles. Keep the
   custom chart tooltips and inline/dialog copy for those cases.
 - Add new strings to both `values/strings.xml` and `values-en/strings.xml`; reuse existing keys
   where possible.

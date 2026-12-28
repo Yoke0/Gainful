@@ -23,6 +23,8 @@ import com.yoke.gainful.app.PeriodicSyncEffect
 import com.yoke.gainful.app.desktopShellBackground
 import com.yoke.gainful.app.rememberIsForeground
 import com.yoke.gainful.designsystem.components.NavMotion
+import com.yoke.gainful.designsystem.interaction.GainfulFocusRestorationHost
+import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorHost
 import com.yoke.gainful.navigation.DesktopSidebarLayout
 import com.yoke.gainful.navigation.DesktopWindowTitleBar
 import com.yoke.gainful.navigation.LocalDesktopSidebarLayout
@@ -53,47 +55,49 @@ fun App(
 
         // Keep the app-drawn title bar above the session host so window controls stay available
         // during the splash, loading, and retry states.
-        Box(modifier = Modifier.fillMaxSize().then(shellModifier)) {
-            if (windowChrome.isDesktop) {
-                val sidebarState = remember { SidebarResizeState() }
-                val titleBarNavigationEnabled = remember { mutableStateOf(true) }
-                val sidebarWidth by
-                    animateDpAsState(
-                        targetValue = sidebarState.targetWidth,
-                        animationSpec = if (sidebarState.dragging) snap() else NavMotion.MoveDp,
-                        label = "sidebarWidth",
-                    )
-                SideEffect { onSidebarWidthChanged(sidebarWidth) }
-                CompositionLocalProvider(
-                    LocalDesktopSidebarLayout provides
-                        DesktopSidebarLayout(
-                            state = sidebarState,
-                            width = sidebarWidth,
-                        ),
-                    LocalDesktopTitleBarNavigationEnabled provides titleBarNavigationEnabled,
-                ) {
-                    if (titleBarActions != null) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            DesktopWindowTitleBar(
-                                height = windowChrome.titleBarHeight,
-                                sidebarWidth = sidebarWidth,
-                                sidebarExpanded = sidebarState.isExpanded,
-                                navigationEnabled = titleBarNavigationEnabled.value,
-                                isMaximized = windowChrome.isMaximized,
-                                onCollapseSidebar = sidebarState::collapse,
-                                onExpandSidebar = sidebarState::expand,
-                                actions = titleBarActions,
-                            )
-                            Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                                AppContent()
+        GainfulFocusRestorationHost(enabled = windowChrome.isDesktop) { focusRoot ->
+            GainfulPointerCursorHost(modifier = Modifier.fillMaxSize().then(shellModifier).then(focusRoot)) {
+                if (windowChrome.isDesktop) {
+                    val sidebarState = remember { SidebarResizeState() }
+                    val titleBarNavigationEnabled = remember { mutableStateOf(true) }
+                    val sidebarWidth by
+                        animateDpAsState(
+                            targetValue = sidebarState.targetWidth,
+                            animationSpec = if (sidebarState.dragging) snap() else NavMotion.MoveDp,
+                            label = "sidebarWidth",
+                        )
+                    SideEffect { onSidebarWidthChanged(sidebarWidth) }
+                    CompositionLocalProvider(
+                        LocalDesktopSidebarLayout provides
+                            DesktopSidebarLayout(
+                                state = sidebarState,
+                                width = sidebarWidth,
+                            ),
+                        LocalDesktopTitleBarNavigationEnabled provides titleBarNavigationEnabled,
+                    ) {
+                        if (titleBarActions != null) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                DesktopWindowTitleBar(
+                                    height = windowChrome.titleBarHeight,
+                                    sidebarWidth = sidebarWidth,
+                                    sidebarExpanded = sidebarState.isExpanded,
+                                    navigationEnabled = titleBarNavigationEnabled.value,
+                                    isMaximized = windowChrome.isMaximized,
+                                    onCollapseSidebar = sidebarState::collapse,
+                                    onExpandSidebar = sidebarState::expand,
+                                    actions = titleBarActions,
+                                )
+                                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                                    AppContent()
+                                }
                             }
+                        } else {
+                            AppContent()
                         }
-                    } else {
-                        AppContent()
                     }
+                } else {
+                    AppContent()
                 }
-            } else {
-                AppContent()
             }
         }
     }

@@ -27,6 +27,7 @@ h2 = "2.6.260"
 icu4j = "79.1"
 jakarta-mail = "2.0.2"
 jetbrains-lifecycle = "2.11.0"
+jna = "5.19.1"
 junit = "4.13.2"
 koin = "4.2.2"
 kotlin = "2.5.0"
@@ -89,6 +90,7 @@ h2-driver = { module = "com.h2database:h2", version.ref = "h2" }
 icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
 jakarta-mail = { module = "com.sun.mail:jakarta.mail", version.ref = "jakarta-mail" }
 jetbrains-navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version.ref = "multiplatform-nav3-ui" }
+jna = { module = "net.java.dev.jna:jna", version.ref = "jna" }
 junit = { module = "junit:junit", version.ref = "junit" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
