@@ -40,22 +40,25 @@ defaults to an empty string and is compiled into the client; rebuild after chang
 ./gradlew :desktopApp:packageDmg
 ```
 
-Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native traffic
-lights and extends Compose content under the transparent title bar. On Windows and Linux the
-window hides native decorations and draws its own title bar with the brand and sidebar header on
-the left and window controls on the right. On macOS, Windows, and Linux, double-clicking the title
-bar toggles the window between its floating size and a maximized window that fills the available
-screen area. The window remembers its size, position, and floating, maximized, or fullscreen state
-across launches. Platform-specific window chrome lives under
-`desktopApp/src/main/kotlin/com/yoke/gainful/window/`, with dedicated macOS, Windows, and Linux
-implementations and a native-title-bar fallback for other desktop OSes behind
-`WindowPlatform`. On macOS the content panel stays immersive under the native title bar while
-page headers use the same top app bar height as Windows and Linux; the sidebar header stays below
-the native traffic lights. App-drawn title bars reserve their own row above the content, so page
-top bars and overlays keep their normal metrics. Their drag area uses Compose's
-`WindowDraggableArea`. Window controls prefer system-provided glyphs or icons (Segoe Fluent
-Icons / Segoe MDL2 Assets on Windows, the active icon theme on Linux) and fall back to bundled
-vector icons when unavailable.
+Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native
+traffic lights and extends Compose content under the transparent title bar; the window outline
+follows the system-provided macOS radius. On Windows the window hides native decorations and
+draws its own 44dp title bar with the brand and sidebar header on the left and window controls on
+the right; Windows 11 uses the native DWM corner preference (the system's maximum 8px), while
+Windows 10 keeps square corners. On Linux the window hides native decorations, keeps square
+corners, and draws the same 44dp title bar. On macOS, Windows, and Linux, double-clicking the
+title bar toggles the window between its floating size and a maximized window that fills the
+available screen area. The window remembers its size, position, and floating, maximized, or
+fullscreen state across launches.
+Platform-specific window chrome lives under `desktopApp/src/main/kotlin/com/yoke/gainful/window/`,
+with dedicated macOS, Windows, and Linux implementations and a native-title-bar fallback for other
+desktop OSes behind `WindowPlatform`. On macOS the content panel stays immersive under the native
+title bar while page headers use the same top app bar height as Windows and Linux; the sidebar
+header stays below the native traffic lights and uses the same 44dp brand row. App-drawn title
+bars reserve their own row above the content, so page top bars and overlays keep their normal
+metrics. Their drag area uses Compose's `WindowDraggableArea`. The title bar controls are 46x32dp
+and use Compose-drawn 10dp vector glyphs, so they do not depend on Segoe Fluent Icons, Segoe MDL2
+Assets, or the Linux icon theme. The brand header uses a 28dp logo and a 30dp collapse button.
 
 ### iOS
 

@@ -25,7 +25,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 - **多账号与同步** — 本机多账号数据隔离；登录后可同步交易与自选，支持多端会话管理。
 - **本地优先** — 行情与 K 线缓存，弱网或离线时仍可查看已有数据。
 - **服务端** — Ktor + PostgreSQL，提供 JWT 认证、邮箱验证、会话管理、限流与 Flyway 迁移。
-- **桌面体验** — 可折叠/调宽侧边栏、窗口状态记忆、原生文件选择器与系统标题栏适配。
+- **桌面体验** — 可折叠/调宽侧边栏、窗口状态记忆、原生文件选择器、Windows/Linux 应用自绘标题栏，Windows 11 使用系统圆角。
 
 ## 多端
 
@@ -38,7 +38,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 
 桌面端不是把手机界面简单放大，而是提供独立的侧边栏工作区：侧边栏可在 180–320dp 之间拖拽
 调宽，可收起为图标栏；窗口大小、位置与最大化状态会被记住。macOS 保留原生窗口控制按钮
-（红绿灯），Windows/Linux 使用应用自绘标题栏。
+（红绿灯），Windows/Linux 使用应用自绘标题栏；Windows 11 使用 DWM 系统圆角，Linux 保持直角。
 
 ## 界面预览
 

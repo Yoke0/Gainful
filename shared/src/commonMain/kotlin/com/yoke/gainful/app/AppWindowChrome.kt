@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Height of the app-drawn desktop title bar. */
-val DesktopWindowTitleBarHeight = 36.dp
+val DesktopWindowTitleBarHeight = 44.dp
 
 /**
  * Window actions supplied by a host that draws its own title bar.

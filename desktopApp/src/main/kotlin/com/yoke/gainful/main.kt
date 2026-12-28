@@ -11,6 +11,7 @@ import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +31,7 @@ import com.yoke.gainful.app.WindowTitleBarActions
 import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.window.MIN_WINDOW_HEIGHT
 import com.yoke.gainful.window.MIN_WINDOW_WIDTH
+import com.yoke.gainful.window.WindowShapeController
 import com.yoke.gainful.window.detectWindowPlatform
 import com.yoke.gainful.window.rememberWindowController
 import java.awt.Color
@@ -61,15 +63,36 @@ fun main() {
         ) {
             val windowScope = this
             val sidebarWidth = remember { SidebarWidthHolder() }
-            DisposableEffect(window, platform, windowController.toggleMaximized) {
+            val shapeController =
+                remember(window, platform) {
+                    WindowShapeController(
+                        window = window,
+                        platform = platform,
+                    )
+                }
+            val toggleMaximized =
+                remember(window, platform, windowController) {
+                    {
+                        platform.prepareMaximize(window)
+                        windowController.toggleMaximized()
+                    }
+                }
+            DisposableEffect(window, platform, toggleMaximized) {
                 val cleanup =
                     platform.installHooks(
                         window = window,
                         state = state,
-                        onToggleMaximized = windowController.toggleMaximized,
+                        onToggleMaximized = toggleMaximized,
                         sidebarWidth = { sidebarWidth.value },
                     )
                 onDispose(cleanup)
+            }
+            DisposableEffect(shapeController) {
+                shapeController.install(state.placement)
+                onDispose(shapeController::dispose)
+            }
+            LaunchedEffect(shapeController, state.placement) {
+                shapeController.update(state.placement)
             }
 
             SideEffect {
@@ -85,10 +108,10 @@ fun main() {
             val titleBarHeight = platform.titleBarHeight(state.placement)
             val titleBarActions =
                 if (platform.customTitleBar) {
-                    remember(state, windowController, platform) {
+                    remember(state, windowController, platform, toggleMaximized) {
                         WindowTitleBarActions(
                             onMinimize = { state.isMinimized = true },
-                            onToggleMaximize = windowController.toggleMaximized,
+                            onToggleMaximize = toggleMaximized,
                             onClose = {
                                 windowController.saveWindowState()
                                 exitApplication()
@@ -112,7 +135,7 @@ fun main() {
                 if (platform.customTitleBar) {
                     windowScope.WindowTitleBarDragArea(
                         height = titleBarHeight,
-                        onDoubleClick = windowController.toggleMaximized,
+                        onDoubleClick = toggleMaximized,
                     )
                 }
                 CompositionLocalProvider(
