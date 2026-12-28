@@ -43,6 +43,21 @@ ownership, account lifecycle, and migration. The API contract is in
 | widget snapshot | Platform widget storage | Account, written only by the active session | Cleared or replaced when the active session changes |
 | theme / language | DataStore device-level | Device | Current app is dark-only; language follows the system |
 
+### Desktop storage
+
+On desktop, Room and DataStore use the platform application-data directory rather than the
+install directory or a temporary directory:
+
+- macOS: `~/Library/Application Support/Gainful`
+- Windows: `%LOCALAPPDATA%\Gainful`
+- Linux: `${XDG_DATA_HOME:-~/.local/share}/gainful`
+
+Older desktop builds stored `gainful.db` and `gainful.datastore_pb` in `java.io.tmpdir`. On the
+first launch after this change, those files are copied into the application-data directory and
+renamed with a `.migrated` suffix. Uninstalling the app does not remove the application-data
+directory; use the in-app account/data controls to remove local account data. KSafe token
+material remains in its own per-user location and is not moved by this migration.
+
 ## Lifecycle
 
 `AccountSessionManager` coordinates entering, switching, logging out, removing, expiring, and
@@ -122,3 +137,7 @@ Public market data and Coil cache are not migrated per account and remain shared
 - `core/proto/src/commonMain/proto/com/yoke/gainful/proto/`
   - `gainful_data.proto`, `account_data.proto`, `local_account.proto`,
     `active_session.proto`, `recent_accounts.proto`, `legacy_account_migration.proto`
+- `core/common/src/jvmMain/kotlin/com/yoke/gainful/common/DesktopAppData.kt`
+  - Desktop data directory resolution and legacy temporary-directory migration
+- `desktopApp/src/main/kotlin/com/yoke/gainful/DesktopInstance.kt`
+  - Desktop single-instance lock and window activation

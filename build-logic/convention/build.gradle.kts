@@ -57,5 +57,9 @@ gradlePlugin {
             id = "gainful.feature.library"
             implementationClass = "GainfulFeatureLibraryPlugin"
         }
+        register("gainfulDesktopApplication") {
+            id = "gainful.desktop.application"
+            implementationClass = "GainfulDesktopApplicationPlugin"
+        }
     }
 }

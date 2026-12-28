@@ -163,6 +163,7 @@ wire = { id = "com.squareup.wire", version.ref = "wire" }
 # Convention plugins from the included build-logic build. "unspecified" is the
 # sentinel version for plugins resolved from an included build.
 gainful-feature-library = { id = "gainful.feature.library", version = "unspecified" }
+gainful-desktop-application = { id = "gainful.desktop.application", version = "unspecified" }
 gainful-kmp-android-library = { id = "gainful.kmp.android.library", version = "unspecified" }
 gainful-kmp-compose-library = { id = "gainful.kmp.compose.library", version = "unspecified" }
 gainful-kmp-library = { id = "gainful.kmp.library", version = "unspecified" }

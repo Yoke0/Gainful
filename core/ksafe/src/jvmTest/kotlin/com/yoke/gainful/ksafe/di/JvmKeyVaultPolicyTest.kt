@@ -1,5 +1,6 @@
 package com.yoke.gainful.ksafe.di
 
+import com.yoke.gainful.common.DesktopOs
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -7,18 +8,17 @@ import kotlin.test.assertTrue
 class JvmKeyVaultPolicyTest {
     @Test
     fun defaultsToSoftwareOnlyOnMac() {
-        assertTrue(shouldDefaultToSoftwareVault("Mac OS X", null, null))
-        assertTrue(shouldDefaultToSoftwareVault("Darwin", null, null))
-        assertFalse(shouldDefaultToSoftwareVault("Windows 11", null, null))
-        assertFalse(shouldDefaultToSoftwareVault("Linux", null, null))
-        assertFalse(shouldDefaultToSoftwareVault("", null, null))
+        assertTrue(shouldDefaultToSoftwareVault(DesktopOs.MACOS, null, null))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.WINDOWS, null, null))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.LINUX, null, null))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.OTHER, null, null))
     }
 
     @Test
     fun honorsExplicitPropertyAndEnvironment() {
-        assertFalse(shouldDefaultToSoftwareVault("Mac OS X", "os", null))
-        assertFalse(shouldDefaultToSoftwareVault("Mac OS X", null, "os"))
-        assertFalse(shouldDefaultToSoftwareVault("Mac OS X", "software", null))
-        assertFalse(shouldDefaultToSoftwareVault("Mac OS X", null, "software"))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.MACOS, "os", null))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.MACOS, null, "os"))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.MACOS, "software", null))
+        assertFalse(shouldDefaultToSoftwareVault(DesktopOs.MACOS, null, "software"))
     }
 }

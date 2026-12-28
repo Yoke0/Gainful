@@ -31,6 +31,7 @@ kotlin {
             implementation(libs.androidx.sqlite.bundled)
         }
         jvmMain.dependencies {
+            implementation(projects.core.common)
             implementation(libs.sqlite.bundled)
             implementation(libs.androidx.sqlite.bundled)
         }

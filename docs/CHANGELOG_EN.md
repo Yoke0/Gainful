@@ -2,6 +2,24 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Build & Release
+
+- Store desktop Room and DataStore files in the user application-data directory and migrate legacy temporary-directory data on first launch
+- Add a desktop single-instance lock; a second launch activates the existing window
+- Centralize desktop OS detection in `DesktopOs` instead of parsing OS names in each module
+- Move desktop packaging configuration into the `gainful.desktop.application` convention plugin; `desktopApp/build.gradle.kts` now only applies the plugin
+- Group desktop packaging helpers under the `com.yoke.gainful.desktop` package; keep the plugin entry point at the convention root
+- Keep icon tooling dependencies under `scripts/icons/`; single-file scripts remain in the `scripts/` root
+- Fix monochrome overlaying the full icon and vector conversion failing for 108 viewBox SVGs
+- Replace the icon generator with `scripts/icons/generate-app-icons.py`, generating iOS, desktop, Android, and Compose icons from one SVG
+- Add a stable Windows upgrade UUID, app icon, Start menu/desktop shortcuts, publisher, and copyright metadata
+- Windows 1.4.1 and earlier did not include an upgrade UUID; the first upgrade may require manually uninstalling the old package
+- Add localized macOS display names, the finance category, the macOS 13 minimum, signing, and notarization configuration
+- Add Linux icons, application menu entry, package name, category, maintainer, and localized `.desktop` names
+- Add desktop signing verification, architecture-specific artifact names, SHA-256 checksums, and GitHub Release publishing
+
 ## [1.4.1] - 2026-12-27
 
 ### Added

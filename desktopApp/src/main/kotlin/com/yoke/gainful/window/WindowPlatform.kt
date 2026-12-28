@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
+import com.yoke.gainful.common.DesktopOs
 
 /**
  * Host-specific window chrome and native window behavior.
@@ -55,16 +56,12 @@ internal interface WindowPlatform {
 }
 
 internal fun detectWindowPlatform(
-    osName: String = System.getProperty("os.name").orEmpty(),
+    os: DesktopOs = DesktopOs.current(),
 ): WindowPlatform =
     when {
-        osName.startsWith("Mac", ignoreCase = true) ||
-            osName.startsWith("Darwin", ignoreCase = true) -> MacOsPlatform
-
-        osName.startsWith("Windows", ignoreCase = true) -> WindowsPlatform
-
-        osName.contains("Linux", ignoreCase = true) -> LinuxPlatform
-
+        os.isMacOs -> MacOsPlatform
+        os.isWindows -> WindowsPlatform
+        os.isLinux -> LinuxPlatform
         else -> OtherPlatform
     }
 

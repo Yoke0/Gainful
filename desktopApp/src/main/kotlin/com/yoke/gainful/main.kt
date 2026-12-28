@@ -28,6 +28,7 @@ import androidx.compose.ui.window.application
 import com.yoke.gainful.app.AppWindowChrome
 import com.yoke.gainful.app.LocalAppWindowChrome
 import com.yoke.gainful.app.WindowTitleBarActions
+import com.yoke.gainful.common.desktopAppDataDirectory
 import com.yoke.gainful.di.initKoin
 import com.yoke.gainful.window.MIN_WINDOW_HEIGHT
 import com.yoke.gainful.window.MIN_WINDOW_WIDTH
@@ -36,6 +37,10 @@ import com.yoke.gainful.window.detectWindowPlatform
 import com.yoke.gainful.window.rememberWindowController
 import java.awt.Color
 import java.awt.Dimension
+import java.awt.Image
+import java.io.File
+import javax.imageio.ImageIO
+import javax.swing.SwingUtilities
 
 private val WindowBackground = Color(7, 11, 21)
 
@@ -44,112 +49,144 @@ private class SidebarWidthHolder {
 }
 
 fun main() {
-    initKoin()
-    val platform = detectWindowPlatform()
-
-    application {
-        var title by remember { mutableStateOf("") }
-        val windowController = rememberWindowController()
-        val state = windowController.state
-
-        Window(
-            onCloseRequest = {
-                windowController.saveWindowState()
-                exitApplication()
+    val dataDir = desktopAppDataDirectory()
+    val activationCount = mutableStateOf(0)
+    val instance =
+        DesktopInstance(
+            lockFile = File(dataDir, "instance.lock"),
+            portFile = File(dataDir, "instance.port"),
+            onActivate = {
+                SwingUtilities.invokeLater { activationCount.value += 1 }
             },
-            title = title,
-            state = state,
-            undecorated = platform.customTitleBar,
-        ) {
-            val windowScope = this
-            val sidebarWidth = remember { SidebarWidthHolder() }
-            val shapeController =
-                remember(window, platform) {
-                    WindowShapeController(
-                        window = window,
-                        platform = platform,
-                    )
-                }
-            val toggleMaximized =
-                remember(window, platform, windowController) {
-                    {
-                        platform.prepareMaximize(window)
-                        windowController.toggleMaximized()
-                    }
-                }
-            DisposableEffect(window, platform, toggleMaximized) {
-                val cleanup =
-                    platform.installHooks(
-                        window = window,
-                        state = state,
-                        onToggleMaximized = toggleMaximized,
-                        sidebarWidth = { sidebarWidth.value },
-                    )
-                onDispose(cleanup)
-            }
-            DisposableEffect(shapeController) {
-                shapeController.install(state.placement)
-                onDispose(shapeController::dispose)
-            }
-            LaunchedEffect(shapeController, state.placement) {
-                shapeController.update(state.placement)
-            }
+        )
+    if (!instance.tryAcquire()) return
 
-            SideEffect {
-                window.minimumSize = Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
-                // Match the app background while Compose renders the first frame.
-                window.background = WindowBackground
-                window.contentPane.background = WindowBackground
-                platform.configure(window)
-            }
+    try {
+        initKoin()
+        val platform = detectWindowPlatform()
 
-            val isMaximized =
-                platform.customTitleBar && state.placement == WindowPlacement.Maximized
-            val titleBarHeight = platform.titleBarHeight(state.placement)
-            val titleBarActions =
-                if (platform.customTitleBar) {
-                    remember(state, windowController, platform, toggleMaximized) {
-                        WindowTitleBarActions(
-                            onMinimize = { state.isMinimized = true },
-                            onToggleMaximize = toggleMaximized,
-                            onClose = {
-                                windowController.saveWindowState()
-                                exitApplication()
-                            },
+        application {
+            var title by remember { mutableStateOf("") }
+            val windowController = rememberWindowController()
+            val state = windowController.state
+
+            Window(
+                onCloseRequest = {
+                    windowController.saveWindowState()
+                    exitApplication()
+                },
+                title = title,
+                state = state,
+                undecorated = platform.customTitleBar,
+            ) {
+                val windowScope = this
+                val sidebarWidth = remember { SidebarWidthHolder() }
+                val windowIcon = remember { loadWindowIcon() }
+                val shapeController =
+                    remember(window, platform) {
+                        WindowShapeController(
+                            window = window,
+                            platform = platform,
                         )
                     }
-                } else {
-                    null
+                val toggleMaximized =
+                    remember(window, platform, windowController) {
+                        {
+                            platform.prepareMaximize(window)
+                            windowController.toggleMaximized()
+                        }
+                    }
+                DisposableEffect(window, platform, toggleMaximized) {
+                    val cleanup =
+                        platform.installHooks(
+                            window = window,
+                            state = state,
+                            onToggleMaximized = toggleMaximized,
+                            sidebarWidth = { sidebarWidth.value },
+                        )
+                    onDispose(cleanup)
                 }
-            val windowChrome =
-                remember(isMaximized, titleBarHeight, titleBarActions) {
-                    AppWindowChrome(
-                        isDesktop = true,
-                        titleBarHeight = titleBarHeight,
-                        isMaximized = isMaximized,
-                        titleBarActions = titleBarActions,
-                    )
+                DisposableEffect(shapeController) {
+                    shapeController.install(state.placement)
+                    onDispose(shapeController::dispose)
+                }
+                LaunchedEffect(shapeController, state.placement) {
+                    shapeController.update(state.placement)
+                }
+                LaunchedEffect(activationCount.value) {
+                    if (activationCount.value > 0) {
+                        windowController.state.isMinimized = false
+                        window.toFront()
+                        window.requestFocus()
+                    }
                 }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                if (platform.customTitleBar) {
-                    windowScope.WindowTitleBarDragArea(
-                        height = titleBarHeight,
-                        onDoubleClick = toggleMaximized,
-                    )
+                SideEffect {
+                    window.minimumSize = Dimension(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+                    // Match the app background while Compose renders the first frame.
+                    window.background = WindowBackground
+                    window.contentPane.background = WindowBackground
+                    windowIcon?.let { window.iconImage = it }
+                    platform.configure(window)
                 }
-                CompositionLocalProvider(
-                    LocalAppWindowChrome provides windowChrome,
-                ) {
-                    App(
-                        onTitleReady = { title = it },
-                        onSidebarWidthChanged = { sidebarWidth.value = it },
-                    )
+
+                val isMaximized =
+                    platform.customTitleBar && state.placement == WindowPlacement.Maximized
+                val titleBarHeight = platform.titleBarHeight(state.placement)
+                val titleBarActions =
+                    if (platform.customTitleBar) {
+                        remember(state, windowController, platform, toggleMaximized) {
+                            WindowTitleBarActions(
+                                onMinimize = { state.isMinimized = true },
+                                onToggleMaximize = toggleMaximized,
+                                onClose = {
+                                    windowController.saveWindowState()
+                                    exitApplication()
+                                },
+                            )
+                        }
+                    } else {
+                        null
+                    }
+                val windowChrome =
+                    remember(isMaximized, titleBarHeight, titleBarActions) {
+                        AppWindowChrome(
+                            isDesktop = true,
+                            titleBarHeight = titleBarHeight,
+                            isMaximized = isMaximized,
+                            titleBarActions = titleBarActions,
+                        )
+                    }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (platform.customTitleBar) {
+                        windowScope.WindowTitleBarDragArea(
+                            height = titleBarHeight,
+                            onDoubleClick = toggleMaximized,
+                        )
+                    }
+                    CompositionLocalProvider(
+                        LocalAppWindowChrome provides windowChrome,
+                    ) {
+                        App(
+                            onTitleReady = { title = it },
+                            onSidebarWidthChanged = { sidebarWidth.value = it },
+                        )
+                    }
                 }
             }
         }
+    } finally {
+        instance.close()
     }
 }
+
+private fun loadWindowIcon(): Image? =
+    runCatching {
+        Thread.currentThread().contextClassLoader
+            ?.getResourceAsStream("icon.png")
+            ?.use { ImageIO.read(it) }
+    }.getOrNull()
 
 /**
  * Transparent drag target behind the Compose title bar. Controls above it keep their own clicks,

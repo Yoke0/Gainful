@@ -22,6 +22,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(libs.jna)
+            implementation(projects.core.common)
         }
         // The headless Compose runtime harness uses the JVM implementation, not Android stubs.
         jvmTest.dependencies {

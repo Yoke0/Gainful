@@ -38,6 +38,8 @@ defaults to an empty string and is compiled into the client; rebuild after chang
 ./gradlew :desktopApp:run
 ./gradlew :desktopApp:hotRun --auto
 ./gradlew :desktopApp:packageDmg
+./gradlew :desktopApp:packageMsi
+./gradlew :desktopApp:packageDeb
 ```
 
 Desktop uses a persistent, collapsible sidebar shell. On macOS the window keeps the native
@@ -59,6 +61,37 @@ bars reserve their own row above the content, so page top bars and overlays keep
 metrics. Their drag area uses Compose's `WindowDraggableArea`. The title bar controls are 46x32dp
 and use Compose-drawn 10dp vector glyphs, so they do not depend on Segoe Fluent Icons, Segoe MDL2
 Assets, or the Linux icon theme. The brand header uses a 28dp logo and a 30dp collapse button.
+
+Desktop packaging is configured by the `gainful.desktop.application` convention plugin, with the
+desktop packaging helpers under `build-logic/convention/src/main/kotlin/com/yoke/gainful/desktop`.
+macOS display names are
+localized with `InfoPlist.strings`; Linux `.desktop` names are localized after `packageDeb`.
+The supported desktop matrix is macOS 13+ Apple Silicon, Windows 10+ x64, and Ubuntu 22.04+ x64.
+
+App icons are generated from `branding/app-icon.svg` with `scripts/icons/generate-app-icons.py`:
+
+```bash
+npm --prefix scripts/icons install
+python3 -m pip install -r scripts/icons/requirements.txt
+python3 scripts/icons/generate-app-icons.py
+```
+
+The script writes iOS, desktop, Android, and Compose assets under `build/icon-output` by default.
+Pass `--install` to copy them into the iOS asset catalog, desktop resources, Android `res/`, and
+the Compose design-system drawable. The SVG uses `background`, `android-background`,
+`foreground`, and `monochrome` groups; `data-foreground-padding` on the root controls adaptive
+foreground padding.
+
+Desktop OS detection is centralized in `core/common/.../DesktopOs.kt`. Use `DesktopOs.current()`
+and its platform flags for OS branching instead of parsing `os.name`. The desktop Gradle build
+script uses Gradle's `OperatingSystem` for build-time conditions.
+
+Desktop Room and DataStore files live under `~/Library/Application Support/Gainful` on macOS,
+`%LOCALAPPDATA%\Gainful` on Windows, and `$XDG_DATA_HOME/gainful` (or
+`~/.local/share/gainful`) on Linux. On first launch the app migrates legacy files from the old
+temporary directory. A per-user lock in the same directory prevents a second instance from
+opening the database. Signing, notarization, and release steps are in
+[desktop-release.md](desktop-release.md).
 
 ### iOS
 
