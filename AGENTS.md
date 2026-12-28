@@ -11,6 +11,7 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 - Project overview: [`README.md`](README.md) / [`README.en.md`](README.en.md)
 - Architecture and project structure: [`docs/architecture.md`](docs/architecture.md)
 - Development guide: [`docs/development.md`](docs/development.md)
+- Desktop release guide: [`docs/desktop-release.md`](docs/desktop-release.md)
 - Documentation index: [`docs/README.md`](docs/README.md)
 - Server API, security, project structure, environment, deployment, migrations: [`server/README.md`](server/README.md)
 - Stable client/server API contract: [`docs/api-contract.md`](docs/api-contract.md)
@@ -65,6 +66,9 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 # Desktop
 ./gradlew :desktopApp:run                  # standard
 ./gradlew :desktopApp:hotRun --auto        # hot reload
+./gradlew :desktopApp:packageDmg           # macOS arm64 DMG
+./gradlew :desktopApp:packageMsi           # Windows x64 MSI
+./gradlew :desktopApp:packageDeb           # Linux x64 deb
 
 # iOS — open in Xcode (requires TEAM_ID in iosApp/Configuration/Config.xcconfig)
 open iosApp/iosApp.xcodeproj
@@ -94,6 +98,7 @@ Run the relevant tests after changes. CI runs all three plus `:androidApp:assemb
 - **No fully-qualified references** — always import then use directly. E.g. `delay(1000.milliseconds)` not `kotlinx.coroutines.delay(1000)`, `Clock.System.now()` not `kotlin.time.Clock.System.now()`
 - **Duration overloads for time APIs** — use the `Duration` overloads for coroutine and flow timing APIs (`delay`, `withTimeout`, `withTimeoutOrNull`, `advanceTimeBy`, `debounce`, `sample`, `timeout`, etc.): `delay(1000.milliseconds)`, not `delay(1000)`. Keep `Long` constants and config fields as-is and convert at the call site.
 - **English-only source code and comments** — use English for identifiers, comments, docstrings, and developer-facing text. Keep localized UI copy in `composeResources/`; do not hardcode Chinese text in source files. Preserve Chinese UI translations in `values/strings.xml` and provide English translations in `values-en/strings.xml`.
+- **Desktop OS detection** — use `DesktopOs.current()` from `core/common` for OS branching instead of parsing `os.name`; the desktop build script uses Gradle's `OperatingSystem`.
 - **Shared API failures** — use `Failure` in `api/contract` (`Failure.Http` carries Ktor `HttpStatusCode`; `Failure.Transport` covers client transport failures) and `FailureResponse` on the wire. Feature UI keeps only local validation errors and uses `FailureMessage` from `core/ui`; do not reintroduce `ApiError`/`ApiFailure` or duplicate generic API error enums.
 
 ## Dependency Rules

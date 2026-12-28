@@ -100,7 +100,8 @@ Versions are managed in [`gradle/libs.versions.toml`](../gradle/libs.versions.to
 
 - **Android**: minSdk 26, targetSdk 37, compileSdk 37.1.
 - **iOS**: iOS 18.2+, arm64 device and Apple Silicon simulator.
-- **Desktop**: JVM app for macOS, Windows, and Linux; packaged distributions include a runtime.
+- **Desktop**: JVM app for macOS 13+ (Apple Silicon), Windows 10+ (x64), and Ubuntu 22.04+
+  (x64); packaged distributions include a runtime.
 - **Server**: Ktor on the JVM with PostgreSQL in production and H2 for tests.
 
 ## Related documents

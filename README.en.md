@@ -39,7 +39,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 | --- | --- | --- |
 | Android | 26+ | Phones and tablets; bottom navigation, wide-screen rail, home-screen widget |
 | iOS | 18.2+ | iPhone and iPad; home-screen widget |
-| Desktop | macOS / Windows / Linux | Collapsible sidebar, remembered window state, native file pickers |
+| Desktop | macOS 13+ / Windows 10+ / Ubuntu 22.04+ | Collapsible sidebar, remembered window state, native file pickers |
 | Server | Ktor + PostgreSQL | JWT auth, session management, transaction and watchlist sync APIs |
 
 Desktop is a dedicated sidebar workspace rather than a stretched phone UI: the sidebar resizes
@@ -89,6 +89,9 @@ sheets for large windows.
 
 `hotRun --auto` enables hot reload. Package the desktop app with `packageDmg`, `packageMsi`, or
 `packageDeb` for macOS, Windows, and Linux respectively.
+
+Desktop supports macOS 13+ (Apple Silicon), Windows 10+ (x64), and Ubuntu 22.04+ (x64). See the
+[desktop release guide](docs/desktop-release.md) for data locations, signing, and release steps.
 
 ### iOS
 

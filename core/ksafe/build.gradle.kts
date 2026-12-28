@@ -17,6 +17,9 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.koin.android)
         }
+        jvmMain.dependencies {
+            implementation(projects.core.common)
+        }
         jvmTest.dependencies {
             implementation(libs.kotlin.testJunit)
         }

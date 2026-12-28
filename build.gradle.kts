@@ -24,12 +24,12 @@ allprojects {
 spotless {
     kotlin {
         target("**/*.kt")
-        targetExclude("**/build/**", ".tmp/**")
+        targetExclude("**/build/**", ".tmp/**", ".agents/**")
         ktlint(libs.versions.ktlint.get())
     }
     kotlinGradle {
         target("**/*.gradle.kts")
-        targetExclude("**/build/**", ".tmp/**")
+        targetExclude("**/build/**", ".tmp/**", ".agents/**")
         ktlint(libs.versions.ktlint.get())
     }
 }

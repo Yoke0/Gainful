@@ -1,5 +1,6 @@
 package com.yoke.gainful.designsystem.interaction
 
+import com.yoke.gainful.common.DesktopOs
 import java.awt.GraphicsEnvironment
 import java.awt.image.BaseMultiResolutionImage
 import java.awt.image.BufferedImage
@@ -11,7 +12,7 @@ import kotlin.test.assertTrue
 class GainfulPointerCursorSystemCursorTest {
     @Test
     fun macOsDragCursorsUseSystemHandCursors() {
-        if (!System.getProperty("os.name").orEmpty().startsWith("Mac", ignoreCase = true)) return
+        if (!DesktopOs.current().isMacOs) return
         if (GraphicsEnvironment.isHeadless()) return
 
         assertTrue(

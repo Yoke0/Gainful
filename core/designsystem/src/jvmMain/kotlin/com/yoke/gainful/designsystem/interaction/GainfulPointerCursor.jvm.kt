@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
+import com.yoke.gainful.common.DesktopOs
 import java.awt.Cursor
 import java.awt.Graphics2D
 import java.awt.GraphicsEnvironment
@@ -31,7 +32,7 @@ internal fun GainfulPointerCursor.awtCursorType(): Int =
         GainfulPointerCursor.Crosshair -> Cursor.CROSSHAIR_CURSOR
     }
 
-private val isMacOs = System.getProperty("os.name").orEmpty().startsWith("Mac", ignoreCase = true)
+private val isMacOs = DesktopOs.current().isMacOs
 
 /**
  * AWT's MOVE_CURSOR is visually identical to the default arrow on macOS. Use the system

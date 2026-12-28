@@ -9,9 +9,37 @@ concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  actions: read
+  contents: write
+
 jobs:
+  version:
+    name: Validate version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d'=' -f2)
+          if [ -z "$VERSION" ]; then
+            echo "VERSION_NAME is missing from gradle.properties" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME#v}" != "$VERSION" ]]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match VERSION_NAME=${VERSION}" >&2
+            exit 1
+          fi
+
   android:
     name: Android APK
+    needs: version
     runs-on: ubuntu-latest
 
     steps:
@@ -32,12 +60,19 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
+          if [ -z "$SERVER_BASE_URL" ] && [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            echo "SERVER_BASE_URL is required for tag releases." >&2
+            exit 1
+          fi
           # Server URL (required for working APK)
           if [ -n "$SERVER_BASE_URL" ]; then
             echo "SERVER_BASE_URL=$SERVER_BASE_URL" >> local.properties
           fi
-          # Signing config (optional, skips signing if not set)
+          # Signing config (optional for dry runs, required for tag releases)
           if [ -n "$KEYSTORE_BASE64" ]; then
+            for name in RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
+              [ -n "${!name:-}" ] || { echo "Missing Android signing secret: $name" >&2; exit 1; }
+            done
             echo "$KEYSTORE_BASE64" | base64 -d > /tmp/release.jks
             printf '%s\n' \
               "RELEASE_STORE_FILE=/tmp/release.jks" \
@@ -45,6 +80,9 @@ jobs:
               "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" \
               "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" \
               >> local.properties
+          elif [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            echo "Android keystore is required for tag releases." >&2
+            exit 1
           fi
 
       - name: Build release APK
@@ -52,9 +90,12 @@ jobs:
 
       - name: Rename APK
         run: |
+          set -euo pipefail
           VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d'=' -f2)
           APK_DIR=androidApp/build/outputs/apk/release
-          mv "$APK_DIR"/androidApp-release.apk "$APK_DIR/Gainful-v${VERSION}.apk"
+          APK=$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -print -quit)
+          test -n "$APK"
+          mv "$APK" "$APK_DIR/Gainful-v${VERSION}.apk"
 
       - name: Upload APK
         uses: actions/upload-artifact@v6
@@ -64,29 +105,24 @@ jobs:
 
   desktop:
     name: Desktop (${{ matrix.platform }})
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - platform: macOS
-            os: macos-latest
-            gradlew: ./gradlew
-            task: packageDmg
+            os: macos-15
             artifact: gainful-desktop-macos
-            output: desktopApp/build/compose/binaries/main/dmg/*.dmg
+            output: desktopApp/build/compose/binaries/main/dmg/Gainful-*-macos-arm64.dmg
           - platform: Windows
-            os: windows-latest
-            gradlew: '.\gradlew.bat'
-            task: packageMsi
+            os: windows-2022
             artifact: gainful-desktop-windows
-            output: desktopApp/build/compose/binaries/main/msi/*.msi
+            output: desktopApp/build/compose/binaries/main/msi/Gainful-*-windows-x64.msi
           - platform: Linux
-            os: ubuntu-latest
-            gradlew: ./gradlew
-            task: packageDeb
+            os: ubuntu-22.04
             artifact: gainful-desktop-linux
-            output: desktopApp/build/compose/binaries/main/deb/*.deb
+            output: desktopApp/build/compose/binaries/main/deb/Gainful-*-linux-x64.deb
 
     steps:
       - uses: actions/checkout@v7
@@ -119,13 +155,126 @@ jobs:
         env:
           SERVER_BASE_URL: ${{ secrets.SERVER_BASE_URL }}
         run: |
+          if [ -z "$SERVER_BASE_URL" ] && [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            echo "SERVER_BASE_URL is required for tag releases." >&2
+            exit 1
+          fi
           # Desktop builds also embed the server URL
           if [ -n "$SERVER_BASE_URL" ]; then
             echo "SERVER_BASE_URL=$SERVER_BASE_URL" >> local.properties
           fi
 
-      - name: Build desktop package
-        run: ${{ matrix.gradlew }} :desktopApp:${{ matrix.task }}
+      - name: Build macOS package
+        if: runner.os == 'macOS'
+        env:
+          MAC_SIGN_CERT_P12_BASE64: ${{ secrets.MAC_SIGN_CERT_P12_BASE64 }}
+          MAC_SIGN_CERT_PASSWORD: ${{ secrets.MAC_SIGN_CERT_PASSWORD }}
+          MAC_SIGN_KEYCHAIN_PASSWORD: ${{ secrets.MAC_SIGN_KEYCHAIN_PASSWORD }}
+          MAC_SIGN_IDENTITY: ${{ secrets.MAC_SIGN_IDENTITY }}
+          MAC_NOTARY_APPLE_ID: ${{ secrets.MAC_NOTARY_APPLE_ID }}
+          MAC_NOTARY_PASSWORD: ${{ secrets.MAC_NOTARY_PASSWORD }}
+          MAC_NOTARY_TEAM_ID: ${{ secrets.MAC_NOTARY_TEAM_ID }}
+        run: |
+          VERSION=${{ needs.version.outputs.version }}
+          SIGN_ARGS=()
+          TASKS=(:desktopApp:packageDmg)
+          if [ -n "$MAC_SIGN_CERT_P12_BASE64" ]; then
+            for name in \
+              MAC_SIGN_CERT_PASSWORD \
+              MAC_SIGN_KEYCHAIN_PASSWORD \
+              MAC_SIGN_IDENTITY \
+              MAC_NOTARY_APPLE_ID \
+              MAC_NOTARY_PASSWORD \
+              MAC_NOTARY_TEAM_ID; do
+              [ -n "${!name:-}" ] || { echo "Missing macOS signing secret: $name" >&2; exit 1; }
+            done
+            KEYCHAIN="$RUNNER_TEMP/build.keychain-db"
+            security create-keychain -p "$MAC_SIGN_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN"
+            security unlock-keychain -p "$MAC_SIGN_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            echo "$MAC_SIGN_CERT_P12_BASE64" | base64 -d > "$RUNNER_TEMP/build_certificate.p12"
+            security import "$RUNNER_TEMP/build_certificate.p12" \
+              -k "$KEYCHAIN" -P "$MAC_SIGN_CERT_PASSWORD" -T /usr/bin/codesign
+            security set-key-partition-list -S apple-tool:,apple: -s \
+              -k "$MAC_SIGN_KEYCHAIN_PASSWORD" "$KEYCHAIN"
+            security list-keychains -d user -s "$KEYCHAIN"
+            SIGN_ARGS=(
+              -Pcompose.desktop.mac.sign=true
+              -Pcompose.desktop.mac.signing.identity="$MAC_SIGN_IDENTITY"
+              -Pcompose.desktop.mac.signing.keychain="$KEYCHAIN"
+              -Pcompose.desktop.mac.notarization.appleID="$MAC_NOTARY_APPLE_ID"
+              -Pcompose.desktop.mac.notarization.password="$MAC_NOTARY_PASSWORD"
+              -Pcompose.desktop.mac.notarization.teamID="$MAC_NOTARY_TEAM_ID"
+            )
+            TASKS+=(:desktopApp:notarizeDmg)
+          elif [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            echo "macOS signing certificate is required for tag releases." >&2
+            exit 1
+          fi
+          ./gradlew "${TASKS[@]}" "${SIGN_ARGS[@]}"
+          APP="desktopApp/build/compose/binaries/main/app/Gainful.app"
+          test "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = "13.0"
+          test -d "$APP/Contents/Resources/zh-Hans.lproj"
+          test -d "$APP/Contents/Resources/en.lproj"
+          codesign --verify --deep --strict "$APP"
+          if [ -n "$MAC_SIGN_CERT_P12_BASE64" ]; then
+            DMG=$(find desktopApp/build/compose/binaries/main/dmg -maxdepth 1 -name '*.dmg' -print -quit)
+            test -n "$DMG"
+            xcrun stapler validate "$DMG"
+          fi
+          mv desktopApp/build/compose/binaries/main/dmg/*.dmg \
+            "desktopApp/build/compose/binaries/main/dmg/Gainful-${VERSION}-macos-arm64.dmg"
+
+      - name: Build Windows package
+        if: runner.os == 'Windows'
+        env:
+          WINDOWS_SIGN_CERT_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_CERT_PFX_BASE64 }}
+          WINDOWS_SIGN_CERT_PASSWORD: ${{ secrets.WINDOWS_SIGN_CERT_PASSWORD }}
+          WINDOWS_SIGN_TIMESTAMP_URL: ${{ secrets.WINDOWS_SIGN_TIMESTAMP_URL }}
+        shell: pwsh
+        run: |
+          $version = "${{ needs.version.outputs.version }}"
+          $certPath = $null
+          if (-not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_CERT_PFX_BASE64)) {
+            if ([string]::IsNullOrWhiteSpace($env:WINDOWS_SIGN_CERT_PASSWORD)) {
+              throw "WINDOWS_SIGN_CERT_PASSWORD is required when signing."
+            }
+            $certPath = Join-Path $env:RUNNER_TEMP "windows-signing.pfx"
+            [IO.File]::WriteAllBytes($certPath, [Convert]::FromBase64String($env:WINDOWS_SIGN_CERT_PFX_BASE64))
+            $env:WINDOWS_SIGN_CERT_PATH = $certPath
+            $signtool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin" `
+              -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -like '*\x64\signtool.exe' } |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+            if (-not $signtool) {
+              $signtool = Get-Command signtool.exe -ErrorAction SilentlyContinue
+            }
+            if (-not $signtool) {
+              throw "signtool.exe not found."
+            }
+            $env:SIGNTOOL_PATH = $signtool.FullName ?? $signtool.Source
+          } elseif ($env:GITHUB_REF_TYPE -eq "tag") {
+            throw "Windows signing certificate is required for tag releases."
+          }
+          .\gradlew.bat :desktopApp:signWindowsMsi
+          $msi = Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi |
+            Select-Object -First 1
+          if (-not $msi) {
+            throw "No MSI package found."
+          }
+          if ($certPath) {
+            & $env:SIGNTOOL_PATH verify /pa /v $msi.FullName
+          }
+          Rename-Item $msi.FullName "Gainful-$version-windows-x64.msi"
+
+      - name: Build Linux package
+        if: runner.os == 'Linux'
+        run: |
+          VERSION=${{ needs.version.outputs.version }}
+          ./gradlew :desktopApp:packageDeb
+          mv desktopApp/build/compose/binaries/main/deb/*.deb \
+            "desktopApp/build/compose/binaries/main/deb/Gainful-${VERSION}-linux-x64.deb"
 
       - name: Upload desktop package
         uses: actions/upload-artifact@v6
@@ -133,3 +282,34 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.output }}
           if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [version, android, desktop]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          cd release-assets
+          sha256sum ./* > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --generate-notes \
+              --title "Gainful ${{ needs.version.outputs.version }}"
+          fi

@@ -33,7 +33,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 | --- | --- | --- |
 | Android | 26+ | 手机与平板；底部导航、宽屏导航栏、主屏小组件 |
 | iOS | 18.2+ | iPhone 与 iPad；主屏小组件 |
-| Desktop | macOS / Windows / Linux | 可折叠侧边栏、窗口状态记忆、原生文件选择器 |
+| Desktop | macOS 13+ / Windows 10+ / Ubuntu 22.04+ | 可折叠侧边栏、窗口状态记忆、原生文件选择器 |
 | Server | Ktor + PostgreSQL | JWT 认证、会话管理、交易与自选同步 API |
 
 桌面端不是把手机界面简单放大，而是提供独立的侧边栏工作区：侧边栏可在 180–320dp 之间拖拽
@@ -80,6 +80,9 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 
 `hotRun --auto` 启用热重载。macOS、Windows、Linux 分别可用 `packageDmg`、`packageMsi`、
 `packageDeb` 打包。
+
+桌面端支持 macOS 13+（Apple Silicon）、Windows 10+（x64）和 Ubuntu 22.04+（x64）。数据目录、
+签名和发布流程见 [桌面发布指南](docs/desktop-release.md)。
 
 ### iOS
 

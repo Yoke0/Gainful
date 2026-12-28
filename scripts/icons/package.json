@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "description": "App icon generation tooling",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "vd-tool": "4.0.2"
+  }
+}

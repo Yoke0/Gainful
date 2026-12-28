@@ -2,6 +2,24 @@
 
 本文件记录盈迹 (Gainful) 应用的所有重要变更。格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.0.0/)。
 
+## [Unreleased]
+
+### 构建与发布
+
+- 桌面端 Room 和 DataStore 改存用户应用数据目录，并在首次启动时迁移旧临时目录数据
+- 桌面端增加单实例锁；重复启动会激活已有窗口
+- 桌面端系统判断统一到 `DesktopOs`，避免各模块重复解析系统名称
+- 桌面打包配置收敛到 build-logic 的 `gainful.desktop.application` 约定插件，`desktopApp/build.gradle.kts` 只保留插件应用
+- 桌面打包辅助代码归档到 `com.yoke.gainful.desktop` 包，插件入口保留在 convention 根目录
+- 图标工具依赖和中间产物收进 `scripts/icons/`，单文件脚本保留在 `scripts/` 根目录
+- 修复图标生成时 monochrome 层覆盖完整图标、以及 108 viewBox 的矢量转换失败问题
+- 图标生成脚本统一为 `scripts/icons/generate-app-icons.py`，支持从 SVG 生成 iOS、桌面、Android 和 Compose 图标资源
+- Windows 安装包补充固定升级 UUID、应用图标、开始菜单/桌面快捷方式、发布者与版权信息
+- Windows 1.4.1 及更早版本未带升级 UUID，首次升级到新包前可能需要手动卸载旧安装包
+- macOS 补充本地化显示名、财务类目、macOS 13 最低版本、签名与公证配置
+- Linux 安装包补充图标、应用菜单、包名、分类、维护者与 `.desktop` 本地化名称
+- 桌面发布流程补充三端签名校验、架构化产物命名、SHA-256 校验和与 GitHub Release
+
 ## [1.4.1] - 2026-12-27
 
 ### 新增功能

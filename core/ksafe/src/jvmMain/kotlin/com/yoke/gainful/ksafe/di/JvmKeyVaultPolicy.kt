@@ -1,5 +1,7 @@
 package com.yoke.gainful.ksafe.di
 
+import com.yoke.gainful.common.DesktopOs
+
 internal const val DESKTOP_APP_NAMESPACE = "com.yoke.gainful"
 
 /**
@@ -11,7 +13,7 @@ internal const val DESKTOP_APP_NAMESPACE = "com.yoke.gainful"
 internal fun configureJvmKeyVault() {
     if (
         shouldDefaultToSoftwareVault(
-            osName = System.getProperty("os.name", ""),
+            os = DesktopOs.current(),
             configuredProperty = System.getProperty("ksafe.jvm.keyVault"),
             configuredEnvironment = System.getenv("KSAFE_JVM_KEY_VAULT"),
         )
@@ -21,9 +23,8 @@ internal fun configureJvmKeyVault() {
 }
 
 internal fun shouldDefaultToSoftwareVault(
-    osName: String,
+    os: DesktopOs,
     configuredProperty: String?,
     configuredEnvironment: String?,
 ): Boolean =
-    (osName.startsWith("Mac", ignoreCase = true) || osName.equals("Darwin", ignoreCase = true)) &&
-        configuredProperty == null && configuredEnvironment == null
+    os.isMacOs && configuredProperty == null && configuredEnvironment == null
