@@ -35,6 +35,7 @@ fun GainfulAdaptiveSheet(
     dismissEnabled: Boolean = true,
     contentScrollable: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
+    feedback: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -52,6 +53,7 @@ fun GainfulAdaptiveSheet(
                 dismissEnabled = dismissEnabled,
                 contentScrollable = contentScrollable,
                 footer = footer,
+                feedback = feedback,
                 content = content,
             )
         }
@@ -67,6 +69,7 @@ fun GainfulAdaptiveSheet(
                 dismissEnabled = dismissEnabled,
                 contentScrollable = contentScrollable,
                 footer = footer,
+                feedback = feedback,
                 content = content,
             )
         }

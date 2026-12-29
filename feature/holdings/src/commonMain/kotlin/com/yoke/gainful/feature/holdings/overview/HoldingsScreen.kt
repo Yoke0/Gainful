@@ -54,6 +54,7 @@ import com.yoke.gainful.feature.holdings.overview.components.HoldingsSummaryCard
 import com.yoke.gainful.feature.holdings.overview.components.buildAllocationItems
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
+import com.yoke.gainful.ui.GainfulErrorPage
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ObserveSnackbarEvents
@@ -69,6 +70,8 @@ import gainful.feature.holdings.generated.resources.closed_date
 import gainful.feature.holdings.generated.resources.closed_quantity
 import gainful.feature.holdings.generated.resources.detail_closed_kicker
 import gainful.feature.holdings.generated.resources.detail_holding_kicker
+import gainful.feature.holdings.generated.resources.error_desc
+import gainful.feature.holdings.generated.resources.error_title
 import gainful.feature.holdings.generated.resources.holding_cost_value
 import gainful.feature.holdings.generated.resources.holding_market_value
 import gainful.feature.holdings.generated.resources.holding_pnl
@@ -84,6 +87,7 @@ import gainful.feature.holdings.generated.resources.realized_pnl
 import gainful.feature.holdings.generated.resources.refresh_in_progress
 import gainful.feature.holdings.generated.resources.refresh_quotes
 import gainful.feature.holdings.generated.resources.refresh_unavailable
+import gainful.feature.holdings.generated.resources.retry
 import gainful.feature.holdings.generated.resources.return_rate
 import gainful.feature.holdings.generated.resources.today_pnl
 import gainful.feature.holdings.generated.resources.trade_note_closed
@@ -238,77 +242,87 @@ private fun HoldingsContent(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-            ) {
-                Spacer(modifier = Modifier.height(4.dp))
-
-                HoldingsSummaryCard(
-                    totalValue = uiState.totalValue,
-                    totalDayPnl = uiState.totalDayPnl,
-                    totalDayPnlPct = uiState.totalDayPnlPct,
-                    holdingPnl = uiState.holdingPnl,
-                    holdingPnlPct = uiState.holdingPnlPct,
+            if (uiState.loadError != null && uiState.holdings.isEmpty() && uiState.closedPositions.isEmpty()) {
+                GainfulErrorPage(
+                    title = stringResource(Res.string.error_title),
+                    description = stringResource(Res.string.error_desc),
+                    onRetry = { onIntent(HoldingsIntent.RetryLoad) },
+                    retryLabel = stringResource(Res.string.retry),
+                    backLabel = "",
                 )
+            } else {
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
+                ) {
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                if (allocationItems.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Box(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (allocationOpen && frozenAllocationHeightPx > 0) {
-                                        Modifier.height(frozenAllocationHeight)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
-                    ) {
-                        AllocationCard(
-                            items = allocationItems,
-                            allocationOpen = allocationOpen,
-                            onOpenAllocation = {
-                                // Freeze the height before the overlay mounts so the list keeps its
-                                // scroll position without a layout-to-composition write loop.
-                                frozenAllocationHeightPx = measuredAllocationHeightPx[0]
-                                onIntent(HoldingsIntent.OpenAllocation)
-                            },
-                            modifier = Modifier.onSizeChanged { measuredAllocationHeightPx[0] = it.height },
-                            sharedTransitionScope = sharedTransitionScope,
+                    HoldingsSummaryCard(
+                        totalValue = uiState.totalValue,
+                        totalDayPnl = uiState.totalDayPnl,
+                        totalDayPnlPct = uiState.totalDayPnlPct,
+                        holdingPnl = uiState.holdingPnl,
+                        holdingPnlPct = uiState.holdingPnlPct,
+                    )
+
+                    if (allocationItems.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Box(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (allocationOpen && frozenAllocationHeightPx > 0) {
+                                            Modifier.height(frozenAllocationHeight)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                        ) {
+                            AllocationCard(
+                                items = allocationItems,
+                                allocationOpen = allocationOpen,
+                                onOpenAllocation = {
+                                    // Freeze the height before the overlay mounts so the list keeps its
+                                    // scroll position without a layout-to-composition write loop.
+                                    frozenAllocationHeightPx = measuredAllocationHeightPx[0]
+                                    onIntent(HoldingsIntent.OpenAllocation)
+                                },
+                                modifier = Modifier.onSizeChanged { measuredAllocationHeightPx[0] = it.height },
+                                sharedTransitionScope = sharedTransitionScope,
+                            )
+                        }
+                    }
+
+                    if (uiState.holdings.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        HoldingsListHeader(
+                            count = uiState.holdings.size,
+                            sort = uiState.sort,
+                            onSortSelected = { onIntent(HoldingsIntent.SetSort(it)) },
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HoldingsListCard(
+                            rows = holdingRows,
+                            onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.id)) },
                         )
                     }
-                }
 
-                if (uiState.holdings.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HoldingsListHeader(
-                        count = uiState.holdings.size,
-                        sort = uiState.sort,
-                        onSortSelected = { onIntent(HoldingsIntent.SetSort(it)) },
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HoldingsListCard(
-                        rows = holdingRows,
-                        onRowClick = { row -> onIntent(HoldingsIntent.OpenHoldingDetail(row.id)) },
-                    )
-                }
+                    if (uiState.closedPositions.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        ClosedListHeader(count = uiState.closedPositions.size)
+                        Spacer(modifier = Modifier.height(8.dp))
+                        HoldingsListCard(
+                            rows = closedRows,
+                            onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.id)) },
+                        )
+                    }
 
-                if (uiState.closedPositions.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    ClosedListHeader(count = uiState.closedPositions.size)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HoldingsListCard(
-                        rows = closedRows,
-                        onRowClick = { row -> onIntent(HoldingsIntent.OpenClosedDetail(row.id)) },
-                    )
+                    // Keep the last section clear of the floating bar.
+                    Spacer(modifier = Modifier.pageBottomPadding())
                 }
-
-                // Keep the last section clear of the floating bar.
-                Spacer(modifier = Modifier.pageBottomPadding())
             }
         }
     }

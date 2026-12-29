@@ -41,13 +41,13 @@ import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
+import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
 import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
-import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_mail
 import gainful.core.designsystem.generated.resources.ic_shield
@@ -113,6 +113,10 @@ fun ChangeEmailScreen(
     onComplete: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    AuthFailureSnackbarEffect(
+        failure = (uiState.error as? ChangeEmailError.Failed)?.failure,
+        onConsumed = { viewModel.onIntent(ChangeEmailIntent.ClearError) },
+    )
     ChangeEmailContent(
         uiState = uiState,
         onIntent = viewModel::onIntent,
@@ -470,7 +474,7 @@ private fun changeEmailErrorText(error: ChangeEmailError?): String? =
         }
 
         is ChangeEmailError.Failed -> {
-            failureMessageText(error.failure)
+            null
         }
 
         null -> {

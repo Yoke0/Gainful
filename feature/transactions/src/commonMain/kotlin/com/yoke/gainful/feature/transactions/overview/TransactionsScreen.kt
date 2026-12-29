@@ -73,6 +73,7 @@ import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.TransactionCard
 import com.yoke.gainful.ui.TransactionDisplayItem
 import com.yoke.gainful.ui.displayLabel
+import com.yoke.gainful.ui.failureMessage
 import com.yoke.gainful.ui.formatYearMonthText
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
@@ -140,7 +141,7 @@ fun TransactionsScreen(
                 message =
                     when (event) {
                         TransactionsEvent.Deleted -> deletedMessage
-                        is TransactionsEvent.DeleteFailed -> event.message ?: deleteFailedMessage
+                        is TransactionsEvent.DeleteFailed -> event.failure?.let { failureMessage(it) } ?: deleteFailedMessage
                     },
                 tone = if (event is TransactionsEvent.Deleted) SnackbarTone.Success else SnackbarTone.Error,
             )

@@ -1,6 +1,7 @@
 package com.yoke.gainful.ui
 
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.designsystem.components.BottomBarHeight
 import com.yoke.gainful.designsystem.components.PageBottomPadding
 import kotlin.test.Test
@@ -65,7 +66,7 @@ class SnackbarInsetTest {
 
     @Test
     fun errorAndSuccessEventsExposeTheirTone() {
-        assertEquals(SnackbarTone.Error, SnackbarEvent.Error(message = "failed").tone)
+        assertEquals(SnackbarTone.Error, SnackbarEvent.Error(failure = Failure.Transport.Network()).tone)
         assertEquals(SnackbarTone.Success, SnackbarEvent.Success().tone)
     }
 }

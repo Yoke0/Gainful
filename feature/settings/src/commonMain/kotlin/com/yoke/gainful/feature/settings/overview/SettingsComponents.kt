@@ -380,6 +380,7 @@ internal fun SettingsSheet(
     onDismiss: () -> Unit,
     dismissEnabled: Boolean = true,
     footer: @Composable (requestDismiss: () -> Unit) -> Unit,
+    feedback: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var dismissRequested by remember { mutableStateOf(false) }
@@ -407,6 +408,7 @@ internal fun SettingsSheet(
             }
         },
         footer = { footer(requestDismiss) },
+        feedback = feedback,
         content = content,
     )
 }

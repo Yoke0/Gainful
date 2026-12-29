@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.designsystem.components.BottomBarHeight
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.PageBottomPadding
@@ -71,11 +73,10 @@ enum class SnackbarTone {
 
 sealed interface SnackbarEvent {
     val duration: SnackbarDuration
-    val message: String? get() = null
     val tone: SnackbarTone get() = SnackbarTone.Info
 
     data class Error(
-        override val message: String? = null,
+        val failure: Failure? = null,
         override val duration: SnackbarDuration = SnackbarDuration.Short,
     ) : SnackbarEvent {
         override val tone: SnackbarTone get() = SnackbarTone.Error
@@ -297,6 +298,23 @@ fun GainfulSnackbarHost(
     }
 }
 
+@Composable
+fun GainfulModalSnackbarHost(
+    hostState: SnackbarHostState,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier.fillMaxWidth().padding(horizontal = SnackbarHorizontalMargin),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        SnackbarHost(
+            hostState = hostState,
+            modifier = Modifier.widthIn(max = SnackbarMaxWidth).fillMaxWidth(),
+            snackbar = { GainfulSnackbar(it) },
+        )
+    }
+}
+
 internal fun snackbarBottomInset(
     bottomBarVisible: Boolean,
     wideLayout: Boolean,
@@ -316,15 +334,24 @@ fun ObserveSnackbarEvents(
     snackbarHostState: SnackbarHostState,
     fallbackMessage: String,
 ) {
+    val pendingEvents = remember { Channel<SnackbarEvent>(Channel.CONFLATED) }
+
+    LaunchedEffect(events) {
+        events.collect { pendingEvents.send(it) }
+    }
+
     LaunchedEffect(Unit) {
-        events.collect { event ->
-            if (snackbarHostState.currentSnackbarData == null) {
-                snackbarHostState.showGainfulSnackbar(
-                    message = event.message ?: fallbackMessage,
-                    tone = event.tone,
-                    duration = event.duration,
-                )
-            }
+        for (event in pendingEvents) {
+            val message =
+                when (event) {
+                    is SnackbarEvent.Error -> event.failure?.let { failureMessage(it) } ?: fallbackMessage
+                    is SnackbarEvent.Success -> fallbackMessage
+                }
+            snackbarHostState.showGainfulSnackbar(
+                message = message,
+                tone = event.tone,
+                duration = event.duration,
+            )
         }
     }
 }

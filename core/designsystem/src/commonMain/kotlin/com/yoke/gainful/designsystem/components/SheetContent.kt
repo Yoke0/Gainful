@@ -66,6 +66,7 @@ internal fun ColumnScope.SheetPanelContent(
     contentWindowInsets: WindowInsets?,
     contentBottomPadding: Dp,
     footerWindowInsets: WindowInsets?,
+    feedback: (@Composable () -> Unit)? = null,
     footerModifier: Modifier,
     scrollHeaderModifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
@@ -114,6 +115,12 @@ internal fun ColumnScope.SheetPanelContent(
             Spacer(modifier = Modifier.height(14.dp))
         }
         content()
+    }
+
+    feedback?.let {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            it()
+        }
     }
 
     if (footer != null) {

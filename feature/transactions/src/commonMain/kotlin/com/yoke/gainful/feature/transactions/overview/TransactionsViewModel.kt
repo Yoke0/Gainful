@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.transactions.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.toFailure
 import com.yoke.gainful.domain.usecase.transaction.DeleteTransactionUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsWithAssetsUseCase
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
@@ -109,7 +110,7 @@ class TransactionsViewModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _events.send(TransactionsEvent.DeleteFailed(e.message))
+                _events.send(TransactionsEvent.DeleteFailed(e.toFailure()))
             }
         }
     }

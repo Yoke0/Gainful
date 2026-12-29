@@ -1,9 +1,11 @@
 package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.WatchlistAddResult
 import com.yoke.gainful.model.WatchlistItem
+import com.yoke.gainful.ui.SnackbarEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -58,7 +61,9 @@ class WatchlistViewModelTest {
             val save = CompletableDeferred<Unit>()
             withViewModel(items = { items }, reorder = { save.await() }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
+                val snackbarEvents = mutableListOf<SnackbarEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
+                backgroundScope.launch { vm.snackbarEvents.collect { snackbarEvents += it } }
                 runCurrent()
                 vm.onIntent(WatchlistIntent.ToggleEdit)
                 vm.onIntent(WatchlistIntent.CommitOrder(listOf("b", "a")))
@@ -70,7 +75,9 @@ class WatchlistViewModelTest {
                 runCurrent()
                 assertEquals(listOf("a", "b"), vm.uiState.value.items.map { it.quoteId })
                 assertEquals(12.0, vm.uiState.value.items.first().price)
-                assertEquals(listOf<WatchlistEvent>(WatchlistEvent.Error("save failed")), events)
+                assertTrue(events.isEmpty())
+                assertEquals(1, snackbarEvents.size)
+                assertTrue((snackbarEvents.single() as SnackbarEvent.Error).failure is Failure.Transport.Unknown)
             }
         }
 
@@ -134,11 +141,15 @@ class WatchlistViewModelTest {
         runTest {
             withViewModel(items = { flow { error("offline") } }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
+                val snackbarEvents = mutableListOf<SnackbarEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
+                backgroundScope.launch { vm.snackbarEvents.collect { snackbarEvents += it } }
                 runCurrent()
                 advanceTimeBy(3_000.milliseconds)
                 runCurrent()
-                assertEquals(1, events.filterIsInstance<WatchlistEvent.Error>().size)
+                assertTrue(events.isEmpty())
+                assertTrue(snackbarEvents.isEmpty())
+                assertTrue(vm.uiState.value.loadError is Failure.Transport.Unknown)
                 assertFalse(vm.uiState.value.isLoading)
             }
         }
@@ -234,11 +245,15 @@ class WatchlistViewModelTest {
         runTest {
             withViewModel(remove = { error("remove failed") }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
+                val snackbarEvents = mutableListOf<SnackbarEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
+                backgroundScope.launch { vm.snackbarEvents.collect { snackbarEvents += it } }
                 runCurrent()
                 vm.onIntent(WatchlistIntent.RemoveItem("a"))
                 runCurrent()
-                assertEquals(listOf<WatchlistEvent>(WatchlistEvent.Error("remove failed")), events)
+                assertTrue(events.isEmpty())
+                assertEquals(1, snackbarEvents.size)
+                assertTrue(snackbarEvents.single() is SnackbarEvent.Error)
                 assertEquals(listOf("a", "b"), vm.uiState.value.items.map { it.quoteId })
             }
         }
@@ -417,14 +432,41 @@ class WatchlistViewModelTest {
         runTest {
             withViewModel(add = { error("add failed") }) { vm ->
                 val events = mutableListOf<WatchlistEvent>()
+                val snackbarEvents = mutableListOf<SnackbarEvent>()
                 backgroundScope.launch { vm.events.collect { events += it } }
+                backgroundScope.launch { vm.snackbarEvents.collect { snackbarEvents += it } }
                 runCurrent()
                 vm.onIntent(WatchlistIntent.QueryChanged("new"))
                 vm.onIntent(WatchlistIntent.AddResult(asset("c")))
                 runCurrent()
-                assertEquals(listOf<WatchlistEvent>(WatchlistEvent.Error("add failed")), events)
+                assertTrue(events.isEmpty())
+                assertEquals(1, snackbarEvents.size)
+                assertTrue(snackbarEvents.single() is SnackbarEvent.Error)
                 assertEquals("new", vm.uiState.value.query)
                 assertEquals(listOf("a", "b"), vm.uiState.value.items.map { it.quoteId })
+            }
+        }
+
+    @Test
+    fun failedSearch_exposesErrorAndRetryReissuesSearch() =
+        runTest {
+            var attempts = 0
+            withViewModel(search = {
+                attempts += 1
+                if (attempts == 1) error("search failed") else listOf(asset("c"))
+            }) { vm ->
+                runCurrent()
+                vm.onIntent(WatchlistIntent.QueryChanged("new"))
+                advanceTimeBy(300.milliseconds)
+                runCurrent()
+                assertTrue(vm.uiState.value.searchError is Failure.Transport.Unknown)
+                assertFalse(vm.uiState.value.isSearching)
+
+                vm.onIntent(WatchlistIntent.RetrySearch)
+                advanceTimeBy(300.milliseconds)
+                runCurrent()
+                assertNull(vm.uiState.value.searchError)
+                assertEquals(listOf("c"), vm.uiState.value.searchResults.map { it.quoteId })
             }
         }
 
@@ -507,6 +549,7 @@ class WatchlistViewModelTest {
             block(vm)
         } finally {
             vm.viewModelScope.cancel()
+            runCurrent()
             Dispatchers.resetMain()
         }
     }

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -28,8 +31,12 @@ import com.yoke.gainful.feature.account.components.AccountAvatar
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
 import com.yoke.gainful.feature.account.components.AccountStatusTone
 import com.yoke.gainful.feature.account.components.credentialErrorMessage
+import com.yoke.gainful.feature.account.credential.CredentialError
 import com.yoke.gainful.model.LocalAccount
-import com.yoke.gainful.ui.FailureMessage
+import com.yoke.gainful.ui.GainfulModalSnackbarHost
+import com.yoke.gainful.ui.SnackbarTone
+import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.ui.generated.resources.cancel
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.account_entry_add
@@ -67,15 +74,34 @@ internal fun AccountEntrySheet(
             AccountEntryStep.List
         }
     val inProgress = uiState.isLoading || uiState.removeLoading
+    val snackbarHostState = remember { SnackbarHostState() }
+    val genericFailure =
+        when (val error = uiState.error) {
+            is AccountEntryError.Failed -> error.failure
+            is AccountEntryError.Credential -> (error.error as? CredentialError.Failed)?.failure
+            else -> null
+        }
+    val genericFailureText = genericFailure?.let { failureMessageText(it) }
     val account =
         when (step) {
             AccountEntryStep.Verify -> uiState.selectedAccount
             AccountEntryStep.List -> null
         }
 
+    LaunchedEffect(uiState.error) {
+        if (genericFailure != null && genericFailureText != null) {
+            snackbarHostState.showGainfulSnackbar(
+                message = genericFailureText,
+                tone = SnackbarTone.Error,
+            )
+            onIntent(AccountEntryIntent.ClearError)
+        }
+    }
+
     GainfulAdaptiveSheet(
         onDismissRequest = { onIntent(AccountEntryIntent.Close) },
         dismissEnabled = !inProgress,
+        feedback = { GainfulModalSnackbarHost(snackbarHostState) },
         header = {
             AccountEntryHeader(
                 step = step,
@@ -316,9 +342,28 @@ private fun RemoveAccountDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val errorText =
+        when (error) {
+            null -> null
+            AccountEntryError.RemoveFailed -> stringResource(Res.string.account_entry_error_remove_failed)
+            is AccountEntryError.Failed -> failureMessageText(error.failure)
+            is AccountEntryError.Credential -> credentialErrorMessage(error.error)
+        }
+
+    LaunchedEffect(error) {
+        if (error != null && errorText != null) {
+            snackbarHostState.showGainfulSnackbar(
+                message = errorText,
+                tone = SnackbarTone.Error,
+            )
+        }
+    }
+
     GainfulDialog(
         onDismiss = { if (!isLoading) onDismiss() },
         title = stringResource(Res.string.account_entry_remove_title, account.username),
+        feedback = { GainfulModalSnackbarHost(snackbarHostState) },
         content = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -330,7 +375,6 @@ private fun RemoveAccountDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                AccountEntryErrorMessage(error = error)
             }
         },
         buttons = {
@@ -373,28 +417,22 @@ private fun AccountEntryErrorMessage(error: AccountEntryError?) {
         null -> {}
 
         is AccountEntryError.Credential -> {
-            Text(
-                text = credentialErrorMessage(error.error),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (error.error !is CredentialError.Failed) {
+                Text(
+                    text = credentialErrorMessage(error.error),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
 
         AccountEntryError.RemoveFailed -> {
-            Text(
-                text = stringResource(Res.string.account_entry_error_remove_failed),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Unit
         }
 
         is AccountEntryError.Failed -> {
-            FailureMessage(
-                failure = error.failure,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Unit
         }
     }
 }

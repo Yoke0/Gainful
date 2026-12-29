@@ -19,6 +19,8 @@
     <string name="search_results">Results</string>
     <string name="search_result_count">%1$d found</string>
     <string name="search_empty">No matching stocks. Try a name, code or pinyin.</string>
+    <string name="search_failed">Search failed. Check your connection and try again.</string>
+    <string name="search_retry">Retry search</string>
     <string name="follow_add">+ Watch</string>
     <string name="follow_added">Watched</string>
 
@@ -29,6 +31,9 @@
     <string name="remove_confirm_title">Unfollow stock</string>
     <string name="remove_confirm_message">Unfollow “%1$s”?\nYour holdings and transactions will not be affected.</string>
     <string name="operation_failed">Operation failed</string>
+    <string name="load_failed">Failed to load watchlist</string>
+    <string name="load_failed_desc">Check your connection and try again.</string>
+    <string name="retry">Reload</string>
 
     <!-- Empty states -->
     <string name="empty_title">No stocks watched yet</string>

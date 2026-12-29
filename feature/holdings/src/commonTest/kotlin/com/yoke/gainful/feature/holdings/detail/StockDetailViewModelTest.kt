@@ -66,7 +66,6 @@ class StockDetailViewModelTest {
                 if (calls == 1) error("Load failed") else detail(name = "Recovered")
             }) { vm ->
                 val error = assertIs<StockDetailUiState.Error>(vm.uiState.value)
-                assertEquals("Load failed", error.errorMessage)
                 assertEquals("Stock name", error.name)
                 vm.onIntent(StockDetailIntent.Retry)
                 assertIs<StockDetailUiState.Loading>(vm.uiState.value)

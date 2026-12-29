@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
+import com.yoke.gainful.designsystem.components.GainfulTextButton
 import com.yoke.gainful.designsystem.components.GainfulTextField
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
@@ -63,6 +64,7 @@ import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
+import gainful.core.designsystem.generated.resources.ic_alert
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_search
 import gainful.feature.watchlist.generated.resources.Res
@@ -70,9 +72,11 @@ import gainful.feature.watchlist.generated.resources.clear_search
 import gainful.feature.watchlist.generated.resources.follow_add
 import gainful.feature.watchlist.generated.resources.follow_added
 import gainful.feature.watchlist.generated.resources.search_empty
+import gainful.feature.watchlist.generated.resources.search_failed
 import gainful.feature.watchlist.generated.resources.search_placeholder
 import gainful.feature.watchlist.generated.resources.search_result_count
 import gainful.feature.watchlist.generated.resources.search_results
+import gainful.feature.watchlist.generated.resources.search_retry
 import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_pill
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -184,6 +188,8 @@ internal fun WatchlistSearchPanel(
     followedQuoteIds: Set<String>,
     atLimit: Boolean,
     isSearching: Boolean,
+    searchFailed: Boolean,
+    onRetrySearch: () -> Unit,
     onResultClick: (Asset) -> Unit,
     listState: LazyListState,
     firstResultFocusRequester: FocusRequester,
@@ -254,7 +260,11 @@ internal fun WatchlistSearchPanel(
                             .weight(1f, fill = false)
                             .verticalScroll(rememberScrollState()),
                 ) {
-                    SearchEmptyState()
+                    if (searchFailed) {
+                        SearchErrorState(onRetry = onRetrySearch)
+                    } else {
+                        SearchEmptyState()
+                    }
                 }
             }
         } else {
@@ -356,6 +366,45 @@ private fun SearchEmptyState() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun SearchErrorState(onRetry: () -> Unit) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier =
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(DsRes.drawable.ic_alert),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.error,
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(
+            text = stringResource(Res.string.search_failed),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        GainfulTextButton(
+            label = stringResource(Res.string.search_retry),
+            onClick = onRetry,
         )
     }
 }

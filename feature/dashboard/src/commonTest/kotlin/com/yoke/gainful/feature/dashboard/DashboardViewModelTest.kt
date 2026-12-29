@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.dashboard
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.KLineCacheRepository
 import com.yoke.gainful.data.repository.PnlCacheRepository
 import com.yoke.gainful.domain.usecase.dashboard.GetPnlDataUseCase
@@ -474,6 +475,7 @@ class DashboardViewModelTest {
                 }
             }) { vm ->
                 assertEquals(1, attempts)
+                assertTrue(vm.uiState.value.loadError is Failure.Transport.Unknown)
                 advanceTimeBy(1000.milliseconds)
                 runCurrent()
                 assertEquals(2, attempts)

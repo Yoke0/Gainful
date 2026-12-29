@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -90,7 +91,7 @@ import com.yoke.gainful.file.rememberCameraLauncher
 import com.yoke.gainful.file.rememberImagePickerLauncher
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.AutoSizeText
-import com.yoke.gainful.ui.FailureMessage
+import com.yoke.gainful.ui.GainfulModalSnackbarHost
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ProfileAvatar
@@ -176,6 +177,8 @@ fun ProfileScreen(
     val avatarUpdated = stringResource(Res.string.profile_avatar_updated)
     val avatarError = avatarState.error
     val avatarErrorText = avatarErrorText(avatarError)
+    val nicknameFailure = profileState.nicknameError as? NicknameEditError.Failed
+    val nicknameFailureText = nicknameFailure?.let { failureMessageText(it.failure) }
 
     val cameraAvailable = isCameraAvailable()
     val imagePicker =
@@ -233,6 +236,14 @@ fun ProfileScreen(
                 tone = SnackbarTone.Error,
             )
             avatarEditorViewModel.onIntent(AvatarEditorIntent.ClearError)
+        }
+    }
+    LaunchedEffect(profileState.nicknameError) {
+        if (nicknameFailure != null && nicknameFailureText != null) {
+            snackbarHostState.showGainfulSnackbar(
+                message = nicknameFailureText,
+                tone = SnackbarTone.Error,
+            )
         }
     }
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -478,9 +489,22 @@ private fun ProfileLogoutDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val logoutErrorText = stringResource(Res.string.profile_logout_error)
+
+    LaunchedEffect(error) {
+        if (error) {
+            snackbarHostState.showGainfulSnackbar(
+                message = logoutErrorText,
+                tone = SnackbarTone.Error,
+            )
+        }
+    }
+
     GainfulDialog(
         onDismiss = { if (!inProgress) onDismiss() },
         title = stringResource(Res.string.profile_logout_confirm_title),
+        feedback = { GainfulModalSnackbarHost(snackbarHostState) },
         content = {
             Text(
                 text = stringResource(Res.string.profile_logout_confirm_body),
@@ -491,14 +515,6 @@ private fun ProfileLogoutDialog(
             if (pendingWatchlistChanges) {
                 Text(
                     text = stringResource(Res.string.profile_logout_pending_watchlist),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (error) {
-                Text(
-                    text = stringResource(Res.string.profile_logout_error),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.fillMaxWidth(),
@@ -984,7 +1000,7 @@ private fun NicknameErrorText(error: NicknameEditError) {
         }
 
         is NicknameEditError.Failed -> {
-            FailureMessage(failure = error.failure)
+            Unit
         }
     }
 }

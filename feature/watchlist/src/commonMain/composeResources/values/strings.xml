@@ -19,6 +19,8 @@
     <string name="search_results">搜索结果</string>
     <string name="search_result_count">%1$d 只</string>
     <string name="search_empty">未找到匹配的股票，试试名称、代码或拼音</string>
+    <string name="search_failed">搜索失败，请检查网络后重试</string>
+    <string name="search_retry">重试搜索</string>
     <string name="follow_add">+ 关注</string>
     <string name="follow_added">已关注</string>
 
@@ -29,6 +31,9 @@
     <string name="remove_confirm_title">取消关注</string>
     <string name="remove_confirm_message">确定取消关注「%1$s」吗？\n不会影响持仓或交易记录。</string>
     <string name="operation_failed">操作失败</string>
+    <string name="load_failed">关注列表加载失败</string>
+    <string name="load_failed_desc">请检查网络连接后重试</string>
+    <string name="retry">重新加载</string>
 
     <!-- Empty states -->
     <string name="empty_title">还没有关注的股票</string>

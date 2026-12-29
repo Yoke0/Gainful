@@ -77,4 +77,6 @@
 
     <!-- Error Messages -->
     <string name="load_failed">Failed to load data</string>
+    <string name="load_failed_desc">Check your connection and try again.</string>
+    <string name="retry">Reload</string>
 </resources>

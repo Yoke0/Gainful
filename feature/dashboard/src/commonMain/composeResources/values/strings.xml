@@ -77,4 +77,6 @@
 
     <!-- Error Messages -->
     <string name="load_failed">数据加载失败</string>
+    <string name="load_failed_desc">请检查网络连接后重试</string>
+    <string name="retry">重新加载</string>
 </resources>

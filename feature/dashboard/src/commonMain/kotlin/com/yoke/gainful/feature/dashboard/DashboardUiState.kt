@@ -1,5 +1,6 @@
 package com.yoke.gainful.feature.dashboard
 
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.PnlData
 import com.yoke.gainful.model.PnlPeriodType
@@ -11,6 +12,7 @@ import kotlin.time.Clock
 
 data class DashboardUiState(
     val isLoading: Boolean = false,
+    val loadError: Failure? = null,
     val holdings: List<HoldingDisplay> = emptyList(),
     val holdingDailyPnl: Map<String, List<Double>> = emptyMap(),
     val totalBuys: Double = 0.0,

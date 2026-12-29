@@ -78,6 +78,7 @@ fun GainfulBottomSheet(
     dismissEnabled: Boolean = true,
     contentScrollable: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
+    feedback: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var panelHeightPx by remember { mutableIntStateOf(0) }
@@ -241,6 +242,7 @@ fun GainfulBottomSheet(
                         contentWindowInsets = contentWindowInsets,
                         contentBottomPadding = if (footer == null) SheetBottomPadding else 0.dp,
                         footerWindowInsets = footerWindowInsets,
+                        feedback = feedback,
                         footerModifier =
                             Modifier
                                 .padding(horizontal = 24.dp)
