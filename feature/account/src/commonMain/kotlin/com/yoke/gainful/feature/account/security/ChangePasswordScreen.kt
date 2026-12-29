@@ -22,7 +22,7 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
 import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.designsystem.platform.platformImePadding
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth

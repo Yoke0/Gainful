@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.interaction.gainfulScrimClickable
+import com.yoke.gainful.designsystem.platform.LocalDialogImeInset
+import com.yoke.gainful.designsystem.platform.PlatformDialog
 import com.yoke.gainful.designsystem.theme.GainfulSideSheetShape
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.sheet_close
@@ -104,13 +106,13 @@ fun GainfulSideSheet(
         if (dismissRequested && dismissEnabled) requestDismiss()
     }
 
-    PlatformSheetDialog(
+    PlatformDialog(
         onDismissRequest = requestClose,
         animateHostTransition = false,
     ) {
         val density = LocalDensity.current
         val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-        val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
+        val imeInset = maxOf(LocalDialogImeInset.current, composeImeInset)
         val contentWindowInsets =
             if (footer == null) {
                 WindowInsets.safeDrawing.exclude(WindowInsets.ime).only(WindowInsetsSides.Bottom)

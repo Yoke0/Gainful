@@ -47,10 +47,10 @@ import androidx.compose.ui.layout.onLayoutRectChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.interaction.GainfulPointerCursor
 import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorEffect
 import com.yoke.gainful.designsystem.interaction.gainfulPointerCursor
+import com.yoke.gainful.designsystem.interaction.rememberListIndexHaptic
 import com.yoke.gainful.model.WatchlistItem
 import com.yoke.gainful.ui.StockRow
 import com.yoke.gainful.ui.StockRowData

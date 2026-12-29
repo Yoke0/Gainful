@@ -6,14 +6,18 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 
 ## Design system (`core/designsystem`)
 
+Component files live flat under `components/`, with one file per component family like Material 3
+(`Button.kt`, `IconButton.kt`, `Chip.kt`, `Dialog.kt`, `TopAppBar.kt`, `BottomSheet.kt`, and so
+on). Supporting concerns live in `interaction/`, `platform/`, `theme/`, and `transition/`.
+
 | Component | File | Description |
 |---|---|---|
 | `GainfulScaffold` | `components/Scaffold.kt` | Common screen layout container with centered top bar and content max widths |
 | `GainfulTheme` | `theme/Theme.kt` | Material 3 dark theme (color scheme, typography, shapes) plus the shared quiet `LocalIndication` fallback |
-| `NavIconButton` | `components/Button.kt` | Circular icon button with optional plain tooltip |
+| `NavIconButton` | `components/IconButton.kt` | Circular icon button with optional plain tooltip |
 | `PrimaryButton` / `SecondaryButton` / `GainfulTextButton` | `components/Button.kt` | Filled / outlined / text-only buttons |
-| `SelectChip` | `components/Button.kt` | Selectable chip with icon and label |
-| `SquareIconButton` | `components/Button.kt` | Square icon button |
+| `SelectChip` | `components/Chip.kt` | Selectable chip with icon and label |
+| `SquareIconButton` | `components/IconButton.kt` | Square icon button |
 | `GainfulDropdownMenu` / `GainfulDropdownMenuItem` | `components/DropdownMenu.kt` | Anchored menu with optional header, compact selectable rows (40dp minimum), gold selected state, and shared interaction feedback |
 | `GainfulDialog` / `ConfirmDialog` | `components/Dialog.kt` | Generic / confirmation dialog with the shared 640dp overlay max width |
 | `GainfulTopAppBar` / `BackNavigationIcon` | `components/TopAppBar.kt` | Top app bar / back icon |
@@ -22,10 +26,11 @@ Design-system components live in `core/designsystem`; charts, pickers, and busin
 | `NavigationRail` / `NavigationRailItem` | `components/NavigationRail.kt` | Large-screen navigation rail |
 | `SidebarItem` / `SidebarWidth` / `SidebarCollapsedWidth` / `SidebarMinWidth` / `SidebarMaxWidth` | `components/Sidebar.kt` | Persistent desktop sidebar item and width tokens; expanded width can be dragged between 180dp and 320dp with a resize cursor that persists during the drag, collapsed width is 80dp |
 | `GainfulBottomSheet` | `components/BottomSheet.kt` | Unified bottom-sheet shell with safe area, 12dp bottom inset, and `OverlayMaxWidth` (640dp) |
+| `OverlayMaxWidth` | `components/Overlay.kt` | Shared maximum width (640dp) for dialogs and bottom sheets |
 | `GainfulAdaptiveSheet` / `GainfulSideSheet` | `components/AdaptiveSheet.kt` / `components/SideSheet.kt` | Adaptive sheet host: compact/medium widths use the bottom sheet, expanded and larger widths use the end-anchored 400dp modal side sheet. Supports `contentScrollable = false` for custom scroll bodies and `onCloseRequest` for close interception. |
 | `GainfulSheetFooter` | `components/SheetFooter.kt` | Shared sheet bottom action bar: one action fills width; two actions use a fixed `SheetFooterSecondaryWidth` (96dp) secondary plus a filling primary; stacks at narrow widths or large font scale; optional supporting content for notes/progress. |
-| `Modifier.platformImePadding()` | `components/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
-| `GainfulFilterChip` | `components/FilterChip.kt` | Compact pill filter with optional count |
+| `Modifier.platformImePadding()` | `platform/PlatformImePadding.kt` | Bottom IME and platform safe-area spacing for keyboard pages |
+| `GainfulFilterChip` | `components/Chip.kt` | Compact pill filter with optional count |
 | `GainfulSectionHeading` | `components/SectionHeading.kt` | Section title and divider with optional metadata |
 | `GainfulTextField` / `LabeledTextField` / `LabeledPasswordField` | `components/TextField.kt` | State-based and labeled text fields |
 | `LoadingDots` / `LoadingSpinner` | `components/Loading.kt` | Loading indicators |
@@ -49,6 +54,7 @@ Interactive components should use the shared modifiers in
 | `Modifier.gainfulPointerCursor` | Semantic desktop pointer cursor for drag handles, active drags, horizontal resizes, hand affordances, and chart crosshairs; no-op on non-desktop targets |
 | `GainfulPointerCursorHost` / `GainfulPointerCursorEffect` | Window-root host and effect for cursors that must persist while the pointer leaves the handle; higher-priority `Gesture` entries outrank `Hover` entries, and the host keeps a Default cursor mounted so descendant icons restore when the gesture ends |
 | `GainfulInteractionTokens` | Shared state-layer alphas, focus-ring dimensions, scale values, and timing |
+| `rememberListIndexHaptic` | Light platform haptic tick for list index changes (`interaction/ListIndexHaptic.kt`) |
 
 Rules:
 

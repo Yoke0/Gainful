@@ -1,4 +1,4 @@
-package com.yoke.gainful.designsystem.components
+package com.yoke.gainful.designsystem.platform
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides

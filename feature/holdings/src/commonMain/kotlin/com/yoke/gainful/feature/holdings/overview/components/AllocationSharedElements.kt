@@ -19,8 +19,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
-import com.yoke.gainful.designsystem.components.SharedLabelOverlayState
+import com.yoke.gainful.designsystem.transition.LocalSharedLabelOverlay
+import com.yoke.gainful.designsystem.transition.SharedLabelOverlayState
 
 internal const val ALLOCATION_MORPH_DURATION = 500
 internal const val ALLOCATION_OVERLAY_HOLD_DURATION = 530

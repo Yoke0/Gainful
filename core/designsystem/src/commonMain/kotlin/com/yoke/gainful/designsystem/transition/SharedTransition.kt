@@ -1,4 +1,4 @@
-package com.yoke.gainful.designsystem.components
+package com.yoke.gainful.designsystem.transition
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope

@@ -69,12 +69,12 @@ import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.OverlayMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.components.SecondaryButton
-import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
 import com.yoke.gainful.designsystem.interaction.GainfulPointerCursor
 import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorEffect
 import com.yoke.gainful.designsystem.interaction.GainfulPointerCursorHost
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.interaction.gainfulPointerCursor
+import com.yoke.gainful.designsystem.platform.platformNavigationBarsPadding
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.file.ImageCrop
 import com.yoke.gainful.file.decodeImageBitmap

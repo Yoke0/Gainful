@@ -47,10 +47,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.designsystem.components.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.components.LocalTopAppBarHeight
 import com.yoke.gainful.designsystem.components.LocalWindowTitleBarHeight
-import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.platform.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.transition.LocalSharedLabelOverlay
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.investment_weight
 import org.jetbrains.compose.resources.stringResource
