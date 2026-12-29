@@ -1,6 +1,6 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred

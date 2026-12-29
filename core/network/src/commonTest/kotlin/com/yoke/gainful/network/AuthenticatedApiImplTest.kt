@@ -1,6 +1,6 @@
 package com.yoke.gainful.network
 
-import com.yoke.gainful.api.SessionResponse
+import com.yoke.gainful.api.rest.SessionResponse
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

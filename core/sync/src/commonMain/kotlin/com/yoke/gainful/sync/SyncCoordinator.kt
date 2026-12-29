@@ -12,36 +12,44 @@ import kotlinx.coroutines.launch
 class SyncCoordinator(
     private val transactionSync: TransactionSyncService,
     private val watchlistSync: WatchlistSyncService,
+    private val scheduler: SyncScheduler,
+    private val pushSync: SyncPushService,
 ) : SyncLifecycle {
     override fun startPeriodicSync() {
-        transactionSync.startPeriodicSync()
-        watchlistSync.startPeriodicSync()
+        scheduler.start()
+        pushSync.onForeground()
     }
 
     override fun stopPeriodicSync() {
+        scheduler.stop()
+        pushSync.stop()
         transactionSync.stopPeriodicSync()
         watchlistSync.stopPeriodicSync()
     }
 
     fun pausePeriodicSync() {
+        scheduler.pause()
+        pushSync.stop()
         transactionSync.pausePeriodicSync()
         watchlistSync.pausePeriodicSync()
     }
 
     override suspend fun stopAndAwait() {
         coroutineScope {
+            launch { scheduler.stopAndAwait() }
+            launch { pushSync.stopAndAwait() }
             launch { transactionSync.stopAndAwait() }
             launch { watchlistSync.stopAndAwait() }
         }
     }
 
     fun retrySync() {
-        transactionSync.retrySync()
-        watchlistSync.retrySync()
+        scheduler.retryAll()
+        pushSync.retry()
     }
 
     fun requestTransactionSyncIfStale() {
-        transactionSync.triggerSyncIfStale()
+        scheduler.requestTransactionsIfStale()
     }
 
     val syncErrors = merge(transactionSync.syncErrors, watchlistSync.syncErrors)

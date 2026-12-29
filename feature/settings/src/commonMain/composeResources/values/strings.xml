@@ -246,4 +246,35 @@
     <string name="logout_error">退出失败，请重试。</string>
     <string name="logout_in_progress">正在退出…</string>
     <string name="export_history_error">导出已完成，但无法更新上次导出时间。</string>
+
+    <!-- Sync status -->
+    <string name="sync_status_title">同步状态</string>
+    <string name="sync_status_sheet_subtitle">本机待上传记录、失败记录和最近成功同步时间</string>
+    <string name="sync_status_connection">推送连接</string>
+    <string name="sync_status_connected_realtime">已连接（实时）</string>
+    <string name="sync_status_connected_legacy">已连接（兼容模式）</string>
+    <string name="sync_status_disconnected">未连接</string>
+    <string name="sync_status_unsupported">服务端不支持</string>
+    <string name="sync_status_pending">待上传</string>
+    <string name="sync_status_failed">上传失败</string>
+    <string name="sync_status_watchlist">自选列表</string>
+    <string name="sync_status_watchlist_pending">待上传</string>
+    <string name="sync_status_watchlist_synced">已同步</string>
+    <string name="sync_status_last_success">最近成功同步</string>
+    <string name="sync_status_never">尚未同步</string>
+    <string name="sync_status_oldest_pending">最久等待</string>
+    <string name="sync_status_heartbeat">最近心跳</string>
+    <string name="sync_status_heartbeat_seconds">%1$d 秒前</string>
+    <string name="sync_status_heartbeat_minutes">%1$d 分钟前</string>
+    <string name="sync_status_age_just_now">刚刚</string>
+    <string name="sync_status_age_minutes">%1$d 分钟</string>
+    <string name="sync_status_age_hours">%1$d 小时</string>
+    <string name="sync_status_age_days">%1$d 天</string>
+    <string name="sync_status_count">%1$d 条</string>
+    <string name="sync_status_retry">立即重试</string>
+    <string name="sync_status_close">关闭</string>
+    <string name="sync_status_summary_pending">待上传 %1$d 条</string>
+    <string name="sync_status_summary_failed">%1$d 条上传失败</string>
+    <string name="sync_status_summary_watchlist_pending">自选列表待上传</string>
+    <string name="sync_status_summary_synced">已是最新</string>
 </resources>

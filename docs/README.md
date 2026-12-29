@@ -17,6 +17,7 @@ project overview; the documents below go deeper.
 ## API and server
 
 - [API contract](api-contract.md) — stable client/server protocol.
+- [Sync push](sync-push.md) — WebSocket push protocol, module boundaries, and lifecycle.
 - [Server README](../server/README.md) — setup, endpoints, security, deployment, and migrations.
 
 ## Development

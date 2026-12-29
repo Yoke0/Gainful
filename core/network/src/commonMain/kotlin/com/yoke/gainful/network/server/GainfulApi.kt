@@ -1,24 +1,24 @@
 package com.yoke.gainful.network.server
 
-import com.yoke.gainful.api.AuthResponse
-import com.yoke.gainful.api.ChangePasswordRequest
-import com.yoke.gainful.api.EmailChangeStartRequest
-import com.yoke.gainful.api.EmailChangeStartResponse
-import com.yoke.gainful.api.ForgotPasswordRequest
-import com.yoke.gainful.api.ForgotPasswordResponse
-import com.yoke.gainful.api.LoginRequest
-import com.yoke.gainful.api.PasswordResetRequest
-import com.yoke.gainful.api.PasswordResetVerifyResponse
-import com.yoke.gainful.api.RefreshTokenResponse
-import com.yoke.gainful.api.RegisterRequest
-import com.yoke.gainful.api.RegisterStartRequest
-import com.yoke.gainful.api.RegisterStartResponse
-import com.yoke.gainful.api.ResendCodeRequest
-import com.yoke.gainful.api.SessionResponse
-import com.yoke.gainful.api.UpdateProfileRequest
-import com.yoke.gainful.api.UserResponse
-import com.yoke.gainful.api.VerifyCodeRequest
-import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
+import com.yoke.gainful.api.rest.AuthResponse
+import com.yoke.gainful.api.rest.ChangePasswordRequest
+import com.yoke.gainful.api.rest.EmailChangeStartRequest
+import com.yoke.gainful.api.rest.EmailChangeStartResponse
+import com.yoke.gainful.api.rest.ForgotPasswordRequest
+import com.yoke.gainful.api.rest.ForgotPasswordResponse
+import com.yoke.gainful.api.rest.LoginRequest
+import com.yoke.gainful.api.rest.PasswordResetRequest
+import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
+import com.yoke.gainful.api.rest.RefreshTokenResponse
+import com.yoke.gainful.api.rest.RegisterRequest
+import com.yoke.gainful.api.rest.RegisterStartRequest
+import com.yoke.gainful.api.rest.RegisterStartResponse
+import com.yoke.gainful.api.rest.ResendCodeRequest
+import com.yoke.gainful.api.rest.SessionResponse
+import com.yoke.gainful.api.rest.UpdateProfileRequest
+import com.yoke.gainful.api.rest.UserResponse
+import com.yoke.gainful.api.rest.VerifyCodeRequest
+import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
 
 interface PublicApi {
     suspend fun register(request: RegisterRequest): AuthResponse

@@ -1,6 +1,6 @@
 package com.yoke.gainful.feature.account.login
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.feature.account.TestAuthRepository

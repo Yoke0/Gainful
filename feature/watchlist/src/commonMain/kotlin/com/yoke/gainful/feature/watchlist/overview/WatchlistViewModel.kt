@@ -2,7 +2,7 @@ package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.WatchlistRules
+import com.yoke.gainful.api.rest.WatchlistRules
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase

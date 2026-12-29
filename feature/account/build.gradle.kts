@@ -12,7 +12,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(projects.api.contract)
+            api(projects.api.rest)
             implementation(projects.core.data)
             implementation(projects.core.file)
             implementation(projects.core.timeago)

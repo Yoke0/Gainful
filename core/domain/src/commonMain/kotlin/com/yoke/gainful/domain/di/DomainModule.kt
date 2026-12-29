@@ -1,6 +1,7 @@
 package com.yoke.gainful.domain.di
 
 import com.yoke.gainful.data.repository.AuthRepository
+import com.yoke.gainful.data.repository.SyncRequestSink
 import com.yoke.gainful.data.repository.TransactionWriteCoordinator
 import com.yoke.gainful.domain.usecase.asset.InsertAssetUseCase
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
@@ -55,6 +56,24 @@ val domainModule =
         factory { GetTransactionsWithAssetsOnceUseCase(get(), get()) }
         factory { SearchAssetsUseCase(get()) }
         factory { InsertAssetUseCase(get()) }
-        factory { AddTransactionUseCase(get(), get(), get(), get(), get<TransactionWriteCoordinator>()) }
-        factory { DeleteTransactionUseCase(get(), get(), get(), get(), get<TransactionWriteCoordinator>()) }
+        factory {
+            AddTransactionUseCase(
+                transactionRepository = get(),
+                syncQueueRepository = get(),
+                transactionSyncRepository = get(),
+                authRepository = get(),
+                writeCoordinator = get<TransactionWriteCoordinator>(),
+                syncRequests = get<SyncRequestSink>(),
+            )
+        }
+        factory {
+            DeleteTransactionUseCase(
+                transactionRepository = get(),
+                syncQueueRepository = get(),
+                transactionSyncRepository = get(),
+                authRepository = get(),
+                writeCoordinator = get<TransactionWriteCoordinator>(),
+                syncRequests = get<SyncRequestSink>(),
+            )
+        }
     }

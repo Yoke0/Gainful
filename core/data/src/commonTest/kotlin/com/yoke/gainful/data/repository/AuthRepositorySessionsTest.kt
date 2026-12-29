@@ -1,8 +1,8 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.DeviceInfo
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.SessionResponse
+import com.yoke.gainful.api.rest.DeviceInfo
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.SessionResponse
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserSession

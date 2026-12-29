@@ -1,7 +1,7 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.DeviceInfo
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.DeviceInfo
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode

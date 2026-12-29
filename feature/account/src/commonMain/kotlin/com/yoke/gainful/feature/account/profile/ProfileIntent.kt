@@ -1,6 +1,6 @@
 package com.yoke.gainful.feature.account.profile
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 
 sealed interface ProfileIntent {
     data object StartNicknameEdit : ProfileIntent

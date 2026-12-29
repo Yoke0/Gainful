@@ -20,6 +20,8 @@ import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.sync.SyncStatusSnapshot
+import com.yoke.gainful.sync.SyncStatusSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -40,6 +42,8 @@ class SettingsViewModel internal constructor(
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
     private val accountSessionManager: AccountSessionManager? = null,
+    private val syncStatusSource: SyncStatusSource? = null,
+    private val retrySync: () -> Unit = {},
 ) : ViewModel() {
     constructor(
         repository: AppSettingsRepository,
@@ -48,6 +52,8 @@ class SettingsViewModel internal constructor(
         getTransactionsUseCase: GetTransactionsUseCase,
         accountDataChecker: AccountDataChecker,
         accountSessionManager: AccountSessionManager? = null,
+        syncStatusSource: SyncStatusSource? = null,
+        retrySync: () -> Unit = {},
     ) : this(
         repository = repository,
         authRepository = authRepository,
@@ -55,6 +61,8 @@ class SettingsViewModel internal constructor(
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
         accountSessionManager = accountSessionManager,
+        syncStatusSource = syncStatusSource,
+        retrySync = retrySync,
     )
 
     private var exportJob: Job? = null
@@ -103,6 +111,7 @@ class SettingsViewModel internal constructor(
                                 username = null,
                                 avatarUrl = null,
                                 isOffline = false,
+                                showSyncStatusSheet = false,
                             )
                         }
                     }
@@ -113,6 +122,14 @@ class SettingsViewModel internal constructor(
         viewModelScope.launch {
             getTransactions().collect { transactions ->
                 _uiState.update { it.copy(transactionCount = transactions.size) }
+            }
+        }
+
+        if (syncStatusSource != null) {
+            viewModelScope.launch {
+                syncStatusSource.observe().collect { status ->
+                    _uiState.update { it.copy(syncStatus = status) }
+                }
             }
         }
     }
@@ -189,6 +206,14 @@ class SettingsViewModel internal constructor(
 
             is SettingsIntent.Logout -> {
                 logout(intent.clearLocalData)
+            }
+
+            is SettingsIntent.ShowSyncStatusSheet -> {
+                _uiState.update { it.copy(showSyncStatusSheet = intent.show) }
+            }
+
+            SettingsIntent.RetrySync -> {
+                retrySync()
             }
         }
     }
@@ -396,6 +421,8 @@ data class SettingsUiState(
     val username: String? = null,
     val avatarUrl: String? = null,
     val isOffline: Boolean = false,
+    val showSyncStatusSheet: Boolean = false,
+    val syncStatus: SyncStatusSnapshot = SyncStatusSnapshot(),
 ) {
     val openTimeDisplay: String get() = formatTimeText(openHour, openMinute)
     val closeTimeDisplay: String get() = formatTimeText(closeHour, closeMinute)

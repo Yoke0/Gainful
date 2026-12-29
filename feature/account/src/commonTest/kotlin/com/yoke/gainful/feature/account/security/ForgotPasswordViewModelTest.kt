@@ -1,7 +1,7 @@
 package com.yoke.gainful.feature.account.security
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.ForgotPasswordResponse
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.ForgotPasswordResponse
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.model.UserProfile

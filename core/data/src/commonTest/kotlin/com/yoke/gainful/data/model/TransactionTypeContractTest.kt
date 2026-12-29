@@ -1,6 +1,6 @@
 package com.yoke.gainful.data.model
 
-import com.yoke.gainful.api.TransactionTypeCode
+import com.yoke.gainful.api.rest.TransactionTypeCode
 import com.yoke.gainful.model.TransactionType
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,8 +1,8 @@
 package com.yoke.gainful.feature.account.register
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.RegisterStartResponse
-import com.yoke.gainful.api.RegistrationConflictDetails
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.RegisterStartResponse
+import com.yoke.gainful.api.rest.RegistrationConflictDetails
 import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.model.UserProfile

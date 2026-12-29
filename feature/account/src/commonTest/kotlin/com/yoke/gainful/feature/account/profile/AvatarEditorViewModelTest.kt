@@ -1,6 +1,6 @@
 package com.yoke.gainful.feature.account.profile
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.file.ImageCrop
 import com.yoke.gainful.file.ImagePickResult

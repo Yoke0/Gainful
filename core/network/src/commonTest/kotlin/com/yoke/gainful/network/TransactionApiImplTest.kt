@@ -1,6 +1,6 @@
 package com.yoke.gainful.network
 
-import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.rest.CreateTransactionRequest
 import com.yoke.gainful.network.server.TransactionApiImpl
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine

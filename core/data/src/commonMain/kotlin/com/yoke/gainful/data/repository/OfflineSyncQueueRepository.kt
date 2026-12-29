@@ -64,6 +64,10 @@ class OfflineSyncQueueRepository(
         dao.resetAllRetries(accountId)
     }
 
+    override suspend fun resetTransientRetries() {
+        dao.resetTransientRetries(accountId)
+    }
+
     private fun SyncQueueEntity.toDomain() =
         SyncQueueItem(
             id = id,

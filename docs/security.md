@@ -9,6 +9,9 @@ the limits of those protections.
   refresh, reuse revokes the session, and sessions have an absolute expiry. Logout revokes the
   refresh session; access tokens remain valid until their short TTL. See
   [api-contract.md](api-contract.md) for the exact session behavior.
+- An online device's WebSocket is closed with `4401` as soon as its session is revoked or
+  expires, but the stateless access token can still authorize ordinary HTTP requests until
+  its TTL. This is the same documented trade-off below.
 - Production startup fails fast unless an explicit `JWT_SECRET` (at least 32 bytes, not a
   default/example value) is configured. See [server/README.md](../server/README.md).
 - Verification codes are six digits, valid for 10 minutes, allow five attempts, and may be

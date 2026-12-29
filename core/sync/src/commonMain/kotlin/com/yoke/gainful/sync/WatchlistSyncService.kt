@@ -1,10 +1,10 @@
 package com.yoke.gainful.sync
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.PutWatchlistRequest
-import com.yoke.gainful.api.WatchlistItemDto
-import com.yoke.gainful.api.WatchlistResponse
-import com.yoke.gainful.api.WatchlistRules
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.PutWatchlistRequest
+import com.yoke.gainful.api.rest.WatchlistItemDto
+import com.yoke.gainful.api.rest.WatchlistResponse
+import com.yoke.gainful.api.rest.WatchlistRules
 import com.yoke.gainful.common.Logger
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
@@ -59,7 +59,7 @@ class WatchlistSyncService(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val periodicInterval: Duration = 5.minutes,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
-) : SyncLifecycle {
+) : SyncLifecycle, WatchlistSyncEngine {
     private val syncMutex = Mutex()
     private val triggerChannel = Channel<Unit>(Channel.CONFLATED)
 
@@ -151,7 +151,7 @@ class WatchlistSyncService(
         }
     }
 
-    suspend fun sync() {
+    override suspend fun sync() {
         syncMutex.withLock {
             if (serverUnsupported) return
             val authState = authRepository.authState.first()
@@ -175,6 +175,19 @@ class WatchlistSyncService(
                 handleFailure(e, sessionEpoch)
             }
         }
+    }
+
+    override suspend fun currentBaseVersion(): Long =
+        scopeProvider.current.value?.watchlistSync?.readSyncState()?.baseVersion ?: 0L
+
+    override suspend fun hasPendingChanges(): Boolean =
+        scopeProvider.current.value?.watchlistSync?.readSyncState()?.hasPendingChanges == true
+
+    override suspend fun isStale(maxAge: Duration): Boolean {
+        val state = scopeProvider.current.value?.watchlistSync?.readSyncState() ?: return false
+        if (state.hasPendingChanges) return true
+        if (state.lastSyncedAt <= 0L) return true
+        return now() - state.lastSyncedAt >= maxAge.inWholeMilliseconds
     }
 
     private suspend fun performSync(

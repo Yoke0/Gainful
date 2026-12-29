@@ -1,6 +1,7 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.AuthResponse
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.proto.AppSettingsProto
@@ -13,6 +14,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlin.io.encoding.Base64
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -564,6 +566,23 @@ class AuthRepositorySessionTest {
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.userDataSource.getProfile())
             assertNull(env.accountStateDataSource.getLastUserId())
+        }
+
+    @Test
+    fun `pushed session revocation expires only the matching session`() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            val sessionId = "session-1"
+            val payload = Base64.UrlSafe.encode("""{"sid":"$sessionId"}""".encodeToByteArray())
+            env.publicApi.loginResponse = AuthResponse("header.$payload.sig", "refresh", "user-1", "alice")
+            assertEquals(AuthActionResult.Success, env.repository.login("alice", "password1"))
+            assertEquals(sessionId, env.repository.currentSessionId())
+
+            env.repository.notifySessionRevoked("other-session")
+            assertIs<AuthState.Authenticated>(env.repository.authState.value)
+
+            env.repository.notifySessionRevoked(sessionId)
+            assertIs<AuthState.Expired>(env.repository.authState.value)
         }
 
     private suspend fun loggedInEnv(

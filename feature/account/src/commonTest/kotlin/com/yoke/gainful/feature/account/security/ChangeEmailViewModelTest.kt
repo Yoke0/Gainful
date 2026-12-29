@@ -1,8 +1,8 @@
 package com.yoke.gainful.feature.account.security
 
-import com.yoke.gainful.api.EmailChangeStartResponse
-import com.yoke.gainful.api.EmailChangeStep
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.EmailChangeStartResponse
+import com.yoke.gainful.api.rest.EmailChangeStep
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.model.UserProfile

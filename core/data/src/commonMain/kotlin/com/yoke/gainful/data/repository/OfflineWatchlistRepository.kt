@@ -1,6 +1,6 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.WatchlistRules
+import com.yoke.gainful.api.rest.WatchlistRules
 import com.yoke.gainful.datastore.WatchlistDataSource
 import com.yoke.gainful.model.WatchlistEntry
 import kotlinx.coroutines.flow.Flow

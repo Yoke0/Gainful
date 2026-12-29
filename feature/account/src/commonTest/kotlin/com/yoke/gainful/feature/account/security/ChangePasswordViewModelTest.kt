@@ -1,6 +1,6 @@
 package com.yoke.gainful.feature.account.security
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.feature.account.TestAuthRepository
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers

@@ -1,9 +1,9 @@
 package com.yoke.gainful.sync
 
-import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.TransactionResponse
-import com.yoke.gainful.api.TransactionRules
+import com.yoke.gainful.api.rest.CreateTransactionRequest
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.TransactionResponse
+import com.yoke.gainful.api.rest.TransactionRules
 import com.yoke.gainful.common.Logger
 import com.yoke.gainful.data.account.TransactionMigrationStatus
 import com.yoke.gainful.data.account.TransactionMigrationStore
@@ -77,7 +77,7 @@ class TransactionSyncService(
     private val periodicInterval: Duration = 5.minutes,
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val retryPolicy: SyncRetryPolicy = SyncRetryPolicy(),
-) : SyncLifecycle {
+) : SyncLifecycle, TransactionSyncEngine {
     private val syncMutex = Mutex()
 
     @Volatile
@@ -111,7 +111,7 @@ class TransactionSyncService(
     val syncErrors: SharedFlow<Failure?> = _syncErrors.asSharedFlow()
 
     private val _syncPrompt = MutableStateFlow<TransactionSyncPrompt?>(null)
-    val syncPrompt: StateFlow<TransactionSyncPrompt?> = _syncPrompt.asStateFlow()
+    override val syncPrompt: StateFlow<TransactionSyncPrompt?> = _syncPrompt.asStateFlow()
 
     override fun startPeriodicSync() {
         periodicSyncJob?.cancel()
@@ -256,8 +256,52 @@ class TransactionSyncService(
         stopPeriodicSync()
     }
 
-    suspend fun sync() {
+    override suspend fun sync() {
         syncLocked(resetRetries = false)
+    }
+
+    override suspend fun currentCursor(): String? = syncDataSource.getTransactionCursor()?.cursor
+
+    override fun isPausedForCurrentSession(): Boolean =
+        (authRepository.authState.value as? AuthState.Authenticated)?.let { pausedSessionEpoch == it.sessionEpoch } == true
+
+    /**
+     * Flushes due local queue work without pulling remote changes. Used by the independent
+     * outbox retry timer, so a healthy push connection does not need a periodic remote sync.
+     */
+    override suspend fun syncOutbox() {
+        syncMutex.withLock {
+            val authState = authRepository.authState.first()
+            if (!authState.canStartSync) return
+            val authenticated = authState as AuthState.Authenticated
+            val ownerUserId = authenticated.profile?.id ?: return
+            val sessionEpoch = authenticated.sessionEpoch
+            if (pausedSessionEpoch == sessionEpoch) return
+            if (_syncPrompt.value != null) return
+            val due =
+                syncQueueRepository.getAll().any {
+                    it.failedAt == null && it.nextAttemptAt <= nowMillis()
+                }
+            if (!due) return
+            val dataGeneration = authRepository.accountDataGeneration
+            val currentJob = currentCoroutineContext()[Job]
+            activeSyncJob = currentJob
+            try {
+                ensureSyncAccount(ownerUserId)
+                if (!resolveMigration(sessionEpoch, dataGeneration, ownerUserId)) return
+                processSyncQueue(sessionEpoch, dataGeneration)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SyncAborted) {
+                // Session or account scope changed; discard without reporting an error.
+            } catch (e: Throwable) {
+                handleTerminalSyncFailure(e, sessionEpoch)
+            } finally {
+                if (activeSyncJob === currentJob) {
+                    activeSyncJob = null
+                }
+            }
+        }
     }
 
     private suspend fun syncLocked(resetRetries: Boolean, onlyIfStale: Duration? = null) {
@@ -387,7 +431,7 @@ class TransactionSyncService(
         Logger.info(TAG, "Sync completed")
     }
 
-    private suspend fun isStale(maxAge: Duration): Boolean {
+    override suspend fun isStale(maxAge: Duration): Boolean {
         val lastSyncAt = syncDataSource.getLastSyncAt()
         if (lastSyncAt <= 0L || nowMillis() - lastSyncAt >= maxAge.inWholeMilliseconds) return true
         return syncQueueRepository.getAll().any { it.failedAt == null }
@@ -765,8 +809,10 @@ class TransactionSyncService(
     /**
      * Pulls every page starting at [initialCursor] until the server returns a null `nextCursor`.
      *
-     * The server returns a non-null `nextCursor` (continuation of the last item) for every
-     * non-empty page and null for an empty page, so the final request is an empty page.
+     * The server returns `nextCursor` only when another page exists; the final non-empty page
+     * returns null, so the loop stops without an extra empty-page request. Older servers may
+     * still return a cursor on the last non-empty page and then an empty page, which the loop
+     * also accepts.
      */
     private suspend fun pullAllPages(
         initialCursor: String?,
@@ -812,22 +858,36 @@ class TransactionSyncService(
             val nonDeleted = page.items.filter { it.deletedAt == null && it.id !in queuedDeleteIds }
             val tombstones = page.items.filter { it.deletedAt != null }.map { it.id }
             if (nonDeleted.isNotEmpty()) {
-                val domain = nonDeleted.map { it.toDomain() }
-                val ids = domain.map { it.id }
-                activeIds += ids
-                // A later active row supersedes an earlier tombstone for the same id.
-                tombstonedIds -= ids.toSet()
-                transactionRepository.mergeServerTransactions(domain)
-                enrichAssets(domain)
+                val accepted = mutableListOf<Transaction>()
+                for (item in nonDeleted) {
+                    writeCoordinator.withEntityLock(item.id) {
+                        val queuedDelete =
+                            syncQueueRepository.getAll().any {
+                                it.entityType == TRANSACTION_ENTITY_TYPE &&
+                                    it.entityId == item.id &&
+                                    it.operation == OPERATION_DELETE
+                            }
+                        if (queuedDelete) return@withEntityLock
+                        val domain = item.toDomain()
+                        transactionRepository.mergeServerTransactions(listOf(domain))
+                        accepted += domain
+                        activeIds += domain.id
+                        // A later active row supersedes an earlier tombstone for the same id.
+                        tombstonedIds -= domain.id
+                    }
+                }
+                enrichAssets(accepted)
             }
             if (tombstones.isNotEmpty()) {
-                tombstonedIds += tombstones
-                // A tombstone supersedes an earlier active row for the same id.
-                activeIds -= tombstones.toSet()
-                transactionRepository.deleteByIds(tombstones)
-                // A tombstone supersedes any queued work for the deleted entity.
                 tombstones.forEach { id ->
-                    syncQueueRepository.removeByEntityId(TRANSACTION_ENTITY_TYPE, id)
+                    writeCoordinator.withEntityLock(id) {
+                        tombstonedIds += id
+                        // A tombstone supersedes an earlier active row for the same id.
+                        activeIds -= id
+                        transactionRepository.deleteByIds(listOf(id))
+                        // A tombstone supersedes any queued work for the deleted entity.
+                        syncQueueRepository.removeByEntityId(TRANSACTION_ENTITY_TYPE, id)
+                    }
                 }
             }
 
@@ -924,7 +984,7 @@ class TransactionSyncService(
                 lastFailure = failure
                 val attempts = item.retryCount + 1
                 val transient = failure.isTransient()
-                if (transient && attempts < retryPolicy.maxAttempts) {
+                if (transient) {
                     val nextAttemptAt = nowMillis() + retryPolicy.backoffDelayMillis(attempts)
                     syncQueueRepository.recordRetry(
                         id = item.id,
@@ -933,8 +993,8 @@ class TransactionSyncService(
                         failedAt = null,
                     )
                 } else {
-                    // Non-retryable 4xx (except DELETE 404) or retries exhausted: stop the item
-                    // until the user explicitly retries; the failure is surfaced via syncErrors.
+                    // Non-retryable 4xx (except DELETE 404): stop the item until the user
+                    // explicitly retries. Transient failures above keep backing off instead.
                     syncQueueRepository.recordRetry(
                         id = item.id,
                         retryCount = attempts,

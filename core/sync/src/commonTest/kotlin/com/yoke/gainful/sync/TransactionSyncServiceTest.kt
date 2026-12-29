@@ -1,10 +1,10 @@
 package com.yoke.gainful.sync
 
 import androidx.datastore.core.DataStore
-import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.TransactionPageResponse
-import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.api.rest.CreateTransactionRequest
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.TransactionPageResponse
+import com.yoke.gainful.api.rest.TransactionResponse
 import com.yoke.gainful.data.account.TransactionMigrationState
 import com.yoke.gainful.data.account.TransactionMigrationStatus
 import com.yoke.gainful.data.account.TransactionMigrationStore
@@ -1863,7 +1863,7 @@ class TransactionSyncServiceTest {
         }
 
     @Test
-    fun `transient queue failures back off exponentially and stop after max attempts`() =
+    fun `transient queue failures keep backing off without becoming permanent`() =
         runTest {
             val fixture =
                 Fixture(
@@ -1901,23 +1901,28 @@ class TransactionSyncServiceTest {
             runCurrent()
             assertEquals(3, fixture.transactionApi.createRequests.size)
             assertEquals(3, errors.size)
-            val failedItem = fixture.syncQueueRepository.items.single()
-            assertEquals(3, failedItem.retryCount)
-            assertEquals(0L, failedItem.nextAttemptAt)
-            assertEquals(fixture.now, failedItem.failedAt)
+            val backedOffItem = fixture.syncQueueRepository.items.single()
+            assertEquals(3, backedOffItem.retryCount)
+            assertEquals(fixture.now + 4_000L, backedOffItem.nextAttemptAt)
+            assertNull(backedOffItem.failedAt)
 
-            // Exhausted items wait for an explicit retry.
+            // Transient failures never become permanent; they continue at the capped delay.
             fixture.now += 60_000L
             fixture.service.sync()
             runCurrent()
-            assertEquals(3, fixture.transactionApi.createRequests.size)
-            assertEquals(3, errors.size)
+            assertEquals(4, fixture.transactionApi.createRequests.size)
+            assertEquals(4, errors.size)
+            val retriedItem = fixture.syncQueueRepository.items.single()
+            assertEquals(4, retriedItem.retryCount)
+            assertEquals(fixture.now + 4_000L, retriedItem.nextAttemptAt)
+            assertNull(retriedItem.failedAt)
 
             assertEquals(
                 listOf(
                     RetryRecord(item.id, 1, 1_001_000L, null),
                     RetryRecord(item.id, 2, 1_003_000L, null),
-                    RetryRecord(item.id, 3, 0L, 1_003_000L),
+                    RetryRecord(item.id, 3, 1_007_000L, null),
+                    RetryRecord(item.id, 4, 1_067_000L, null),
                 ),
                 fixture.syncQueueRepository.recordRetries,
             )
@@ -2443,6 +2448,14 @@ class TransactionSyncServiceTest {
             resetRetriesCalls++
             for (index in items.indices) {
                 items[index] = items[index].copy(retryCount = 0, nextAttemptAt = 0L, failedAt = null)
+            }
+        }
+
+        override suspend fun resetTransientRetries() {
+            for (index in items.indices) {
+                if (items[index].failedAt == null) {
+                    items[index] = items[index].copy(retryCount = 0, nextAttemptAt = 0L)
+                }
             }
         }
     }

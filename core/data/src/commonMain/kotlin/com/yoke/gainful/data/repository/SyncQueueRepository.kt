@@ -27,4 +27,7 @@ interface SyncQueueRepository {
 
     /** Clears retry/backoff/failed state so the user can manually retry all queued work. */
     suspend fun resetRetries()
+
+    /** Clears backoff for transient failures without retrying permanently failed items. */
+    suspend fun resetTransientRetries()
 }

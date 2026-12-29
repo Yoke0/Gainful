@@ -11,8 +11,10 @@ import com.yoke.gainful.network.platformUserAgent
 import com.yoke.gainful.network.server.AuthenticatedApi
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
 import com.yoke.gainful.network.server.DefaultSessionTokens
+import com.yoke.gainful.network.server.KtorPushClient
 import com.yoke.gainful.network.server.PublicApi
 import com.yoke.gainful.network.server.PublicApiImpl
+import com.yoke.gainful.network.server.PushClient
 import com.yoke.gainful.network.server.ServerClientTimeouts
 import com.yoke.gainful.network.server.SessionExpiryNotifier
 import com.yoke.gainful.network.server.SessionTokens
@@ -23,6 +25,7 @@ import com.yoke.gainful.network.server.WatchlistApiImpl
 import com.yoke.gainful.network.server.configureServerClient
 import com.yoke.gainful.network.server.installBearerAuth
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import org.koin.core.qualifier.named
@@ -88,6 +91,24 @@ val networkModule =
         }
         single<TransactionApi> { TransactionApiImpl(get(named("authHttpClient"))) }
         single<WatchlistApi> { WatchlistApiImpl(get(named("authHttpClient"))) }
+        single(named("pushHttpClient")) {
+            createPlatformHttpClient().config {
+                configureServerClient(
+                    json = get<Json>(),
+                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    timeouts = serverTimeouts(),
+                    userAgent = platformUserAgent(),
+                )
+                install(WebSockets)
+            }
+        }
+        single<PushClient> {
+            KtorPushClient(
+                client = get(named("pushHttpClient")),
+                tokenStorage = get<SessionTokens>(),
+                baseUrl = BuildConfig.SERVER_BASE_URL,
+            )
+        }
     }
 
 private fun serverTimeouts(): ServerClientTimeouts =

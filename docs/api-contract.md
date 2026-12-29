@@ -326,10 +326,11 @@ until their password is changed or reset.
 - The cursor is opaque and encodes the exact server `(updatedAt, id)` position. Clients must
   persist it unchanged together with the account id it belongs to; they must not derive or
   parse it.
-- For a non-empty page, `nextCursor` is the continuation position after the last returned item.
-  Clients keep requesting with `nextCursor` until a request returns an empty page with no
-  `nextCursor` (the field is `null` or omitted on the wire). If a page has no new items, keep the
-  previously stored cursor.
+- The server reads up to `limit + 1` rows. `nextCursor` is returned only when another row exists
+  after the returned page, positioned after the last returned item. The final non-empty page has
+  `nextCursor: null` (or the field omitted), so clients do not need an extra empty-page request.
+  Clients keep requesting with `nextCursor` until it is `null`; if a page has no new items, keep
+  the previously stored cursor.
 - Nullable response fields (`nextCursor`, `deletedAt`) may be omitted from JSON; clients must
   treat an absent field as `null`.
 - `since` is no longer supported; use `cursor` for incremental sync.
@@ -441,6 +442,52 @@ The watchlist is one ordered snapshot per user, stored as a single row with a mo
   prompt the user to remove items instead of silently truncating.
 - `updatedAt` is informational. `version` is the only optimistic-concurrency token; sync
   boundaries use the server version, never a device clock.
+
+## Sync push
+
+`GET /api/sync/events` is an optional WebSocket push channel. It requires the same
+`Authorization: Bearer <access token>` header as the REST API and the
+`Sec-WebSocket-Protocol: gainful.push.v1` subprotocol. The endpoint is additive: clients that
+do not use it continue to poll the REST sync endpoints.
+
+- **Frames** — the server sends binary WebSocket frames, each containing one `ServerMessage`
+  protobuf envelope defined in `api/push`. The envelope carries `id`, `source`, `type`,
+  `subject`, `occurred_at_ms`, `origin_session_id`, and a typed `oneof event`.
+- **Events** — `gainful.transaction.changed.v1`, `gainful.watchlist.changed.v1`, and
+  `gainful.session.revoked.v1`, plus the additive `gainful.sync.heartbeat.v1`. Events are
+  hints only; clients still pull through the existing REST cursor/version endpoints.
+  `gainful.sync.force_resync.v1` is reserved.
+- **Heartbeat** — `SyncHeartbeat` carries the current `transaction_cursor`,
+  `watchlist_version`, and `heartbeat_interval_ms`. It is sent immediately after connection
+  and periodically thereafter. The watermarks are authoritative; clients compare them with
+  their locally applied cursor/version and pull only the lagging domain. No fixed periodic
+  REST tick is required while a heartbeat-capable push connection is healthy.
+- **Origin filtering** — data-change events include the originating session id and are not
+  sent back to that session. `session.revoked` is always delivered to the target session,
+  even when the target initiated the operation.
+- **Authentication and session validity** — JWT validation happens at the HTTP upgrade.
+  The server then checks that the session still exists, is not revoked, and is not expired;
+  a failure closes the socket with `4401`. The server also closes a connection with `4401`
+  when the session is revoked or reaches its absolute expiry.
+- **Close codes** — `4401` session invalid/revoked/expired; `1013` connection limit or slow
+  consumer; `1001` server shutdown. A client receiving `4401` must not reconnect and should
+  enter the normal session-expired flow.
+- **Delivery** — data hints and session revocations are durable in `sync_outbox` and recorded
+  in the same database transaction as the business change, then delivered by an
+  instance-local outbox poller. Data hints may be delayed or duplicated and are not replayed
+  to reconnecting clients; session revocation is also checked when a connection is
+  established. Clients sync on connect/reconnect and use heartbeat watermarks to detect
+  missed hints. The server sends ping frames and limits connections to 3 per session and 10
+  per user.
+- **Client lifecycle** — keep the socket only while authenticated and in the foreground.
+  Reconnect with exponential backoff after network errors, `1001`, or `1013`; reset backoff
+  only after a stable connection, and do not reconnect after `4401`. Treat `404` or an
+  unsupported subprotocol as “server has no push” and fall back to polling. A client probes
+  for the first heartbeat; if the server does not send one, it remains in legacy polling mode
+  without a heartbeat read timeout.
+- **HTTP fallback** — access tokens remain stateless JWTs. A revoked session is closed over
+  WebSocket immediately, while an HTTP request can still succeed until the access token
+  expires; the refresh endpoint remains the fallback for offline devices.
 
 ## Rate limits and entry protection
 

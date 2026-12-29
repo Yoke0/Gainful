@@ -101,7 +101,7 @@ Open `iosApp/iosApp.xcodeproj`, set `TEAM_ID` in
 ### Server
 
 ```bash
-APP_ENV=development ./gradlew :server:run
+APP_ENV=development ./gradlew :server:app:run
 ```
 
 Apply Flyway migrations first. See [server/README.md](server/README.md) for database configuration

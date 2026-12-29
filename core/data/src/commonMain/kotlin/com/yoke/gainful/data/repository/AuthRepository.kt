@@ -1,11 +1,11 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.EmailChangeStartResponse
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.ForgotPasswordResponse
-import com.yoke.gainful.api.PasswordResetVerifyResponse
-import com.yoke.gainful.api.RegisterStartResponse
-import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
+import com.yoke.gainful.api.rest.EmailChangeStartResponse
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.ForgotPasswordResponse
+import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
+import com.yoke.gainful.api.rest.RegisterStartResponse
+import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -150,6 +150,15 @@ interface AuthRepository {
         failedRefreshToken: String? = null,
         expectedSessionEpoch: Long? = null,
     )
+
+    /** Returns the current session id from the committed access token, when available. */
+    suspend fun currentSessionId(): String? = null
+
+    /**
+     * Handles a server-pushed session revocation. The event is ignored when it does not target
+     * the current session, so a stale connection cannot expire a newer login.
+     */
+    suspend fun notifySessionRevoked(sessionId: String) = Unit
 
     suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): Result<Unit>
 

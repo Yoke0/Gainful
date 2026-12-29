@@ -1,6 +1,6 @@
 package com.yoke.gainful.data.device
 
-import com.yoke.gainful.api.DeviceInfo
+import com.yoke.gainful.api.rest.DeviceInfo
 import com.yoke.gainful.datastore.DeviceDataSource
 import com.yoke.gainful.network.device.PlatformDeviceInfoProvider
 import kotlinx.coroutines.CancellationException

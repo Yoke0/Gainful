@@ -1,6 +1,6 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.model.UserProfile
 
 sealed interface AuthState {

@@ -6,13 +6,15 @@ plugins {
 kotlin {
     sourceSets {
         commonMain.dependencies {
-            api(projects.api.contract)
+            api(projects.api.rest)
+            api(projects.api.push)
             implementation(projects.core.common)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.contentNegotiation)
             implementation(libs.ktor.client.auth)
+            implementation(libs.ktor.client.websockets)
             implementation(libs.ktor.serialization.json)
             implementation(libs.koin.core)
             implementation(projects.core.ksafe)

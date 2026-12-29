@@ -1,6 +1,6 @@
 package com.yoke.gainful.network.device
 
-import com.yoke.gainful.api.DeviceInfo
+import com.yoke.gainful.api.rest.DeviceInfo
 
 interface PlatformDeviceInfoProvider {
     fun current(): DeviceInfo

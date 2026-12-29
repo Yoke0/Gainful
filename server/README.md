@@ -17,10 +17,10 @@ Ktor backend for the Gainful stock tracking app.
 createdb gainful
 
 # Apply database migrations
-DB_URL=jdbc:postgresql://localhost:5432/gainful DB_USER="${USER}" DB_PASSWORD="" ./gradlew :server:flywayMigrate
+DB_URL=jdbc:postgresql://localhost:5432/gainful DB_USER="${USER}" DB_PASSWORD="" ./gradlew :server:app:flywayMigrate
 
 # Run server in development
-DB_USER="${USER}" APP_ENV=development EMAIL_FROM=no-reply@example.com EMAIL_LOGGING_INCLUDE_BODY=true ./gradlew :server:run
+DB_USER="${USER}" APP_ENV=development EMAIL_FROM=no-reply@example.com EMAIL_LOGGING_INCLUDE_BODY=true ./gradlew :server:app:run
 
 # Seed mock data
 ./server/seed.sh
@@ -44,6 +44,7 @@ Operational config lives in `application.conf`, overridable via env vars:
 | `UPLOAD_DIR` | `data/uploads/avatars`              | Avatar storage path  |
 | `CORS_ALLOWED_ORIGINS` | `""`                      | Comma-separated browser origins allowed to call the API; empty denies all cross-origin requests |
 | `TRUSTED_PROXIES` | `""`                          | Comma-separated proxy IP addresses trusted for `X-Forwarded-For`; empty ignores forwarded headers. Use IPv4/IPv6 literals (no hostnames, CIDRs, ports, or wildcards) |
+| `SYNC_PUSH_ENABLED` | `true`                     | Enables the WebSocket push endpoint; set to `false` to disable it and make clients fall back to polling |
 | `EMAIL_PROVIDER` | `logging`                      | Email sender implementation: `logging` or `smtp`; production requires `smtp` |
 | `EMAIL_FROM` | `no-reply@example.com`             | Sender address; example placeholder; production must set a real address |
 | `EMAIL_LOGGING_INCLUDE_BODY` | `false`                 | Include rendered email body (including verification codes) in logs; must be false in production |
@@ -100,7 +101,7 @@ API endpoints are prefixed with `/api`; `GET /health` is a separate liveness end
 
 ### Transactions
 
-- `GET /api/transactions?cursor=&limit=` — Cursor-paginated sync list, ordered by `(updatedAt, id)` ascending. Includes soft-deleted tombstones (`deletedAt` non-null). Returns `{ "items": [...], "nextCursor": "..." }`; a non-empty page always returns a continuation cursor positioned after its last item, and an empty page returns `nextCursor: null` (the field may be omitted). Clients loop until `nextCursor` is null. `limit` defaults to 100 and must be between 1 and the configured maximum (default 500). Invalid cursors or limits return `400 VALIDATION_ERROR`. The opaque cursor carries the exact server `(updatedAt, id)` position, including sub-millisecond database values.
+- `GET /api/transactions?cursor=&limit=` — Cursor-paginated sync list, ordered by `(updatedAt, id)` ascending. Includes soft-deleted tombstones (`deletedAt` non-null). Returns `{ "items": [...], "nextCursor": "..." }`. The server reads `limit + 1` rows and returns `nextCursor` only when more rows exist after the page; the final page has `nextCursor: null` (the field may be omitted). Clients loop until `nextCursor` is null. `limit` defaults to 100 and must be between 1 and the configured maximum (default 500). Invalid cursors or limits return `400 VALIDATION_ERROR`. The opaque cursor carries the exact server `(updatedAt, id)` position, including sub-millisecond database values.
 - `GET /api/transactions/{id}` — Get an active transaction (soft-deleted, missing, or another user's record returns `404`)
 - `POST /api/transactions` — Create with a client-generated UUID in `id`. The ID becomes the primary key. Transaction fields are validated before idempotency resolution; invalid values return `400 VALIDATION_ERROR`. Replaying the same ID with identical valid content and an active record returns `200` with the existing record (new records return `201`). Different content, a soft-deleted record, or an ID owned by another user returns a generic `409 CONFLICT`. Identical business fields with different IDs are stored as separate transactions.
 - `PUT /api/transactions/{id}` — Merge the request with the existing record, validate the final record, then update fields and advance `updatedAt` (server time). Invalid updates return `400 VALIDATION_ERROR` without changing the record or `updatedAt`. Missing, soft-deleted, or another user's record returns `404`.
@@ -115,6 +116,17 @@ All transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`)
 
 ### Static Files
 - `GET /avatars/{filename}` — Avatar file access
+
+### Sync push
+
+- `GET /api/sync/events` — WebSocket push endpoint. Requires `Authorization: Bearer <access token>` and the `Sec-WebSocket-Protocol: gainful.push.v1` subprotocol. The server validates the JWT at the HTTP upgrade and then validates the session; an invalid or revoked session closes the socket with code `4401`.
+- The server sends binary frames containing a `ServerMessage` protobuf envelope. Event types are `gainful.transaction.changed.v1`, `gainful.watchlist.changed.v1`, `gainful.session.revoked.v1`, and `gainful.sync.heartbeat.v1`. Events are hints only; clients must still pull through the REST sync endpoints.
+- Heartbeats are sent immediately after connection and every 25 seconds. They carry the latest transaction cursor and watchlist version; a heartbeat-capable client does not run a fixed five-minute remote sync while the connection is healthy.
+- Transaction and watchlist changes and session revocations are written to `sync_outbox` inside the same database transaction as the business change. Each app instance polls the shared outbox and broadcasts hints or revocation closes to its local connections; heartbeats read the shared watermarks from the database. Data hints and session revocations therefore work across instances without sticky sessions.
+- Data-change events carry `origin_session_id`; the server does not send them back to the originating session. `session.revoked` is always delivered to the target session and closes it with `4401`.
+- Connections are server→client only in v1. Server pings every 25 seconds; overloaded connections close with `1013`, and graceful shutdown closes with `1001`. Connection limits are 3 per session and 10 per user.
+- The connection hub is in-memory per instance, but data hints, session revocations, and watermarks are durable/shared. Clients reconnect with backoff and run a full incremental sync after reconnect; missed hints are detected by the next heartbeat.
+- Reverse proxies must allow WebSocket `Upgrade` and use a long read timeout (for example `proxy_read_timeout 3600s`).
 
 ### Docs
 - Swagger UI (development only): `http://localhost:8080/swagger`
@@ -168,60 +180,64 @@ an encrypted payload, never as plaintext.
 
 ```
 server/
-├── src/main/kotlin/com/yoke/gainful/server/
-│   ├── Application.kt          # Entry point (module())
-│   ├── config/                 # AppConfig, DatabaseFactory, KoinModule
-│   ├── db/                     # Exposed table definitions (users, sessions, verification, outbox)
-│   ├── email/                  # EmailSender, templates, renderer
-│   ├── model/dto/              # Request/Response DTOs
-│   ├── plugins/                # Ktor plugins (Security, Routing, Serialization, StatusPages, RequestId, RateLimit)
-│   ├── routes/                 # Route handlers (AuthRoutes, UserRoutes, TransactionRoutes)
-│   ├── security/token/         # TokenConfig, TokenClaim, TokenService, JwtTokenService
-│   ├── service/                # Business logic (Auth, AccountSecurity, Verification, EmailOutbox, ...)
-│   └── util/                   # PasswordUtils, UserValidation, CodeCipher, EmailMasking
-├── src/main/resources/
-│   ├── application.conf        # HOCON config (database, jwt secret, upload dir, email, cors, proxy)
-│   ├── db/migration/           # Versioned Flyway migrations
-│   └── openapi/documentation.yaml
-└── src/test/                   # Unit tests (service + route tests with H2)
+├── app/                        # :server:app (deployable Ktor app)
+│   └── src/
+│       ├── main/kotlin/com/yoke/gainful/server/
+│       │   ├── Application.kt
+│       │   ├── app/            # composition root, Koin, routing, sync route
+│       │   ├── infra/          # config, database, http, security, email, util
+│       │   └── feature/        # auth, account, transactions, watchlist
+│       ├── main/resources/
+│       │   ├── application.conf
+│       │   ├── db/migration/
+│       │   └── openapi/documentation.yaml
+│       └── test/kotlin/com/yoke/gainful/server/
+├── sync/                       # :server:sync (WebSocket hub, protocol mapping, handler)
+├── Dockerfile                  # Container build; copies server/app/build/libs/server.jar
+├── seed.sh
+└── README.md
 ```
+
+The shared push protocol lives in `api/push` (`:api:push`). `:server:sync` owns only the
+WebSocket connection/hub layer and does not depend on the app, database, or Koin.
 
 ## Testing
 
 ```bash
-./gradlew :server:test
+./gradlew :server:app:test
+./gradlew :server:sync:test
 ```
 
 ## Deployment and migrations
 
 Production startup (the default `APP_ENV=production`) fails fast unless an explicit `JWT_SECRET` (at least 32 bytes, not a default/example value) is provided. `scripts/deploy-server-docker.sh` validates both variables and passes them to Docker Compose.
 
-Schema migrations are versioned SQL files in `server/src/main/resources/db/migration`, generated from the Exposed table definitions with the Exposed Gradle plugin:
+Schema migrations are versioned SQL files in `server/app/src/main/resources/db/migration`, generated from the Exposed table definitions with the Exposed Gradle plugin:
 
 ```bash
 # After changing a table definition
-./gradlew :server:generateMigrations
+./gradlew :server:app:generateMigrations
 ```
 
 Review the generated SQL before committing it, and delete generated files that contain no statements. Migrations are applied explicitly with Flyway; the application does not create or alter schema at startup:
 
 ```bash
 # Back up the database first
-DB_URL=jdbc:postgresql://... DB_USER=... DB_PASSWORD=... ./gradlew :server:flywayMigrate
+DB_URL=jdbc:postgresql://... DB_USER=... DB_PASSWORD=... ./gradlew :server:app:flywayMigrate
 ```
 
 When using the Compose Postgres, start it first and run the migration against the host port:
 
 ```bash
 docker compose up -d postgres
-DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:flywayMigrate
+DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:app:flywayMigrate
 ```
 
 The server container connects to `postgres:5432` internally. The deploy script does not run migrations automatically.
 
 Local `docker compose` defaults to `APP_ENV=development`. Local Compose uses the `no-reply@example.com` placeholder by default. Production deploys require `EMAIL_FROM` to be set to a real address, `EMAIL_PROVIDER=smtp`, `EMAIL_SMTP_HOST`/`EMAIL_SMTP_USERNAME`/`EMAIL_SMTP_PASSWORD`, and a public HTTPS `EMAIL_ASSETS_BASE_URL`; `scripts/deploy-server-docker.sh` enforces these along with `JWT_SECRET`. Local development can also set `EMAIL_LOGGING_INCLUDE_BODY=true` to log rendered email bodies. Do not rely on the Compose defaults in production.
 
-`V1__baseline.sql` is the pre-migration baseline; `V2__add_refresh_token_version.sql` adds the refresh token version column; `V3__add_login_attempts.sql` adds the additive login failure counter table; `V4__add_normalized_user_columns.sql` adds the normalized username/email columns and widens the stored email for lowercase expansion; `V5__backfill_normalized_user_columns` (a Java Flyway migration) backfills them with the same Kotlin normalization rules used by the API and aborts if normalized values conflict; `V6__enforce_normalized_user_constraints.sql` adds `NOT NULL` and the unique indexes; `V7__backfill_nickname.sql` backfills legacy accounts whose nickname is null or whitespace-only from the username without overwriting existing values; `V8__add_session_device_columns.sql` adds nullable structured device columns to `user_sessions` without backfilling existing sessions; `V9__add_session_last_active.sql` adds and backfills session last-active time; `V10__account_verification.sql` adds user verification/password metadata plus registration intents, verification challenges, reset tickets, and the email outbox; `V11__verification_resend_limit.sql` adds the per-challenge resend counter; `V12__add_watchlist.sql` adds the one-row-per-user watchlist table. Existing accounts keep `email_verified_at = NULL`; `password_updated_at` is backfilled from `created_at`. Deploy the server version that writes `nickname = username` before running V7; otherwise an old instance can still insert NULL nicknames during rollout. V5 uses the application rules because SQL `LOWER`/`TRIM` is database- and locale-dependent; resolve conflicts manually and rerun—never merge or delete accounts automatically. Existing databases without Flyway history are baselined at V1 and then apply pending migrations. The Flyway task is safe to rerun when no migrations are pending. Generation and migration both use `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
+`V1__baseline.sql` is the pre-migration baseline; `V2__add_refresh_token_version.sql` adds the refresh token version column; `V3__add_login_attempts.sql` adds the additive login failure counter table; `V4__add_normalized_user_columns.sql` adds the normalized username/email columns and widens the stored email for lowercase expansion; `V5__backfill_normalized_user_columns` (a Java Flyway migration) backfills them with the same Kotlin normalization rules used by the API and aborts if normalized values conflict; `V6__enforce_normalized_user_constraints.sql` adds `NOT NULL` and the unique indexes; `V7__backfill_nickname.sql` backfills legacy accounts whose nickname is null or whitespace-only from the username without overwriting existing values; `V8__add_session_device_columns.sql` adds nullable structured device columns to `user_sessions` without backfilling existing sessions; `V9__add_session_last_active.sql` adds and backfills session last-active time; `V10__account_verification.sql` adds user verification/password metadata plus registration intents, verification challenges, reset tickets, and the email outbox; `V11__verification_resend_limit.sql` adds the per-challenge resend counter; `V12__add_watchlist.sql` adds the one-row-per-user watchlist table; `V13__add_sync_outbox.sql` adds the durable sync-hint outbox and a composite transaction index for watermark/pagination reads. Existing accounts keep `email_verified_at = NULL`; `password_updated_at` is backfilled from `created_at`. Deploy the server version that writes `nickname = username` before running V7; otherwise an old instance can still insert NULL nicknames during rollout. V5 uses the application rules because SQL `LOWER`/`TRIM` is database- and locale-dependent; resolve conflicts manually and rerun—never merge or delete accounts automatically. Existing databases without Flyway history are baselined at V1 and then apply pending migrations. The Flyway task is safe to rerun when no migrations are pending. Generation and migration both use `DB_URL`, `DB_USER`, and `DB_PASSWORD`.
 
 Data migrations, such as time-column conversions, can be added as Flyway migrations and applied manually with the same command after a backup; they are not run at application startup. The current token claim format invalidates old access/refresh tokens without a separate session-revocation data migration; old session rows expire naturally.
 
