@@ -65,6 +65,29 @@ class OfflineSyncQueueRepositoryTest {
         }
 
     @Test
+    fun resetTransientRetries_keepsPermanentlyFailedItems() =
+        runTest {
+            val dao = FakeSyncQueueDao()
+            val repository = OfflineSyncQueueRepository(dao)
+            repository.enqueue("transaction", "tx-transient", "CREATE")
+            repository.enqueue("transaction", "tx-permanent", "CREATE")
+            val transientId = repository.getAll().first { it.entityId == "tx-transient" }.id
+            val permanentId = repository.getAll().first { it.entityId == "tx-permanent" }.id
+            repository.recordRetry(transientId, retryCount = 2, nextAttemptAt = 1_000L, failedAt = null)
+            repository.recordRetry(permanentId, retryCount = 5, nextAttemptAt = 0L, failedAt = 900L)
+
+            repository.resetTransientRetries()
+
+            val transient = repository.getAll().first { it.id == transientId }
+            val permanent = repository.getAll().first { it.id == permanentId }
+            assertEquals(0, transient.retryCount)
+            assertEquals(0L, transient.nextAttemptAt)
+            assertNull(transient.failedAt)
+            assertEquals(5, permanent.retryCount)
+            assertEquals(900L, permanent.failedAt)
+        }
+
+    @Test
     fun removeByEntityId_removesAllOperationsForEntity() =
         runTest {
             val dao = FakeSyncQueueDao()
@@ -154,6 +177,15 @@ class OfflineSyncQueueRepositoryTest {
         override suspend fun resetAllRetries(accountId: String) {
             for (index in rows.indices) {
                 rows[index] = rows[index].copy(retryCount = 0, nextAttemptAt = 0L, failedAt = null)
+            }
+        }
+
+        override suspend fun resetTransientRetries(accountId: String) {
+            for (index in rows.indices) {
+                val row = rows[index]
+                if (row.failedAt == null) {
+                    rows[index] = row.copy(retryCount = 0, nextAttemptAt = 0L)
+                }
             }
         }
     }

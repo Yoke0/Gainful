@@ -1,10 +1,10 @@
 package com.yoke.gainful.network.server
 
-import com.yoke.gainful.api.ApiPaths
-import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.api.TRANSACTIONS
-import com.yoke.gainful.api.TransactionPageResponse
-import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.api.rest.ApiPaths
+import com.yoke.gainful.api.rest.CreateTransactionRequest
+import com.yoke.gainful.api.rest.TRANSACTIONS
+import com.yoke.gainful.api.rest.TransactionPageResponse
+import com.yoke.gainful.api.rest.TransactionResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.delete

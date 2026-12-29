@@ -1,7 +1,7 @@
 package com.yoke.gainful.network.device
 
 import android.os.Build
-import com.yoke.gainful.api.DeviceInfo
+import com.yoke.gainful.api.rest.DeviceInfo
 import com.yoke.gainful.common.BuildConfig
 
 internal actual fun platformDeviceInfo(): DeviceInfo {

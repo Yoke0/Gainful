@@ -1,6 +1,6 @@
 package com.yoke.gainful.feature.settings.util
 
-import com.yoke.gainful.api.TransactionRules
+import com.yoke.gainful.api.rest.TransactionRules
 import com.yoke.gainful.common.extensions.formatLocalizedDateTime
 import com.yoke.gainful.common.extensions.tryParseLocalizedDateTimeToEpochMillis
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset

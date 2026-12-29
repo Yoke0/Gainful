@@ -2,8 +2,8 @@ package com.yoke.gainful.feature.account.profile
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.AccountRules
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.AccountRules
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AuthRepository

@@ -94,6 +94,8 @@ internal class ActiveSyncQueueRepository(
     ) = provider.require().syncQueue.recordRetry(id, retryCount, nextAttemptAt, failedAt)
 
     override suspend fun resetRetries() = provider.require().syncQueue.resetRetries()
+
+    override suspend fun resetTransientRetries() = provider.require().syncQueue.resetTransientRetries()
 }
 
 internal class ActiveTransactionSyncDataSource(

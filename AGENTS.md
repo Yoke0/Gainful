@@ -54,8 +54,10 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 - `androidApp/` — Android entry point (`MainActivity`)
 - `desktopApp/` — Desktop entry point (`main.kt`, main class `com.yoke.gainful.MainKt`)
 - `iosApp/` — iOS project (Xcode, Swift). Uses `MainViewController.kt` from `shared/iosMain`
-- `api/contract/` — API contracts (shared DTOs, path constants, `Failure`, `FailureResponse`, `TransactionRules`)
-- `server/` — Ktor backend server (see [Server](#server) below)
+- `api/rest/` — API contracts (shared DTOs, path constants, `Failure`, `FailureResponse`, `TransactionRules`)
+- `api/push/` — shared WebSocket push protocol (Protobuf/Wire envelope and event types)
+- `server/app/` — Ktor backend app and composition root (see [Server](#server) below)
+- `server/sync/` — WebSocket push hub, handler, and protocol mapping
 
 ## Build & Run
 
@@ -74,18 +76,19 @@ UI copy is localized in Chinese (default) and English. Dark-only Material 3 them
 open iosApp/iosApp.xcodeproj
 
 # Server — local development (apply Flyway migrations first; see server/README.md)
-APP_ENV=development ./gradlew :server:run
+APP_ENV=development ./gradlew :server:app:run
 ```
 
 ## Tests
 
 ```bash
 ./gradlew allTests                         # multiplatform tests
-./gradlew :server:test                     # server tests (H2)
+./gradlew :server:app:test                 # server tests (H2)
+./gradlew :server:sync:test                # push hub tests
 ./gradlew spotlessCheck                    # formatting
 ```
 
-Run the relevant tests after changes. CI runs all three plus `:androidApp:assembleDebug`. Tests live in each module's `commonTest`/`jvmTest`; server tests use `server/src/test` with H2.
+Run the relevant tests after changes. CI runs all three plus `:androidApp:assembleDebug`. Tests live in each module's `commonTest`/`jvmTest`; server tests use `server/app/src/test` with H2.
 
 ## Conventions
 
@@ -99,7 +102,7 @@ Run the relevant tests after changes. CI runs all three plus `:androidApp:assemb
 - **Duration overloads for time APIs** — use the `Duration` overloads for coroutine and flow timing APIs (`delay`, `withTimeout`, `withTimeoutOrNull`, `advanceTimeBy`, `debounce`, `sample`, `timeout`, etc.): `delay(1000.milliseconds)`, not `delay(1000)`. Keep `Long` constants and config fields as-is and convert at the call site.
 - **English-only source code and comments** — use English for identifiers, comments, docstrings, and developer-facing text. Keep localized UI copy in `composeResources/`; do not hardcode Chinese text in source files. Preserve Chinese UI translations in `values/strings.xml` and provide English translations in `values-en/strings.xml`.
 - **Desktop OS detection** — use `DesktopOs.current()` from `core/common` for OS branching instead of parsing `os.name`; the desktop build script uses Gradle's `OperatingSystem`.
-- **Shared API failures** — use `Failure` in `api/contract` (`Failure.Http` carries Ktor `HttpStatusCode`; `Failure.Transport` covers client transport failures) and `FailureResponse` on the wire. Feature UI keeps only local validation errors and uses `FailureMessage` from `core/ui`; do not reintroduce `ApiError`/`ApiFailure` or duplicate generic API error enums.
+- **Shared API failures** — use `Failure` in `api/rest` (`Failure.Http` carries Ktor `HttpStatusCode`; `Failure.Transport` covers client transport failures) and `FailureResponse` on the wire. Feature UI keeps only local validation errors and uses `FailureMessage` from `core/ui`; do not reintroduce `ApiError`/`ApiFailure` or duplicate generic API error enums.
 
 ## Dependency Rules
 
@@ -295,7 +298,7 @@ GainfulScaffold(
 
 Ktor backend server. See [`server/README.md`](server/README.md) for API endpoints, security architecture, project structure, environment, deployment, and migration details. The stable client/server contract is in [`docs/api-contract.md`](docs/api-contract.md).
 
-- Schema changes: update the Exposed tables, run `./gradlew :server:generateMigrations`, review the generated SQL, and apply it with Flyway; the app does not create or alter schema at startup.
+- Schema changes: update the Exposed tables, run `./gradlew :server:app:generateMigrations`, review the generated SQL, and apply it with Flyway; the app does not create or alter schema at startup.
 
 ### Exposed 1.x notes
 - Package: `org.jetbrains.exposed.v1.core` / `org.jetbrains.exposed.v1.jdbc`

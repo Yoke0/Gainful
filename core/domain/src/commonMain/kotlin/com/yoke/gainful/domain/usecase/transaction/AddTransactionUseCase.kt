@@ -1,9 +1,11 @@
 package com.yoke.gainful.domain.usecase.transaction
 
-import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.rest.CreateTransactionRequest
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.NoOpSyncRequestSink
 import com.yoke.gainful.data.repository.SyncQueueRepository
+import com.yoke.gainful.data.repository.SyncRequestSink
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.data.repository.TransactionWriteCoordinator
@@ -22,6 +24,7 @@ class AddTransactionUseCase(
     private val transactionSyncRepository: TransactionSyncRepository,
     private val authRepository: AuthRepository,
     private val writeCoordinator: TransactionWriteCoordinator = TransactionWriteCoordinator(),
+    private val syncRequests: SyncRequestSink = NoOpSyncRequestSink,
 ) {
     suspend operator fun invoke(transaction: Transaction) {
         val authState = authRepository.authState.first()
@@ -34,7 +37,10 @@ class AddTransactionUseCase(
         try {
             transactionRepository.insertTransactionWithCreateQueue(localTransaction)
         } catch (e: CancellationException) {
-            withContext(NonCancellable) { enqueueIfLocal(localTransaction.id, dataGeneration) }
+            withContext(NonCancellable) {
+                enqueueIfLocal(localTransaction.id, dataGeneration)
+                syncRequests.requestOutbox()
+            }
             throw e
         }
         if (authRepository.accountDataGeneration != dataGeneration) {
@@ -64,6 +70,7 @@ class AddTransactionUseCase(
                         if (!queued) {
                             withContext(NonCancellable) {
                                 enqueueIfLocal(localTransaction.id, dataGeneration)
+                                syncRequests.requestOutbox()
                             }
                         }
                         throw e
@@ -96,6 +103,7 @@ class AddTransactionUseCase(
                 enqueueIfLocal(localTransaction.id, dataGeneration)
             }
         }
+        syncRequests.requestOutbox()
     }
 
     /**

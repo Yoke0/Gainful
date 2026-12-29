@@ -1,9 +1,9 @@
 package com.yoke.gainful.sync
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.PutWatchlistRequest
-import com.yoke.gainful.api.WatchlistItemDto
-import com.yoke.gainful.api.WatchlistResponse
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.PutWatchlistRequest
+import com.yoke.gainful.api.rest.WatchlistItemDto
+import com.yoke.gainful.api.rest.WatchlistResponse
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult

@@ -64,7 +64,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.window.core.layout.WindowSizeClass
-import com.yoke.gainful.api.AccountRules
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.GainfulDialog
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.components.GainfulScaffold

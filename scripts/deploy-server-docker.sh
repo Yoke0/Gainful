@@ -5,11 +5,11 @@ set -e
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 PROJECT_DIR="$DIR/.."
 
-# Schema migrations are versioned Flyway scripts under server/src/main/resources/db/migration.
-# Back up the database and run ./gradlew :server:flywayMigrate before deploying.
+# Schema migrations are versioned Flyway scripts under server/app/src/main/resources/db/migration.
+# Back up the database and run ./gradlew :server:app:flywayMigrate before deploying.
 # For the Compose Postgres, start it first and migrate against the host port:
 #   docker compose up -d postgres
-#   DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:flywayMigrate
+#   DB_URL=jdbc:postgresql://localhost:5433/gainful DB_USER=yoke DB_PASSWORD="" ./gradlew :server:app:flywayMigrate
 # The deploy script does not run migrations automatically.
 # Swagger UI and the OpenAPI document are disabled in production. The readiness
 # check uses GET /health, which returns 200 "ok" and is not rate limited.
@@ -84,12 +84,12 @@ echo "Environment: ${APP_ENV}"
 
 # --- 1. Build fat jar (Dockerfile depends on this artifact) ---
 echo ""
-echo ">>> Building server fat jar (:server:shadowJar)..."
+echo ">>> Building server fat jar (:server:app:shadowJar)..."
 cd "$PROJECT_DIR"
-./gradlew :server:shadowJar
+./gradlew :server:app:shadowJar
 
-if [ ! -f "server/build/libs/server.jar" ]; then
-    echo "ERROR: server/build/libs/server.jar not found after build"
+if [ ! -f "server/app/build/libs/server.jar" ]; then
+    echo "ERROR: server/app/build/libs/server.jar not found after build"
     exit 1
 fi
 

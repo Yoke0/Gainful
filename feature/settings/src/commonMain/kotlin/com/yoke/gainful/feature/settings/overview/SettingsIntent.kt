@@ -31,6 +31,10 @@ sealed interface SettingsIntent {
     data object DismissLogoutConfirm : SettingsIntent
 
     data class Logout(val clearLocalData: Boolean) : SettingsIntent
+
+    data class ShowSyncStatusSheet(val show: Boolean) : SettingsIntent
+
+    data object RetrySync : SettingsIntent
 }
 
 enum class TimePickerTarget { OPEN, CLOSE }

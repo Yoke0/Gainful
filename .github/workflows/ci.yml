@@ -64,7 +64,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Run server tests
-        run: ./gradlew :server:test
+        run: ./gradlew :server:app:test :server:sync:test
 
   build:
     runs-on: ubuntu-latest

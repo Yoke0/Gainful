@@ -1,7 +1,7 @@
 package com.yoke.gainful.data.repository
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.RegistrationConflictDetails
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.RegistrationConflictDetails
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.ExperimentalCoroutinesApi

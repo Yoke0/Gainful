@@ -1,7 +1,7 @@
 package com.yoke.gainful.network.server
 
-import com.yoke.gainful.api.PutWatchlistRequest
-import com.yoke.gainful.api.WatchlistResponse
+import com.yoke.gainful.api.rest.PutWatchlistRequest
+import com.yoke.gainful.api.rest.WatchlistResponse
 
 interface WatchlistApi {
     suspend fun getWatchlist(): WatchlistResponse

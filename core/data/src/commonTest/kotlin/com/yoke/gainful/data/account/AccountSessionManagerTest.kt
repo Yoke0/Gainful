@@ -1,7 +1,7 @@
 package com.yoke.gainful.data.account
 
 import androidx.datastore.core.DataStore
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AccountSessionAuth
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountVerificationResult

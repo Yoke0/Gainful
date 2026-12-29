@@ -108,6 +108,25 @@ class AccountWatchlistDataSource(
         serverVersion: Long,
         syncedAt: Long,
     ) {
+        val current = accountDataStore.data.first().watchlist ?: WatchlistProto()
+        val currentLocal = current.toLocalEntries()
+        val currentBase = current.toBaseEntries()
+        val mergedNow = mergeWatchlist(base = currentBase, local = currentLocal, server = serverItems)
+        if (
+            current.synced_version == serverVersion &&
+            currentBase == serverItems &&
+            currentLocal == mergedNow
+        ) {
+            // Avoid rewriting the full list for unchanged snapshots. The timestamp is still
+            // updated so the scheduler's freshness check reflects the successful check.
+            if (current.last_synced_at != syncedAt) {
+                accountDataStore.update { data ->
+                    val watchlist = data.watchlist ?: WatchlistProto()
+                    data.copy(watchlist = watchlist.copy(last_synced_at = syncedAt))
+                }
+            }
+            return
+        }
         accountDataStore.update { data ->
             val watchlist = data.watchlist ?: WatchlistProto()
             val merged =

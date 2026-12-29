@@ -243,4 +243,35 @@
     <string name="logout_error">Sign out failed. Please try again.</string>
     <string name="logout_in_progress">Signing out…</string>
     <string name="export_history_error">Export completed, but the last export time could not be updated.</string>
+
+    <!-- Sync status -->
+    <string name="sync_status_title">Sync status</string>
+    <string name="sync_status_sheet_subtitle">Local pending uploads, failures, and last successful sync time</string>
+    <string name="sync_status_connection">Push connection</string>
+    <string name="sync_status_connected_realtime">Connected (real-time)</string>
+    <string name="sync_status_connected_legacy">Connected (compatibility mode)</string>
+    <string name="sync_status_disconnected">Not connected</string>
+    <string name="sync_status_unsupported">Server unsupported</string>
+    <string name="sync_status_pending">Pending uploads</string>
+    <string name="sync_status_failed">Upload failures</string>
+    <string name="sync_status_watchlist">Watchlist</string>
+    <string name="sync_status_watchlist_pending">Pending upload</string>
+    <string name="sync_status_watchlist_synced">Synced</string>
+    <string name="sync_status_last_success">Last successful sync</string>
+    <string name="sync_status_never">Not synced yet</string>
+    <string name="sync_status_oldest_pending">Longest wait</string>
+    <string name="sync_status_heartbeat">Last heartbeat</string>
+    <string name="sync_status_heartbeat_seconds">%1$d seconds ago</string>
+    <string name="sync_status_heartbeat_minutes">%1$d minutes ago</string>
+    <string name="sync_status_age_just_now">Just now</string>
+    <string name="sync_status_age_minutes">%1$d min</string>
+    <string name="sync_status_age_hours">%1$d hr</string>
+    <string name="sync_status_age_days">%1$d d</string>
+    <string name="sync_status_count">%1$d</string>
+    <string name="sync_status_retry">Retry now</string>
+    <string name="sync_status_close">Close</string>
+    <string name="sync_status_summary_pending">%1$d pending</string>
+    <string name="sync_status_summary_failed">%1$d upload failures</string>
+    <string name="sync_status_summary_watchlist_pending">Watchlist pending upload</string>
+    <string name="sync_status_summary_synced">Up to date</string>
 </resources>

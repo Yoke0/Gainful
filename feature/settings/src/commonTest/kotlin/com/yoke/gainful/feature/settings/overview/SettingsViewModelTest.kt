@@ -1,7 +1,7 @@
 package com.yoke.gainful.feature.settings.overview
 
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AppSettingsRepository
@@ -19,12 +19,15 @@ import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.sync.SyncStatusSnapshot
+import com.yoke.gainful.sync.SyncStatusSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -73,6 +76,34 @@ class SettingsViewModelTest {
                 assertFalse(vm.uiState.value.exportInProgress)
                 assertNull(vm.uiState.value.exportCsvContent)
                 assertFalse(vm.uiState.value.exportError)
+            }
+        }
+
+    @Test
+    fun sync_status_updates_and_retry_runs() =
+        runTest {
+            val status = MutableStateFlow(SyncStatusSnapshot(pendingUploads = 2, failedUploads = 1))
+            val source =
+                object : SyncStatusSource {
+                    override fun observe(): Flow<SyncStatusSnapshot> = status
+                }
+            var retries = 0
+            withViewModel(
+                syncStatusSource = source,
+                retrySync = { retries++ },
+            ) { vm ->
+                runCurrent()
+                assertEquals(2, vm.uiState.value.syncStatus.pendingUploads)
+                assertEquals(1, vm.uiState.value.syncStatus.failedUploads)
+
+                vm.onIntent(SettingsIntent.ShowSyncStatusSheet(true))
+                assertTrue(vm.uiState.value.showSyncStatusSheet)
+
+                vm.onIntent(SettingsIntent.RetrySync)
+                assertEquals(1, retries)
+
+                vm.onIntent(SettingsIntent.ShowSyncStatusSheet(false))
+                assertFalse(vm.uiState.value.showSyncStatusSheet)
             }
         }
 
@@ -581,6 +612,8 @@ class SettingsViewModelTest {
         accountDataChecker: FakeAccountDataChecker = FakeAccountDataChecker(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
+        syncStatusSource: SyncStatusSource? = null,
+        retrySync: () -> Unit = {},
         block: suspend TestScope.(SettingsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -591,6 +624,8 @@ class SettingsViewModelTest {
                 accountDataSnapshot = { accountDataChecker.snapshot() },
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
+                syncStatusSource = syncStatusSource,
+                retrySync = retrySync,
             )
         try {
             block(vm)

@@ -2,7 +2,7 @@ package com.yoke.gainful.feature.account.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountSwitchResult

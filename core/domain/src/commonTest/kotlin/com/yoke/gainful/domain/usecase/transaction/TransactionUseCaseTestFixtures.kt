@@ -1,7 +1,7 @@
 package com.yoke.gainful.domain.usecase.transaction
 
-import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.api.rest.CreateTransactionRequest
+import com.yoke.gainful.api.rest.TransactionResponse
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult
@@ -175,6 +175,8 @@ internal class FakeSyncQueueRepository : SyncQueueRepository {
     override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
 
     override suspend fun resetRetries() = Unit
+
+    override suspend fun resetTransientRetries() = Unit
 }
 
 internal class FakeTransactionSyncRepository : TransactionSyncRepository {

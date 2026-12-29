@@ -4,12 +4,14 @@ package com.yoke.gainful.feature.settings.`import`
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.CreateTransactionRequest
+import com.yoke.gainful.api.rest.CreateTransactionRequest
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ImportRepository
+import com.yoke.gainful.data.repository.NoOpSyncRequestSink
 import com.yoke.gainful.data.repository.SyncQueueRepository
+import com.yoke.gainful.data.repository.SyncRequestSink
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.data.repository.TransactionWriteCoordinator
@@ -48,6 +50,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
 import kotlin.time.Clock
@@ -64,6 +68,7 @@ class ImportViewModel(
     private val importRepository: ImportRepository,
     private val uploadScope: CoroutineScope = applicationUploadScope,
     private val writeCoordinator: TransactionWriteCoordinator = TransactionWriteCoordinator(),
+    private val syncRequests: SyncRequestSink = NoOpSyncRequestSink,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ImportUiState())
     val uiState: StateFlow<ImportUiState> = _uiState.asStateFlow()
@@ -84,6 +89,7 @@ class ImportViewModel(
     companion object {
         // Application-level scope for uploads — not tied to any ViewModel
         private val applicationUploadScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        private const val IMPORT_UPLOAD_CONCURRENCY = 4
     }
 
     fun onIntent(intent: ImportIntent) {
@@ -527,18 +533,24 @@ class ImportViewModel(
                 deleteImportedRows(transactions)
                 return@launch
             }
-            transactions.map { tx ->
-                async {
-                    writeCoordinator.withEntityLock(tx.id) {
-                        uploadImportedTransaction(
-                            tx = tx,
-                            authState = authState,
-                            sessionEpoch = sessionEpoch,
-                            dataGeneration = dataGeneration,
-                        )
+            val permits = Semaphore(IMPORT_UPLOAD_CONCURRENCY)
+            coroutineScope {
+                transactions.map { tx ->
+                    launch {
+                        permits.withPermit {
+                            writeCoordinator.withEntityLock(tx.id) {
+                                uploadImportedTransaction(
+                                    tx = tx,
+                                    authState = authState,
+                                    sessionEpoch = sessionEpoch,
+                                    dataGeneration = dataGeneration,
+                                )
+                            }
+                        }
                     }
                 }
-            }.awaitAll()
+            }
+            syncRequests.requestOutbox()
         }
     }
 

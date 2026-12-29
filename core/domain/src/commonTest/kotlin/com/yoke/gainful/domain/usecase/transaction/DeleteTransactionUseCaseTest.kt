@@ -1,6 +1,6 @@
 package com.yoke.gainful.domain.usecase.transaction
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException

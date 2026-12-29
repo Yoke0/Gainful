@@ -113,6 +113,8 @@ internal class FakeSyncQueueDao : SyncQueueDao {
     ) = Unit
 
     override suspend fun resetAllRetries(accountId: String) = Unit
+
+    override suspend fun resetTransientRetries(accountId: String) = Unit
 }
 
 internal class FakePnlCacheDao : PnlCacheDao {

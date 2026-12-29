@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.yoke.gainful.api.AccountRules
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.feature.account.register.PasswordStrength
 import gainful.feature.account.generated.resources.Res

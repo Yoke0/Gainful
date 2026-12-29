@@ -92,7 +92,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 ### Server
 
 ```bash
-APP_ENV=development ./gradlew :server:run
+APP_ENV=development ./gradlew :server:app:run
 ```
 
 先执行 Flyway 迁移。数据库配置与部署说明见 [server/README.md](server/README.md)。

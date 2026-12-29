@@ -109,7 +109,7 @@ Gradle to compile the shared module. Set `TEAM_ID` in
 Apply Flyway migrations first, then run the server:
 
 ```bash
-APP_ENV=development ./gradlew :server:run
+APP_ENV=development ./gradlew :server:app:run
 ```
 
 See [server/README.md](../server/README.md) for database configuration, migrations, and
@@ -120,12 +120,13 @@ production requirements. Production defaults to `APP_ENV=production` and require
 
 ```bash
 ./gradlew allTests       # multiplatform tests
-./gradlew :server:test   # server tests (H2)
+./gradlew :server:app:test   # server tests (H2)
+./gradlew :server:sync:test  # WebSocket push hub tests
 ./gradlew spotlessCheck  # formatting check
 ```
 
 CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each module's
-`commonTest` or `jvmTest`; server tests use `server/src/test` with H2.
+`commonTest` or `jvmTest`; server tests use `server/app/src/test` with H2.
 
 ## Project conventions
 

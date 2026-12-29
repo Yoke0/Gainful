@@ -174,6 +174,55 @@ class AccountWatchlistDataSourceTest {
         }
 
     @Test
+    fun applyServerSnapshotSkipsUnchangedListButUpdatesTimestamp() =
+        runTest {
+            val store =
+                TestDataStore(
+                    GainfulDataProto(
+                        accounts =
+                            mapOf(
+                                "a" to
+                                    AccountDataProto(
+                                        watchlist =
+                                            WatchlistProto(
+                                                quote_ids = listOf("a"),
+                                                synced_quote_ids = listOf("a"),
+                                                synced_version = 5L,
+                                                last_synced_at = 100L,
+                                                followed_at =
+                                                    listOf(
+                                                        WatchlistFollowTimeProto(
+                                                            quote_id = "a",
+                                                            followed_at = 200L,
+                                                        ),
+                                                    ),
+                                                synced_followed_at =
+                                                    listOf(
+                                                        WatchlistFollowTimeProto(
+                                                            quote_id = "a",
+                                                            followed_at = 200L,
+                                                        ),
+                                                    ),
+                                            ),
+                                    ),
+                            ),
+                    ),
+                )
+            val source = AccountWatchlistDataSource(AccountDataStoreFactory(store).forAccount("a"))
+
+            source.applyServerSnapshot(
+                serverItems = listOf(WatchlistEntry("a", 200L)),
+                serverVersion = 5L,
+                syncedAt = 999L,
+            )
+
+            val state = source.readSyncState()
+            assertEquals(listOf("a"), state.localQuoteIds)
+            assertEquals(5L, state.baseVersion)
+            assertEquals(999L, state.lastSyncedAt)
+        }
+
+    @Test
     fun syncStateDetectsTimeOnlyChange() =
         runTest {
             val store =

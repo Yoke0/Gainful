@@ -1,6 +1,6 @@
 package com.yoke.gainful.sync
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 
 /** Reason a stored transaction cursor cannot be used for incremental sync. */
 enum class InvalidCursorReason {

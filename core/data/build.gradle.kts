@@ -8,7 +8,7 @@ kotlin {
             implementation(libs.androidx.core.ktx)
         }
         commonMain.dependencies {
-            api(projects.api.contract)
+            api(projects.api.rest)
             api(projects.core.model)
             implementation(projects.core.common)
             implementation(projects.core.network)

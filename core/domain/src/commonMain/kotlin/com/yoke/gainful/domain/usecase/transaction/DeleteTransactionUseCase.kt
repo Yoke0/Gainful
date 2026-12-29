@@ -1,9 +1,11 @@
 package com.yoke.gainful.domain.usecase.transaction
 
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.NoOpSyncRequestSink
 import com.yoke.gainful.data.repository.SyncQueueRepository
+import com.yoke.gainful.data.repository.SyncRequestSink
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
 import com.yoke.gainful.data.repository.TransactionWriteCoordinator
@@ -22,28 +24,22 @@ class DeleteTransactionUseCase(
     private val transactionSyncRepository: TransactionSyncRepository,
     private val authRepository: AuthRepository,
     private val writeCoordinator: TransactionWriteCoordinator = TransactionWriteCoordinator(),
+    private val syncRequests: SyncRequestSink = NoOpSyncRequestSink,
 ) {
     suspend operator fun invoke(id: String) {
         val authState = authRepository.authState.first()
         val sessionEpoch = (authState as? AuthState.Authenticated)?.sessionEpoch
         val dataGeneration = authRepository.accountDataGeneration
         try {
-            transactionRepository.deleteTransaction(id)
+            writeCoordinator.withEntityLock(id) {
+                transactionRepository.deleteTransaction(id)
+                deleteLocked(id, authState, sessionEpoch, dataGeneration)
+            }
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
                 if (transactionRepository.getTransactionById(id) == null) {
                     enqueueIfAccountCurrent(id, dataGeneration)
                 }
-            }
-            throw e
-        }
-        try {
-            writeCoordinator.withEntityLock(id) {
-                deleteLocked(id, authState, sessionEpoch, dataGeneration)
-            }
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                enqueueIfAccountCurrent(id, dataGeneration)
             }
             throw e
         }
@@ -117,6 +113,7 @@ class DeleteTransactionUseCase(
         // A confirmed account-data clear advances the generation; do not recreate old-account work.
         if (authRepository.accountDataGeneration != dataGeneration) return
         syncQueueRepository.enqueue("transaction", id, "DELETE")
+        syncRequests.requestOutbox()
         // Close the check-then-enqueue race with a concurrent account-data clear.
         if (authRepository.accountDataGeneration != dataGeneration) {
             syncQueueRepository.removeByEntityId("transaction", id)

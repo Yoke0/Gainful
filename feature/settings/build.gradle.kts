@@ -12,10 +12,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(projects.api.contract)
+            api(projects.api.rest)
             implementation(projects.core.data)
             implementation(projects.core.network)
             implementation(projects.core.datastore)
+            implementation(projects.core.sync)
             implementation(projects.core.file)
             implementation(projects.feature.legal)
             implementation(libs.compose.material3.adaptive)

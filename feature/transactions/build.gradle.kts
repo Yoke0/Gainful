@@ -12,7 +12,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(projects.api.contract)
+            implementation(projects.api.rest)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

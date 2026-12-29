@@ -1,7 +1,7 @@
 package com.yoke.gainful.feature.account.profile
 
-import com.yoke.gainful.api.AccountRules
-import com.yoke.gainful.api.Failure
+import com.yoke.gainful.api.rest.AccountRules
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AuthState

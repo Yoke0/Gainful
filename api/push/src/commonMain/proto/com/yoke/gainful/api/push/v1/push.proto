@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+package com.yoke.gainful.api.push.v1;
+
+// One WebSocket binary message = one ServerMessage.
+message ServerMessage {
+  // Envelope / framing version. Bump only for incompatible framing changes.
+  uint32 protocol_version = 1;
+
+  // Unique event id (UUID). For logs, dedupe and tracing.
+  string id = 2;
+
+  // Event producer, e.g. "gainful/server".
+  string source = 3;
+
+  // Stable routing key, e.g. "gainful.transaction.changed.v1".
+  // Must match the populated oneof branch; used for logs/filtering/unknown events.
+  string type = 4;
+
+  // Optional subject, e.g. "transactions/<id>" or "watchlist".
+  optional string subject = 5;
+
+  // Server emit time. Informational; never used as a sync boundary.
+  int64 occurred_at_ms = 6;
+
+  // Optional extension metadata: trace_id, request_id, etc.
+  // Not for business data. Keep values small.
+  map<string, string> attributes = 7;
+
+  // Session that caused the event, when known. Data-change events are not sent
+  // back to the originating session; null/absent for server-generated events.
+  optional string origin_session_id = 8;
+
+  // 9 left unused for future envelope metadata (sequence/ack, etc.).
+
+  // Typed payload. New event types are new oneof branches with new field numbers.
+  oneof event {
+    // Domain events: 10-19
+    TransactionChanged transaction_changed = 10;
+    WatchlistChanged watchlist_changed = 11;
+
+    // Control events: 20-29
+    SessionRevoked session_revoked = 20;
+    ForceResync force_resync = 21;
+    SyncHeartbeat heartbeat = 22;
+  }
+}
+
+message TransactionChanged {
+  optional string cursor = 1;
+  optional string transaction_id = 2;
+  ChangeKind kind = 3;
+}
+
+enum ChangeKind {
+  CHANGE_KIND_UNSPECIFIED = 0;
+  CHANGE_KIND_CREATED = 1;
+  CHANGE_KIND_UPDATED = 2;
+  CHANGE_KIND_DELETED = 3;
+}
+
+message WatchlistChanged {
+  optional int64 version = 1;
+}
+
+message SessionRevoked {
+  string session_id = 1;
+  RevokeReason reason = 2;
+}
+
+enum RevokeReason {
+  REVOKE_REASON_UNSPECIFIED = 0;
+  REVOKE_REASON_USER_REVOKED = 1;
+  REVOKE_REASON_PASSWORD_CHANGED = 2;
+  REVOKE_REASON_EMAIL_CHANGED = 3;
+  REVOKE_REASON_PASSWORD_RESET = 4;
+  REVOKE_REASON_TOKEN_REUSE = 5;
+  REVOKE_REASON_SESSION_EXPIRED = 6;
+}
+
+message ForceResync {
+  string reason = 1;
+  optional string target = 2;
+}
+
+message SyncHeartbeat {
+  // Authoritative server watermarks. Clients compare these with their applied state.
+  optional string transaction_cursor = 1;
+  int64 watchlist_version = 2;
+
+  // Suggested interval for the next heartbeat. Clients derive their read timeout from it.
+  int64 heartbeat_interval_ms = 3;
+}

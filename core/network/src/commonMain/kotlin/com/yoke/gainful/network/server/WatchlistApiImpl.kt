@@ -1,8 +1,8 @@
 package com.yoke.gainful.network.server
 
-import com.yoke.gainful.api.PutWatchlistRequest
-import com.yoke.gainful.api.WATCHLIST
-import com.yoke.gainful.api.WatchlistResponse
+import com.yoke.gainful.api.rest.PutWatchlistRequest
+import com.yoke.gainful.api.rest.WATCHLIST
+import com.yoke.gainful.api.rest.WatchlistResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get

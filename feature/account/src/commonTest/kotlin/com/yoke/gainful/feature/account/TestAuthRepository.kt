@@ -1,11 +1,11 @@
 package com.yoke.gainful.feature.account
 
-import com.yoke.gainful.api.EmailChangeStartResponse
-import com.yoke.gainful.api.EmailChangeStep
-import com.yoke.gainful.api.ForgotPasswordResponse
-import com.yoke.gainful.api.PasswordResetVerifyResponse
-import com.yoke.gainful.api.RegisterStartResponse
-import com.yoke.gainful.api.VerifyCurrentEmailStartResponse
+import com.yoke.gainful.api.rest.EmailChangeStartResponse
+import com.yoke.gainful.api.rest.EmailChangeStep
+import com.yoke.gainful.api.rest.ForgotPasswordResponse
+import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
+import com.yoke.gainful.api.rest.RegisterStartResponse
+import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.data.repository.AccountSwitchCancelResult
 import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AuthActionResult

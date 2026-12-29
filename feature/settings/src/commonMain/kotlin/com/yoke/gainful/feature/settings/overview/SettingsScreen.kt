@@ -73,6 +73,7 @@ import gainful.feature.settings.generated.resources.set_open_time_title
 import gainful.feature.settings.generated.resources.settings_data_group
 import gainful.feature.settings.generated.resources.settings_preferences_group
 import gainful.feature.settings.generated.resources.settings_title
+import gainful.feature.settings.generated.resources.sync_status_title
 import gainful.feature.settings.generated.resources.time_picker_close_subtitle
 import gainful.feature.settings.generated.resources.time_picker_open_subtitle
 import gainful.feature.settings.generated.resources.trading_hours_group
@@ -132,6 +133,14 @@ fun SettingsScreen(
             csvConfig = csvConfig,
             accountId = uiState.accountId,
             onNavigateToTransactions = onNavigateToTransactions,
+        )
+    }
+
+    if (uiState.showSyncStatusSheet && uiState.isLoggedIn) {
+        SyncStatusSheet(
+            status = uiState.syncStatus,
+            onRetry = { viewModel.onIntent(SettingsIntent.RetrySync) },
+            onDismiss = { viewModel.onIntent(SettingsIntent.ShowSyncStatusSheet(false)) },
         )
     }
 
@@ -342,9 +351,25 @@ private fun SettingsScreen(
                             stringResource(Res.string.import_transactions_desc)
                         },
                     meta = "CSV",
-                    showDivider = false,
+                    showDivider = uiState.isLoggedIn,
                     onClick = onOpenImport,
                 )
+                if (uiState.isLoggedIn) {
+                    SettingsRow(
+                        leading = {
+                            Icon(
+                                painter = painterResource(DsRes.drawable.ic_refresh),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        title = stringResource(Res.string.sync_status_title),
+                        subtitle = syncStatusSummary(uiState.syncStatus),
+                        showDivider = false,
+                        onClick = { onIntent(SettingsIntent.ShowSyncStatusSheet(true)) },
+                    )
+                }
             }
 
             SettingsSection(title = stringResource(Res.string.about_group)) {

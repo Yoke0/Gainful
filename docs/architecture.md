@@ -42,7 +42,7 @@ Gainful/
 │   │   ├── quote/             # Quote hydration and caching
 │   │   ├── transaction/       # Transactions
 │   │   └── watchlist/         # Watchlist
-│   ├── sync/                  # Background data sync (quotes, K-lines, transactions, watchlist)
+│   ├── sync/                  # SyncScheduler, push hints, local outbox retries, quotes/K-lines
 │   ├── file/                  # File I/O utilities
 │   ├── navigation/            # Navigation config (Navigation3)
 │   ├── ksafe/                 # Secure storage (platform-native keychain/keystore)
@@ -57,11 +57,14 @@ Gainful/
 │   ├── account/               # Account (login, registration, profile, security)
 │   └── legal/                 # Legal documents (terms of service, privacy policy)
 ├── api/                       # API contracts
-│   └── contract/              # Shared DTOs, API path constants, failure types
+│   ├── rest/                  # Shared REST DTOs, API path constants, failure types
+│   └── push/                  # Shared WebSocket push protobuf protocol
 ├── androidApp/                # Android application entry point
 ├── desktopApp/                # Desktop application entry point
 ├── iosApp/                    # iOS application (Xcode project)
 └── server/                    # Ktor backend server
+    ├── app/                   # Deployable app, composition root, HTTP features
+    └── sync/                  # WebSocket push hub and handler
 ```
 
 ## Module boundaries
@@ -76,8 +79,22 @@ Gainful/
 - `core/timeago/` depends on `core/ui/` for `LocalTimeZone` and localized date helpers. Features
   that display relative time add it explicitly.
 - `shared/` is the aggregator. It depends on all `core/` and `feature/` modules.
-- `api/contract/` is the shared client/server protocol layer. It must not depend on client UI or
+- `api/rest/` is the shared client/server protocol layer. It must not depend on client UI or
   server implementation modules.
+- `api/push/` is the shared WebSocket push protocol. `:server:sync` owns the connection hub and
+  handler and must not depend on `:server:app`, the database, or Koin. `:server:app` wires auth,
+  session validation, Koin, and the route to the sync handler.
+- Client sync is coordinated by `SyncScheduler`: per-domain single-flight workers with trailing
+  requests, push-event debouncing, heartbeat watermark checks, a five-minute fallback only
+  when push is not heartbeat-capable, and an independent local-outbox timer. `SyncMetrics`
+  exposes trigger/run/trailing/queue/heartbeat counters, and `SyncStatusService` combines
+  durable local state with those metrics for the Settings sync status entry.
+- Transaction/watchlist changes and session revocations are recorded in `sync_outbox` inside
+  the same database transaction. Each server instance polls the shared outbox and sends hints
+  or revocation closes to its local connections; heartbeats carry the latest transaction
+  cursor and watchlist version so clients can verify completeness without a fixed polling
+  tick. Transaction pagination reads `limit + 1` rows so `nextCursor` is only returned when
+  another page exists.
 
 ## Tech stack
 
@@ -93,6 +110,7 @@ Gainful/
 | i18n | Compose Resources | Multi-module Chinese/English strings |
 | Server data | Exposed | SQL DSL for PostgreSQL and H2 |
 | Server auth | JWT + server sessions | Access tokens, refresh rotation, session management |
+| Realtime sync | WebSocket + Protobuf/Wire | Foreground push hints and session revocation |
 
 Versions are managed in [`gradle/libs.versions.toml`](../gradle/libs.versions.toml).
 
@@ -108,5 +126,6 @@ Versions are managed in [`gradle/libs.versions.toml`](../gradle/libs.versions.to
 
 - [Development guide](development.md) — build, test, and project conventions.
 - [API contract](api-contract.md) — stable client/server protocol.
+- [Sync push](sync-push.md) — WebSocket push protocol and module boundaries.
 - [Local account data](local-account-data.md) — multi-account ownership and lifecycle.
 - [UI components](ui-components.md) — component index and design-system rules.

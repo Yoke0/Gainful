@@ -4,9 +4,9 @@ package com.yoke.gainful.feature.settings.`import`
 
 import androidx.datastore.core.DataStore
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.CreateTransactionRequest
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.TransactionResponse
+import com.yoke.gainful.api.rest.CreateTransactionRequest
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.TransactionResponse
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ImportRepository
@@ -981,6 +981,8 @@ class ImportViewModelTest {
         override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
 
         override suspend fun resetRetries() = Unit
+
+        override suspend fun resetTransientRetries() = Unit
     }
 
     private class RecordingSyncQueue : SyncQueueRepository {
@@ -1011,6 +1013,8 @@ class ImportViewModelTest {
         override suspend fun recordRetry(id: Int, retryCount: Int, nextAttemptAt: Long, failedAt: Long?) = Unit
 
         override suspend fun resetRetries() = Unit
+
+        override suspend fun resetTransientRetries() = Unit
     }
 
     private class FakeTransactionSyncRepository(

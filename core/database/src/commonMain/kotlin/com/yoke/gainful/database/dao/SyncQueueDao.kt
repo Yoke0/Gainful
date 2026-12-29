@@ -88,4 +88,10 @@ interface SyncQueueDao {
             "WHERE account_id = :accountId",
     )
     suspend fun resetAllRetries(accountId: String = LEGACY_ACCOUNT_ID)
+
+    @Query(
+        "UPDATE sync_queue SET retry_count = 0, next_attempt_at = 0 " +
+            "WHERE account_id = :accountId AND failed_at IS NULL",
+    )
+    suspend fun resetTransientRetries(accountId: String = LEGACY_ACCOUNT_ID)
 }

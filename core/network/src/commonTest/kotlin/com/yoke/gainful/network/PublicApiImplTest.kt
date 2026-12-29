@@ -1,12 +1,12 @@
 package com.yoke.gainful.network
 
-import com.yoke.gainful.api.AUTH_LOGIN
-import com.yoke.gainful.api.AUTH_REGISTER
-import com.yoke.gainful.api.AuthResponse
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.FailureResponse
-import com.yoke.gainful.api.LoginRequest
-import com.yoke.gainful.api.RegisterRequest
+import com.yoke.gainful.api.rest.AUTH_LOGIN
+import com.yoke.gainful.api.rest.AUTH_REGISTER
+import com.yoke.gainful.api.rest.AuthResponse
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.FailureResponse
+import com.yoke.gainful.api.rest.LoginRequest
+import com.yoke.gainful.api.rest.RegisterRequest
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import com.yoke.gainful.network.server.DefaultSessionTokens

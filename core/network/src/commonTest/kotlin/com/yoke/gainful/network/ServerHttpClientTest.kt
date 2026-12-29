@@ -1,9 +1,9 @@
 package com.yoke.gainful.network
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.FailureResponse
-import com.yoke.gainful.api.RegistrationConflictDetails
-import com.yoke.gainful.api.canRetry
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.FailureResponse
+import com.yoke.gainful.api.rest.RegistrationConflictDetails
+import com.yoke.gainful.api.rest.canRetry
 import com.yoke.gainful.network.server.ServerClientTimeouts
 import com.yoke.gainful.network.server.ServerRetryPolicy
 import com.yoke.gainful.network.server.configureServerClient

@@ -1,7 +1,7 @@
 package com.yoke.gainful.network.server
 
-import com.yoke.gainful.api.Failure
-import com.yoke.gainful.api.FailureResponse
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.FailureResponse
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
 import com.yoke.gainful.network.platformLanguageTag
