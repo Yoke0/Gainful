@@ -31,9 +31,15 @@ class GetHoldingsDisplayUseCase(
     private val ensureQuotes: EnsureQuotesUseCase,
     private val now: () -> Instant = { Clock.System.now() },
 ) {
-    /** Set [awaitQuotes] for one-shot consumers that require missing quotes before their first result. */
+    /**
+     * Set [awaitQuotes] for one-shot consumers that require missing quotes before their first
+     * result. Set [refreshTrends] to false when the consumer only needs prices (for example a widget).
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    operator fun invoke(awaitQuotes: Boolean = false): Flow<List<HoldingDisplay>> {
+    operator fun invoke(
+        awaitQuotes: Boolean = false,
+        refreshTrends: Boolean = true,
+    ): Flow<List<HoldingDisplay>> {
         return combine(
             transactionRepository.getTransactions(),
             assetRepository.getAssets(),
@@ -47,9 +53,9 @@ class GetHoldingsDisplayUseCase(
             } else {
                 channelFlow {
                     if (awaitQuotes) {
-                        ensureQuotes(quoteIds)
+                        ensureQuotes(quoteIds, refreshTrends = refreshTrends)
                     } else {
-                        launch { ensureQuotes(quoteIds) }
+                        launch { ensureQuotes(quoteIds, refreshTrends = refreshTrends) }
                     }
                     quoteCacheRepository.getByQuoteIdsFlow(quoteIds)
                         .collect { snapshots ->

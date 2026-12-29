@@ -7,6 +7,9 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 internal class EastMoneyApiImpl(
     private val client: HttpClient,
@@ -27,13 +30,21 @@ internal class EastMoneyApiImpl(
     }
 
     override suspend fun getBatchQuotes(secIds: List<String>): List<QuoteData> {
-        val resp: EastMoneyResponse<BatchQuoteData> =
+        val rawBody =
             client.get(BATCH_URL) {
                 parameter("secids", secIds.joinToString(","))
                 parameter("fltt", 2)
                 parameter("fields", BATCH_FIELDS)
-            }.body()
-        return resp.data?.diff ?: emptyList()
+            }.bodyAsText()
+
+        return runCatching {
+            val root = json.parseToJsonElement(rawBody) as? JsonObject ?: return@runCatching emptyList()
+            val data = root["data"] as? JsonObject ?: return@runCatching emptyList()
+            val diff = data["diff"] as? JsonArray ?: return@runCatching emptyList()
+            diff.mapNotNull { element ->
+                runCatching { json.decodeFromJsonElement<QuoteData>(element) }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
     }
 
     override suspend fun getTrends(secId: String): TrendData {

@@ -28,13 +28,46 @@ class EnsureQuotesUseCaseTest {
     fun invoke_skipsCachedBlankAndDuplicateIds() =
         runTest {
             val market = FakeMarketRepository()
-            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached")))
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED)))
+            val requested = listOf(CACHED, NEW, NEW, " ")
 
-            EnsureQuotesUseCase(market, cache)(listOf("cached", "new", "new", " "))
+            val written = EnsureQuotesUseCase(market, cache)(requested)
 
-            assertEquals(listOf("new"), market.quoteRequests)
-            assertEquals(listOf("new"), market.trendRequests)
-            assertEquals(listOf("new"), cache.written.map { it.quoteId })
+            assertEquals(1, written)
+            assertEquals(listOf(listOf(NEW)), market.batchRequests)
+            assertEquals(listOf(NEW), market.trendRequests)
+            assertEquals(setOf(CACHED, NEW), cache.getByQuoteIds(requested).map { it.quoteId }.toSet())
+        }
+
+    @Test
+    fun invoke_fetchesQuotesInBatchesAndFetchesTrends() =
+        runTest {
+            val ids = (100000..100050).map { "1.$it" }
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository()
+
+            val written = EnsureQuotesUseCase(market, cache)(ids)
+
+            assertEquals(ids.size, written)
+            assertEquals(listOf(50, 1), market.batchRequests.map { it.size })
+            assertEquals(ids, market.batchRequests.flatten())
+            assertEquals(ids.toSet(), market.trendRequests.toSet())
+            assertEquals(ids.size, market.trendRequests.size)
+            assertEquals(ids.size, cache.getByQuoteIds(ids).size)
+        }
+
+    @Test
+    fun invoke_recoversTrendsForQuoteOnlyCachedSnapshotWithoutRefetchingQuote() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED).copy(trends = emptyList())))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf(CACHED))
+
+            assertEquals(0, written)
+            assertTrue(market.batchRequests.isEmpty())
+            assertEquals(listOf(CACHED), market.trendRequests)
+            assertEquals(listOf(StockTrend("09:30", 12.0)), cache.getByQuoteIds(listOf(CACHED)).single().trends)
         }
 
     @Test
@@ -43,168 +76,146 @@ class EnsureQuotesUseCaseTest {
             val market = FakeMarketRepository(trends = { error("trends unavailable") })
             val cache = FakeQuoteCacheRepository()
 
-            EnsureQuotesUseCase(market, cache)(listOf("new"))
+            val written = EnsureQuotesUseCase(market, cache)(listOf(NEW))
 
-            assertEquals("new", cache.written.single().quoteId)
-            assertEquals(12.0, cache.written.single().quote.latestPrice)
-            assertTrue(cache.written.single().trends.isEmpty())
+            assertEquals(1, written)
+            assertEquals(listOf(listOf(NEW)), market.batchRequests)
+            assertEquals(12.0, cache.getByQuoteIds(listOf(NEW)).single().quote.latestPrice)
+            assertTrue(cache.getByQuoteIds(listOf(NEW)).single().trends.isEmpty())
         }
 
     @Test
-    fun invoke_recoversTrendsForQuoteOnlyCachedSnapshot() =
+    fun invoke_retainsOldTrendsWhenTrendsReturnEmpty() =
         runTest {
-            val market = FakeMarketRepository()
-            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached").copy(trends = emptyList())))
+            val oldTrends = listOf(StockTrend("09:30", 11.0))
+            val market = FakeMarketRepository(trends = { emptyList() })
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED, price = 10.0, trends = oldTrends)))
 
-            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
+            val written = EnsureQuotesUseCase(market, cache)(listOf(CACHED), force = true)
 
             assertEquals(1, written)
-            assertEquals(listOf("cached"), market.quoteRequests)
-            assertEquals(listOf("cached"), market.trendRequests)
-            assertEquals(listOf(StockTrend("09:30", 12.0)), cache.getByQuoteIds(listOf("cached")).single().trends)
-        }
-
-    @Test
-    fun invoke_preservesUsableQuoteWhenMissingTrendsFetchFails() =
-        runTest {
-            val market = FakeMarketRepository(trends = { error("trends unavailable") })
-            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached").copy(trends = emptyList())))
-
-            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
-
-            assertEquals(1, written)
-            assertEquals(listOf("cached"), market.quoteRequests)
-            assertEquals(listOf("cached"), market.trendRequests)
-            val result = cache.getByQuoteIds(listOf("cached")).single()
+            val result = cache.getByQuoteIds(listOf(CACHED)).single()
             assertEquals(12.0, result.quote.latestPrice)
-            assertTrue(result.trends.isEmpty())
+            assertEquals(oldTrends, result.trends)
         }
 
     @Test
-    fun invoke_retainsQuoteOnlySnapshotWhenQuoteRefreshFails() =
+    fun invoke_isolatesFailedChunkAndStillWritesLaterChunks() =
         runTest {
-            val market = FakeMarketRepository(quote = { error("quote unavailable") })
-            val original = snapshot("cached").copy(trends = emptyList())
-            val cache = FakeQuoteCacheRepository(listOf(original))
-
-            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"))
-
-            assertEquals(0, written)
-            assertEquals(original, cache.getByQuoteIds(listOf("cached")).single())
-            assertTrue(cache.written.isEmpty())
-        }
-
-    @Test
-    fun invoke_isolatesFailedAndMissingQuotes() =
-        runTest {
+            val ids = (100000..100050).map { "1.$it" }
             val market =
-                FakeMarketRepository(quote = { id ->
-                    when (id) {
-                        "failed" -> error("quote unavailable")
-                        "missing" -> null
-                        else -> stockQuote(id)
-                    }
-                })
+                FakeMarketRepository(
+                    batch = { chunk ->
+                        if (chunk.size == 50) error("first chunk unavailable")
+                        chunk.map(::quote)
+                    },
+                )
             val cache = FakeQuoteCacheRepository()
 
-            EnsureQuotesUseCase(market, cache)(listOf("failed", "missing", "good"))
+            val written = EnsureQuotesUseCase(market, cache)(ids, refreshTrends = false)
 
-            assertEquals(listOf("good"), cache.written.map { it.quoteId })
+            assertEquals(1, written)
+            assertEquals(listOf(ids.last()), cache.getByQuoteIds(ids).map { it.quoteId })
+            assertEquals(listOf(50, 1), market.batchRequests.map { it.size })
+        }
+
+    @Test
+    fun invoke_preservesCachedSnapshotWhenBatchReturnsNothing() =
+        runTest {
+            val original = snapshot(CACHED, price = 10.0)
+            val market = FakeMarketRepository(batch = { emptyList() })
+            val cache = FakeQuoteCacheRepository(listOf(original))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf(CACHED), force = true)
+
+            assertEquals(0, written)
+            assertEquals(original, cache.getByQuoteIds(listOf(CACHED)).single())
+        }
+
+    @Test
+    fun invoke_filtersUnknownQuoteIdsFromBatchResponse() =
+        runTest {
+            val market = FakeMarketRepository(batch = { listOf(quote(CACHED), quote(NEW)) })
+            val cache = FakeQuoteCacheRepository()
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf(CACHED), refreshTrends = false)
+
+            assertEquals(1, written)
+            assertEquals(listOf(CACHED), cache.getByQuoteIds(listOf(CACHED, NEW)).map { it.quoteId })
+        }
+
+    @Test
+    fun invoke_refreshTrendsFalseOnlyRefreshesQuotes() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED).copy(trends = emptyList())))
+
+            val written = EnsureQuotesUseCase(market, cache)(listOf(CACHED), force = true, refreshTrends = false)
+
+            assertEquals(1, written)
+            assertEquals(listOf(listOf(CACHED)), market.batchRequests)
+            assertTrue(market.trendRequests.isEmpty())
+            assertTrue(cache.getByQuoteIds(listOf(CACHED)).single().trends.isEmpty())
         }
 
     @Test
     fun invoke_propagatesQuoteCancellation() =
         runTest {
-            val market = FakeMarketRepository(quote = { throw CancellationException("cancelled") })
+            val market = FakeMarketRepository(batch = { throw CancellationException("cancelled") })
             val cache = FakeQuoteCacheRepository()
 
             assertFailsWith<CancellationException> {
-                EnsureQuotesUseCase(market, cache)(listOf("new"))
+                EnsureQuotesUseCase(market, cache)(listOf(NEW))
             }
-            assertTrue(cache.written.isEmpty())
+            assertTrue(cache.getByQuoteIds(listOf(NEW)).isEmpty())
         }
 
     @Test
-    fun invoke_propagatesTrendsCancellation() =
+    fun invoke_propagatesTrendCancellationAfterWritingQuote() =
         runTest {
             val market = FakeMarketRepository(trends = { throw CancellationException("cancelled") })
             val cache = FakeQuoteCacheRepository()
 
             assertFailsWith<CancellationException> {
-                EnsureQuotesUseCase(market, cache)(listOf("new"))
+                EnsureQuotesUseCase(market, cache)(listOf(NEW))
             }
-            assertTrue(cache.written.isEmpty())
+            assertEquals(listOf(NEW), cache.getByQuoteIds(listOf(NEW)).map { it.quoteId })
         }
 
     @Test
-    fun invoke_propagatesCacheWriteCancellation() =
-        runTest {
-            val cache = FakeQuoteCacheRepository(writeFailure = CancellationException("cancelled"))
-
-            assertFailsWith<CancellationException> {
-                EnsureQuotesUseCase(FakeMarketRepository(), cache)(listOf("new"))
-            }
-        }
-
-    @Test
-    fun force_refetchesCachedIdsAndReturnsWrittenCount() =
-        runTest {
-            val market = FakeMarketRepository()
-            val cache = FakeQuoteCacheRepository(listOf(snapshot("cached")))
-
-            val written = EnsureQuotesUseCase(market, cache)(listOf("cached"), force = true)
-
-            assertEquals(1, written)
-            assertEquals(listOf("cached"), market.quoteRequests)
-            assertEquals(listOf("cached"), cache.written.map { it.quoteId })
-        }
-
-    @Test
-    fun returnsOnlySuccessfullyWrittenCount() =
-        runTest {
-            val market =
-                FakeMarketRepository(quote = { id ->
-                    if (id == "missing") null else stockQuote(id)
-                })
-            val cache = FakeQuoteCacheRepository()
-
-            val written = EnsureQuotesUseCase(market, cache)(listOf("good", "missing"))
-
-            assertEquals(1, written)
-            assertEquals(listOf("good"), cache.written.map { it.quoteId })
-        }
-
-    @Test
-    fun forcedRefreshWaitsForInitialLoadAndRemainsTheFinalSnapshot() =
+    fun forcedRefreshWaitsForInitialLoadAndRemainsFinalSnapshot() =
         runTest {
             val initialQuoteStarted = CompletableDeferred<Unit>()
             val releaseInitialQuote = CompletableDeferred<Unit>()
             var requests = 0
             val market =
-                FakeMarketRepository(quote = { id ->
-                    requests++
-                    if (requests == 1) {
-                        initialQuoteStarted.complete(Unit)
-                        releaseInitialQuote.await()
-                        stockQuote(id).copy(latestPrice = 10.0)
-                    } else {
-                        stockQuote(id).copy(latestPrice = 20.0)
-                    }
-                })
+                FakeMarketRepository(
+                    batch = { ids ->
+                        requests++
+                        if (requests == 1) {
+                            initialQuoteStarted.complete(Unit)
+                            releaseInitialQuote.await()
+                            ids.map { quote(it, price = 10.0) }
+                        } else {
+                            ids.map { quote(it, price = 20.0) }
+                        }
+                    },
+                )
             val cache = FakeQuoteCacheRepository()
             val useCase = EnsureQuotesUseCase(market, cache)
-            val initial = async { useCase(listOf("q")) }
+            val initial = async { useCase(listOf(CACHED), refreshTrends = false) }
             initialQuoteStarted.await()
-            val forced = async { useCase(listOf("q"), force = true) }
+            val forced = async { useCase(listOf(CACHED), force = true, refreshTrends = false) }
             runCurrent()
 
             assertEquals(1, requests)
-            assertTrue(cache.written.isEmpty())
+            assertTrue(cache.getByQuoteIds(listOf(CACHED)).isEmpty())
+
             releaseInitialQuote.complete(Unit)
             assertEquals(1, initial.await())
             assertEquals(1, forced.await())
-            assertEquals(listOf(10.0, 20.0), cache.written.map { it.quote.latestPrice })
-            assertEquals(20.0, cache.getByQuoteIds(listOf("q")).single().quote.latestPrice)
+            assertEquals(2, requests)
+            assertEquals(20.0, cache.getByQuoteIds(listOf(CACHED)).single().quote.latestPrice)
         }
 
     @Test
@@ -213,21 +224,24 @@ class EnsureQuotesUseCaseTest {
             val started = CompletableDeferred<Unit>()
             val release = CompletableDeferred<Unit>()
             val market =
-                FakeMarketRepository(quote = { id ->
-                    started.complete(Unit)
-                    release.await()
-                    stockQuote(id)
-                })
+                FakeMarketRepository(
+                    batch = { ids ->
+                        started.complete(Unit)
+                        release.await()
+                        ids.map(::quote)
+                    },
+                )
             val cache = FakeQuoteCacheRepository()
             val useCase = EnsureQuotesUseCase(market, cache)
-            val first = async { useCase(listOf("q")) }
+            val first = async { useCase(listOf(CACHED), refreshTrends = false) }
             started.await()
-            val second = async { useCase(listOf("q")) }
+            val second = async { useCase(listOf(CACHED), refreshTrends = false) }
             release.complete(Unit)
 
             assertEquals(1, first.await())
             assertEquals(0, second.await())
-            assertEquals(listOf("q"), market.quoteRequests)
+            assertEquals(1, market.batchRequests.size)
+            assertEquals(listOf(CACHED), market.batchRequests.single())
         }
 
     @Test
@@ -235,27 +249,104 @@ class EnsureQuotesUseCaseTest {
         runTest {
             var requests = 0
             val market =
-                FakeMarketRepository(quote = { id ->
-                    requests++
-                    if (requests == 1) throw CancellationException("cancelled")
-                    stockQuote(id)
-                })
+                FakeMarketRepository(
+                    batch = { ids ->
+                        requests++
+                        if (requests == 1) throw CancellationException("cancelled")
+                        ids.map(::quote)
+                    },
+                )
             val useCase = EnsureQuotesUseCase(market, FakeQuoteCacheRepository())
 
-            assertFailsWith<CancellationException> { useCase(listOf("q")) }
-            assertEquals(1, useCase(listOf("q"), force = true))
+            assertFailsWith<CancellationException> { useCase(listOf(CACHED)) }
+            assertEquals(1, useCase(listOf(CACHED), force = true, refreshTrends = false))
+        }
+
+    @Test
+    fun forceWithMaxQuoteAgeReusesRecentlyCachedQuoteUntilItBecomesStale() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED, lastUpdated = 95_000L)))
+            var now = 100_000L
+            val useCase = EnsureQuotesUseCase(market, cache, now = { now })
+
+            assertEquals(
+                0,
+                useCase(
+                    listOf(CACHED),
+                    force = true,
+                    refreshTrends = false,
+                    maxQuoteAgeMillis = 5_000L,
+                ),
+            )
+            assertTrue(market.batchRequests.isEmpty())
+
+            now = 101_000L
+            assertEquals(
+                1,
+                useCase(
+                    listOf(CACHED),
+                    force = true,
+                    refreshTrends = false,
+                    maxQuoteAgeMillis = 5_000L,
+                ),
+            )
+            assertEquals(1, market.batchRequests.size)
+        }
+
+    @Test
+    fun forceWithMaxQuoteAgeStillFetchesMissingTrendsOnFreshSnapshot() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED, lastUpdated = 99_000L, trends = emptyList())))
+            val useCase = EnsureQuotesUseCase(market, cache, now = { 100_000L })
+
+            val written =
+                useCase(
+                    listOf(CACHED),
+                    force = true,
+                    refreshTrends = true,
+                    maxQuoteAgeMillis = 5_000L,
+                )
+
+            assertEquals(0, written)
+            assertTrue(market.batchRequests.isEmpty())
+            assertEquals(listOf(CACHED), market.trendRequests)
+            assertEquals(listOf(StockTrend("09:30", 12.0)), cache.getByQuoteIds(listOf(CACHED)).single().trends)
+        }
+
+    @Test
+    fun forceWithMaxQuoteAgeSkipsBothQuoteAndTrendsForFreshCompleteSnapshot() =
+        runTest {
+            val market = FakeMarketRepository()
+            val cache = FakeQuoteCacheRepository(listOf(snapshot(CACHED, lastUpdated = 99_000L)))
+            val useCase = EnsureQuotesUseCase(market, cache, now = { 100_000L })
+
+            val written =
+                useCase(
+                    listOf(CACHED),
+                    force = true,
+                    refreshTrends = true,
+                    maxQuoteAgeMillis = 5_000L,
+                )
+
+            assertEquals(0, written)
+            assertTrue(market.batchRequests.isEmpty())
+            assertTrue(market.trendRequests.isEmpty())
         }
 
     private class FakeMarketRepository(
-        private val quote: suspend (String) -> StockQuote? = { stockQuote(it) },
-        private val trends: (String) -> List<StockTrend> = { listOf(StockTrend("09:30", 12.0)) },
+        private val batch: suspend (List<String>) -> List<StockQuote> = { ids -> ids.map(::quote) },
+        private val trends: suspend (String) -> List<StockTrend> = { listOf(StockTrend("09:30", 12.0)) },
     ) : MarketRepository {
-        val quoteRequests = mutableListOf<String>()
+        val batchRequests = mutableListOf<List<String>>()
         val trendRequests = mutableListOf<String>()
 
-        override suspend fun getQuote(secId: String): StockQuote? {
-            quoteRequests += secId
-            return quote(secId)
+        override suspend fun getQuote(secId: String): StockQuote = error("single quote should not be used")
+
+        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> {
+            batchRequests += secIds
+            return batch(secIds)
         }
 
         override suspend fun getTrends(secId: String): List<StockTrend> {
@@ -264,8 +355,6 @@ class EnsureQuotesUseCaseTest {
         }
 
         override suspend fun search(query: String, count: Int): List<Asset> = error("unused")
-
-        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> = error("unused")
 
         override suspend fun getKLines(
             secId: String,
@@ -278,9 +367,8 @@ class EnsureQuotesUseCaseTest {
 
     private class FakeQuoteCacheRepository(
         private val cached: List<QuoteSnapshot> = emptyList(),
-        private val writeFailure: Exception? = null,
     ) : QuoteCacheRepository {
-        val written = mutableListOf<QuoteSnapshot>()
+        private val written = mutableListOf<QuoteSnapshot>()
 
         override suspend fun getByQuoteIds(quoteIds: List<String>): List<QuoteSnapshot> =
             (cached + written).associateBy { it.quoteId }.values.filter { it.quoteId in quoteIds }
@@ -288,45 +376,55 @@ class EnsureQuotesUseCaseTest {
         override fun getByQuoteIdsFlow(quoteIds: List<String>): Flow<List<QuoteSnapshot>> = flowOf(cached)
 
         override suspend fun upsert(snapshot: QuoteSnapshot) {
-            writeFailure?.let { throw it }
             written += snapshot
         }
 
-        override suspend fun upsertAll(snapshots: List<QuoteSnapshot>) = error("unused")
+        override suspend fun upsertAll(snapshots: List<QuoteSnapshot>) {
+            written += snapshots
+        }
     }
 
-    companion object {
-        private fun snapshot(id: String) =
-            QuoteSnapshot(
-                quoteId = id,
-                code = id,
-                name = id,
-                quote = stockQuote(id),
-                trends = listOf(StockTrend("09:30", 12.0)),
-                lastUpdated = 42L,
-            )
+    private companion object {
+        const val CACHED = "1.600519"
+        const val NEW = "0.000858"
 
-        private fun stockQuote(id: String) =
-            StockQuote(
-                code = id,
-                market = 1,
-                name = id,
-                latestPrice = 12.0,
-                changePercent = 1.0,
-                changeAmount = 0.1,
-                volume = 0,
-                turnover = 0.0,
-                amplitude = 0.0,
-                turnoverRate = 0.0,
-                peDynamic = 0.0,
-                pb = 0.0,
-                high = 0.0,
-                low = 0.0,
-                open = 0.0,
-                preClose = 11.9,
-                totalMarketCap = 0.0,
-                circulatingMarketCap = 0.0,
-                industry = "",
-            )
+        fun snapshot(
+            id: String,
+            price: Double = 12.0,
+            trends: List<StockTrend> = listOf(StockTrend("09:30", 12.0)),
+            lastUpdated: Long = 42L,
+        ) = QuoteSnapshot(
+            quoteId = id,
+            code = id.substringAfter('.'),
+            name = id,
+            quote = quote(id, price),
+            trends = trends,
+            lastUpdated = lastUpdated,
+        )
+
+        fun quote(
+            id: String,
+            price: Double = 12.0,
+        ) = StockQuote(
+            code = id.substringAfter('.'),
+            market = id.substringBefore('.').toInt(),
+            name = id,
+            latestPrice = price,
+            changePercent = 1.0,
+            changeAmount = 0.1,
+            volume = 0,
+            turnover = 0.0,
+            amplitude = 0.0,
+            turnoverRate = 0.0,
+            peDynamic = 0.0,
+            pb = 0.0,
+            high = 0.0,
+            low = 0.0,
+            open = 0.0,
+            preClose = 11.9,
+            totalMarketCap = 0.0,
+            circulatingMarketCap = 0.0,
+            industry = "",
+        )
     }
 }

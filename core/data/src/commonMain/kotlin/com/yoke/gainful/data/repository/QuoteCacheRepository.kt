@@ -2,6 +2,7 @@ package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.model.StockQuote
+import com.yoke.gainful.model.StockTrend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
@@ -33,6 +34,17 @@ interface QuoteCacheRepository {
                 lastUpdated = requestedAt,
             ),
         )
+    }
+
+    /** Updates only the quote for a batch, preserving trends and ignoring newer cached snapshots. */
+    suspend fun upsertQuotes(quotes: List<StockQuote>, requestedAt: Long) {
+        quotes.forEach { quote -> upsertQuote(quote.quoteId, quote, requestedAt) }
+    }
+
+    /** Replaces only the trend series, preserving the current quote and its freshness timestamp. */
+    suspend fun updateTrends(quoteId: String, trends: List<StockTrend>) {
+        val current = getByQuoteIds(listOf(quoteId)).firstOrNull() ?: return
+        upsert(current.copy(trends = trends))
     }
 
     suspend fun upsertAll(snapshots: List<QuoteSnapshot>)

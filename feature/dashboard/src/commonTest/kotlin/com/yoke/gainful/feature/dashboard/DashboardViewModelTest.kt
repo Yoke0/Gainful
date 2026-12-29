@@ -303,7 +303,7 @@ class DashboardViewModelTest {
         runTest {
             val gate = CompletableDeferred<Unit>()
             var refreshes = 0
-            withViewModel(refresh = {
+            withViewModel(refresh = { _ ->
                 refreshes++
                 if (refreshes == 2) gate.await()
             }) { vm ->
@@ -329,7 +329,7 @@ class DashboardViewModelTest {
         runTest {
             val gate = CompletableDeferred<Unit>()
             var refreshes = 0
-            withViewModel(refresh = {
+            withViewModel(refresh = { _ ->
                 refreshes++
                 gate.await()
             }) { vm ->
@@ -353,7 +353,7 @@ class DashboardViewModelTest {
             var refreshes = 0
             var cancelled = false
             withViewModel(
-                refresh = {
+                refresh = { _ ->
                     refreshes++
                     try {
                         gate.await()
@@ -500,11 +500,28 @@ class DashboardViewModelTest {
     @Test
     fun failedRefreshClearsBusyStateAndRestartsTimer() =
         runTest {
-            withViewModel(refresh = { error("quote failure") }) { vm ->
+            withViewModel(refresh = { _ -> error("quote failure") }) { vm ->
                 vm.onIntent(DashboardIntent.Refresh)
                 runCurrent()
                 assertFalse(vm.isRefreshing.value)
                 assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun manualRefreshForcesQuotesWhileInitialAndPollingRefreshesReuseCache() =
+        runTest {
+            val forces = mutableListOf<Boolean>()
+            withViewModel(refresh = { force -> forces += force }) { vm ->
+                assertEquals(listOf(false), forces)
+
+                vm.onIntent(DashboardIntent.Refresh)
+                runCurrent()
+                assertEquals(listOf(false, true), forces)
+
+                advanceTimeBy(180_000.milliseconds)
+                runCurrent()
+                assertEquals(listOf(false, true, false), forces)
             }
         }
 
@@ -543,7 +560,7 @@ class DashboardViewModelTest {
         getHoldings: () -> Flow<List<HoldingDisplay>> = { holdings },
         readPnl: suspend () -> Map<String, Double> = { emptyMap() },
         readKlines: suspend () -> List<KLine> = { emptyList() },
-        refresh: suspend () -> Unit = {},
+        refresh: suspend (Boolean) -> Unit = {},
         minutes: MutableStateFlow<Int> = MutableStateFlow(3),
         getTransactions: (() -> Flow<List<Transaction>>)? = null,
         computePnl: suspend () -> Unit = {},

@@ -331,7 +331,8 @@ class GetClosedPositionsUseCaseTest {
 
         override suspend fun search(query: String, count: Int): List<Asset> = error("unused")
 
-        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> = error("unused")
+        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> =
+            secIds.mapNotNull { quote() }
 
         override suspend fun getTrends(secId: String): List<StockTrend> = error("unused")
 

@@ -56,21 +56,21 @@ class GetWatchlistFlowTest {
 
             assertEquals(listOf("a", "b"), emissions.last().map { it.quoteId })
             assertTrue(emissions.last().all { !it.hasQuote })
-            assertEquals(2, market.activeRequests)
+            assertEquals(1, market.activeRequests)
 
             watchlist.ids.value = listOf("b", "a")
             runCurrent()
 
             assertEquals(listOf("b", "a"), emissions.last().map { it.quoteId })
-            assertEquals(2, market.cancelledRequests)
-            assertEquals(2, market.activeRequests)
+            assertEquals(1, market.cancelledRequests)
+            assertEquals(1, market.activeRequests)
 
             watchlist.ids.value = emptyList()
             runCurrent()
 
             assertTrue(emissions.last().isEmpty())
             assertEquals(0, market.activeRequests)
-            assertEquals(4, market.cancelledRequests)
+            assertEquals(2, market.cancelledRequests)
             collection.cancel()
             runCurrent()
             assertFalse(collection.isActive)
@@ -114,7 +114,7 @@ class GetWatchlistFlowTest {
         var activeRequests = 0
         var cancelledRequests = 0
 
-        override suspend fun getQuote(secId: String): StockQuote? {
+        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> {
             activeRequests++
             try {
                 awaitCancellation()
@@ -124,9 +124,9 @@ class GetWatchlistFlowTest {
             }
         }
 
-        override suspend fun search(query: String, count: Int): List<Asset> = error("unused")
+        override suspend fun getQuote(secId: String): StockQuote? = error("unused")
 
-        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> = error("unused")
+        override suspend fun search(query: String, count: Int): List<Asset> = error("unused")
 
         override suspend fun getTrends(secId: String): List<StockTrend> = error("unused")
 

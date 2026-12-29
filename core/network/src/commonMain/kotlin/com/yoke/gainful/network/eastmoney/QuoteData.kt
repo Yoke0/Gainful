@@ -50,7 +50,13 @@ data class QuoteData(
     @SerialName("f171") val amplitudeSingle: Double? = null,
     @SerialName("f80") val tradingHours: String? = null,
 ) {
-    val resolvedLatestPrice: Double get() = latestPriceSingle?.takeIf { it != 0.0 } ?: preCloseSingle ?: latestPrice ?: 0.0
+    val resolvedLatestPrice: Double
+        get() =
+            latestPriceSingle?.takeIf { it != 0.0 }
+                ?: preCloseSingle
+                ?: latestPrice?.takeIf { it != 0.0 }
+                ?: preClose
+                ?: 0.0
     val resolvedChangePercent: Double get() = changePercentSingle ?: changePercent ?: 0.0
     val resolvedChangeAmount: Double get() = changeAmountSingle ?: changeAmount ?: 0.0
     val resolvedVolume: Long get() = volumeSingle ?: volume ?: 0L

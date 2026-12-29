@@ -5,6 +5,7 @@ import com.yoke.gainful.data.model.toEntity
 import com.yoke.gainful.database.dao.QuoteSnapshotDao
 import com.yoke.gainful.model.QuoteSnapshot
 import com.yoke.gainful.model.StockQuote
+import com.yoke.gainful.model.StockTrend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -38,5 +39,9 @@ class OfflineQuoteCacheRepository(
 
     override suspend fun upsertAll(snapshots: List<QuoteSnapshot>) {
         dao.upsertAll(snapshots.map { it.toEntity() })
+    }
+
+    override suspend fun updateTrends(quoteId: String, trends: List<StockTrend>) {
+        dao.updateTrends(quoteId, trends)
     }
 }
