@@ -1,12 +1,17 @@
 package com.yoke.gainful.server.feature.account
 
 import com.yoke.gainful.api.rest.ImageType
+import com.yoke.gainful.server.TestImages
 import com.yoke.gainful.server.infra.config.UploadConfig
+import com.yoke.gainful.server.infra.database.Files
 import com.yoke.gainful.server.infra.database.Transactions
 import com.yoke.gainful.server.infra.database.UserSessions
 import com.yoke.gainful.server.infra.database.Users
+import com.yoke.gainful.server.infra.http.NotFoundException
 import com.yoke.gainful.server.infra.http.PayloadTooLargeException
 import com.yoke.gainful.server.infra.http.UnsupportedMediaTypeException
+import com.yoke.gainful.server.infra.http.ValidationException
+import com.yoke.gainful.server.infra.storage.LocalFileStorage
 import com.yoke.gainful.server.testPasswordHash
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -29,15 +34,17 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import java.awt.Color
 import java.io.File
 import java.io.IOException
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.uuid.Uuid
 
@@ -51,13 +58,11 @@ class AvatarServiceTest {
     fun setup() {
         database = Database.connect("jdbc:h2:mem:test_${Uuid.random()};DB_CLOSE_DELAY=-1", driver = "org.h2.Driver")
         transaction(database) {
-            SchemaUtils.create(Users, Transactions, UserSessions)
+            SchemaUtils.create(Users, Files, Transactions, UserSessions)
         }
 
-        uploadDir = File("test-uploads-${Uuid.random()}")
-        uploadDir.mkdirs()
-
-        avatarService = AvatarService(UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024))
+        uploadDir = File("test-uploads-${Uuid.random()}").apply { mkdirs() }
+        avatarService = serviceFor(UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024))
 
         testUserId = Uuid.random()
         transaction(database) {
@@ -75,10 +80,20 @@ class AvatarServiceTest {
     @AfterTest
     fun teardown() {
         transaction(database) {
-            SchemaUtils.drop(Users, Transactions, UserSessions)
+            SchemaUtils.drop(Files, Transactions, UserSessions, Users)
         }
         uploadDir.deleteRecursively()
     }
+
+    private fun serviceFor(
+        config: UploadConfig,
+        processingConfig: AvatarImageProcessingConfig = AvatarImageProcessingConfig(),
+    ): AvatarService =
+        AvatarService(
+            uploadConfig = config,
+            fileStorage = LocalFileStorage(config.dir),
+            imageProcessor = AvatarImageProcessor(processingConfig),
+        )
 
     private fun multipartOf(vararg parts: PartData): MultiPartData {
         val iterator = parts.iterator()
@@ -103,90 +118,100 @@ class AvatarServiceTest {
             release = onRelease,
         )
 
-    private fun jpegBytes(size: Int = 8): ByteArray =
-        ByteArray(size).also { bytes ->
-            require(size >= 3)
-            bytes[0] = 0xFF.toByte()
-            bytes[1] = 0xD8.toByte()
-            bytes[2] = 0xFF.toByte()
-        }
-
-    private fun pngBytes(size: Int = 16): ByteArray =
-        ByteArray(size).also { bytes ->
-            require(size >= 8)
-            byteArrayOf(
-                0x89.toByte(),
-                0x50,
-                0x4E,
-                0x47,
-                0x0D,
-                0x0A,
-                0x1A,
-                0x0A,
-            ).copyInto(bytes)
-        }
-
-    private fun webpBytes(size: Int = 16): ByteArray =
-        ByteArray(size).also { bytes ->
-            require(size >= 12)
-            "RIFF".encodeToByteArray().copyInto(bytes, 0)
-            "WEBP".encodeToByteArray().copyInto(bytes, 8)
-        }
-
-    private fun bytesFor(type: ImageType): ByteArray =
-        when (type) {
-            ImageType.JPEG -> jpegBytes()
-            ImageType.PNG -> pngBytes()
-            ImageType.WEBP -> webpBytes()
+    private fun currentAvatarUrl(): String? =
+        transaction(database) {
+            Users.selectAll().where { Users.id eq testUserId }.single()[Users.avatarUrl]
         }
 
     @Test
-    fun `uploads at and below the size limit are saved and released`() =
+    fun `uploads a valid image and stores normalized jpeg metadata`() =
         runTest {
-            val service = AvatarService(UploadConfig(uploadDir.absolutePath, 8))
-            for (size in listOf(7, 8)) {
-                val bytes = jpegBytes(size)
-                var releases = 0
-                val part = imagePart({ ByteReadChannel(bytes) }, contentType = "image/jpeg") { releases++ }
+            val input = TestImages.jpeg(width = 100, height = 60)
+            val service = serviceFor(UploadConfig(uploadDir.absolutePath, input.size.toLong()))
+            var releases = 0
+            val part = imagePart({ ByteReadChannel(input) }, contentType = "image/jpeg") { releases++ }
 
-                val url = service.uploadAvatar(testUserId, multipartOf(part))
+            val url = service.uploadAvatar(testUserId, multipartOf(part))
 
-                assertContentEquals(bytes, File(uploadDir, url.substringAfterLast("/")).readBytes())
-                assertEquals(1, releases)
-                assertEquals(
-                    url,
-                    transaction(database) { Users.selectAll().where { Users.id eq testUserId }.single()[Users.avatarUrl] },
-                )
-                assertEquals(1, uploadDir.listFiles()?.size)
-            }
+            val fileName = url.substringAfterLast("/")
+            assertTrue(url.startsWith("/avatars/"))
+            assertTrue(fileName.endsWith(".jpg"))
+            assertTrue(
+                Regex("""^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$""")
+                    .matches(fileName),
+            )
+            val stored = File(uploadDir, fileName).readBytes()
+            val decoded = TestImages.decode(stored)
+            assertEquals(512, decoded.width)
+            assertEquals(512, decoded.height)
+            assertFalse(stored.contentEquals(input))
+            assertEquals(1, releases)
+            assertEquals(url, currentAvatarUrl())
+            val row = transaction(database) { Files.selectAll().single() }
+            assertEquals(testUserId, row[Files.userId])
+            assertEquals(AVATAR_PURPOSE, row[Files.purpose])
+            assertEquals(fileName, row[Files.storageKey])
+            assertEquals(ImageType.JPEG.mimeType, row[Files.mimeType])
+            assertEquals(stored.size.toLong(), row[Files.sizeBytes])
+            assertEquals(512, row[Files.width])
+            assertEquals(512, row[Files.height])
+            assertEquals(64, row[Files.sha256].length)
+            assertNull(row[Files.supersededAt])
         }
 
     @Test
-    fun `uploads JPEG PNG WEBP using detected extension and server generated filename`() =
+    fun `normalizes jpeg png and webp input to jpeg`() =
         runTest {
-            val service = AvatarService(UploadConfig(uploadDir.absolutePath, 1024))
-            for (type in ImageType.entries) {
-                val bytes = bytesFor(type)
-                val part = imagePart({ ByteReadChannel(bytes) }, contentType = type.mimeType) {}
-
-                val url = service.uploadAvatar(testUserId, multipartOf(part))
-
-                val fileName = url.substringAfterLast("/")
-                assertTrue(url.startsWith("/avatars/"))
-                assertTrue(fileName.endsWith(".${type.extension}"))
-                assertTrue(
-                    Regex("""^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[a-z]+$""")
-                        .matches(fileName),
+            val inputs =
+                listOf(
+                    "jpeg" to TestImages.imageBytes("jpeg"),
+                    "png" to TestImages.imageBytes("png"),
+                    "webp" to TestImages.imageBytes("webp"),
                 )
-                assertContentEquals(bytes, File(uploadDir, fileName).readBytes())
-                assertEquals(1, uploadDir.listFiles()?.size)
+            for ((format, input) in inputs) {
+                val part = imagePart({ ByteReadChannel(input) }, contentType = "image/$format") {}
+                val url = avatarService.uploadAvatar(testUserId, multipartOf(part))
+                val stored = File(uploadDir, url.substringAfterLast("/")).readBytes()
+                assertEquals(512, TestImages.decode(stored).width)
+                assertTrue(url.endsWith(".jpg"))
             }
+            assertEquals(3, filesRowCount())
+            assertEquals(3, uploadDir.listFiles()?.count { it.isFile })
+        }
+
+    @Test
+    fun `strips exif metadata during re-encoding`() =
+        runTest {
+            val input = TestImages.exifJpeg()
+            assertTrue(TestImages.containsAscii(input, "Exif"))
+            assertTrue(TestImages.containsAscii(input, "GainfulTestMaker"))
+            val part = imagePart({ ByteReadChannel(input) }) {}
+
+            val url = avatarService.uploadAvatar(testUserId, multipartOf(part))
+
+            val stored = File(uploadDir, url.substringAfterLast("/")).readBytes()
+            assertFalse(TestImages.containsAscii(stored, "Exif"))
+            assertFalse(TestImages.containsAscii(stored, "GainfulTestMaker"))
+            assertEquals(512, TestImages.decode(stored).width)
+        }
+
+    @Test
+    fun `rejects animated png and webp`() =
+        runTest {
+            for (input in listOf(TestImages.animatedPng(), TestImages.animatedWebp())) {
+                val part = imagePart({ ByteReadChannel(input) }) {}
+                assertFailsWith<UnsupportedMediaTypeException> {
+                    avatarService.uploadAvatar(testUserId, multipartOf(part))
+                }
+            }
+            assertEquals(0, uploadDir.listFiles()?.size)
+            assertNull(currentAvatarUrl())
         }
 
     @Test
     fun `oversized uploads read at most limit plus one bytes and leave no file`() =
         runTest {
-            val service = AvatarService(UploadConfig(uploadDir.absolutePath, 8))
+            val service = serviceFor(UploadConfig(uploadDir.absolutePath, 8))
             for (size in listOf(9, 128)) {
                 val channel = ByteReadChannel(ByteArray(size))
                 var releases = 0
@@ -199,37 +224,41 @@ class AvatarServiceTest {
                 assertEquals(size - 9, channel.readBuffer().readByteArray().size)
                 assertEquals(1, releases)
                 assertEquals(0, uploadDir.listFiles()?.size)
-                assertEquals(
-                    null,
-                    transaction(database) { Users.selectAll().where { Users.id eq testUserId }.single()[Users.avatarUrl] },
-                )
+                assertNull(currentAvatarUrl())
             }
+        }
+
+    @Test
+    fun `accepts a file exactly at the size limit`() =
+        runTest {
+            val input = TestImages.jpeg()
+            val service = serviceFor(UploadConfig(uploadDir.absolutePath, input.size.toLong()))
+            val part = imagePart({ ByteReadChannel(input) }) {}
+
+            val url = service.uploadAvatar(testUserId, multipartOf(part))
+
+            assertTrue(File(uploadDir, url.substringAfterLast("/")).isFile)
         }
 
     @Test
     fun `rejects content type that does not match image magic`() =
         runTest {
-            val service = AvatarService(UploadConfig(uploadDir.absolutePath, 1024))
             val mismatched =
                 imagePart(
-                    { ByteReadChannel(pngBytes()) },
+                    { ByteReadChannel(TestImages.png()) },
                     contentType = "image/jpeg",
                 ) {}
 
             assertFailsWith<UnsupportedMediaTypeException> {
-                service.uploadAvatar(testUserId, multipartOf(mismatched))
+                avatarService.uploadAvatar(testUserId, multipartOf(mismatched))
             }
             assertEquals(0, uploadDir.listFiles()?.size)
-            assertEquals(
-                null,
-                transaction(database) { Users.selectAll().where { Users.id eq testUserId }.single()[Users.avatarUrl] },
-            )
+            assertNull(currentAvatarUrl())
         }
 
     @Test
     fun `rejects allowed content type with unknown image magic`() =
         runTest {
-            val service = AvatarService(UploadConfig(uploadDir.absolutePath, 1024))
             val unknown =
                 imagePart(
                     { ByteReadChannel(ByteArray(16) { 1 }) },
@@ -237,7 +266,53 @@ class AvatarServiceTest {
                 ) {}
 
             assertFailsWith<UnsupportedMediaTypeException> {
-                service.uploadAvatar(testUserId, multipartOf(unknown))
+                avatarService.uploadAvatar(testUserId, multipartOf(unknown))
+            }
+            assertEquals(0, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `rejects corrupt image content`() =
+        runTest {
+            val corrupt = TestImages.jpeg().copyOfRange(0, 20)
+            val part = imagePart({ ByteReadChannel(corrupt) }) {}
+
+            assertFailsWith<UnsupportedMediaTypeException> {
+                avatarService.uploadAvatar(testUserId, multipartOf(part))
+            }
+            assertEquals(0, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `rejects images over the configured pixel limit before decoding`() =
+        runTest {
+            val input = TestImages.png(width = 100, height = 100)
+            val service =
+                serviceFor(
+                    UploadConfig(uploadDir.absolutePath, input.size.toLong()),
+                    AvatarImageProcessingConfig(maxPixels = 1_000),
+                )
+            val part = imagePart({ ByteReadChannel(input) }, contentType = "image/png") {}
+
+            assertFailsWith<PayloadTooLargeException> {
+                service.uploadAvatar(testUserId, multipartOf(part))
+            }
+            assertEquals(0, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `rejects images over the configured dimension limit`() =
+        runTest {
+            val input = TestImages.jpeg(width = 100, height = 100)
+            val service =
+                serviceFor(
+                    UploadConfig(uploadDir.absolutePath, input.size.toLong()),
+                    AvatarImageProcessingConfig(maxDimension = 64),
+                )
+            val part = imagePart({ ByteReadChannel(input) }) {}
+
+            assertFailsWith<PayloadTooLargeException> {
+                service.uploadAvatar(testUserId, multipartOf(part))
             }
             assertEquals(0, uploadDir.listFiles()?.size)
         }
@@ -305,12 +380,12 @@ class AvatarServiceTest {
         }
 
     @Test
-    fun `parts are released when writing the image fails`() =
+    fun `parts are released when storage write fails`() =
         runTest {
             val blocker = File(uploadDir, "not-a-directory").apply { writeText("blocked") }
-            val service = AvatarService(UploadConfig(blocker.absolutePath, 8))
+            val service = serviceFor(UploadConfig(blocker.absolutePath, 2 * 1024 * 1024))
             var releases = 0
-            val part = imagePart({ ByteReadChannel(jpegBytes(4)) }, contentType = "image/jpeg") { releases++ }
+            val part = imagePart({ ByteReadChannel(TestImages.jpeg()) }) { releases++ }
 
             assertFailsWith<IOException> {
                 service.uploadAvatar(testUserId, multipartOf(part))
@@ -333,69 +408,170 @@ class AvatarServiceTest {
         }
 
     @Test
-    fun `old avatar inside the upload directory is deleted`() =
+    fun `rejects too many multipart parts`() =
         runTest {
-            val oldFile = File(uploadDir, "old.jpg").apply { writeBytes(jpegBytes()) }
-            transaction(database) {
-                Users.update({ Users.id eq testUserId }) {
-                    it[avatarUrl] = "/avatars/old.jpg"
+            val parts =
+                Array(9) { index ->
+                    PartData.FormItem("field-$index", {}, Headers.Empty, release = {})
                 }
+            assertFailsWith<ValidationException> {
+                avatarService.uploadAvatar(testUserId, multipartOf(*parts))
             }
-            val part = imagePart({ ByteReadChannel(jpegBytes()) }, contentType = "image/jpeg") {}
-
-            val url = avatarService.uploadAvatar(testUserId, multipartOf(part))
-
-            assertFalse(oldFile.exists())
-            assertTrue(File(uploadDir, url.substringAfterLast("/")).exists())
+            assertEquals(0, uploadDir.listFiles()?.size)
         }
 
     @Test
-    fun `old avatar cleanup ignores URLs outside the avatar path`() =
+    fun `replaces avatar and retains previous version as history`() =
         runTest {
-            val localFile = File(uploadDir, "shared.jpg").apply { writeBytes(jpegBytes()) }
+            val firstPart = imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.RED)) }) {}
+            val firstUrl = avatarService.uploadAvatar(testUserId, multipartOf(firstPart))
+            val firstKey = firstUrl.substringAfterLast("/")
+            val secondPart = imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.BLUE)) }) {}
+            val secondUrl = avatarService.uploadAvatar(testUserId, multipartOf(secondPart))
+            val secondKey = secondUrl.substringAfterLast("/")
+
+            val rows =
+                transaction(database) {
+                    Files.selectAll().associateBy { it[Files.storageKey] }
+                }
+            assertEquals(2, rows.size)
+            assertNotNull(rows[firstKey]?.get(Files.supersededAt))
+            assertNull(rows[secondKey]?.get(Files.supersededAt))
+            assertTrue(File(uploadDir, firstKey).isFile)
+            assertTrue(File(uploadDir, secondKey).isFile)
+            assertEquals(secondUrl, currentAvatarUrl())
+        }
+
+    @Test
+    fun `lists avatar history and restores a previous version`() =
+        runTest {
+            val firstPart = imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.RED)) }) {}
+            val firstUrl = avatarService.uploadAvatar(testUserId, multipartOf(firstPart))
+            val secondPart = imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.BLUE)) }) {}
+            val secondUrl = avatarService.uploadAvatar(testUserId, multipartOf(secondPart))
+
+            val history = avatarService.listAvatarHistory(testUserId)
+
+            assertEquals(secondUrl, history.currentAvatarUrl)
+            assertEquals(2, history.items.size)
+            assertEquals(secondUrl, history.items.first().avatarUrl)
+            assertTrue(history.items.first().isCurrent)
+            assertEquals(firstUrl, history.items.last().avatarUrl)
+            assertFalse(history.items.last().isCurrent)
+            assertTrue(history.items.all { it.createdAt > 0 })
+
+            val firstFileId = history.items.first { it.avatarUrl == firstUrl }.fileId
+            val restoredUrl = avatarService.restoreAvatar(testUserId, Uuid.parse(firstFileId))
+
+            assertEquals(firstUrl, restoredUrl)
+            assertEquals(firstUrl, currentAvatarUrl())
+            val restoredHistory = avatarService.listAvatarHistory(testUserId)
+            assertEquals(firstUrl, restoredHistory.items.first().avatarUrl)
+            assertTrue(restoredHistory.items.first().isCurrent)
+            assertFalse(restoredHistory.items.first { it.avatarUrl == secondUrl }.isCurrent)
+            assertEquals(2, filesRowCount())
+            assertTrue(File(uploadDir, firstUrl.substringAfterLast("/")).exists())
+            assertTrue(File(uploadDir, secondUrl.substringAfterLast("/")).exists())
+        }
+
+    @Test
+    fun `restore rejects another users avatar and missing files`() =
+        runTest {
+            val firstPart = imagePart({ ByteReadChannel(TestImages.jpeg()) }) {}
+            val url = avatarService.uploadAvatar(testUserId, multipartOf(firstPart))
+            val fileId = avatarService.listAvatarHistory(testUserId).items.single().fileId
+            val otherUserId = Uuid.random()
+            transaction(database) {
+                Users.insert {
+                    it[id] = otherUserId
+                    it[username] = "other-user"
+                    it[usernameNormalized] = "other-user"
+                    it[email] = "other@test.com"
+                    it[emailNormalized] = "other@test.com"
+                    it[passwordHash] = testPasswordHash()
+                }
+            }
+
+            assertFailsWith<NotFoundException> {
+                avatarService.restoreAvatar(otherUserId, Uuid.parse(fileId))
+            }
+
+            File(uploadDir, url.substringAfterLast("/")).delete()
+            assertFailsWith<NotFoundException> {
+                avatarService.restoreAvatar(testUserId, Uuid.parse(fileId))
+            }
+            assertEquals(url, currentAvatarUrl())
+        }
+
+    @Test
+    fun `history exposes a legacy current avatar without tracked items`() =
+        runTest {
+            transaction(database) {
+                Users.update({ Users.id eq testUserId }) {
+                    it[avatarUrl] = "https://example.com/legacy.jpg"
+                }
+            }
+
+            val history = avatarService.listAvatarHistory(testUserId)
+
+            assertEquals("https://example.com/legacy.jpg", history.currentAvatarUrl)
+            assertTrue(history.items.isEmpty())
+        }
+
+    @Test
+    fun `old external avatar url is left untouched`() =
+        runTest {
+            val localFile = File(uploadDir, "shared.jpg").apply { writeBytes(TestImages.jpeg()) }
             transaction(database) {
                 Users.update({ Users.id eq testUserId }) {
                     it[avatarUrl] = "https://example.com/shared.jpg"
                 }
             }
-            val part = imagePart({ ByteReadChannel(jpegBytes()) }, contentType = "image/jpeg") {}
+            val part = imagePart({ ByteReadChannel(TestImages.jpeg()) }) {}
 
             val url = avatarService.uploadAvatar(testUserId, multipartOf(part))
 
             assertTrue(localFile.exists())
             assertTrue(File(uploadDir, url.substringAfterLast("/")).exists())
+            assertEquals(1, filesRowCount())
         }
 
     @Test
-    fun `concurrent uploads for the same user leave one avatar`() =
+    fun `concurrent uploads leave one current avatar and valid history`() =
         runTest {
+            val input = TestImages.jpeg()
             val uploads =
                 (1..8).map {
                     launch {
-                        val part = imagePart({ ByteReadChannel(jpegBytes()) }, contentType = "image/jpeg") {}
+                        val part = imagePart({ ByteReadChannel(input) }) {}
                         avatarService.uploadAvatar(testUserId, multipartOf(part))
                     }
                 }
 
             uploads.forEach { it.join() }
 
-            assertEquals(1, uploadDir.listFiles()?.size)
+            val rows = transaction(database) { Files.selectAll().toList() }
+            assertEquals(8, rows.size)
+            assertEquals(1, rows.count { it[Files.supersededAt] == null })
+            assertEquals(8, uploadDir.listFiles()?.count { it.isFile })
+            val current = rows.single { it[Files.supersededAt] == null }
+            assertEquals("/avatars/${current[Files.storageKey]}", currentAvatarUrl())
         }
 
     @Test
-    fun `old avatar cleanup does not escape the upload directory`() =
+    fun `old avatar path traversal does not escape the upload directory`() =
         runTest {
             val parentDir = File("test-avatar-root-${Uuid.random()}").apply { mkdirs() }
             val uploads = File(parentDir, "avatars").apply { mkdirs() }
             val outsideFile = File(parentDir, "outside.jpg").apply { writeText("outside") }
             try {
-                val service = AvatarService(UploadConfig(uploads.absolutePath, 1024))
+                val service = serviceFor(UploadConfig(uploads.absolutePath, 2 * 1024 * 1024))
                 transaction(database) {
                     Users.update({ Users.id eq testUserId }) {
                         it[avatarUrl] = "/avatars/../outside.jpg"
                     }
                 }
-                val part = imagePart({ ByteReadChannel(jpegBytes()) }, contentType = "image/jpeg") {}
+                val part = imagePart({ ByteReadChannel(TestImages.jpeg()) }) {}
 
                 val url = service.uploadAvatar(testUserId, multipartOf(part))
 
@@ -405,6 +581,20 @@ class AvatarServiceTest {
             } finally {
                 parentDir.deleteRecursively()
             }
+        }
+
+    @Test
+    fun `missing user removes the newly written file`() =
+        runTest {
+            val part = imagePart({ ByteReadChannel(TestImages.jpeg()) }) {}
+            val missingUser = Uuid.random()
+
+            assertFailsWith<NotFoundException> {
+                avatarService.uploadAvatar(missingUser, multipartOf(part))
+            }
+
+            assertEquals(0, uploadDir.listFiles()?.size)
+            assertEquals(0, filesRowCount())
         }
 
     @Test
@@ -435,4 +625,6 @@ class AvatarServiceTest {
         val config = UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024)
         assertEquals(2 * 1024 * 1024L, config.maxFileSizeBytes)
     }
+
+    private fun filesRowCount(): Int = transaction(database) { Files.selectAll().count().toInt() }
 }

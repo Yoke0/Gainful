@@ -16,6 +16,7 @@ dependencies {
     implementation(projects.server.sync)
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.conditional.headers)
     implementation(libs.ktor.server.content.negotiation)
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
@@ -41,6 +42,8 @@ dependencies {
     implementation(libs.ktor.server.swagger)
     implementation(libs.ktor.server.openapi)
     implementation(libs.ktor.server.websockets)
+    implementation(libs.imageio.jpeg)
+    implementation(libs.imageio.webp)
     implementation(libs.jakarta.mail)
 
     compileOnly(libs.flyway.core)
@@ -111,6 +114,7 @@ tasks.processResources {
 tasks.shadowJar {
     archiveBaseName.set("server")
     archiveClassifier.set("")
+    mergeServiceFiles()
     manifest {
         attributes["Main-Class"] = "com.yoke.gainful.server.ApplicationKt"
     }

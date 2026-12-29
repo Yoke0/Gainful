@@ -2,6 +2,7 @@ package com.yoke.gainful.server.infra.database
 
 import com.yoke.gainful.server.infra.database.EmailOutbox
 import com.yoke.gainful.server.infra.database.EmailVerificationChallenges
+import com.yoke.gainful.server.infra.database.Files
 import com.yoke.gainful.server.infra.database.LoginAttempts
 import com.yoke.gainful.server.infra.database.PasswordResetTickets
 import com.yoke.gainful.server.infra.database.RegistrationIntents
@@ -62,6 +63,16 @@ class DatabaseMigrationScriptTest {
             assertEquals(sessionId, session[UserSessions.id])
             assertEquals(1, session[UserSessions.refreshTokenVersion])
             assertEquals(1, LoginAttempts.selectAll().single()[LoginAttempts.failureCount])
+        }
+    }
+
+    @Test
+    fun `migration scripts create the files table`() {
+        val database = newDatabase()
+        migrateToLatest(database)
+
+        transaction(database) {
+            assertEquals(0, Files.selectAll().count())
         }
     }
 
@@ -456,6 +467,8 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V10__account_verification.sql")
         executeMigration(database, "V11__verification_resend_limit.sql")
         executeMigration(database, "V12__add_watchlist.sql")
+        executeMigration(database, "V13__add_sync_outbox.sql")
+        executeMigration(database, "V14__add_files.sql")
     }
 
     private fun runV5() {

@@ -66,7 +66,11 @@ internal fun avatarModel(
     accountId: String? = null,
     avatarStore: AvatarStore? = null,
 ): String {
-    avatarStore?.localUri(accountId, avatarUrl)?.let { return it }
+    avatarStore?.localUri(accountId, avatarUrl)?.let { localUri ->
+        val separator = if (localUri.contains('?')) '&' else '?'
+        val version = avatarUrl.hashCode().toUInt().toString(16)
+        return "$localUri${separator}avatar=$version"
+    }
     if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")) {
         return avatarUrl
     }

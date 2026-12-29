@@ -1,6 +1,8 @@
 package com.yoke.gainful.server.app
 
 import com.yoke.gainful.server.feature.account.AccountSecurityService
+import com.yoke.gainful.server.feature.account.AvatarFileCleanupService
+import com.yoke.gainful.server.feature.account.AvatarImageProcessor
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
@@ -19,6 +21,8 @@ import com.yoke.gainful.server.infra.email.LoggingEmailSender
 import com.yoke.gainful.server.infra.email.SmtpEmailSender
 import com.yoke.gainful.server.infra.security.token.JwtTokenService
 import com.yoke.gainful.server.infra.security.token.TokenService
+import com.yoke.gainful.server.infra.storage.FileStorage
+import com.yoke.gainful.server.infra.storage.LocalFileStorage
 import com.yoke.gainful.server.infra.sync.SyncOutboxPoller
 import com.yoke.gainful.server.infra.sync.SyncOutboxRecorder
 import com.yoke.gainful.server.infra.sync.SyncWatermarkService
@@ -39,6 +43,9 @@ fun serverModule(config: AppConfig) =
         single { config.jwt }
         single { config.upload }
         single { config.password }
+        single<FileStorage> { LocalFileStorage(config.upload.dir) }
+        single { AvatarImageProcessor() }
+        single { AvatarFileCleanupService(get()) }
 
         single<TokenService> { JwtTokenService() }
         single { PasswordUtils(config.password.iterations) }
@@ -118,5 +125,5 @@ fun serverModule(config: AppConfig) =
         single { SessionService(get(), get()) }
         single { TransactionService(config.transactions, get()) }
         single { WatchlistService(get()) }
-        single { AvatarService(get()) }
+        single { AvatarService(get(), get(), get()) }
     }

@@ -50,6 +50,21 @@ refresh tokens travel without transport encryption. To protect credentials:
 - Attempts are capped per challenge (five), but there is no per-email failure cap across
   challenges.
 
+## Uploads
+
+- Avatar uploads are fully decoded and re-encoded to 512×512 JPEG on the server. EXIF metadata and
+  appended data are removed; animated PNG/WebP and images over 16,777,216 pixels or 4096 pixels on
+  either side are rejected. The client-side crop is a UX optimization, not a security boundary.
+- Avatar bytes stay on local disk under `UPLOAD_DIR` through the `FileStorage` abstraction.
+  `files` stores metadata, and the current avatar plus the latest 10 historical versions are
+  retained per user. The hourly cleanup task prunes older history and removes unreferenced files
+  older than 24 hours. `UPLOAD_DIR` must be a persistent volume with backups.
+- Avatar history is scoped to the authenticated user. Restoring a version verifies ownership and
+  switches the current pointer without copying the file; another user's file id returns `404`.
+- `GET /avatars/{filename}` uses versioned URLs with immutable caching and ETag conditional
+  requests. If private files are added later, they need ownership checks and short-lived signed
+  URLs rather than UUID filenames alone.
+
 ## Documented trade-offs
 
 - A revoked session's access token can remain valid until its TTL expires. This is an explicit

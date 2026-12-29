@@ -1,7 +1,10 @@
 package com.yoke.gainful.server.feature.account
 
+import com.yoke.gainful.api.rest.ApiPaths
+import com.yoke.gainful.api.rest.AvatarHistoryResponse
 import com.yoke.gainful.api.rest.AvatarResponse
 import com.yoke.gainful.api.rest.USERS_AVATAR
+import com.yoke.gainful.api.rest.USERS_AVATAR_HISTORY
 import com.yoke.gainful.api.rest.USERS_ME
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_START
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_VERIFY
@@ -10,13 +13,17 @@ import com.yoke.gainful.api.rest.USERS_ME_EMAIL_VERIFY_OLD
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_VERIFY_START
 import com.yoke.gainful.api.rest.USERS_ME_PASSWORD
 import com.yoke.gainful.api.rest.USERS_SESSIONS
+import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
 import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.TEST_VERIFICATION_CODE
+import com.yoke.gainful.server.TestImages
 import com.yoke.gainful.server.app.RoutingConfig
+import com.yoke.gainful.server.infra.config.RateLimitRule
 import com.yoke.gainful.server.infra.config.UploadConfig
 import com.yoke.gainful.server.infra.database.EmailOutbox
 import com.yoke.gainful.server.infra.database.EmailVerificationChallenges
+import com.yoke.gainful.server.infra.database.Files
 import com.yoke.gainful.server.infra.database.LoginAttempts
 import com.yoke.gainful.server.infra.database.PasswordResetTickets
 import com.yoke.gainful.server.infra.database.RegistrationIntents
@@ -61,6 +68,7 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
+import java.awt.Color
 import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -93,6 +101,7 @@ class UserRoutesTest {
         transaction(database) {
             SchemaUtils.create(
                 Users,
+                Files,
                 Transactions,
                 UserSessions,
                 LoginAttempts,
@@ -150,6 +159,7 @@ class UserRoutesTest {
     fun teardown() {
         transaction(database) {
             SchemaUtils.drop(
+                Files,
                 EmailOutbox,
                 PasswordResetTickets,
                 EmailVerificationChallenges,
@@ -851,32 +861,112 @@ class UserRoutesTest {
         }
 
     @Test
-    fun `POST avatar accepts PNG and uses the detected extension`() =
+    fun `POST avatar normalizes PNG to JPEG`() =
         testApplication {
             application { testModule() }
-            val png =
-                byteArrayOf(
-                    0x89.toByte(),
-                    0x50,
-                    0x4E,
-                    0x47,
-                    0x0D,
-                    0x0A,
-                    0x1A,
-                    0x0A,
-                ) + ByteArray(8)
 
             val response =
                 client.post(USERS_AVATAR) {
                     header(HttpHeaders.Authorization, "Bearer $testToken")
-                    setBody(avatarMultipart(png, contentType = "image/png", filename = "avatar.jpg"))
+                    setBody(avatarMultipart(TestImages.png(), contentType = "image/png", filename = "avatar.jpg"))
                 }
 
             assertEquals(HttpStatusCode.OK, response.status)
             val body = response.bodyAsText()
-            assertTrue(body.contains(".png"))
-            assertTrue(json.decodeFromString<AvatarResponse>(body).avatarUrl.endsWith(".png"))
+            assertTrue(json.decodeFromString<AvatarResponse>(body).avatarUrl.endsWith(".jpg"))
             assertEquals(1, uploadDir.listFiles()?.size)
+        }
+
+    @Test
+    fun `GET avatar returns immutable cache headers and supports conditional requests`() =
+        testApplication {
+            application { testModule() }
+            val upload =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(TestImages.jpeg(), contentType = "image/jpeg"))
+                }
+            val avatarUrl = json.decodeFromString<AvatarResponse>(upload.bodyAsText()).avatarUrl
+            val first = client.get(avatarUrl)
+
+            assertEquals(HttpStatusCode.OK, first.status)
+            assertEquals("public, max-age=31536000, immutable", first.headers[HttpHeaders.CacheControl])
+            val etag = first.headers[HttpHeaders.ETag]
+            assertTrue(!etag.isNullOrBlank())
+
+            val second = client.get(avatarUrl) { header(HttpHeaders.IfNoneMatch, etag) }
+            assertEquals(HttpStatusCode.NotModified, second.status)
+        }
+
+    @Test
+    fun `POST avatar is rate limited`() =
+        testApplication {
+            val config =
+                testRoutingConfig(
+                    rateLimit =
+                        DEFAULT_TEST_RATE_LIMIT_CONFIG.copy(
+                            avatarUpload = RateLimitRule(limit = 1, windowMillis = 60_000),
+                        ),
+                )
+            application { testModule(config) }
+            val first =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(TestImages.jpeg(), contentType = "image/jpeg"))
+                }
+            val second =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(TestImages.jpeg(), contentType = "image/jpeg"))
+                }
+
+            assertEquals(HttpStatusCode.OK, first.status)
+            assertEquals(HttpStatusCode.TooManyRequests, second.status)
+        }
+
+    @Test
+    fun `GET avatar history and restore a previous avatar`() =
+        testApplication {
+            application { testModule() }
+            val first =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(TestImages.jpeg(), contentType = "image/jpeg"))
+                }
+            val firstUrl = json.decodeFromString<AvatarResponse>(first.bodyAsText()).avatarUrl
+            val second =
+                client.post(USERS_AVATAR) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                    setBody(avatarMultipart(TestImages.jpeg(color = Color.BLUE), contentType = "image/jpeg"))
+                }
+            val secondUrl = json.decodeFromString<AvatarResponse>(second.bodyAsText()).avatarUrl
+
+            val historyResponse =
+                client.get(USERS_AVATAR_HISTORY) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.OK, historyResponse.status)
+            val history = json.decodeFromString<AvatarHistoryResponse>(historyResponse.bodyAsText())
+            assertEquals(secondUrl, history.currentAvatarUrl)
+            assertEquals(2, history.items.size)
+            assertEquals(secondUrl, history.items.first().avatarUrl)
+            val firstItem = history.items.first { it.avatarUrl == firstUrl }
+
+            val restoreResponse =
+                client.post(ApiPaths.avatarHistoryRestore(firstItem.fileId)) {
+                    header(HttpHeaders.Authorization, "Bearer $testToken")
+                }
+            assertEquals(HttpStatusCode.OK, restoreResponse.status)
+            assertEquals(firstUrl, json.decodeFromString<AvatarResponse>(restoreResponse.bodyAsText()).avatarUrl)
+
+            val restoredHistory =
+                json.decodeFromString<AvatarHistoryResponse>(
+                    client.get(USERS_AVATAR_HISTORY) {
+                        header(HttpHeaders.Authorization, "Bearer $testToken")
+                    }.bodyAsText(),
+                )
+            assertEquals(firstUrl, restoredHistory.currentAvatarUrl)
+            assertTrue(restoredHistory.items.first { it.avatarUrl == firstUrl }.isCurrent)
         }
 
     @Test

@@ -55,6 +55,7 @@ private const val DEFAULT_OUTBOX_MAX_ATTEMPTS = 10
 private const val DEFAULT_OUTBOX_BATCH_SIZE = 20
 private const val DEFAULT_OUTBOX_SENT_RETENTION_DAYS = 7
 private const val DEFAULT_OUTBOX_FAILED_RETENTION_DAYS = 30
+private val DEFAULT_AVATAR_UPLOAD_RATE_LIMIT = RateLimitRule(limit = 10, windowMillis = 60_000L)
 private val DEFAULT_RATE_LIMIT =
     RateLimitConfig(
         login =
@@ -69,6 +70,7 @@ private val DEFAULT_RATE_LIMIT =
         refresh = RateLimitRule(limit = 30, windowMillis = 60_000L),
         verification = RateLimitRule(limit = 60, windowMillis = 60_000L),
         passwordReset = RateLimitRule(limit = 10, windowMillis = 900_000L),
+        avatarUpload = DEFAULT_AVATAR_UPLOAD_RATE_LIMIT,
         api =
             ApiRateLimitConfig(
                 authenticated = RateLimitRule(limit = 120, windowMillis = 60_000L),
@@ -187,6 +189,7 @@ data class RateLimitConfig(
     val refresh: RateLimitRule,
     val verification: RateLimitRule,
     val passwordReset: RateLimitRule,
+    val avatarUpload: RateLimitRule,
     val api: ApiRateLimitConfig,
     val cleanupIntervalMillis: Long,
 )
@@ -287,6 +290,19 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
                     RateLimitRule(
                         limit = config.int("rateLimit.passwordReset.limit"),
                         windowMillis = config.long("rateLimit.passwordReset.windowMillis"),
+                    ),
+                avatarUpload =
+                    RateLimitRule(
+                        limit =
+                            config.propertyOrNull("rateLimit.avatarUpload.limit")
+                                ?.getString()
+                                ?.toInt()
+                                ?: DEFAULT_AVATAR_UPLOAD_RATE_LIMIT.limit,
+                        windowMillis =
+                            config.propertyOrNull("rateLimit.avatarUpload.windowMillis")
+                                ?.getString()
+                                ?.toLong()
+                                ?: DEFAULT_AVATAR_UPLOAD_RATE_LIMIT.windowMillis,
                     ),
                 api =
                     ApiRateLimitConfig(
@@ -473,6 +489,7 @@ private fun validateRateLimits(config: RateLimitConfig) {
     validateRule("rateLimit.refresh", config.refresh)
     validateRule("rateLimit.verification", config.verification)
     validateRule("rateLimit.passwordReset", config.passwordReset)
+    validateRule("rateLimit.avatarUpload", config.avatarUpload)
     validateRule("rateLimit.api.authenticated", config.api.authenticated)
     validateRule("rateLimit.api.unauthenticated", config.api.unauthenticated)
     require(config.cleanupIntervalMillis > 0) { "rateLimit.cleanupIntervalMillis must be positive." }
