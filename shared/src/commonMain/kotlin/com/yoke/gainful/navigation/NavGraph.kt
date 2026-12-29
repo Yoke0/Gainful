@@ -22,12 +22,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +46,10 @@ import com.yoke.gainful.app.LocalDesktopTitleBarNavigationEnabled
 import com.yoke.gainful.app.desktopShellBackground
 import com.yoke.gainful.designsystem.components.BottomBar
 import com.yoke.gainful.designsystem.components.BottomBarItem
+import com.yoke.gainful.designsystem.components.ContentAreaBounds
 import com.yoke.gainful.designsystem.components.LocalBottomBarVisible
+import com.yoke.gainful.designsystem.components.LocalContentAreaBounds
+import com.yoke.gainful.designsystem.components.LocalIsDesktopPlatform
 import com.yoke.gainful.designsystem.components.LocalWindowTitleBarHeight
 import com.yoke.gainful.designsystem.components.NavMotion
 import com.yoke.gainful.designsystem.components.NavigationRail
@@ -56,6 +63,7 @@ import com.yoke.gainful.feature.account.navigation.ProfileNavKey
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.GainfulSnackbarHost
 import com.yoke.gainful.ui.LocalSnackbarHostState
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -70,6 +78,21 @@ fun GainfulNavGraph(
     val entries = navigationState.toEntries(entryProvider)
     val focusManager = LocalFocusManager.current
     val labelOverlay = remember { SharedLabelOverlayState() }
+    val contentAreaBounds = remember { mutableStateOf<ContentAreaBounds?>(null) }
+    val contentAreaBoundsModifier =
+        Modifier.onGloballyPositioned { coordinates ->
+            val bounds = coordinates.boundsInRoot()
+            val updated =
+                ContentAreaBounds(
+                    leftPx = bounds.left.roundToInt(),
+                    topPx = bounds.top.roundToInt(),
+                    widthPx = bounds.width.roundToInt(),
+                    heightPx = bounds.height.roundToInt(),
+                )
+            if (contentAreaBounds.value != updated) {
+                contentAreaBounds.value = updated
+            }
+        }
     LaunchedEffect(allocationOverlayMounted) {
         if (allocationOverlayMounted) {
             focusManager.clearFocus(force = true)
@@ -123,6 +146,8 @@ fun GainfulNavGraph(
             LocalSharedTransitionScope provides this,
             LocalSharedLabelOverlay provides labelOverlay,
             LocalBottomBarVisible provides bottomBarVisible,
+            LocalContentAreaBounds provides contentAreaBounds.value,
+            LocalIsDesktopPlatform provides isDesktop,
             // Overlays keep clear of native title-bar chrome while the content panel stays immersive.
             LocalWindowTitleBarHeight provides titleBarInset,
         ) {
@@ -153,6 +178,7 @@ fun GainfulNavGraph(
                         sidebarWidth = sidebarWidth,
                         sidebarTitleBarHeight = titleBarInset,
                         showSidebarHeader = customTitleBarActions == null,
+                        contentAreaBoundsModifier = contentAreaBoundsModifier,
                     )
                 } else {
                     Row(
@@ -195,7 +221,8 @@ fun GainfulNavGraph(
                             modifier =
                                 Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .then(contentAreaBoundsModifier),
                         ) {
                             NavContentHost(
                                 entries = entries,
@@ -233,6 +260,7 @@ private fun DesktopContentRow(
     sidebarWidth: Dp,
     sidebarTitleBarHeight: Dp,
     showSidebarHeader: Boolean,
+    contentAreaBoundsModifier: Modifier,
 ) {
     Row(
         modifier =
@@ -265,6 +293,7 @@ private fun DesktopContentRow(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .then(contentAreaBoundsModifier)
                     .clip(RoundedCornerShape(topStart = 20.dp))
                     .background(MaterialTheme.colorScheme.background),
         ) {

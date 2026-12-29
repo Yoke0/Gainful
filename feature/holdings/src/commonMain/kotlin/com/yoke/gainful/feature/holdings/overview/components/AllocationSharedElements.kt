@@ -16,9 +16,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.transition.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.transition.SharedLabelOverlayState
 
@@ -37,31 +35,6 @@ internal val AllocationBoundsTransform =
             easing = AllocationMorphEasing,
         )
     }
-
-private val AllocationWidePanelMinWidth = 600.dp
-
-internal data class AllocationPanelBounds(
-    val leftPx: Int,
-    val widthPx: Int,
-)
-
-/**
- * Resolves the expanded panel's horizontal bounds from the allocation card's root bounds.
- * The panel matches the page content width when the card bounds are available.
- */
-internal fun resolveAllocationPanelBounds(
-    cardBounds: AllocationPanelBounds?,
-    rootWidthPx: Int,
-): AllocationPanelBounds? {
-    if (cardBounds == null || rootWidthPx <= 0) return null
-    val width = cardBounds.widthPx.coerceIn(0, rootWidthPx)
-    if (width <= 0) return null
-    val left = cardBounds.leftPx.coerceIn(0, rootWidthPx - width)
-    return AllocationPanelBounds(leftPx = left, widthPx = width)
-}
-
-/** True when the expanded panel has room for a treemap plus a legend column. */
-internal fun allocationUsesWideLayout(panelWidth: Dp): Boolean = panelWidth >= AllocationWidePanelMinWidth
 
 private val NoOverlayClip =
     object : SharedTransitionScope.OverlayClip {

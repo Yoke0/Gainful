@@ -45,6 +45,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -55,14 +57,16 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulPlainTooltip
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.transition.LocalSharedLabelOverlay
-import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_fullscreen
+import gainful.core.designsystem.generated.resources.ic_fullscreen_exit
 import gainful.feature.holdings.generated.resources.Res
-import gainful.feature.holdings.generated.resources.close
+import gainful.feature.holdings.generated.resources.exit_fullscreen
 import gainful.feature.holdings.generated.resources.fullscreen
 import gainful.feature.holdings.generated.resources.investment_weight
 import org.jetbrains.compose.resources.painterResource
@@ -146,7 +150,7 @@ internal fun AllocationCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 AnimatedVisibility(
                     visible = !allocationOpen,
@@ -183,7 +187,7 @@ internal fun AllocationCard(
                     AllocationButton(
                         progress = progress,
                         faceProgress = buttonProgress,
-                        isCloseButton = false,
+                        isExpanded = false,
                         modifier =
                             Modifier
                                 .fillMaxHeight()
@@ -365,23 +369,25 @@ internal fun AllocationCard(
 }
 
 /**
- * Shared button used by the card's fullscreen icon and the fullscreen close button. The container is
- * measured at the animated shared bounds; the two faces crossfade over the first 160ms.
+ * Shared button used by the card's fullscreen icon and the expanded exit-fullscreen button. The
+ * container is measured at the animated shared bounds; the two faces crossfade over the first
+ * 160ms.
  */
 @Composable
 internal fun AllocationButton(
     progress: State<Float>,
     faceProgress: State<Float>,
-    isCloseButton: Boolean,
+    isExpanded: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val fullscreenLabel = stringResource(Res.string.fullscreen)
-    val closeLabel = stringResource(Res.string.close)
+    val exitFullscreenLabel = stringResource(Res.string.exit_fullscreen)
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainer
     val borderColor = MaterialTheme.colorScheme.outlineVariant
+    val buttonShape = remember(progress) { AllocationButtonShape(progress) }
 
-    val buttonLabel = if (isCloseButton) closeLabel else fullscreenLabel
+    val buttonLabel = if (isExpanded) exitFullscreenLabel else fullscreenLabel
 
     GainfulPlainTooltip(text = buttonLabel) {
         Box(
@@ -408,7 +414,7 @@ internal fun AllocationButton(
                         contentDescription = buttonLabel
                     }
                     .gainfulClickable(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = buttonShape,
                         role = Role.Button,
                         onClickLabel = buttonLabel,
                         onClick = onClick,
@@ -426,11 +432,11 @@ internal fun AllocationButton(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Icon(
-                painter = painterResource(DsRes.drawable.ic_close),
+                painter = painterResource(DsRes.drawable.ic_fullscreen_exit),
                 contentDescription = null,
                 modifier =
                     Modifier
-                        .size(16.dp)
+                        .size(14.dp)
                         .graphicsLayer { alpha = faceProgress.value },
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -439,3 +445,20 @@ internal fun AllocationButton(
 }
 
 private fun lerpDp(start: Float, stop: Float, fraction: Float) = (start + (stop - start) * fraction).dp
+
+private class AllocationButtonShape(
+    private val progress: State<Float>,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline =
+        RoundedCornerShape(lerpDp(8f, 18f, progress.value))
+            .createOutline(size, layoutDirection, density)
+
+    override fun equals(other: Any?): Boolean =
+        other is AllocationButtonShape && other.progress === progress
+
+    override fun hashCode(): Int = progress.hashCode()
+}
