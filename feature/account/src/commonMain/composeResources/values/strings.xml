@@ -326,7 +326,7 @@
     <string name="avatar_crop_zoom_in">放大</string>
     <string name="avatar_crop_zoom_out">缩小</string>
     <string name="avatar_crop_reset">重置</string>
-    <string name="avatar_crop_cancel">取消</string>
+    <string name="avatar_crop_retake">重拍</string>
     <string name="avatar_crop_confirm">确认</string>
     <string name="avatar_crop_processing">处理中…</string>
     <string name="avatar_crop_uploading">上传中…</string>
@@ -344,10 +344,11 @@
     <string name="error_agreement_required">请同意用户服务协议和隐私政策</string>
 
     <!-- Avatar Errors -->
-    <string name="avatar_error_image_process">图片处理失败</string>
-    <string name="avatar_error_save">保存失败</string>
-    <string name="avatar_error_too_large">图片过大，请选择不超过 2MB 的图片</string>
-    <string name="avatar_error_unsupported_type">不支持的图片格式，仅支持 JPG、PNG、WebP</string>
-    <string name="avatar_error_source_too_large">图片过大，请选择较小的图片</string>
-    <string name="avatar_error_image_load">图片无法显示</string>
+    <string name="avatar_error_camera">无法打开相机，请检查相机权限后重试，或从相册选择图片</string>
+    <string name="avatar_error_image_process">无法处理这张图片，请更换图片后重试</string>
+    <string name="avatar_error_save">头像保存失败，请稍后重试</string>
+    <string name="avatar_error_too_large">图片大小不能超过 2 MB，请选择更小的图片</string>
+    <string name="avatar_error_unsupported_type">仅支持 JPG、PNG 或 WebP 格式的图片</string>
+    <string name="avatar_error_source_too_large">图片文件过大，请选择更小的图片</string>
+    <string name="avatar_error_image_load">无法显示这张图片，请重新选择</string>
 </resources>

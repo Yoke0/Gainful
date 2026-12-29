@@ -22,7 +22,9 @@ import com.yoke.gainful.sync.SyncMetrics
 import com.yoke.gainful.sync.SyncPushService
 import com.yoke.gainful.sync.SyncScheduler
 import com.yoke.gainful.sync.SyncStatusService
+import com.yoke.gainful.sync.TransactionSyncEngine
 import com.yoke.gainful.sync.TransactionSyncService
+import com.yoke.gainful.sync.WatchlistSyncEngine
 import com.yoke.gainful.sync.WatchlistSyncService
 import org.koin.dsl.module
 
@@ -51,6 +53,7 @@ val syncModule =
                 writeCoordinator = get<TransactionWriteCoordinator>(),
             )
         }
+        single<TransactionSyncEngine> { get<TransactionSyncService>() }
         single {
             WatchlistSyncService(
                 watchlistApi = get<WatchlistApi>(),
@@ -58,6 +61,7 @@ val syncModule =
                 scopeProvider = get<AccountDataScopeProvider>(),
             )
         }
+        single<WatchlistSyncEngine> { get<WatchlistSyncService>() }
         single { PushConnectionStateHolder() }
         single { SyncMetrics() }
         single {

@@ -424,6 +424,7 @@ private fun SidebarAccount(
         ) {
             ProfileAvatar(
                 avatarUrl = profile?.avatarUrl,
+                accountId = profile?.id,
                 size = 40.dp,
             )
 
@@ -467,6 +468,7 @@ private fun SidebarAccount(
                 ) {
                     ProfileAvatar(
                         avatarUrl = profile?.avatarUrl,
+                        accountId = profile?.id,
                         size = 40.dp,
                     )
                 }

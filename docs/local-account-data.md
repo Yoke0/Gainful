@@ -38,6 +38,7 @@ ownership, account lifecycle, and migration. The API contract is in
 | device installation ID | DataStore device-level `device_state` | Device | Stable per installation |
 | tokens | Keychain / Keystore / KSafe | Active session | Only the current account; staged tokens stay in memory |
 | assets, quote snapshots, K-line cache | Room | Device | Shared market data |
+| avatar cache | File cache `cache/accounts/<accountId>/avatar/` | Account | Local copy of the current avatar URL; rebuilt on refresh and removed with the account |
 | Coil disk cache | File cache | Device | Rebuildable, keyed by URL; not account data |
 | widget snapshot | Platform widget storage | Account, written only by the active session | Cleared or replaced when the active session changes |
 | theme / language | DataStore device-level | Device | Current app is dark-only; language follows the system |
@@ -79,10 +80,11 @@ restoring accounts.
 - Session expiry clears the token and marker and enters the expired state. It does not delete
   account data and does not switch accounts.
 - Logout stops sync, removes the current account's business data, revokes the server session
-  best-effort, clears the token and marker, and returns to local mode. The registry entry stays.
+  best-effort, clears the token and marker, and returns to local mode. The registry entry and
+  local avatar cache stay.
 - Removing an account logs it out if it is active. The app then marks
-  the registry entry `removing`, clears the account's Room/DataStore data, and deletes the
-  registry entry.
+  the registry entry `removing`, clears the account's Room/DataStore data, deletes the local
+  avatar cache, and deletes the registry entry.
 - Switching stops and awaits the current sync, clears the old token and marker, commits the
   target token and marker, updates `lastUsedAt`, and starts target-account sync.
 

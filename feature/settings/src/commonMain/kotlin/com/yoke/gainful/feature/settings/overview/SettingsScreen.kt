@@ -242,6 +242,7 @@ private fun SettingsScreen(
                 nickname = uiState.userNickname,
                 username = uiState.username,
                 avatarUrl = uiState.avatarUrl,
+                avatarAccountId = uiState.accountId,
                 isOffline = uiState.isOffline,
                 onClickLogin = onNavigateToLogin,
                 onClickProfile = onNavigateToProfile,

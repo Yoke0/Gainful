@@ -239,6 +239,7 @@ internal fun SettingsUserCard(
     nickname: String?,
     username: String?,
     avatarUrl: String?,
+    avatarAccountId: String?,
     isOffline: Boolean,
     onClickLogin: () -> Unit,
     onClickProfile: () -> Unit,
@@ -263,6 +264,7 @@ internal fun SettingsUserCard(
         ) {
             ProfileAvatar(
                 avatarUrl = avatarUrl,
+                accountId = avatarAccountId,
                 size = 48.dp,
             )
             Column(modifier = Modifier.weight(1f)) {

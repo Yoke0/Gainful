@@ -8,12 +8,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
 import com.yoke.gainful.common.BuildConfig
+import com.yoke.gainful.file.AvatarStore
+import com.yoke.gainful.file.rememberAvatarStore
 import gainful.core.ui.generated.resources.Res
 import gainful.core.ui.generated.resources.ic_avatar_placeholder
 import org.jetbrains.compose.resources.painterResource
@@ -24,7 +27,13 @@ fun ProfileAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    accountId: String? = null,
 ) {
+    val avatarStore = rememberAvatarStore()
+    val model =
+        remember(avatarUrl, accountId, avatarStore) {
+            avatarUrl?.takeIf { it.isNotBlank() }?.let { avatarModel(it, accountId, avatarStore) }
+        }
     Box(
         modifier =
             modifier
@@ -32,9 +41,9 @@ fun ProfileAvatar(
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
-        if (!avatarUrl.isNullOrBlank()) {
+        if (!model.isNullOrBlank()) {
             AsyncImage(
-                model = avatarModel(avatarUrl),
+                model = model,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
@@ -52,7 +61,12 @@ fun ProfileAvatar(
     }
 }
 
-internal fun avatarModel(avatarUrl: String): String {
+internal fun avatarModel(
+    avatarUrl: String,
+    accountId: String? = null,
+    avatarStore: AvatarStore? = null,
+): String {
+    avatarStore?.localUri(accountId, avatarUrl)?.let { return it }
     if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")) {
         return avatarUrl
     }

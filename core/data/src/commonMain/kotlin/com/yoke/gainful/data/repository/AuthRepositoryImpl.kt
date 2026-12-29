@@ -22,6 +22,7 @@ import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.file.AvatarStore
 import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -66,6 +67,7 @@ internal class AuthRepositoryImpl(
     private val syncLifecycleRegistry: SyncLifecycleRegistry,
     private val deviceInfoProvider: DeviceInfoProvider,
     private val localAccountRepository: LocalAccountRepository? = null,
+    private val avatarStore: AvatarStore? = null,
     private val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) : AuthRepository, AccountSessionAuth {
@@ -801,6 +803,13 @@ internal class AuthRepositoryImpl(
                     if (current is AuthState.Authenticated && current.profile != null) {
                         val updated = current.profile.copy(avatarUrl = avatarUrl)
                         try {
+                            avatarStore?.save(current.profile.id, avatarUrl, imageBytes)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            // Keep the uploaded avatar available remotely if local persistence fails.
+                        }
+                        try {
                             userDataSource.saveProfile(updated)
                         } catch (e: CancellationException) {
                             throw e
@@ -1129,9 +1138,32 @@ internal class AuthRepositoryImpl(
     ): ProfileRefreshOutcome {
         val outcome = refreshProfileLocked(expectedEpoch, force)
         if (outcome == ProfileRefreshOutcome.Success) {
-            syncRegistryProfile(_userProfile.value)
+            _userProfile.value?.let { profile ->
+                syncRegistryProfile(profile)
+                backgroundScope.launch { cacheAvatarBestEffort(profile) }
+            }
         }
         return outcome
+    }
+
+    private suspend fun cacheAvatarBestEffort(profile: UserProfile) {
+        val store = avatarStore ?: return
+        val avatarUrl = profile.avatarUrl?.takeIf { it.isNotBlank() }
+        if (avatarUrl == null) {
+            store.clearAvatar(profile.id)
+            return
+        }
+        if (store.localUri(profile.id, avatarUrl) != null) return
+        try {
+            val bytes = publicApi.downloadAvatar(avatarUrl)
+            if (_userProfile.value?.id == profile.id && _userProfile.value?.avatarUrl == avatarUrl) {
+                store.save(profile.id, avatarUrl, bytes)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Local avatar persistence is best-effort; remote loading remains available.
+        }
     }
 
     private suspend fun syncRegistryProfile(profile: UserProfile?) {

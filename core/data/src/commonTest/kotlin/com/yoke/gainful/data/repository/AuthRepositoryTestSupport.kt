@@ -21,6 +21,7 @@ import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountVerificationResult
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
+import com.yoke.gainful.file.AvatarStore
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.network.server.AuthenticatedApi
 import com.yoke.gainful.network.server.PublicApi
@@ -53,6 +54,7 @@ internal fun createTestEnv(
     backgroundScope: CoroutineScope,
     dataStore: InMemoryDataStore = InMemoryDataStore(),
     nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
+    avatarStore: AvatarStore? = null,
 ): TestEnv {
     val sessionTokens = FakeSessionTokens()
     val publicApi = FakePublicApi(sessionTokens)
@@ -75,6 +77,7 @@ internal fun createTestEnv(
             accountDataChecker = checker,
             syncLifecycleRegistry = registry,
             deviceInfoProvider = deviceInfoProvider,
+            avatarStore = avatarStore,
             backgroundScope = backgroundScope,
             nowMillis = nowMillis,
         )
@@ -302,6 +305,10 @@ internal class FakePublicApi(
         private set
     var logoutCalls = 0
         private set
+    var downloadAvatarCalls = 0
+        private set
+    var downloadAvatarFailure: Throwable? = null
+    var downloadedAvatarBytes = byteArrayOf(4, 5, 6)
     var lastLoginRequest: LoginRequest? = null
         private set
     var lastRegisterRequest: RegisterRequest? = null
@@ -357,6 +364,59 @@ internal class FakePublicApi(
     override suspend fun logout() {
         logoutCalls++
         sessionTokens.clearTokens()
+    }
+
+    override suspend fun downloadAvatar(avatarUrl: String): ByteArray {
+        downloadAvatarCalls++
+        downloadAvatarFailure?.let { throw it }
+        return downloadedAvatarBytes
+    }
+}
+
+internal class FakeAvatarStore : AvatarStore {
+    var saveCalls = 0
+        private set
+    var clearCalls = 0
+        private set
+    val deletedAccountIds = mutableListOf<String>()
+    var savedAccountId: String? = null
+        private set
+    var savedUrl: String? = null
+        private set
+    var savedBytes: ByteArray? = null
+        private set
+
+    override fun localUri(accountId: String?, avatarUrl: String?): String? =
+        if (savedAccountId == accountId && savedUrl == avatarUrl && avatarUrl != null) {
+            "file:///avatar.jpg"
+        } else {
+            null
+        }
+
+    override suspend fun save(accountId: String, avatarUrl: String, bytes: ByteArray): Boolean {
+        saveCalls++
+        savedAccountId = accountId
+        savedUrl = avatarUrl
+        savedBytes = bytes.copyOf()
+        return true
+    }
+
+    override suspend fun clearAvatar(accountId: String) {
+        clearCalls++
+        if (savedAccountId == accountId) {
+            savedAccountId = null
+            savedUrl = null
+            savedBytes = null
+        }
+    }
+
+    override suspend fun deleteAccount(accountId: String) {
+        deletedAccountIds += accountId
+        if (savedAccountId == accountId) {
+            savedAccountId = null
+            savedUrl = null
+            savedBytes = null
+        }
     }
 }
 

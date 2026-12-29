@@ -7,6 +7,13 @@ import androidx.compose.ui.uikit.LocalUIViewController
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
+import platform.AVFoundation.AVAuthorizationStatusDenied
+import platform.AVFoundation.AVAuthorizationStatusNotDetermined
+import platform.AVFoundation.AVAuthorizationStatusRestricted
+import platform.AVFoundation.AVCaptureDevice
+import platform.AVFoundation.AVMediaTypeVideo
+import platform.AVFoundation.authorizationStatusForMediaType
+import platform.AVFoundation.requestAccessForMediaType
 import platform.Foundation.NSData
 import platform.PhotosUI.PHPickerConfiguration
 import platform.PhotosUI.PHPickerFilter
@@ -21,6 +28,8 @@ import platform.UIKit.UIImagePickerControllerOriginalImage
 import platform.UIKit.UIImagePickerControllerSourceType
 import platform.UIKit.UINavigationControllerDelegateProtocol
 import platform.darwin.NSObject
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 import kotlin.time.Clock
 
@@ -108,14 +117,36 @@ actual fun rememberCameraLauncher(
             private var delegate: NSObject? = null
 
             override fun launch() {
-                if (
-                    !UIImagePickerController.isSourceTypeAvailable(
-                        UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera,
-                    )
-                ) {
+                if (!cameraAvailable()) {
                     currentOnResult.value(ImagePickResult.Failed)
                     return
                 }
+                when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
+                    AVAuthorizationStatusDenied,
+                    AVAuthorizationStatusRestricted,
+                    -> {
+                        currentOnResult.value(ImagePickResult.Failed)
+                    }
+
+                    AVAuthorizationStatusNotDetermined -> {
+                        AVCaptureDevice.requestAccessForMediaType(AVMediaTypeVideo) { granted ->
+                            dispatch_async(dispatch_get_main_queue()) {
+                                if (granted) {
+                                    presentCamera()
+                                } else {
+                                    currentOnResult.value(ImagePickResult.Failed)
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        presentCamera()
+                    }
+                }
+            }
+
+            private fun presentCamera() {
                 val picker = UIImagePickerController()
                 picker.sourceType = UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera
                 val pickerDelegate =
@@ -153,7 +184,9 @@ actual fun rememberCameraLauncher(
 }
 
 @Composable
-actual fun isCameraAvailable(): Boolean =
+actual fun isCameraAvailable(): Boolean = cameraAvailable()
+
+private fun cameraAvailable(): Boolean =
     UIImagePickerController.isSourceTypeAvailable(
         UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypeCamera,
     )

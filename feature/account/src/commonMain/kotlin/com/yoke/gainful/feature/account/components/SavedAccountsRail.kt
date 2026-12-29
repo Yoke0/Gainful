@@ -177,6 +177,7 @@ internal fun SavedAccountsRail(
                             AccountAvatar(
                                 username = username.orEmpty(),
                                 avatarUrl = account?.avatarUrl,
+                                accountId = account?.id,
                                 selected = selected,
                             )
                         }

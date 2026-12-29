@@ -238,6 +238,7 @@ private fun AccountRow(
             AccountAvatar(
                 username = account.username,
                 avatarUrl = account.avatarUrl,
+                accountId = account.id,
                 selected = false,
             )
             Column(

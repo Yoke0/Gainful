@@ -48,6 +48,8 @@ interface PublicApi {
     suspend fun refreshToken(refreshToken: String): RefreshTokenResponse
 
     suspend fun logout()
+
+    suspend fun downloadAvatar(avatarUrl: String): ByteArray = error("Not implemented")
 }
 
 interface AuthenticatedApi {

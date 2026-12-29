@@ -43,7 +43,8 @@ class AvatarEditorViewModel(
         when (intent) {
             AvatarEditorIntent.OpenSourceSheet -> openSourceSheet()
             AvatarEditorIntent.DismissSourceSheet -> dismissSourceSheet()
-            is AvatarEditorIntent.ImagePicked -> imagePicked(intent.result)
+            AvatarEditorIntent.CameraFailed -> cameraFailed()
+            is AvatarEditorIntent.ImagePicked -> imagePicked(intent.result, intent.source)
             AvatarEditorIntent.DismissCrop -> dismissCrop()
             is AvatarEditorIntent.SetZoom -> setZoom(intent.zoom)
             is AvatarEditorIntent.SetOffset -> setOffset(intent.x, intent.y)
@@ -65,16 +66,35 @@ class AvatarEditorViewModel(
         _uiState.update { it.copy(sourceSheetVisible = false) }
     }
 
-    private fun imagePicked(result: ImagePickResult) {
+    private fun cameraFailed() {
+        _uiState.update {
+            it.copy(
+                sourceSheetVisible = false,
+                imageSource = null,
+                error = AvatarError.Camera,
+            )
+        }
+    }
+
+    private fun imagePicked(
+        result: ImagePickResult,
+        source: AvatarImageSource,
+    ) {
         when (result) {
             ImagePickResult.Cancelled -> {
-                _uiState.update { it.copy(sourceSheetVisible = false) }
+                _uiState.update {
+                    it.copy(
+                        sourceSheetVisible = false,
+                        imageSource = null,
+                    )
+                }
             }
 
             ImagePickResult.TooLarge -> {
                 _uiState.update {
                     it.copy(
                         sourceSheetVisible = false,
+                        imageSource = null,
                         error = AvatarError.SourceTooLarge,
                     )
                 }
@@ -84,6 +104,7 @@ class AvatarEditorViewModel(
                 _uiState.update {
                     it.copy(
                         sourceSheetVisible = false,
+                        imageSource = null,
                         error = AvatarError.ImageProcess,
                     )
                 }
@@ -94,6 +115,7 @@ class AvatarEditorViewModel(
                     _uiState.update {
                         it.copy(
                             sourceSheetVisible = false,
+                            imageSource = null,
                             error = AvatarError.SourceTooLarge,
                         )
                     }
@@ -117,6 +139,7 @@ class AvatarEditorViewModel(
                                 isPreparing = false,
                                 sourceBytes = prepared,
                                 cropOpen = true,
+                                imageSource = source,
                                 zoom = MIN_ZOOM,
                                 offsetX = 0f,
                                 offsetY = 0f,
@@ -129,6 +152,7 @@ class AvatarEditorViewModel(
                         _uiState.update {
                             it.copy(
                                 isPreparing = false,
+                                imageSource = null,
                                 error = AvatarError.ImageProcess,
                             )
                         }
@@ -145,6 +169,7 @@ class AvatarEditorViewModel(
             it.copy(
                 sourceBytes = null,
                 cropOpen = false,
+                imageSource = null,
                 zoom = MIN_ZOOM,
                 offsetX = 0f,
                 offsetY = 0f,
@@ -198,6 +223,7 @@ class AvatarEditorViewModel(
                                     isUploading = false,
                                     sourceBytes = null,
                                     cropOpen = false,
+                                    imageSource = null,
                                     zoom = MIN_ZOOM,
                                     offsetX = 0f,
                                     offsetY = 0f,
@@ -244,7 +270,12 @@ sealed interface AvatarEditorIntent {
 
     data object DismissSourceSheet : AvatarEditorIntent
 
-    data class ImagePicked(val result: ImagePickResult) : AvatarEditorIntent
+    data object CameraFailed : AvatarEditorIntent
+
+    data class ImagePicked(
+        val result: ImagePickResult,
+        val source: AvatarImageSource = AvatarImageSource.Gallery,
+    ) : AvatarEditorIntent
 
     data object DismissCrop : AvatarEditorIntent
 
@@ -270,6 +301,7 @@ data class AvatarEditorUiState(
     val sourceBytes: ByteArray? = null,
     val isPreparing: Boolean = false,
     val cropOpen: Boolean = false,
+    val imageSource: AvatarImageSource? = null,
     val zoom: Float = 1f,
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
@@ -280,7 +312,14 @@ data class AvatarEditorUiState(
         get() = !cropOpen && !isPreparing && !isUploading
 }
 
+enum class AvatarImageSource {
+    Camera,
+    Gallery,
+}
+
 sealed interface AvatarError {
+    data object Camera : AvatarError
+
     data object ImageProcess : AvatarError
 
     data object Save : AvatarError

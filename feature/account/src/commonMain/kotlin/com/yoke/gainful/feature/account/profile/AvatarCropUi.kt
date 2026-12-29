@@ -40,7 +40,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
@@ -82,10 +81,10 @@ import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_minus
 import gainful.core.designsystem.generated.resources.ic_plus
 import gainful.feature.account.generated.resources.Res
-import gainful.feature.account.generated.resources.avatar_crop_cancel
 import gainful.feature.account.generated.resources.avatar_crop_close
 import gainful.feature.account.generated.resources.avatar_crop_confirm
 import gainful.feature.account.generated.resources.avatar_crop_reset
+import gainful.feature.account.generated.resources.avatar_crop_retake
 import gainful.feature.account.generated.resources.avatar_crop_title
 import gainful.feature.account.generated.resources.avatar_crop_uploading
 import gainful.feature.account.generated.resources.avatar_crop_zoom
@@ -112,7 +111,9 @@ internal fun AvatarCropHost(
     offsetY: Float,
     isUploading: Boolean,
     error: AvatarError?,
+    imageSource: AvatarImageSource?,
     onDismiss: () -> Unit,
+    onRetake: () -> Unit,
     onZoom: (Float) -> Unit,
     onOffset: (Float, Float) -> Unit,
     onReset: () -> Unit,
@@ -188,7 +189,9 @@ internal fun AvatarCropHost(
                             offsetY = offsetY,
                             isUploading = isUploading,
                             error = error,
+                            imageSource = imageSource,
                             onDismiss = dismiss,
+                            onRetake = onRetake,
                             onZoom = onZoom,
                             onOffset = onOffset,
                             onReset = onReset,
@@ -226,7 +229,9 @@ internal fun AvatarCropHost(
                 offsetY = offsetY,
                 isUploading = isUploading,
                 error = error,
+                imageSource = imageSource,
                 onDismiss = dismiss,
+                onRetake = onRetake,
                 onZoom = onZoom,
                 onOffset = onOffset,
                 onReset = onReset,
@@ -246,7 +251,9 @@ private fun AvatarCropContent(
     offsetY: Float,
     isUploading: Boolean,
     error: AvatarError?,
+    imageSource: AvatarImageSource?,
     onDismiss: () -> Unit,
+    onRetake: () -> Unit,
     onZoom: (Float) -> Unit,
     onOffset: (Float, Float) -> Unit,
     onReset: () -> Unit,
@@ -349,7 +356,8 @@ private fun AvatarCropContent(
             isWide = isWide,
             isUploading = isUploading,
             canConfirm = image != null && viewportPx > 0 && !imageFailed,
-            onCancel = onDismiss,
+            showRetake = imageSource == AvatarImageSource.Camera,
+            onRetake = onRetake,
             onConfirm = {
                 if (image != null && viewportPx > 0) {
                     onConfirm(
@@ -721,7 +729,8 @@ private fun CropFooter(
     isWide: Boolean,
     isUploading: Boolean,
     canConfirm: Boolean,
-    onCancel: () -> Unit,
+    showRetake: Boolean,
+    onRetake: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     val horizontalPadding = if (isWide) 24.dp else 16.dp
@@ -734,29 +743,34 @@ private fun CropFooter(
                     .padding(horizontal = horizontalPadding, vertical = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(
-                modifier = Modifier.widthIn(max = 488.dp).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SecondaryButton(
-                    label = stringResource(Res.string.avatar_crop_cancel),
-                    modifier =
-                        Modifier
-                            .weight(1f)
-                            .alpha(if (isUploading) 0.5f else 1f),
-                    height = 44.dp,
-                    onClick = { if (!isUploading) onCancel() },
-                )
+            val confirmButton: @Composable (Modifier) -> Unit = { modifier ->
                 PrimaryButton(
                     label =
                         stringResource(
                             if (isUploading) Res.string.avatar_crop_uploading else Res.string.avatar_crop_confirm,
                         ),
-                    modifier = Modifier.weight(1f),
+                    modifier = modifier,
                     height = 44.dp,
                     enabled = !isUploading && canConfirm,
                     onClick = onConfirm,
                 )
+            }
+            if (showRetake) {
+                Row(
+                    modifier = Modifier.widthIn(max = 488.dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SecondaryButton(
+                        label = stringResource(Res.string.avatar_crop_retake),
+                        modifier = Modifier.weight(1f),
+                        height = 44.dp,
+                        enabled = !isUploading,
+                        onClick = onRetake,
+                    )
+                    confirmButton(Modifier.weight(1f))
+                }
+            } else {
+                confirmButton(Modifier.widthIn(max = 488.dp).fillMaxWidth())
             }
         }
     }

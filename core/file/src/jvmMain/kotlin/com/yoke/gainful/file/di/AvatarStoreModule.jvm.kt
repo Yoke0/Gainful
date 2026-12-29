@@ -1,0 +1,11 @@
+package com.yoke.gainful.file.di
+
+import com.yoke.gainful.file.AvatarStore
+import com.yoke.gainful.file.FileAvatarStore
+import com.yoke.gainful.file.avatarCacheRootPath
+import org.koin.dsl.module
+
+actual val avatarStoreModule =
+    module {
+        single<AvatarStore> { FileAvatarStore(avatarCacheRootPath()) }
+    }

@@ -48,7 +48,7 @@ internal fun AppSessionHost(
     val session = resolveAppSession(authState, currentScope?.accountId, sessionReady, splashFinished)
 
     val profile = (authState as? AuthState.Authenticated)?.profile
-    PrefetchUserAvatar(profile?.avatarUrl)
+    PrefetchUserAvatar(profile?.avatarUrl, profile?.id)
     var lastAccountId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(authState) {
         if (lastAccountId != null && lastAccountId != profile?.id) {

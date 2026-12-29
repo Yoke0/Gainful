@@ -22,8 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
-import com.yoke.gainful.file.ImagePickResult
-import com.yoke.gainful.file.rememberCameraLauncher
 import gainful.core.designsystem.generated.resources.ic_camera
 import gainful.core.designsystem.generated.resources.ic_image
 import gainful.feature.account.generated.resources.Res
@@ -40,8 +38,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 @Composable
 internal fun AvatarSourceSheet(
     hasAvatar: Boolean,
-    accountId: String?,
-    onCameraResult: (ImagePickResult) -> Unit,
+    onTakePhoto: () -> Unit,
     onPickFromGallery: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -65,7 +62,6 @@ internal fun AvatarSourceSheet(
             )
         },
     ) {
-        val cameraLauncher = rememberCameraLauncher(onCameraResult, accountId)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -74,7 +70,7 @@ internal fun AvatarSourceSheet(
                 icon = DsRes.drawable.ic_camera,
                 label = stringResource(Res.string.avatar_source_camera),
                 modifier = Modifier.weight(1f),
-                onClick = { cameraLauncher.launch() },
+                onClick = onTakePhoto,
             )
             SourceOptionCard(
                 icon = DsRes.drawable.ic_image,
