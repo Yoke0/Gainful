@@ -27,6 +27,7 @@ import kotlinx.io.IOException
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
@@ -36,6 +37,27 @@ import kotlin.test.assertTrue
 
 class PublicApiImplTest {
     private val json = Json { ignoreUnknownKeys = true }
+
+    @Test
+    fun `download avatar returns raw image bytes`() =
+        runTest {
+            val bytes = byteArrayOf(1, 2, 3, 4)
+            val engine =
+                MockEngine { request ->
+                    assertEquals("/avatars/test.jpg", request.url.encodedPath)
+                    respond(
+                        content = bytes,
+                        status = HttpStatusCode.OK,
+                        headers =
+                            Headers.build {
+                                append(HttpHeaders.ContentType, "image/jpeg")
+                            },
+                    )
+                }
+            val api = createApi(engine, DefaultSessionTokens(FakeTokenStorage()))
+
+            assertContentEquals(bytes, api.downloadAvatar("/avatars/test.jpg"))
+        }
 
     @Test
     fun `refresh 401 clears tokens and reports session expiry`() =

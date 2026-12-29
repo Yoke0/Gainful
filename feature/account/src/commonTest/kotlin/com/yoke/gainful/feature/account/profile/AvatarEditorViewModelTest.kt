@@ -60,6 +60,30 @@ class AvatarEditorViewModelTest {
     }
 
     @Test
+    fun `camera failure closes source sheet and reports camera error`() {
+        var prepareCalls = 0
+        withAvatarEditor(
+            prepare = { bytes, _ ->
+                prepareCalls++
+                bytes
+            },
+        ) { _, viewModel ->
+            viewModel.onIntent(AvatarEditorIntent.OpenSourceSheet)
+            assertTrue(viewModel.uiState.value.sourceSheetVisible)
+
+            viewModel.onIntent(AvatarEditorIntent.CameraFailed)
+
+            val state = viewModel.uiState.value
+            assertFalse(state.sourceSheetVisible)
+            assertEquals(AvatarError.Camera, state.error)
+            assertFalse(state.cropOpen)
+            assertFalse(state.isPreparing)
+            assertNull(state.imageSource)
+            assertEquals(0, prepareCalls)
+        }
+    }
+
+    @Test
     fun `oversized source bytes are rejected without preparing`() {
         var prepareCalls = 0
         val oversized = ByteArray(MAX_IMAGE_PICK_BYTES + 1)
@@ -111,6 +135,7 @@ class AvatarEditorViewModelTest {
             assertFalse(state.isPreparing)
             assertFalse(state.sourceSheetVisible)
             assertTrue(state.cropOpen)
+            assertEquals(AvatarImageSource.Gallery, state.imageSource)
             assertContentEquals(preparedBytes, requireNotNull(state.sourceBytes))
             assertEquals(1f, state.zoom)
             assertEquals(0f, state.offsetX)
@@ -119,6 +144,31 @@ class AvatarEditorViewModelTest {
             assertEquals(1, prepareInputs.size)
             assertContentEquals(sourceBytes, prepareInputs.single())
             assertEquals(listOf(2048), preparedDimensions)
+        }
+    }
+
+    @Test
+    fun `camera image opens crop with camera source and dismiss clears it`() {
+        withAvatarEditor(
+            prepare = { bytes, _ -> bytes },
+        ) { _, viewModel ->
+            viewModel.onIntent(
+                AvatarEditorIntent.ImagePicked(
+                    ImagePickResult.Success(byteArrayOf(1, 2, 3), "avatar_camera.jpg"),
+                    AvatarImageSource.Camera,
+                ),
+            )
+            runCurrent()
+
+            var state = viewModel.uiState.value
+            assertTrue(state.cropOpen)
+            assertEquals(AvatarImageSource.Camera, state.imageSource)
+
+            viewModel.onIntent(AvatarEditorIntent.DismissCrop)
+
+            state = viewModel.uiState.value
+            assertFalse(state.cropOpen)
+            assertNull(state.imageSource)
         }
     }
 
@@ -186,6 +236,7 @@ class AvatarEditorViewModelTest {
             assertEquals(1f, state.zoom)
             assertEquals(0f, state.offsetX)
             assertEquals(0f, state.offsetY)
+            assertNull(state.imageSource)
             assertNull(state.error)
             assertEquals(0, cropCalls)
             assertEquals(0, repository.uploadCalls)
@@ -227,6 +278,7 @@ class AvatarEditorViewModelTest {
             assertFalse(state.isUploading)
             assertFalse(state.cropOpen)
             assertNull(state.sourceBytes)
+            assertNull(state.imageSource)
             assertEquals(1f, state.zoom)
             assertEquals(0f, state.offsetX)
             assertEquals(0f, state.offsetY)

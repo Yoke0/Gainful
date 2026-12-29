@@ -33,6 +33,7 @@ private data class AvatarPalette(
 internal fun AccountAvatar(
     username: String,
     avatarUrl: String?,
+    accountId: String?,
     selected: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -70,6 +71,7 @@ internal fun AccountAvatar(
         ) {
             UserAvatar(
                 avatarUrl = avatarUrl,
+                accountId = accountId,
                 size = 52.dp,
                 fallback = {
                     Box(

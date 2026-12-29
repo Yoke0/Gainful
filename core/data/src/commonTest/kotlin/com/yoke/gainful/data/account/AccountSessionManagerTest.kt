@@ -7,6 +7,7 @@ import com.yoke.gainful.data.repository.AccountSessionAuth
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountVerificationResult
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.data.repository.FakeAvatarStore
 import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.data.repository.OfflineLocalAccountRepository
@@ -194,6 +195,21 @@ class AccountSessionManagerTest {
         }
 
     @Test
+    fun removeAccountDeletesTheLocalAvatarCache() =
+        runTest {
+            val avatarStore = FakeAvatarStore()
+            val fixture = fixture(avatarStore)
+            fixture.manager.enterAccount("alice", "password")
+            assertTrue(avatarStore.save("user-a", "/avatars/alice.png", byteArrayOf(1)))
+
+            val removed = fixture.manager.removeAccount("user-a")
+
+            assertTrue(removed)
+            assertEquals(listOf("user-a"), avatarStore.deletedAccountIds)
+            assertNull(avatarStore.savedUrl)
+        }
+
+    @Test
     fun endSessionWithoutClearingDataKeepsAccountDataAndRegistry() =
         runTest {
             val fixture = fixture()
@@ -235,7 +251,7 @@ class AccountSessionManagerTest {
             assertNull(fixture.accountData("user-a").data.first().watchlist)
         }
 
-    private fun fixture(): Fixture {
+    private fun fixture(avatarStore: FakeAvatarStore? = null): Fixture {
         val store = TestDataStore(GainfulDataProto())
         val localAccounts = OfflineLocalAccountRepository(LocalAccountsDataSource(store))
         val activeSession = ActiveSessionDataSource(store)
@@ -257,6 +273,7 @@ class AccountSessionManagerTest {
                 activeSession = activeSession,
                 scopeFactory = scopeFactory,
                 scopeProvider = scopeProvider,
+                avatarStore = avatarStore,
                 now = { 100L },
             )
         return Fixture(

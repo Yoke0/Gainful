@@ -84,7 +84,9 @@ import com.yoke.gainful.feature.account.components.AccountStatusTone
 import com.yoke.gainful.feature.account.entry.AccountEntryIntent
 import com.yoke.gainful.feature.account.entry.AccountEntrySheet
 import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
+import com.yoke.gainful.file.ImagePickResult
 import com.yoke.gainful.file.isCameraAvailable
+import com.yoke.gainful.file.rememberCameraLauncher
 import com.yoke.gainful.file.rememberImagePickerLauncher
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.ui.AutoSizeText
@@ -103,6 +105,7 @@ import gainful.core.designsystem.generated.resources.ic_logout
 import gainful.core.designsystem.generated.resources.ic_shield
 import gainful.core.designsystem.generated.resources.ic_user
 import gainful.feature.account.generated.resources.Res
+import gainful.feature.account.generated.resources.avatar_error_camera
 import gainful.feature.account.generated.resources.avatar_error_image_load
 import gainful.feature.account.generated.resources.avatar_error_image_process
 import gainful.feature.account.generated.resources.avatar_error_save
@@ -177,8 +180,23 @@ fun ProfileScreen(
     val cameraAvailable = isCameraAvailable()
     val imagePicker =
         rememberImagePickerLauncher { result ->
-            avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
+            avatarEditorViewModel.onIntent(
+                AvatarEditorIntent.ImagePicked(result, AvatarImageSource.Gallery),
+            )
         }
+    val cameraLauncher =
+        rememberCameraLauncher(
+            onResult = { result ->
+                if (result == ImagePickResult.Failed) {
+                    avatarEditorViewModel.onIntent(AvatarEditorIntent.CameraFailed)
+                } else {
+                    avatarEditorViewModel.onIntent(
+                        AvatarEditorIntent.ImagePicked(result, AvatarImageSource.Camera),
+                    )
+                }
+            },
+            accountId = profileState.profile?.id,
+        )
 
     LaunchedEffect(profileViewModel) {
         profileViewModel.events.collect { event ->
@@ -251,10 +269,7 @@ fun ProfileScreen(
         if (avatarState.sourceSheetVisible) {
             AvatarSourceSheet(
                 hasAvatar = !profileState.profile?.avatarUrl.isNullOrBlank(),
-                accountId = profileState.profile?.id,
-                onCameraResult = { result ->
-                    avatarEditorViewModel.onIntent(AvatarEditorIntent.ImagePicked(result))
-                },
+                onTakePhoto = { cameraLauncher.launch() },
                 onPickFromGallery = { imagePicker.launch() },
                 onDismiss = { avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissSourceSheet) },
             )
@@ -282,7 +297,12 @@ fun ProfileScreen(
                 offsetY = avatarState.offsetY,
                 isUploading = avatarState.isUploading,
                 error = avatarState.error,
+                imageSource = avatarState.imageSource,
                 onDismiss = { avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissCrop) },
+                onRetake = {
+                    avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissCrop)
+                    cameraLauncher.launch()
+                },
                 onZoom = { avatarEditorViewModel.onIntent(AvatarEditorIntent.SetZoom(it)) },
                 onOffset = { x, y -> avatarEditorViewModel.onIntent(AvatarEditorIntent.SetOffset(x, y)) },
                 onReset = { avatarEditorViewModel.onIntent(AvatarEditorIntent.ResetCrop) },
@@ -618,6 +638,7 @@ private fun ProfileHero(
         ) {
             ProfileAvatar(
                 avatarUrl = avatarUrl,
+                accountId = profile?.id,
                 size = 76.dp,
             )
         }
@@ -1082,6 +1103,7 @@ private fun PreparingOverlay() {
 internal fun avatarErrorText(error: AvatarError?): String =
     when (error) {
         null -> ""
+        AvatarError.Camera -> stringResource(Res.string.avatar_error_camera)
         AvatarError.ImageProcess -> stringResource(Res.string.avatar_error_image_process)
         AvatarError.Save -> stringResource(Res.string.avatar_error_save)
         AvatarError.TooLarge -> stringResource(Res.string.avatar_error_too_large)

@@ -7,6 +7,7 @@ import com.yoke.gainful.data.repository.AccountVerificationResult
 import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.datastore.ActiveSessionDataSource
+import com.yoke.gainful.file.AvatarStore
 import com.yoke.gainful.model.LocalAccount
 import com.yoke.gainful.model.LocalAccountState
 import com.yoke.gainful.model.UserProfile
@@ -32,6 +33,7 @@ class AccountSessionManager
         private val activeSession: ActiveSessionDataSource,
         private val scopeFactory: AccountDataScopeFactory,
         private val scopeProvider: AccountDataScopeProvider,
+        private val avatarStore: AvatarStore? = null,
         private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     ) : AccountSessionController {
         override val currentScope: StateFlow<AccountDataScope?> = scopeProvider.current
@@ -167,6 +169,7 @@ class AccountSessionManager
                     scope.dataManager.clearAccountData()
                 }
                 localAccounts.remove(accountId)
+                avatarStore?.deleteAccount(accountId)
                 true
             } catch (_: Exception) {
                 false

@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
+import com.yoke.gainful.file.rememberAvatarStore
 
 /**
  * Circular user avatar backed by Coil. The [fallback] stays visible while the image loads or
@@ -21,13 +23,19 @@ fun UserAvatar(
     size: Dp,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    accountId: String? = null,
     fallback: @Composable () -> Unit,
 ) {
+    val avatarStore = rememberAvatarStore()
+    val model =
+        remember(avatarUrl, accountId, avatarStore) {
+            avatarUrl?.takeIf { it.isNotBlank() }?.let { avatarModel(it, accountId, avatarStore) }
+        }
     Box(modifier = modifier.size(size).clip(CircleShape)) {
         fallback()
-        if (!avatarUrl.isNullOrBlank()) {
+        if (!model.isNullOrBlank()) {
             AsyncImage(
-                model = avatarModel(avatarUrl),
+                model = model,
                 contentDescription = contentDescription,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

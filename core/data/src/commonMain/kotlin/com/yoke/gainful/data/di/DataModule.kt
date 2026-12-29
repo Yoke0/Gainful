@@ -112,6 +112,7 @@ val dataModule =
                 syncLifecycleRegistry = get<SyncLifecycleRegistry>(),
                 deviceInfoProvider = get(),
                 localAccountRepository = get(),
+                avatarStore = get(),
             )
         }
         single<AccountSessionAuth> { get<AuthRepository>() as AccountSessionAuth }
@@ -122,6 +123,7 @@ val dataModule =
                 activeSession = get(),
                 scopeFactory = get(),
                 scopeProvider = get(),
+                avatarStore = get(),
             )
         }
         single<AccountSessionController> { get<AccountSessionManager>() }

@@ -326,7 +326,7 @@
     <string name="avatar_crop_zoom_in">Zoom in</string>
     <string name="avatar_crop_zoom_out">Zoom out</string>
     <string name="avatar_crop_reset">Reset</string>
-    <string name="avatar_crop_cancel">Cancel</string>
+    <string name="avatar_crop_retake">Retake</string>
     <string name="avatar_crop_confirm">Confirm</string>
     <string name="avatar_crop_processing">Processing…</string>
     <string name="avatar_crop_uploading">Uploading…</string>
@@ -344,10 +344,11 @@
     <string name="error_agreement_required">Please agree to the User Service Agreement and Privacy Policy</string>
 
     <!-- Avatar Errors -->
-    <string name="avatar_error_image_process">Image processing failed</string>
-    <string name="avatar_error_save">Save failed</string>
-    <string name="avatar_error_too_large">Image is too large. Choose an image under 2 MB.</string>
-    <string name="avatar_error_unsupported_type">Unsupported image format. Use JPG, PNG, or WebP.</string>
-    <string name="avatar_error_source_too_large">Image is too large. Choose a smaller image.</string>
-    <string name="avatar_error_image_load">Unable to display image</string>
+    <string name="avatar_error_camera">Couldn\'t open the camera. Check camera access and try again, or choose a photo from your library.</string>
+    <string name="avatar_error_image_process">Couldn\'t process this image. Try a different image.</string>
+    <string name="avatar_error_save">Couldn\'t save your photo. Please try again later.</string>
+    <string name="avatar_error_too_large">The image must be 2 MB or smaller. Choose a smaller image.</string>
+    <string name="avatar_error_unsupported_type">Choose a JPG, PNG, or WebP image.</string>
+    <string name="avatar_error_source_too_large">This image file is too large. Choose a smaller image.</string>
+    <string name="avatar_error_image_load">Couldn\'t display this image. Choose another one.</string>
 </resources>

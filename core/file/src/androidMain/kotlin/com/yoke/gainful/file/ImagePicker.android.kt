@@ -95,15 +95,13 @@ actual fun rememberCameraLauncher(
             override fun launch() {
                 try {
                     pendingFilePath?.let(::File)?.delete()
-                    val safeAccountId =
-                        accountId?.takeIf { id ->
-                            id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '_' || it == '-' }
-                        }
+                    val safeAccountId = accountId.safeAccountId()
+                    val accountsDirectory = File(context.cacheDir, "accounts")
                     val directory =
                         if (safeAccountId != null) {
-                            File(context.cacheDir, "accounts/$safeAccountId/avatar")
+                            File(accountsDirectory, "$safeAccountId/avatar")
                         } else {
-                            File(context.cacheDir, "avatar")
+                            File(accountsDirectory, "avatar")
                         }.apply { mkdirs() }
                     val file = File.createTempFile("avatar_", ".jpg", directory)
                     pendingFilePath = file.absolutePath
