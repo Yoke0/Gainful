@@ -1,7 +1,6 @@
 package com.yoke.gainful.feature.holdings.overview.components
 
 import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
@@ -17,24 +16,19 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.yoke.gainful.designsystem.transition.GainfulSharedElementMotion
 import com.yoke.gainful.designsystem.transition.LocalSharedLabelOverlay
 import com.yoke.gainful.designsystem.transition.SharedLabelOverlayState
 
-internal const val ALLOCATION_MORPH_DURATION = 500
+internal const val ALLOCATION_MORPH_DURATION = GainfulSharedElementMotion.DURATION_MILLIS
 internal const val ALLOCATION_OVERLAY_HOLD_DURATION = 530
 
-internal val AllocationMorphEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+internal val AllocationMorphEasing = GainfulSharedElementMotion.Easing
 internal val AllocationDecelerateEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
 internal val AllocationAccelerateEasing = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
 internal val AllocationSegInEasing = CubicBezierEasing(0.2f, 0.75f, 0.25f, 1f)
 
-internal val AllocationBoundsTransform =
-    BoundsTransform { _, _ ->
-        tween(
-            durationMillis = ALLOCATION_MORPH_DURATION,
-            easing = AllocationMorphEasing,
-        )
-    }
+internal val AllocationBoundsTransform = GainfulSharedElementMotion.BoundsTransform
 
 private val NoOverlayClip =
     object : SharedTransitionScope.OverlayClip {

@@ -7,6 +7,7 @@ import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.WatchlistSyncScope
 import com.yoke.gainful.data.repository.WatchlistSyncScopeProvider
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -222,19 +223,22 @@ class SyncSchedulerTest {
             val watchlist = FakeWatchlistEngine()
             val queue = FakeQueueRepository()
             val pushState = MutableStateFlow<PushConnectionState>(PushConnectionState.Disconnected)
-            val scheduler = scheduler(transaction, watchlist, queue, pushState)
+            val auth = FakeAuthRepository()
+            val scheduler = scheduler(transaction, watchlist, queue, pushState, authRepository = auth)
 
             scheduler.start()
             runCurrent()
             transaction.syncCalls = 0
             watchlist.syncCalls = 0
             queue.resetTransientCalls = 0
+            val refreshCallsBeforeReconnect = auth.refreshProfileCalls
             scheduler.onReconnected()
             runCurrent()
 
             assertEquals(1, queue.resetTransientCalls)
             assertEquals(1, transaction.syncCalls)
             assertEquals(1, watchlist.syncCalls)
+            assertEquals(refreshCallsBeforeReconnect + 1, auth.refreshProfileCalls)
         }
 
     @Test
@@ -323,12 +327,13 @@ class SyncSchedulerTest {
         watchlist: FakeWatchlistEngine,
         queue: FakeQueueRepository,
         pushState: StateFlow<PushConnectionState>,
+        authRepository: FakeAuthRepository = FakeAuthRepository(),
         metrics: SyncMetrics = SyncMetrics(),
     ): SyncScheduler =
         SyncScheduler(
             transactionSync = transaction,
             watchlistSync = watchlist,
-            authRepository = FakeAuthRepository(),
+            authRepository = authRepository,
             scopeProvider = FakeScopeProvider(),
             syncQueueRepository = queue,
             pushState = pushState,
@@ -457,8 +462,12 @@ class SyncSchedulerTest {
         override val notice = MutableStateFlow<AuthNotice?>(null)
         override var accountDataGeneration: Long = 0L
         override val isSessionRestored = true
+        var refreshProfileCalls = 0
+            private set
 
-        override suspend fun refreshProfile() = Unit
+        override suspend fun refreshProfile() {
+            refreshProfileCalls++
+        }
 
         override suspend fun refreshProfileIfStale() = Unit
 
@@ -475,6 +484,11 @@ class SyncSchedulerTest {
             imageBytes: ByteArray,
             fileName: String,
         ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun getAvatarHistory(): Result<AvatarHistory> =
+            Result.success(AvatarHistory(null, emptyList()))
+
+        override suspend fun restoreAvatar(fileId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
 

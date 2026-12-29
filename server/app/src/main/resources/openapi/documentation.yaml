@@ -285,7 +285,7 @@ components:
 
     AvatarHistoryItem:
       type: "object"
-      required: ["fileId", "avatarUrl", "createdAt", "isCurrent"]
+      required: ["fileId", "avatarUrl", "createdAt", "lastUsedAt", "isCurrent"]
       properties:
         fileId:
           type: "string"
@@ -295,6 +295,10 @@ components:
           type: "integer"
           format: "int64"
           description: "epoch milliseconds"
+        lastUsedAt:
+          type: "integer"
+          format: "int64"
+          description: "epoch milliseconds; time the version last stopped being current, falling back to createdAt"
         isCurrent:
           type: "boolean"
 
@@ -1402,7 +1406,7 @@ paths:
     get:
       tags: ["Users"]
       summary: "List avatar history"
-      description: "Returns the current avatar plus retained historical versions, newest current first."
+      description: "Returns the current avatar first, followed by retained historical versions ordered by last use, newest first."
       security:
         - bearerAuth: []
       responses:

@@ -19,6 +19,11 @@ interface SyncHintRecorder {
         originSessionId: Uuid?,
     )
 
+    fun recordProfileChanged(
+        userId: Uuid,
+        originSessionId: Uuid?,
+    ) = Unit
+
     fun recordSessionRevoked(
         userId: Uuid,
         sessionId: Uuid,
@@ -36,6 +41,11 @@ object NoOpSyncHintRecorder : SyncHintRecorder {
     override fun recordWatchlistChanged(
         userId: Uuid,
         version: Long,
+        originSessionId: Uuid?,
+    ) = Unit
+
+    override fun recordProfileChanged(
+        userId: Uuid,
         originSessionId: Uuid?,
     ) = Unit
 

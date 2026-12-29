@@ -951,6 +951,7 @@ class UserRoutesTest {
             assertEquals(2, history.items.size)
             assertEquals(secondUrl, history.items.first().avatarUrl)
             val firstItem = history.items.first { it.avatarUrl == firstUrl }
+            assertTrue(history.items.all { it.lastUsedAt > 0 })
 
             val restoreResponse =
                 client.post(ApiPaths.avatarHistoryRestore(firstItem.fileId)) {
@@ -967,6 +968,7 @@ class UserRoutesTest {
                 )
             assertEquals(firstUrl, restoredHistory.currentAvatarUrl)
             assertTrue(restoredHistory.items.first { it.avatarUrl == firstUrl }.isCurrent)
+            assertEquals(secondUrl, restoredHistory.items[1].avatarUrl)
         }
 
     @Test

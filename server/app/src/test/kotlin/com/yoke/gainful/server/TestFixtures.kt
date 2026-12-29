@@ -213,11 +213,11 @@ internal fun Application.installTestServer(
                         clock = clock,
                     )
                 }
-                single { UserService() }
+                single { UserService(get()) }
                 single { SessionService(get(), get()) }
                 single { TransactionService(syncHints = get()) }
                 single { WatchlistService(syncHints = get()) }
-                single { AvatarService(get(), get(), get()) }
+                single { AvatarService(get(), get(), get(), get()) }
             },
         )
     }

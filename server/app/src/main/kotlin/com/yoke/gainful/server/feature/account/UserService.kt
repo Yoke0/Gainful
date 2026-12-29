@@ -7,6 +7,8 @@ import com.yoke.gainful.server.infra.database.Users
 import com.yoke.gainful.server.infra.http.NotFoundException
 import com.yoke.gainful.server.infra.http.ValidationException
 import com.yoke.gainful.server.infra.util.UserValidation
+import com.yoke.gainful.server.sync.NoOpSyncHintRecorder
+import com.yoke.gainful.server.sync.SyncHintRecorder
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.TransitionHandler
 import kotlinx.datetime.toInstant
@@ -19,7 +21,9 @@ import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
-class UserService {
+class UserService(
+    private val syncHints: SyncHintRecorder = NoOpSyncHintRecorder,
+) {
     fun getProfile(userId: Uuid): UserResponse {
         val user: ResultRow? =
             transaction {
@@ -55,7 +59,11 @@ class UserService {
         )
     }
 
-    fun updateProfile(userId: Uuid, request: UpdateProfileRequest): UserResponse {
+    fun updateProfile(
+        userId: Uuid,
+        request: UpdateProfileRequest,
+        originSessionId: Uuid? = null,
+    ): UserResponse {
         if (request.email != null) {
             throw ValidationException("Email cannot be updated here")
         }
@@ -69,6 +77,9 @@ class UserService {
             Users.update({ Users.id eq userId }) {
                 if (nickname != null) it[this.nickname] = nickname
                 it[updatedAt] = Clock.System.now().toLocalDateTime(TimeZoneContext.System.currentTimeZone())
+            }
+            if (nickname != null) {
+                syncHints.recordProfileChanged(userId, originSessionId)
             }
         }
 

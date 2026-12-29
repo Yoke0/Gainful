@@ -121,9 +121,9 @@ fun serverModule(config: AppConfig) =
                 syncEvents = get(),
             )
         }
-        single { UserService() }
+        single { UserService(get()) }
         single { SessionService(get(), get()) }
         single { TransactionService(config.transactions, get()) }
         single { WatchlistService(get()) }
-        single { AvatarService(get(), get(), get()) }
+        single { AvatarService(get(), get(), get(), get()) }
     }

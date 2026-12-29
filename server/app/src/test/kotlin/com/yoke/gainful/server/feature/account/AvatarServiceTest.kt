@@ -12,6 +12,7 @@ import com.yoke.gainful.server.infra.http.PayloadTooLargeException
 import com.yoke.gainful.server.infra.http.UnsupportedMediaTypeException
 import com.yoke.gainful.server.infra.http.ValidationException
 import com.yoke.gainful.server.infra.storage.LocalFileStorage
+import com.yoke.gainful.server.sync.SyncHintRecorder
 import com.yoke.gainful.server.testPasswordHash
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
@@ -53,6 +54,7 @@ class AvatarServiceTest {
     private lateinit var avatarService: AvatarService
     private lateinit var testUserId: Uuid
     private lateinit var uploadDir: File
+    private lateinit var syncHints: RecordingSyncHints
 
     @BeforeTest
     fun setup() {
@@ -62,6 +64,7 @@ class AvatarServiceTest {
         }
 
         uploadDir = File("test-uploads-${Uuid.random()}").apply { mkdirs() }
+        syncHints = RecordingSyncHints()
         avatarService = serviceFor(UploadConfig(uploadDir.absolutePath, 2 * 1024 * 1024))
 
         testUserId = Uuid.random()
@@ -93,6 +96,7 @@ class AvatarServiceTest {
             uploadConfig = config,
             fileStorage = LocalFileStorage(config.dir),
             imageProcessor = AvatarImageProcessor(processingConfig),
+            syncHints = syncHints,
         )
 
     private fun multipartOf(vararg parts: PartData): MultiPartData {
@@ -443,6 +447,34 @@ class AvatarServiceTest {
         }
 
     @Test
+    fun `uploads and restores record profile change hints`() =
+        runTest {
+            val originSessionId = Uuid.random()
+            val firstUrl =
+                avatarService.uploadAvatar(
+                    userId = testUserId,
+                    multipart = multipartOf(imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.RED)) }) {}),
+                    originSessionId = originSessionId,
+                )
+            avatarService.uploadAvatar(
+                userId = testUserId,
+                multipart = multipartOf(imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.BLUE)) }) {}),
+                originSessionId = originSessionId,
+            )
+            val history = avatarService.listAvatarHistory(testUserId)
+            val firstFileId = history.items.first { it.avatarUrl == firstUrl }.fileId
+
+            avatarService.restoreAvatar(
+                userId = testUserId,
+                fileId = Uuid.parse(firstFileId),
+                originSessionId = originSessionId,
+            )
+
+            val expected: List<Pair<Uuid, Uuid?>> = List(3) { testUserId to originSessionId }
+            assertEquals(expected, syncHints.profileChanges)
+        }
+
+    @Test
     fun `lists avatar history and restores a previous version`() =
         runTest {
             val firstPart = imagePart({ ByteReadChannel(TestImages.jpeg(color = Color.RED)) }) {}
@@ -459,6 +491,7 @@ class AvatarServiceTest {
             assertEquals(firstUrl, history.items.last().avatarUrl)
             assertFalse(history.items.last().isCurrent)
             assertTrue(history.items.all { it.createdAt > 0 })
+            assertTrue(history.items.all { it.lastUsedAt > 0 })
 
             val firstFileId = history.items.first { it.avatarUrl == firstUrl }.fileId
             val restoredUrl = avatarService.restoreAvatar(testUserId, Uuid.parse(firstFileId))
@@ -472,6 +505,36 @@ class AvatarServiceTest {
             assertEquals(2, filesRowCount())
             assertTrue(File(uploadDir, firstUrl.substringAfterLast("/")).exists())
             assertTrue(File(uploadDir, secondUrl.substringAfterLast("/")).exists())
+        }
+
+    @Test
+    fun `orders history by last used time after restore`() =
+        runTest {
+            val colors = listOf(Color.RED, Color.BLUE, Color.GREEN)
+            val urls =
+                colors.map { color ->
+                    val part = imagePart({ ByteReadChannel(TestImages.jpeg(color = color)) }) {}
+                    avatarService.uploadAvatar(testUserId, multipartOf(part))
+                }
+            val (redUrl, blueUrl, greenUrl) = urls
+
+            val beforeRestore = avatarService.listAvatarHistory(testUserId)
+            val redFileId = beforeRestore.items.first { it.avatarUrl == redUrl }.fileId
+            avatarService.restoreAvatar(testUserId, Uuid.parse(redFileId))
+
+            val afterRestoringRed = avatarService.listAvatarHistory(testUserId)
+            assertEquals(redUrl, afterRestoringRed.items.first().avatarUrl)
+            assertTrue(afterRestoringRed.items.first().isCurrent)
+            assertEquals(greenUrl, afterRestoringRed.items[1].avatarUrl)
+            assertEquals(blueUrl, afterRestoringRed.items[2].avatarUrl)
+
+            val blueFileId = afterRestoringRed.items.first { it.avatarUrl == blueUrl }.fileId
+            avatarService.restoreAvatar(testUserId, Uuid.parse(blueFileId))
+
+            val afterRestoringBlue = avatarService.listAvatarHistory(testUserId)
+            assertEquals(blueUrl, afterRestoringBlue.items.first().avatarUrl)
+            assertEquals(redUrl, afterRestoringBlue.items[1].avatarUrl)
+            assertEquals(greenUrl, afterRestoringBlue.items[2].avatarUrl)
         }
 
     @Test
@@ -627,4 +690,27 @@ class AvatarServiceTest {
     }
 
     private fun filesRowCount(): Int = transaction(database) { Files.selectAll().count().toInt() }
+
+    private class RecordingSyncHints : SyncHintRecorder {
+        val profileChanges = mutableListOf<Pair<Uuid, Uuid?>>()
+
+        override fun recordTransactionChanged(
+            userId: Uuid,
+            transactionId: String,
+            originSessionId: Uuid?,
+        ) = Unit
+
+        override fun recordWatchlistChanged(
+            userId: Uuid,
+            version: Long,
+            originSessionId: Uuid?,
+        ) = Unit
+
+        override fun recordProfileChanged(
+            userId: Uuid,
+            originSessionId: Uuid?,
+        ) {
+            profileChanges += userId to originSessionId
+        }
+    }
 }

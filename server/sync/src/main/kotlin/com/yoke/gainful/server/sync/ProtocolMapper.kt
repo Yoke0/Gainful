@@ -2,6 +2,7 @@ package com.yoke.gainful.server.sync
 
 import com.yoke.gainful.api.push.v1.ChangeKind
 import com.yoke.gainful.api.push.v1.ForceResync
+import com.yoke.gainful.api.push.v1.ProfileChanged
 import com.yoke.gainful.api.push.v1.PushEventTypes
 import com.yoke.gainful.api.push.v1.PushProtocol
 import com.yoke.gainful.api.push.v1.RevokeReason
@@ -49,6 +50,13 @@ class ProtocolMapper(
                 )
             }
 
+            is SyncEvent.ProfileChanged -> {
+                base.copy(
+                    subject = "profile",
+                    profile_changed = ProfileChanged(),
+                )
+            }
+
             is SyncEvent.SessionRevoked -> {
                 base.copy(
                     subject = "sessions/${event.sessionId}",
@@ -88,6 +96,7 @@ class ProtocolMapper(
         when (this) {
             is SyncEvent.TransactionChanged -> PushEventTypes.TRANSACTION_CHANGED
             is SyncEvent.WatchlistChanged -> PushEventTypes.WATCHLIST_CHANGED
+            is SyncEvent.ProfileChanged -> PushEventTypes.PROFILE_CHANGED
             is SyncEvent.SessionRevoked -> PushEventTypes.SESSION_REVOKED
             is SyncEvent.ForceResync -> PushEventTypes.FORCE_RESYNC
             is SyncEvent.Heartbeat -> PushEventTypes.HEARTBEAT

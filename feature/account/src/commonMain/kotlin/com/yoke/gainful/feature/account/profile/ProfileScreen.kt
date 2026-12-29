@@ -113,6 +113,7 @@ import gainful.feature.account.generated.resources.avatar_error_save
 import gainful.feature.account.generated.resources.avatar_error_source_too_large
 import gainful.feature.account.generated.resources.avatar_error_too_large
 import gainful.feature.account.generated.resources.avatar_error_unsupported_type
+import gainful.feature.account.generated.resources.avatar_history_title
 import gainful.feature.account.generated.resources.profile_account_actions
 import gainful.feature.account.generated.resources.profile_account_info
 import gainful.feature.account.generated.resources.profile_account_security
@@ -161,6 +162,7 @@ import gainful.core.designsystem.generated.resources.Res as DsRes
 fun ProfileScreen(
     profileViewModel: ProfileViewModel,
     avatarEditorViewModel: AvatarEditorViewModel,
+    avatarHistoryViewModel: AvatarHistoryViewModel,
     accountEntryViewModel: AccountEntryViewModel,
     onBack: () -> Unit,
     onAddAccount: () -> Unit,
@@ -168,6 +170,7 @@ fun ProfileScreen(
 ) {
     val profileState by profileViewModel.uiState.collectAsState()
     val avatarState by avatarEditorViewModel.uiState.collectAsState()
+    val avatarHistoryState by avatarHistoryViewModel.uiState.collectAsState()
     val accountEntryState by accountEntryViewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
@@ -181,6 +184,7 @@ fun ProfileScreen(
     val nicknameFailureText = nicknameFailure?.let { failureMessageText(it.failure) }
 
     val cameraAvailable = isCameraAvailable()
+    var openSourceAfterHistory by remember { mutableStateOf(false) }
     val imagePicker =
         rememberImagePickerLauncher { result ->
             avatarEditorViewModel.onIntent(
@@ -200,6 +204,13 @@ fun ProfileScreen(
             },
             accountId = profileState.profile?.id,
         )
+    val openAvatarSource = {
+        if (cameraAvailable) {
+            avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet)
+        } else if (avatarState.canPickAvatar) {
+            imagePicker.launch()
+        }
+    }
 
     LaunchedEffect(profileViewModel) {
         profileViewModel.events.collect { event ->
@@ -238,6 +249,12 @@ fun ProfileScreen(
             avatarEditorViewModel.onIntent(AvatarEditorIntent.ClearError)
         }
     }
+    LaunchedEffect(avatarHistoryState.isOpen) {
+        if (!avatarHistoryState.isOpen && openSourceAfterHistory) {
+            openSourceAfterHistory = false
+            openAvatarSource()
+        }
+    }
     LaunchedEffect(profileState.nicknameError) {
         if (nicknameFailure != null && nicknameFailureText != null) {
             snackbarHostState.showGainfulSnackbar(
@@ -265,12 +282,9 @@ fun ProfileScreen(
             onCancelNicknameEdit = { profileViewModel.onIntent(ProfileIntent.CancelNicknameEdit) },
             onNicknameDraftChange = { profileViewModel.onIntent(ProfileIntent.SetNicknameDraft(it)) },
             onSaveNickname = { profileViewModel.onIntent(ProfileIntent.SaveNickname) },
-            onPickAvatar = {
-                if (cameraAvailable) {
-                    avatarEditorViewModel.onIntent(AvatarEditorIntent.OpenSourceSheet)
-                } else if (avatarState.canPickAvatar) {
-                    imagePicker.launch()
-                }
+            onPickAvatar = openAvatarSource,
+            onOpenAvatarHistory = {
+                avatarHistoryViewModel.onIntent(AvatarHistoryIntent.Open)
             },
             onOpenAccountSwitcher = { accountEntryViewModel.onIntent(AccountEntryIntent.Open) },
             onNavigateToAccountSecurity = onNavigateToAccountSecurity,
@@ -285,6 +299,15 @@ fun ProfileScreen(
                 onDismiss = { avatarEditorViewModel.onIntent(AvatarEditorIntent.DismissSourceSheet) },
             )
         }
+
+        AvatarHistorySheet(
+            viewModel = avatarHistoryViewModel,
+            accountId = profileState.profile?.id,
+            onChangeAvatar = {
+                openSourceAfterHistory = true
+                avatarHistoryViewModel.onIntent(AvatarHistoryIntent.Dismiss)
+            },
+        )
 
         if (accountEntryState.isOpen) {
             AccountEntrySheet(
@@ -343,6 +366,7 @@ private fun ProfileContent(
     onNicknameDraftChange: (String) -> Unit,
     onSaveNickname: () -> Unit,
     onPickAvatar: () -> Unit,
+    onOpenAvatarHistory: () -> Unit,
     onOpenAccountSwitcher: () -> Unit,
     onNavigateToAccountSecurity: () -> Unit,
     onRequestLogout: () -> Unit,
@@ -367,6 +391,7 @@ private fun ProfileContent(
             ProfileHero(
                 profile = state.profile,
                 onAvatarClick = onPickAvatar,
+                onHistoryClick = onOpenAvatarHistory,
             )
             ProfileSection(title = stringResource(Res.string.profile_basic_info)) {
                 NicknameSection(
@@ -602,6 +627,7 @@ internal fun ProfileIconButton(
 private fun ProfileHero(
     profile: UserProfile?,
     onAvatarClick: () -> Unit,
+    onHistoryClick: () -> Unit,
 ) {
     val avatarUrl = profile?.avatarUrl
     val displayName = profile?.displayName.orEmpty()
@@ -676,7 +702,16 @@ private fun ProfileHero(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        ProfileActionButton(label = actionLabel, onClick = onAvatarClick)
+        Column(
+            horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ProfileActionButton(label = actionLabel, onClick = onAvatarClick)
+            ProfileActionButton(
+                label = stringResource(Res.string.avatar_history_title),
+                onClick = onHistoryClick,
+            )
+        }
     }
 }
 
@@ -700,6 +735,8 @@ private fun ProfileActionButton(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

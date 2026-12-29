@@ -6,6 +6,7 @@ import com.yoke.gainful.api.push.v1.PushProtocol
 import com.yoke.gainful.api.push.v1.ServerMessage
 import com.yoke.gainful.api.rest.ApiPaths
 import com.yoke.gainful.api.rest.TRANSACTIONS
+import com.yoke.gainful.api.rest.USERS_ME
 import com.yoke.gainful.api.rest.WATCHLIST
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.infra.database.SyncOutbox
@@ -176,6 +177,78 @@ class SyncRoutesTest {
             val message = withTimeout(5.seconds) { receivedB.await() }
             assertEquals(PushEventTypes.TRANSACTION_CHANGED, message.type)
             assertEquals(sessionA.toString(), message.origin_session_id)
+            assertNull(withTimeoutOrNull(300.milliseconds) { receivedA.await() })
+
+            jobA.cancel()
+            jobB.cancel()
+            scope.cancel()
+            wsClient.close()
+        }
+
+    @Test
+    fun `profile event reaches other sessions but not the origin session`() =
+        testApplication {
+            application {
+                installTestServer(routingConfig = testRoutingConfig(syncPushEnabled = true))
+            }
+            val wsClient = createClient { install(WebSockets) }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val connectedA = CompletableDeferred<Unit>()
+            val connectedB = CompletableDeferred<Unit>()
+            val receivedA = CompletableDeferred<ServerMessage>()
+            val receivedB = CompletableDeferred<ServerMessage>()
+
+            val jobA =
+                scope.launch {
+                    wsClient.webSocket(
+                        urlString = PushProtocol.EVENTS_PATH,
+                        request = { syncHeaders(tokenA) },
+                    ) {
+                        connectedA.complete(Unit)
+                        for (frame in incoming) {
+                            if (frame is Frame.Binary) {
+                                val message = ServerMessage.ADAPTER.decode(frame.data)
+                                if (message.heartbeat == null) {
+                                    receivedA.complete(message)
+                                }
+                            }
+                        }
+                    }
+                }
+            val jobB =
+                scope.launch {
+                    wsClient.webSocket(
+                        urlString = PushProtocol.EVENTS_PATH,
+                        request = { syncHeaders(tokenB) },
+                    ) {
+                        connectedB.complete(Unit)
+                        for (frame in incoming) {
+                            if (frame is Frame.Binary) {
+                                val message = ServerMessage.ADAPTER.decode(frame.data)
+                                if (message.heartbeat == null) {
+                                    receivedB.complete(message)
+                                }
+                            }
+                        }
+                    }
+                }
+
+            withTimeout(5.seconds) { connectedA.await() }
+            withTimeout(5.seconds) { connectedB.await() }
+
+            val response =
+                client.put(USERS_ME) {
+                    header(HttpHeaders.Authorization, "Bearer $tokenA")
+                    contentType(ContentType.Application.Json)
+                    setBody("""{"nickname":"Sync User"}""")
+                }
+            assertEquals(HttpStatusCode.OK, response.status)
+
+            val message = withTimeout(5.seconds) { receivedB.await() }
+            assertEquals(PushEventTypes.PROFILE_CHANGED, message.type)
+            assertEquals("profile", message.subject)
+            assertEquals(sessionA.toString(), message.origin_session_id)
+            assertNotNull(message.profile_changed)
             assertNull(withTimeoutOrNull(300.milliseconds) { receivedA.await() })
 
             jobA.cancel()

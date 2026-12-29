@@ -214,9 +214,13 @@ class SyncPushService(
                     }
 
                     is PushConnectOutcome.Failed -> {
+                        val cause = outcome.cause
+                        val rootCause = generateSequence(cause) { it.cause }.last()
                         Logger.warn(
                             TAG,
-                            "Push connection failed: ${outcome.cause.message ?: outcome.cause::class.simpleName}",
+                            "Push connection failed: ${cause.message ?: cause::class.simpleName} " +
+                                "(${cause::class.simpleName}; " +
+                                "root=${rootCause::class.simpleName}: ${rootCause.message})",
                         )
                         attempt += 1
                         metrics.recordPushFailure()
@@ -268,6 +272,12 @@ class SyncPushService(
             message.watchlist_changed != null -> {
                 if (!fromCurrentSession) {
                     runHint { scheduler.onWatchlistHint(message.watchlist_changed?.version) }
+                }
+            }
+
+            message.profile_changed != null -> {
+                if (!fromCurrentSession) {
+                    runHint { authRepository.refreshProfile() }
                 }
             }
 

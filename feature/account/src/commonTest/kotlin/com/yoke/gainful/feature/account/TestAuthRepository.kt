@@ -8,6 +8,7 @@ import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -77,11 +78,15 @@ internal class TestAuthRepository : AuthRepository {
     var resendPasswordResetResult: Result<ForgotPasswordResponse> = forgotPasswordResult
     var updateProfileResult: Result<Unit> = Result.success(Unit)
     var uploadResult: Result<Unit> = Result.success(Unit)
+    var avatarHistoryResult: Result<AvatarHistory> = Result.success(AvatarHistory(null, emptyList()))
+    var restoreAvatarResult: Result<Unit> = Result.success(Unit)
     var revokeSessionResult: Result<Unit> = Result.success(Unit)
     var sessions: List<UserSession> = emptyList()
     var getSessionsFailure: Throwable? = null
     var updateProfileGate: CompletableDeferred<Unit>? = null
     var uploadGate: CompletableDeferred<Unit>? = null
+    var avatarHistoryGate: CompletableDeferred<Unit>? = null
+    var restoreAvatarGate: CompletableDeferred<Unit>? = null
     var getSessionsGate: CompletableDeferred<Unit>? = null
     var revokeSessionGate: CompletableDeferred<Unit>? = null
 
@@ -122,6 +127,12 @@ internal class TestAuthRepository : AuthRepository {
     var lastUploadedBytes: ByteArray? = null
         private set
     var lastUploadedFileName: String? = null
+        private set
+    var getAvatarHistoryCalls = 0
+        private set
+    var restoreAvatarCalls = 0
+        private set
+    var lastRestoredAvatarFileId: String? = null
         private set
     var getSessionsCalls = 0
         private set
@@ -258,6 +269,19 @@ internal class TestAuthRepository : AuthRepository {
         lastUploadedFileName = fileName
         uploadGate?.await()
         return uploadResult
+    }
+
+    override suspend fun getAvatarHistory(): Result<AvatarHistory> {
+        getAvatarHistoryCalls++
+        avatarHistoryGate?.await()
+        return avatarHistoryResult
+    }
+
+    override suspend fun restoreAvatar(fileId: String): Result<Unit> {
+        restoreAvatarCalls++
+        lastRestoredAvatarFileId = fileId
+        restoreAvatarGate?.await()
+        return restoreAvatarResult
     }
 
     override suspend fun getSessions(): Result<List<UserSession>> {

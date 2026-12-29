@@ -124,24 +124,7 @@ class KtorPushClient(
         }
     }
 
-    private fun websocketUrl(): String {
-        val normalized = baseUrl.trimEnd('/')
-        val scheme =
-            when {
-                normalized.startsWith("https://") -> "wss://"
-                normalized.startsWith("http://") -> "ws://"
-                normalized.startsWith("wss://") -> "wss://"
-                normalized.startsWith("ws://") -> "ws://"
-                else -> ""
-            }
-        val hostAndPath =
-            if (scheme.isEmpty()) {
-                normalized
-            } else {
-                normalized.substringAfter("://")
-            }
-        return "$scheme$hostAndPath$PushProtocol.EVENTS_PATH"
-    }
+    private fun websocketUrl(): String = pushWebSocketUrl(baseUrl)
 
     private fun Throwable.findResponseStatus(): HttpStatusCode? {
         var current: Throwable? = this
@@ -154,4 +137,23 @@ class KtorPushClient(
         }
         return null
     }
+}
+
+internal fun pushWebSocketUrl(baseUrl: String): String {
+    val normalized = baseUrl.trimEnd('/')
+    val scheme =
+        when {
+            normalized.startsWith("https://") -> "wss://"
+            normalized.startsWith("http://") -> "ws://"
+            normalized.startsWith("wss://") -> "wss://"
+            normalized.startsWith("ws://") -> "ws://"
+            else -> ""
+        }
+    val hostAndPath =
+        if (scheme.isEmpty()) {
+            normalized
+        } else {
+            normalized.substringAfter("://")
+        }
+    return "$scheme$hostAndPath${PushProtocol.EVENTS_PATH}"
 }

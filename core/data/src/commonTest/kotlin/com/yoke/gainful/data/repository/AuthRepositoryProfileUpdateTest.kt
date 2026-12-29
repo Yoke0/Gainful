@@ -137,6 +137,42 @@ class AuthRepositoryProfileUpdateTest {
         }
 
     @Test
+    fun `updateProfile waits for an in-flight avatar restore`() =
+        runTest {
+            val env = loggedInEnv(backgroundScope)
+            val restoreStarted = CompletableDeferred<Unit>()
+            val releaseRestore = CompletableDeferred<Unit>()
+            env.authenticatedApi.restoreAvatarResponder = {
+                restoreStarted.complete(Unit)
+                releaseRestore.await()
+                "/avatars/restored.png"
+            }
+            env.authenticatedApi.updateProfileResponse =
+                env.authenticatedApi.profileResponse.copy(
+                    nickname = "New Alice",
+                    avatarUrl = "/avatars/restored.png",
+                )
+
+            val restoreJob = launch { env.repository.restoreAvatar("file-2") }
+            runCurrent()
+            assertTrue(restoreStarted.isCompleted)
+
+            val updateJob = launch { env.repository.updateProfile("New Alice") }
+            runCurrent()
+            assertEquals(0, env.authenticatedApi.updateProfileCalls)
+
+            releaseRestore.complete(Unit)
+            runCurrent()
+            restoreJob.join()
+            updateJob.join()
+
+            assertEquals(1, env.authenticatedApi.updateProfileCalls)
+            val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
+            assertEquals("New Alice", state.profile?.nickname)
+            assertEquals("/avatars/restored.png", state.profile?.avatarUrl)
+        }
+
+    @Test
     fun `updateProfile cancellation is rethrown without changing the profile`() =
         runTest {
             val env = loggedInEnv(backgroundScope)

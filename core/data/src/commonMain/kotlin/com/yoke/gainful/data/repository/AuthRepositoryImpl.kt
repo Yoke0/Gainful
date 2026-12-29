@@ -23,6 +23,8 @@ import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.file.AvatarStore
+import com.yoke.gainful.model.AvatarHistory
+import com.yoke.gainful.model.AvatarHistoryEntry
 import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -797,27 +799,82 @@ internal class AuthRepositoryImpl(
             // a newer nickname or avatar.
             profileRefreshMutex.withLock {
                 val avatarUrl = authenticatedApi.uploadAvatar(imageBytes, fileName)
-                stateMutex.withLock {
-                    if (logoutInProgress || epoch != sessionEpoch) return@withLock
-                    val current = _authState.value
-                    if (current is AuthState.Authenticated && current.profile != null) {
-                        val updated = current.profile.copy(avatarUrl = avatarUrl)
-                        try {
-                            avatarStore?.save(current.profile.id, avatarUrl, imageBytes)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Keep the uploaded avatar available remotely if local persistence fails.
-                        }
-                        try {
-                            userDataSource.saveProfile(updated)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (_: Exception) {
-                            // Keep the in-memory avatar even if persistence fails.
-                        }
-                        updateAuthenticatedLocked(updated, current.profileSync)
-                    }
+                applyAvatarUrlLocked(avatarUrl, epoch, imageBytes)
+            }
+            syncRegistryProfile(_userProfile.value)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { invalidateProfileFreshness(epoch) }
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            invalidateProfileFreshness(epoch)
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = epoch)
+            } else if (e.isUncertainProfileMutationFailure()) {
+                invalidateProfileFreshness(epoch)
+            }
+            Result.failure(e)
+        } catch (e: Exception) {
+            invalidateProfileFreshness(epoch)
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
+    override suspend fun getAvatarHistory(): Result<AvatarHistory> {
+        val epoch = sessionEpoch
+        if (logoutInProgress || _authState.value !is AuthState.Authenticated) {
+            return Result.failure(Failure.Transport.Unknown(IllegalStateException("Not authenticated")))
+        }
+        return try {
+            val response = authenticatedApi.getAvatarHistory()
+            val history =
+                AvatarHistory(
+                    currentAvatarUrl = response.currentAvatarUrl,
+                    items =
+                        response.items.map { item ->
+                            AvatarHistoryEntry(
+                                fileId = item.fileId,
+                                avatarUrl = item.avatarUrl,
+                                lastUsedAt = item.lastUsedAt.takeIf { it > 0L } ?: item.createdAt,
+                                isCurrent = item.isCurrent,
+                            )
+                        },
+                )
+            if (logoutInProgress || epoch != sessionEpoch || _authState.value !is AuthState.Authenticated) {
+                Result.failure(Failure.Transport.Unknown(IllegalStateException("Session changed")))
+            } else {
+                Result.success(history)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: RefreshTokenExpiredException) {
+            handleSessionExpired(failedRefreshToken = e.refreshToken, expectedSessionEpoch = epoch)
+            Result.failure(Failure.Http(HttpStatusCode.Unauthorized, "Session expired"))
+        } catch (e: StaleSessionRefreshException) {
+            Result.failure(Failure.Transport.Unknown(e))
+        } catch (e: Failure) {
+            if (e.status == HttpStatusCode.Unauthorized || e.status == HttpStatusCode.Forbidden) {
+                handleSessionExpired(expectedSessionEpoch = epoch)
+            }
+            Result.failure(e)
+        } catch (e: Exception) {
+            Result.failure(Failure.Transport.Unknown(e))
+        }
+    }
+
+    override suspend fun restoreAvatar(fileId: String): Result<Unit> {
+        val epoch = sessionEpoch
+        return try {
+            profileRefreshMutex.withLock {
+                val avatarUrl = authenticatedApi.restoreAvatar(fileId)
+                val updated = applyAvatarUrlLocked(avatarUrl, epoch)
+                if (updated != null) {
+                    backgroundScope.launch { cacheAvatarBestEffort(updated) }
                 }
             }
             syncRegistryProfile(_userProfile.value)
@@ -842,6 +899,40 @@ internal class AuthRepositoryImpl(
             invalidateProfileFreshness(epoch)
             Result.failure(Failure.Transport.Unknown(e))
         }
+    }
+
+    private suspend fun applyAvatarUrlLocked(
+        avatarUrl: String,
+        epoch: Long,
+        imageBytes: ByteArray? = null,
+    ): UserProfile? {
+        var updatedProfile: UserProfile? = null
+        stateMutex.withLock {
+            if (logoutInProgress || epoch != sessionEpoch) return@withLock
+            val current = _authState.value
+            if (current is AuthState.Authenticated && current.profile != null) {
+                val updated = current.profile.copy(avatarUrl = avatarUrl)
+                if (imageBytes != null) {
+                    try {
+                        avatarStore?.save(current.profile.id, avatarUrl, imageBytes)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Keep the uploaded avatar available remotely if local persistence fails.
+                    }
+                }
+                try {
+                    userDataSource.saveProfile(updated)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // Keep the in-memory avatar even if persistence fails.
+                }
+                updateAuthenticatedLocked(updated, current.profileSync)
+                updatedProfile = updated
+            }
+        }
+        return updatedProfile
     }
 
     override suspend fun getSessions(): Result<List<UserSession>> {

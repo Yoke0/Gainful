@@ -11,6 +11,8 @@ sealed interface SyncEvent {
         val version: Long?,
     ) : SyncEvent
 
+    data object ProfileChanged : SyncEvent
+
     data class SessionRevoked(
         val sessionId: Uuid,
         val reason: SessionRevokeReason,

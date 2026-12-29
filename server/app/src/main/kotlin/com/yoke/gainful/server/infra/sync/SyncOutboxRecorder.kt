@@ -50,6 +50,18 @@ class SyncOutboxRecorder(
         )
     }
 
+    override fun recordProfileChanged(
+        userId: Uuid,
+        originSessionId: Uuid?,
+    ) {
+        insert(
+            userId = userId,
+            kind = KIND_PROFILE_CHANGED,
+            payload = SyncOutboxPayload(),
+            originSessionId = originSessionId,
+        )
+    }
+
     override fun recordSessionRevoked(
         userId: Uuid,
         sessionId: Uuid,
@@ -84,6 +96,7 @@ class SyncOutboxRecorder(
     private companion object {
         const val KIND_TRANSACTION = "transaction"
         const val KIND_WATCHLIST = "watchlist"
+        const val KIND_PROFILE_CHANGED = "profile_changed"
         const val KIND_SESSION_REVOKED = "session_revoked"
     }
 }

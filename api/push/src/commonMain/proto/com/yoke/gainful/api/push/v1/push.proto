@@ -38,6 +38,7 @@ message ServerMessage {
     // Domain events: 10-19
     TransactionChanged transaction_changed = 10;
     WatchlistChanged watchlist_changed = 11;
+    ProfileChanged profile_changed = 12;
 
     // Control events: 20-29
     SessionRevoked session_revoked = 20;
@@ -62,6 +63,8 @@ enum ChangeKind {
 message WatchlistChanged {
   optional int64 version = 1;
 }
+
+message ProfileChanged {}
 
 message SessionRevoked {
   string session_id = 1;
