@@ -19,8 +19,6 @@ import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.failureMessageText
 import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.shared.generated.resources.Res
-import gainful.shared.generated.resources.account_switch_server_session_notice
-import gainful.shared.generated.resources.logout_account_data_clear_failed
 import gainful.shared.generated.resources.logout_server_session_notice
 import gainful.shared.generated.resources.sync_retry_action
 import kotlinx.coroutines.flow.filterNotNull
@@ -38,14 +36,12 @@ private fun AuthNoticeEffect() {
     val authRepository = koinInject<AuthRepository>()
     val snackbarHostState = LocalSnackbarHostState.current
     val serverSessionNotice by rememberUpdatedState(stringResource(Res.string.logout_server_session_notice))
-    val accountSwitchSessionNotice by rememberUpdatedState(stringResource(Res.string.account_switch_server_session_notice))
-    val accountDataClearFailed by rememberUpdatedState(stringResource(Res.string.logout_account_data_clear_failed))
 
     LaunchedEffect(authRepository) {
         authRepository.notice.filterNotNull().collect { notice ->
             authRepository.consumeNotice(notice.id)
             snackbarHostState.showGainfulSnackbar(
-                message = notice.toNoticeMessage(serverSessionNotice, accountSwitchSessionNotice, accountDataClearFailed),
+                message = notice.toNoticeMessage(serverSessionNotice),
                 tone = SnackbarTone.Info,
             )
         }
@@ -54,14 +50,10 @@ private fun AuthNoticeEffect() {
 
 private fun AuthNotice.toNoticeMessage(
     serverSessionNotice: String,
-    accountSwitchSessionNotice: String,
-    accountDataClearFailed: String,
 ): String =
     messages.joinToString("\n") { message ->
         when (message) {
             AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN -> serverSessionNotice
-            AuthNoticeMessage.ACCOUNT_SWITCH_SERVER_SESSION_MAY_REMAIN -> accountSwitchSessionNotice
-            AuthNoticeMessage.ACCOUNT_DATA_CLEAR_FAILED -> accountDataClearFailed
         }
     }
 

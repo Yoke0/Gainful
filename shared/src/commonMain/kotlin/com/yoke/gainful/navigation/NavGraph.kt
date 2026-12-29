@@ -281,7 +281,7 @@ private fun DesktopContentRow(
             onProfileClick = {
                 if (!allocationOverlayMounted) {
                     navigator.navigate(
-                        if (profile == null) LoginNavKey else ProfileNavKey,
+                        if (profile == null) LoginNavKey() else ProfileNavKey,
                     )
                 }
             },

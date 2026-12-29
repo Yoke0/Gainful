@@ -45,22 +45,26 @@ import com.yoke.gainful.designsystem.components.LabeledTextField
 import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.platform.platformImePadding
-import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
 import com.yoke.gainful.feature.account.components.AuthFieldError
-import com.yoke.gainful.feature.account.components.RecentAccountsRail
-import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.feature.account.components.SavedAccountsRail
+import com.yoke.gainful.feature.account.components.credentialErrorMessage
+import com.yoke.gainful.feature.account.credential.CredentialError
+import com.yoke.gainful.feature.account.navigation.LoginEntryMode
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.feature.account.generated.resources.Res
+import gainful.feature.account.generated.resources.login_add_card_title
+import gainful.feature.account.generated.resources.login_add_hero_subtitle
+import gainful.feature.account.generated.resources.login_add_hero_title
+import gainful.feature.account.generated.resources.login_add_title
 import gainful.feature.account.generated.resources.login_card_title
 import gainful.feature.account.generated.resources.login_card_title_account
 import gainful.feature.account.generated.resources.login_clear_username
-import gainful.feature.account.generated.resources.login_error_invalid
+import gainful.feature.account.generated.resources.login_error_already_signed_in
 import gainful.feature.account.generated.resources.login_error_password_required
-import gainful.feature.account.generated.resources.login_error_session_expired
 import gainful.feature.account.generated.resources.login_error_username_required
 import gainful.feature.account.generated.resources.login_forgot_password
 import gainful.feature.account.generated.resources.login_hero_subtitle
@@ -70,8 +74,8 @@ import gainful.feature.account.generated.resources.login_new_account
 import gainful.feature.account.generated.resources.login_no_account
 import gainful.feature.account.generated.resources.login_password_hint
 import gainful.feature.account.generated.resources.login_password_label
-import gainful.feature.account.generated.resources.login_recent_accounts
 import gainful.feature.account.generated.resources.login_register_link
+import gainful.feature.account.generated.resources.login_saved_accounts
 import gainful.feature.account.generated.resources.login_submit
 import gainful.feature.account.generated.resources.login_title
 import gainful.feature.account.generated.resources.login_username_hint
@@ -89,6 +93,7 @@ fun LoginScreen(
     onLoginSuccess: () -> Unit,
     initialIdentifier: String = "",
     showBack: Boolean = true,
+    mode: LoginEntryMode = LoginEntryMode.SignIn,
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -111,6 +116,7 @@ fun LoginScreen(
         onNavigateToRegister = onNavigateToRegister,
         onNavigateToForgotPassword = onNavigateToForgotPassword,
         showBack = showBack,
+        mode = mode,
     )
 }
 
@@ -122,6 +128,7 @@ private fun LoginScreen(
     onNavigateToRegister: () -> Unit,
     onNavigateToForgotPassword: (String?) -> Unit,
     showBack: Boolean,
+    mode: LoginEntryMode,
 ) {
     val identifierFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
@@ -156,7 +163,7 @@ private fun LoginScreen(
         }
     }
     LaunchedEffect(uiState.error) {
-        when (uiState.error) {
+        when (val error = uiState.error) {
             LoginError.EmptyFields -> {
                 if (uiState.identifier.isBlank()) {
                     identifierFocus.requestFocus()
@@ -165,20 +172,29 @@ private fun LoginScreen(
                 }
             }
 
-            LoginError.InvalidCredentials -> {
-                passwordFocus.requestFocus()
+            is LoginError.Credential -> {
+                if (error.error == CredentialError.InvalidCredentials) {
+                    passwordFocus.requestFocus()
+                }
             }
 
             else -> {}
         }
     }
 
-    val selectedAccount = uiState.selectedAccount
+    val showSavedAccounts = mode == LoginEntryMode.SignIn
+    val selectedAccount = if (showSavedAccounts) uiState.selectedAccount else null
     val cardTitle =
         if (selectedAccount != null && selectedAccount.length <= 14) {
             stringResource(Res.string.login_card_title_account, selectedAccount)
         } else {
-            stringResource(Res.string.login_card_title)
+            stringResource(
+                if (mode == LoginEntryMode.AddAccount) {
+                    Res.string.login_add_card_title
+                } else {
+                    Res.string.login_card_title
+                },
+            )
         }
     val errorText = loginErrorMessage(uiState)
     val identifierInvalid = LoginField.Identifier in uiState.invalidFields
@@ -207,7 +223,14 @@ private fun LoginScreen(
         contentMaxWidth = AuthContentMaxWidth,
         appTopBar = {
             GainfulTopAppBar(
-                title = stringResource(Res.string.login_title),
+                title =
+                    stringResource(
+                        if (mode == LoginEntryMode.AddAccount) {
+                            Res.string.login_add_title
+                        } else {
+                            Res.string.login_title
+                        },
+                    ),
                 navigationIcon = navigationIcon,
             )
         },
@@ -226,24 +249,38 @@ private fun LoginScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
-                    text = stringResource(Res.string.login_hero_title),
+                    text =
+                        stringResource(
+                            if (mode == LoginEntryMode.AddAccount) {
+                                Res.string.login_add_hero_title
+                            } else {
+                                Res.string.login_hero_title
+                            },
+                        ),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = stringResource(Res.string.login_hero_subtitle),
+                    text =
+                        stringResource(
+                            if (mode == LoginEntryMode.AddAccount) {
+                                Res.string.login_add_hero_subtitle
+                            } else {
+                                Res.string.login_hero_subtitle
+                            },
+                        ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            if (uiState.recentAccounts.isNotEmpty()) {
-                RecentAccountsRail(
-                    accounts = uiState.recentAccounts,
+            if (showSavedAccounts && uiState.savedAccounts.isNotEmpty()) {
+                SavedAccountsRail(
+                    accounts = uiState.savedAccounts,
                     selectedUsername = selectedAccount,
                     newAccountSelected = identifierState.text.isBlank(),
                     newAccountLabel = stringResource(Res.string.login_new_account),
-                    contentDescription = stringResource(Res.string.login_recent_accounts),
+                    contentDescription = stringResource(Res.string.login_saved_accounts),
                     onSelectionChanged = { username ->
                         focusManager.clearFocus()
                         if (username == null) {
@@ -447,45 +484,21 @@ private fun LoginScreen(
             }
         }
     }
-
-    uiState.accountSwitch?.let { prompt ->
-        AccountSwitchDialog(
-            prompt = prompt,
-            inProgress = uiState.accountSwitchInProgress,
-            failure = uiState.accountSwitchFailure,
-            onConfirm = { onIntent(LoginIntent.ConfirmAccountSwitch) },
-            onConfirmKeep =
-                if (prompt.unownedLocalData) {
-                    { onIntent(LoginIntent.KeepLocalDataAndLogin) }
-                } else {
-                    null
-                },
-            onCancel = { onIntent(LoginIntent.CancelAccountSwitch) },
-        )
-    }
 }
 
 @Composable
 private fun loginErrorMessage(uiState: LoginUiState): String? =
     when (val error = uiState.error) {
-        null -> {
+        null, LoginError.EmptyFields -> {
             null
         }
 
-        LoginError.EmptyFields -> {
-            null
+        LoginError.AlreadySignedIn -> {
+            stringResource(Res.string.login_error_already_signed_in)
         }
 
-        LoginError.InvalidCredentials -> {
-            stringResource(Res.string.login_error_invalid)
-        }
-
-        LoginError.SessionExpired -> {
-            stringResource(Res.string.login_error_session_expired)
-        }
-
-        is LoginError.Failed -> {
-            failureMessageText(error.failure)
+        is LoginError.Credential -> {
+            credentialErrorMessage(error.error)
         }
     }
 

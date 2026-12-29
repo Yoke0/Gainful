@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
@@ -19,6 +20,7 @@ import kotlin.time.Clock
 
 class ForgotPasswordViewModel(
     private val authRepository: AuthRepository,
+    private val accountSessionController: AccountSessionController,
     private val authEntryCoordinator: AuthEntryCoordinator? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ForgotPasswordUiState())
@@ -299,7 +301,7 @@ class ForgotPasswordViewModel(
             if (state.currentAccountReset) {
                 authEntryCoordinator?.requestLogin(state.email)
                 try {
-                    authRepository.logout(clearLocalData = false)
+                    accountSessionController.endSessionWithoutClearingData()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {

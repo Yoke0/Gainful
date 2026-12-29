@@ -5,7 +5,7 @@
     <string name="login_hero_subtitle">Login to sync your transaction data</string>
     <string name="login_card_title">Login to your account</string>
     <string name="login_card_title_account">Login as %1$s</string>
-    <string name="login_recent_accounts">Recent accounts</string>
+    <string name="login_saved_accounts">Saved accounts</string>
     <string name="login_new_account">New account</string>
     <string name="login_clear_username">Clear</string>
     <string name="login_username_label">Username / Email</string>
@@ -22,6 +22,11 @@
     <string name="login_error_password_required">Enter your password</string>
     <string name="login_error_invalid">Incorrect username/email or password</string>
     <string name="login_error_session_expired">Session expired, please login again</string>
+    <string name="login_error_already_signed_in">This account is already signed in. Enter a different account.</string>
+    <string name="login_add_title">Add Account</string>
+    <string name="login_add_hero_title">Sign in to another account</string>
+    <string name="login_add_hero_subtitle">Each account keeps its own data on this device and can be switched at any time</string>
+    <string name="login_add_card_title">Sign in to the account you want to add</string>
 
     <!-- Account entry -->
     <string name="account_entry_title">Choose account</string>
@@ -40,18 +45,6 @@
     <string name="account_entry_remove_body">Removes this account\'s transactions, watchlist, pending queue, and settings from this device, and deletes the local account entry. Server data is not affected.</string>
     <string name="account_entry_remove_confirm">Remove account</string>
     <string name="account_entry_remove_loading">Removing...</string>
-
-    <!-- Account Switch -->
-    <string name="account_switch_title">Switch account?</string>
-    <string name="account_switch_body">Local data from the previous account (unsynced queue, watchlist, and local cache) will be permanently deleted and cannot be recovered. Transactions can be re-synced from the server.</string>
-    <string name="account_switch_account">Signing in as: %1$s</string>
-    <string name="account_switch_confirm">Clear and sign in</string>
-    <string name="account_switch_cancel">Cancel sign in</string>
-    <string name="account_switch_in_progress">Switching account…</string>
-    <string name="account_switch_unowned_title">Local data on this device</string>
-    <string name="account_switch_unowned_body">Keep it to sync local transactions, watchlist, and pending changes to this account, or clear it permanently.</string>
-    <string name="account_switch_unowned_confirm_keep">Keep and sign in</string>
-    <string name="account_switch_unowned_confirm_clear">Clear and sign in</string>
 
     <!-- Register -->
     <string name="register_title">Register</string>

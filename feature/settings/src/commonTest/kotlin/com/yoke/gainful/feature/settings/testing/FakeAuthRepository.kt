@@ -1,13 +1,8 @@
 package com.yoke.gainful.feature.settings.testing
 
-import com.yoke.gainful.data.repository.AccountSwitchCancelResult
-import com.yoke.gainful.data.repository.AccountSwitchResult
-import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
-import com.yoke.gainful.data.repository.LogoutResult
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -16,9 +11,6 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal class FakeAuthRepository(
     initialAuthState: AuthState = AuthState.LoggedOut,
-    private val logoutAction: suspend FakeAuthRepository.(clearLocalData: Boolean) -> LogoutResult = { clearLocalData ->
-        LogoutResult(serverRevoked = true, localDataCleared = clearLocalData)
-    },
     private val refreshProfileAction: suspend FakeAuthRepository.() -> Unit = {},
     private val updateProfileAction: suspend FakeAuthRepository.(nickname: String) -> Result<Unit> = { Result.success(Unit) },
     private val notifySessionExpiredAction: suspend FakeAuthRepository.() -> Unit = {},
@@ -29,13 +21,9 @@ internal class FakeAuthRepository(
     override val userProfile: StateFlow<UserProfile?> = MutableStateFlow(null)
     val noticeFlow: MutableStateFlow<AuthNotice?> = MutableStateFlow(null)
     override val notice: StateFlow<AuthNotice?> = noticeFlow
-    override val recentAccounts: StateFlow<List<RecentAccount>> = MutableStateFlow(emptyList())
     override var accountDataGeneration: Long = 0L
     override val isSessionRestored: Boolean = true
 
-    var logoutCalls = 0
-        private set
-    val logoutClearLocalDataArgs: MutableList<Boolean> = mutableListOf()
     var refreshCalls = 0
         private set
     var updateProfileCalls = 0
@@ -46,31 +34,6 @@ internal class FakeAuthRepository(
         private set
     val notifySessionExpiredRefreshTokens: MutableList<String?> = mutableListOf()
     val notifySessionExpiredEpochs: MutableList<Long?> = mutableListOf()
-
-    override suspend fun restoreSession() = Unit
-
-    override suspend fun login(
-        identifier: String,
-        password: String,
-    ): AuthActionResult = AuthActionResult.Success
-
-    override suspend fun register(
-        username: String,
-        email: String,
-        password: String,
-    ): AuthActionResult = AuthActionResult.Success
-
-    override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
-        AccountSwitchResult.Confirmed
-
-    override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
-        AccountSwitchCancelResult(serverRevoked = true)
-
-    override suspend fun logout(clearLocalData: Boolean): LogoutResult {
-        logoutCalls++
-        logoutClearLocalDataArgs += clearLocalData
-        return logoutAction(this, clearLocalData)
-    }
 
     override suspend fun refreshProfile() {
         refreshCalls++

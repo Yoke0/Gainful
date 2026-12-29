@@ -20,7 +20,8 @@ val accountViewModelModule =
         viewModel {
             LoginViewModel(
                 authRepository = get(),
-                accountSessionManager = get(),
+                accountSessionController = get(),
+                localAccountRepository = get(),
             )
         }
         viewModel { AccountEntryViewModel(get(), get()) }
@@ -28,7 +29,7 @@ val accountViewModelModule =
         viewModel { ProfileViewModel(get(), get(), get()) }
         viewModel { AccountSecurityViewModel(get()) }
         viewModel { ChangePasswordViewModel(get()) }
-        viewModel { ForgotPasswordViewModel(get(), get()) }
+        viewModel { ForgotPasswordViewModel(get(), get(), get()) }
         viewModel { ChangeEmailViewModel(get()) }
         viewModel { VerifyEmailViewModel(get()) }
         viewModel { AvatarEditorViewModel(get()) }

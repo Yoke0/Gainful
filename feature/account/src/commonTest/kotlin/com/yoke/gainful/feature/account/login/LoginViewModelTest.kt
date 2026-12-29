@@ -1,11 +1,14 @@
 package com.yoke.gainful.feature.account.login
 
 import com.yoke.gainful.api.rest.Failure
-import com.yoke.gainful.data.repository.AccountSwitchResult
-import com.yoke.gainful.data.repository.AuthActionResult
+import com.yoke.gainful.data.repository.AccountSessionResult
+import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.feature.account.FakeAccountSessionController
+import com.yoke.gainful.feature.account.FakeLocalAccountRepository
 import com.yoke.gainful.feature.account.TestAuthRepository
-import com.yoke.gainful.feature.account.components.AccountSwitchPrompt
-import com.yoke.gainful.model.RecentAccount
+import com.yoke.gainful.feature.account.credential.CredentialError
+import com.yoke.gainful.model.LocalAccount
+import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -40,11 +43,11 @@ class LoginViewModelTest {
                     Failure.Http(HttpStatusCode.UnsupportedMediaType, "Unsupported"),
                 )
             for (failure in cases) {
-                val repository =
-                    TestAuthRepository().apply {
-                        loginResult = AuthActionResult.Failed(failure)
+                val controller =
+                    FakeAccountSessionController().apply {
+                        enterAccountResult = AccountSessionResult.Failed(failure)
                     }
-                val viewModel = LoginViewModel(repository)
+                val viewModel = createViewModel(controller = controller)
 
                 fillCredentials(viewModel)
                 viewModel.onIntent(LoginIntent.Submit)
@@ -53,22 +56,21 @@ class LoginViewModelTest {
                 val state = viewModel.uiState.value
                 val expected =
                     if (failure is Failure.Http && failure.status == HttpStatusCode.Unauthorized) {
-                        LoginError.InvalidCredentials
+                        CredentialError.InvalidCredentials
                     } else {
-                        LoginError.Failed(failure)
+                        CredentialError.Failed(failure)
                     }
-                assertEquals(expected, state.error)
+                assertEquals(LoginError.Credential(expected), state.error)
                 assertFalse(state.loginSuccess)
-                assertNull(state.accountSwitch)
-                assertEquals(1, repository.loginCalls)
+                assertEquals(1, controller.enterAccountCalls)
             }
         }
 
     @Test
     fun `successful login marks loginSuccess and clears error`() =
         runWithMain {
-            val repository = TestAuthRepository()
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
 
             fillCredentials(viewModel)
             viewModel.onIntent(LoginIntent.Submit)
@@ -77,16 +79,15 @@ class LoginViewModelTest {
             val state = viewModel.uiState.value
             assertTrue(state.loginSuccess)
             assertNull(state.error)
-            assertNull(state.accountSwitch)
             assertFalse(state.isLoading)
-            assertEquals(1, repository.loginCalls)
+            assertEquals(1, controller.enterAccountCalls)
         }
 
     @Test
-    fun `email identifier is forwarded to the repository`() =
+    fun `email identifier is forwarded to the session controller`() =
         runWithMain {
-            val repository = TestAuthRepository()
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
 
             viewModel.onIntent(LoginIntent.SetIdentifier("alice@example.com"))
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
@@ -94,321 +95,111 @@ class LoginViewModelTest {
             runCurrent()
 
             assertTrue(viewModel.uiState.value.loginSuccess)
-            assertEquals("alice@example.com", repository.lastLoginIdentifier)
+            assertEquals("alice@example.com", controller.lastEnterIdentifier)
         }
 
     @Test
     fun `session expired result maps to session expired error`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.SessionExpired
+            val controller =
+                FakeAccountSessionController().apply {
+                    enterAccountResult = AccountSessionResult.SessionExpired
                 }
-            val viewModel = LoginViewModel(repository)
+            val viewModel = createViewModel(controller = controller)
 
             fillCredentials(viewModel)
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
             val state = viewModel.uiState.value
-            assertEquals(LoginError.SessionExpired, state.error)
+            assertEquals(LoginError.Credential(CredentialError.SessionExpired), state.error)
             assertFalse(state.loginSuccess)
-            assertNull(state.accountSwitch)
         }
 
     @Test
-    fun `blank credentials show empty fields error without calling repository`() =
+    fun `blank credentials show empty fields error without calling controller`() =
         runWithMain {
-            val repository = TestAuthRepository()
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
 
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
             assertEquals(LoginError.EmptyFields, viewModel.uiState.value.error)
-            assertEquals(0, repository.loginCalls)
+            assertEquals(0, controller.enterAccountCalls)
         }
 
     @Test
     fun `showSessionExpired sets session expired error`() =
         runWithMain {
-            val viewModel = LoginViewModel(TestAuthRepository())
+            val viewModel = createViewModel()
 
             viewModel.showSessionExpired()
 
-            assertEquals(LoginError.SessionExpired, viewModel.uiState.value.error)
+            assertEquals(
+                LoginError.Credential(CredentialError.SessionExpired),
+                viewModel.uiState.value.error,
+            )
         }
 
     @Test
-    fun `account switch required exposes pending account prompt`() =
+    fun `signed in current username is rejected without calling login`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired(userId = "user-2", username = "bob")
-                }
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(repository = authenticatedRepository(), controller = controller)
 
             fillCredentials(viewModel)
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
             val state = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt(username = "bob"), state.accountSwitch)
-            assertNull(state.error)
+            assertEquals(LoginError.AlreadySignedIn, state.error)
+            assertFalse(state.isLoading)
             assertFalse(state.loginSuccess)
-            assertFalse(state.accountSwitchInProgress)
-            assertNull(state.accountSwitchFailure)
+            assertEquals(0, controller.enterAccountCalls)
         }
 
     @Test
-    fun `confirm account switch success completes login`() =
+    fun `signed in current email is rejected without calling login`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    confirmAccountSwitchResult = AccountSwitchResult.Confirmed
-                }
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(repository = authenticatedRepository(), controller = controller)
 
-            fillCredentials(viewModel)
+            viewModel.onIntent(LoginIntent.SetIdentifier(" ALICE@example.com "))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
+            assertEquals(LoginError.AlreadySignedIn, viewModel.uiState.value.error)
+            assertEquals(0, controller.enterAccountCalls)
+        }
+
+    @Test
+    fun `signed in different account still signs in`() =
+        runWithMain {
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(repository = authenticatedRepository(), controller = controller)
+
+            viewModel.onIntent(LoginIntent.SetIdentifier("bob"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+            viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
             val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertNull(state.accountSwitchFailure)
-            assertFalse(state.accountSwitchInProgress)
+            assertNull(state.error)
             assertTrue(state.loginSuccess)
-            assertNull(state.error)
-            assertEquals(1, repository.confirmAccountSwitchCalls)
-        }
-
-    @Test
-    fun `unowned local data prompt can keep data and sign in`() =
-        runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult =
-                        AuthActionResult.AccountSwitchRequired(
-                            userId = "user-2",
-                            username = "bob",
-                            unownedLocalData = true,
-                        )
-                    confirmAccountSwitchResult = AccountSwitchResult.Confirmed
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-
-            assertTrue(viewModel.uiState.value.accountSwitch?.unownedLocalData == true)
-            viewModel.onIntent(LoginIntent.KeepLocalDataAndLogin)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertTrue(state.loginSuccess)
-            assertNull(state.accountSwitch)
-            assertEquals(1, repository.confirmAccountSwitchCalls)
-            assertEquals(false, repository.lastConfirmAccountSwitchClearLocalData)
-        }
-
-    @Test
-    fun `confirm account switch failure keeps prompt and shows failure`() =
-        runWithMain {
-            val failure = Failure.Http(HttpStatusCode.InternalServerError, "Server error")
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    confirmAccountSwitchResult = AccountSwitchResult.Failed(failure)
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            runCurrent()
-
-            val failedState = viewModel.uiState.value
-            assertEquals(AccountSwitchPrompt("bob"), failedState.accountSwitch)
-            assertEquals(failure, failedState.accountSwitchFailure)
-            assertFalse(failedState.accountSwitchInProgress)
-            assertFalse(failedState.loginSuccess)
-            assertNull(failedState.error)
-
-            repository.confirmAccountSwitchResult = AccountSwitchResult.Confirmed
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            runCurrent()
-
-            val retriedState = viewModel.uiState.value
-            assertNull(retriedState.accountSwitch)
-            assertNull(retriedState.accountSwitchFailure)
-            assertTrue(retriedState.loginSuccess)
-            assertEquals(2, repository.confirmAccountSwitchCalls)
-        }
-
-    @Test
-    fun `confirm account switch session expired clears prompt and reports session expired`() =
-        runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    confirmAccountSwitchResult = AccountSwitchResult.SessionExpired
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertNull(state.accountSwitchFailure)
-            assertFalse(state.accountSwitchInProgress)
-            assertEquals(LoginError.SessionExpired, state.error)
-            assertFalse(state.loginSuccess)
-        }
-
-    @Test
-    fun `cancel account switch clears prompt and stays on login`() =
-        runWithMain {
-            val failure = Failure.Transport.Network()
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    confirmAccountSwitchResult = AccountSwitchResult.Failed(failure)
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            runCurrent()
-            assertEquals(failure, viewModel.uiState.value.accountSwitchFailure)
-
-            viewModel.onIntent(LoginIntent.CancelAccountSwitch)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertNull(state.accountSwitchFailure)
-            assertFalse(state.accountSwitchInProgress)
-            assertFalse(state.loginSuccess)
-            assertNull(state.error)
-            assertEquals("alice", state.identifier)
-            assertEquals("password1", state.password)
-            assertEquals(1, repository.cancelAccountSwitchCalls)
-        }
-
-    @Test
-    fun `cancel account switch preserves existing error`() =
-        runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-            viewModel.showSessionExpired()
-
-            viewModel.onIntent(LoginIntent.CancelAccountSwitch)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertEquals(LoginError.SessionExpired, state.error)
-            assertFalse(state.loginSuccess)
-        }
-
-    @Test
-    fun `in-progress confirm ignores duplicate confirm and cancel intents`() =
-        runWithMain {
-            val gate = CompletableDeferred<Unit>()
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    confirmAccountSwitchResult = AccountSwitchResult.Confirmed
-                    confirmAccountSwitchGate = gate
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            assertTrue(viewModel.uiState.value.accountSwitchInProgress)
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            viewModel.onIntent(LoginIntent.CancelAccountSwitch)
-            runCurrent()
-
-            assertEquals(1, repository.confirmAccountSwitchCalls)
-            assertEquals(0, repository.cancelAccountSwitchCalls)
-            assertEquals(AccountSwitchPrompt("bob"), viewModel.uiState.value.accountSwitch)
-            assertTrue(viewModel.uiState.value.accountSwitchInProgress)
-
-            gate.complete(Unit)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertFalse(state.accountSwitchInProgress)
-            assertTrue(state.loginSuccess)
-        }
-
-    @Test
-    fun `in-progress cancel ignores duplicate confirm and cancel intents`() =
-        runWithMain {
-            val gate = CompletableDeferred<Unit>()
-            val repository =
-                TestAuthRepository().apply {
-                    loginResult = AuthActionResult.AccountSwitchRequired("user-2", "bob")
-                    cancelAccountSwitchGate = gate
-                }
-            val viewModel = LoginViewModel(repository)
-
-            fillCredentials(viewModel)
-            viewModel.onIntent(LoginIntent.Submit)
-            runCurrent()
-
-            viewModel.onIntent(LoginIntent.CancelAccountSwitch)
-            assertTrue(viewModel.uiState.value.accountSwitchInProgress)
-            viewModel.onIntent(LoginIntent.CancelAccountSwitch)
-            viewModel.onIntent(LoginIntent.ConfirmAccountSwitch)
-            runCurrent()
-
-            assertEquals(1, repository.cancelAccountSwitchCalls)
-            assertEquals(0, repository.confirmAccountSwitchCalls)
-            assertEquals(AccountSwitchPrompt("bob"), viewModel.uiState.value.accountSwitch)
-
-            gate.complete(Unit)
-            runCurrent()
-
-            val state = viewModel.uiState.value
-            assertNull(state.accountSwitch)
-            assertFalse(state.accountSwitchInProgress)
-            assertFalse(state.loginSuccess)
-            assertNull(state.error)
+            assertEquals(1, controller.enterAccountCalls)
         }
 
     @Test
     fun `duplicate submit while login is in progress is ignored`() =
         runWithMain {
             val gate = CompletableDeferred<Unit>()
-            val repository = TestAuthRepository().apply { loginGate = gate }
-            val viewModel = LoginViewModel(repository)
+            val controller =
+                FakeAccountSessionController().apply {
+                    enterAccountGate = gate
+                }
+            val viewModel = createViewModel(controller = controller)
 
             fillCredentials(viewModel)
             viewModel.onIntent(LoginIntent.Submit)
@@ -416,7 +207,7 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
-            assertEquals(1, repository.loginCalls)
+            assertEquals(1, controller.enterAccountCalls)
             assertTrue(viewModel.uiState.value.isLoading)
 
             gate.complete(Unit)
@@ -429,31 +220,40 @@ class LoginViewModelTest {
     @Test
     fun `session expired prompt is shown once per expiry event`() =
         runWithMain {
-            val viewModel = LoginViewModel(TestAuthRepository())
+            val viewModel = createViewModel()
 
             viewModel.showSessionExpired(1L)
-            assertEquals(LoginError.SessionExpired, viewModel.uiState.value.error)
+            assertEquals(
+                LoginError.Credential(CredentialError.SessionExpired),
+                viewModel.uiState.value.error,
+            )
             viewModel.onIntent(LoginIntent.ClearError)
             viewModel.showSessionExpired(1L)
             assertNull(viewModel.uiState.value.error)
 
             viewModel.showSessionExpired(2L)
-            assertEquals(LoginError.SessionExpired, viewModel.uiState.value.error)
+            assertEquals(
+                LoginError.Credential(CredentialError.SessionExpired),
+                viewModel.uiState.value.error,
+            )
         }
 
     @Test
-    fun `recent accounts are loaded and selection is derived from username`() =
+    fun `saved accounts are loaded and selection is derived from username`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(
+                    listOf(
+                        LocalAccount(id = "1", username = "alice"),
+                        LocalAccount(id = "2", username = "bob"),
+                    ),
+                )
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
 
             assertEquals(
-                listOf(RecentAccount("alice"), RecentAccount("bob")),
-                viewModel.uiState.value.recentAccounts,
+                listOf("alice", "bob"),
+                viewModel.uiState.value.savedAccounts.map { it.username },
             )
             assertNull(viewModel.uiState.value.selectedAccount)
 
@@ -465,13 +265,16 @@ class LoginViewModelTest {
         }
 
     @Test
-    fun `initial username selects a matching recent account without clearing session expiry`() =
+    fun `initial username selects a matching saved account without clearing session expiry`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(
+                    listOf(
+                        LocalAccount(id = "1", username = "alice"),
+                        LocalAccount(id = "2", username = "bob"),
+                    ),
+                )
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
             viewModel.showSessionExpired()
 
@@ -481,17 +284,20 @@ class LoginViewModelTest {
             val state = viewModel.uiState.value
             assertEquals("alice", state.identifier)
             assertEquals("alice", state.selectedAccount)
-            assertEquals(LoginError.SessionExpired, state.error)
+            assertEquals(LoginError.Credential(CredentialError.SessionExpired), state.error)
         }
 
     @Test
-    fun `initial email prefill does not select a recent account`() =
+    fun `initial email prefill does not select a saved account`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(
+                    listOf(
+                        LocalAccount(id = "1", username = "alice"),
+                        LocalAccount(id = "2", username = "bob"),
+                    ),
+                )
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
 
             viewModel.onIntent(LoginIntent.SetInitialIdentifier("alice@example.com"))
@@ -502,13 +308,16 @@ class LoginViewModelTest {
         }
 
     @Test
-    fun `selecting a different recent account clears password and error`() =
+    fun `selecting a different saved account clears password and error`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"), RecentAccount("bob"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(
+                    listOf(
+                        LocalAccount(id = "1", username = "alice"),
+                        LocalAccount(id = "2", username = "bob"),
+                    ),
+                )
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
             viewModel.onIntent(LoginIntent.SetPassword("old-password"))
             viewModel.showSessionExpired()
@@ -525,11 +334,9 @@ class LoginViewModelTest {
     @Test
     fun `selecting the same account preserves password`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(listOf(LocalAccount(id = "1", username = "alice")))
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
             viewModel.onIntent(LoginIntent.SelectAccount("alice"))
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
@@ -542,11 +349,9 @@ class LoginViewModelTest {
     @Test
     fun `selecting new account clears username password and selection`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(listOf(LocalAccount(id = "1", username = "alice")))
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
             viewModel.onIntent(LoginIntent.SelectAccount("alice"))
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
@@ -562,11 +367,9 @@ class LoginViewModelTest {
     @Test
     fun `clearing username preserves password and clears selection`() =
         runWithMain {
-            val repository =
-                TestAuthRepository().apply {
-                    recentAccounts.value = listOf(RecentAccount("alice"))
-                }
-            val viewModel = LoginViewModel(repository)
+            val localAccounts =
+                FakeLocalAccountRepository(listOf(LocalAccount(id = "1", username = "alice")))
+            val viewModel = createViewModel(localAccounts = localAccounts)
             runCurrent()
             viewModel.onIntent(LoginIntent.SelectAccount("alice"))
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
@@ -582,7 +385,7 @@ class LoginViewModelTest {
     @Test
     fun `editing a credential clears the current error`() =
         runWithMain {
-            val viewModel = LoginViewModel(TestAuthRepository())
+            val viewModel = createViewModel()
             viewModel.showSessionExpired()
 
             viewModel.onIntent(LoginIntent.SetPassword("password1"))
@@ -593,8 +396,8 @@ class LoginViewModelTest {
     @Test
     fun `empty and invalid credential errors expose invalid fields`() =
         runWithMain {
-            val repository = TestAuthRepository()
-            val viewModel = LoginViewModel(repository)
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
 
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
@@ -608,8 +411,8 @@ class LoginViewModelTest {
             runCurrent()
             assertEquals(setOf(LoginField.Password), viewModel.uiState.value.invalidFields)
 
-            repository.loginResult =
-                AuthActionResult.Failed(Failure.Http(HttpStatusCode.Unauthorized, "Unauthorized"))
+            controller.enterAccountResult =
+                AccountSessionResult.Failed(Failure.Http(HttpStatusCode.Unauthorized, "Unauthorized"))
             viewModel.onIntent(LoginIntent.SetPassword("wrong"))
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
@@ -619,9 +422,28 @@ class LoginViewModelTest {
             )
         }
 
+    private fun createViewModel(
+        repository: TestAuthRepository = TestAuthRepository(),
+        controller: FakeAccountSessionController = FakeAccountSessionController(),
+        localAccounts: FakeLocalAccountRepository = FakeLocalAccountRepository(),
+    ): LoginViewModel = LoginViewModel(repository, controller, localAccounts)
+
     private fun fillCredentials(viewModel: LoginViewModel) {
         viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
         viewModel.onIntent(LoginIntent.SetPassword("password1"))
+    }
+
+    private fun authenticatedRepository(): TestAuthRepository {
+        val profile =
+            UserProfile(
+                id = "user-1",
+                username = "alice",
+                email = "alice@example.com",
+            )
+        return TestAuthRepository().apply {
+            authState.value = AuthState.Authenticated(profile)
+            userProfile.value = profile
+        }
     }
 
     private fun runWithMain(block: suspend TestScope.() -> Unit) =

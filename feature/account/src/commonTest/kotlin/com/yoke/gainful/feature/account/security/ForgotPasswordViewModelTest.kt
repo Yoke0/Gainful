@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.account.security
 
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.ForgotPasswordResponse
+import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.model.UserProfile
@@ -22,7 +23,7 @@ import kotlin.test.assertNull
 class ForgotPasswordViewModelTest {
     @Test
     fun `email submission moves to otp`() =
-        withViewModel { viewModel, repository ->
+        withViewModel { viewModel, repository, controller ->
             viewModel.onIntent(ForgotPasswordIntent.SetEmail("alice@example.com"))
             viewModel.onIntent(ForgotPasswordIntent.SubmitEmail)
             runCurrent()
@@ -36,7 +37,7 @@ class ForgotPasswordViewModelTest {
 
     @Test
     fun `otp verification moves to new password`() =
-        withViewModel { viewModel, _ ->
+        withViewModel { viewModel, _, controller ->
             reachOtp(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
             viewModel.onIntent(ForgotPasswordIntent.SubmitOtp)
@@ -59,7 +60,7 @@ class ForgotPasswordViewModelTest {
                             email = "alice@example.com",
                         )
                 },
-        ) { viewModel, repository ->
+        ) { viewModel, repository, controller ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -71,15 +72,14 @@ class ForgotPasswordViewModelTest {
             assertNull(state.error)
             assertEquals(true, state.currentAccountReset)
             assertEquals(false, state.completed)
-            assertEquals(0, repository.logoutCalls)
+            assertEquals(0, controller.endSessionCalls)
             assertEquals(1, repository.refreshProfileIfStaleCalls)
 
             viewModel.onIntent(ForgotPasswordIntent.Complete)
             runCurrent()
 
             assertEquals(true, viewModel.uiState.value.completed)
-            assertEquals(1, repository.logoutCalls)
-            assertEquals(false, repository.lastLogoutClearLocalData)
+            assertEquals(1, controller.endSessionCalls)
         }
 
     @Test
@@ -94,7 +94,7 @@ class ForgotPasswordViewModelTest {
                             email = "bob@example.com",
                         )
                 },
-        ) { viewModel, repository ->
+        ) { viewModel, repository, controller ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -104,18 +104,18 @@ class ForgotPasswordViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(ForgotPasswordStep.SUCCESS, state.step)
             assertEquals(false, state.currentAccountReset)
-            assertEquals(0, repository.logoutCalls)
+            assertEquals(0, controller.endSessionCalls)
 
             viewModel.onIntent(ForgotPasswordIntent.Complete)
             runCurrent()
 
             assertEquals(true, viewModel.uiState.value.completed)
-            assertEquals(0, repository.logoutCalls)
+            assertEquals(0, controller.endSessionCalls)
         }
 
     @Test
     fun `reset success does not log out when there is no current profile`() =
-        withViewModel { viewModel, repository ->
+        withViewModel { viewModel, repository, controller ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -125,13 +125,13 @@ class ForgotPasswordViewModelTest {
             val state = viewModel.uiState.value
             assertEquals(ForgotPasswordStep.SUCCESS, state.step)
             assertEquals(false, state.currentAccountReset)
-            assertEquals(0, repository.logoutCalls)
+            assertEquals(0, controller.endSessionCalls)
 
             viewModel.onIntent(ForgotPasswordIntent.Complete)
             runCurrent()
 
             assertEquals(true, viewModel.uiState.value.completed)
-            assertEquals(0, repository.logoutCalls)
+            assertEquals(0, controller.endSessionCalls)
         }
 
     @Test
@@ -146,7 +146,7 @@ class ForgotPasswordViewModelTest {
                             email = "",
                         )
                 },
-        ) { viewModel, repository ->
+        ) { viewModel, repository, controller ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -171,7 +171,7 @@ class ForgotPasswordViewModelTest {
                         )
                 },
             coordinator = coordinator,
-        ) { viewModel, repository ->
+        ) { viewModel, repository, controller ->
             reachNewPassword(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
             viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("NewPass@123"))
@@ -180,14 +180,14 @@ class ForgotPasswordViewModelTest {
             viewModel.onIntent(ForgotPasswordIntent.Complete)
             runCurrent()
 
-            assertEquals(1, repository.logoutCalls)
+            assertEquals(1, controller.endSessionCalls)
             assertEquals("alice@example.com", coordinator.pendingLoginEmail.value)
         }
     }
 
     @Test
     fun `initial email is applied only when the field is empty`() =
-        withViewModel { viewModel, _ ->
+        withViewModel { viewModel, _, controller ->
             viewModel.onIntent(ForgotPasswordIntent.SetInitialEmail("alice@example.com"))
             assertEquals("alice@example.com", viewModel.uiState.value.email)
 
@@ -211,7 +211,7 @@ class ForgotPasswordViewModelTest {
                             ),
                         )
                 },
-        ) { viewModel, _ ->
+        ) { viewModel, _, controller ->
             reachOtp(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
             viewModel.onIntent(ForgotPasswordIntent.SubmitOtp)
@@ -236,7 +236,7 @@ class ForgotPasswordViewModelTest {
                             ),
                         )
                 },
-        ) { viewModel, repository ->
+        ) { viewModel, repository, controller ->
             reachOtp(viewModel)
             viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
             viewModel.onIntent(ForgotPasswordIntent.ResendOtp)
@@ -250,7 +250,7 @@ class ForgotPasswordViewModelTest {
 
     @Test
     fun `invalid email is rejected locally`() =
-        withViewModel { viewModel, _ ->
+        withViewModel { viewModel, _, controller ->
             viewModel.onIntent(ForgotPasswordIntent.SetEmail("not-an-email"))
             viewModel.onIntent(ForgotPasswordIntent.SubmitEmail)
             runCurrent()
@@ -273,14 +273,15 @@ class ForgotPasswordViewModelTest {
 
     private fun withViewModel(
         repository: TestAuthRepository = TestAuthRepository(),
+        controller: FakeAccountSessionController = FakeAccountSessionController(),
         coordinator: AuthEntryCoordinator? = null,
-        block: suspend TestScope.(ForgotPasswordViewModel, TestAuthRepository) -> Unit,
+        block: suspend TestScope.(ForgotPasswordViewModel, TestAuthRepository, FakeAccountSessionController) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val viewModel = ForgotPasswordViewModel(repository, coordinator)
+            val viewModel = ForgotPasswordViewModel(repository, controller, coordinator)
             runCurrent()
-            block(viewModel, repository)
+            block(viewModel, repository, controller)
         } finally {
             Dispatchers.resetMain()
         }

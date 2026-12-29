@@ -9,14 +9,9 @@ import com.yoke.gainful.api.push.v1.SessionRevoked
 import com.yoke.gainful.api.push.v1.SyncHeartbeat
 import com.yoke.gainful.api.push.v1.TransactionChanged
 import com.yoke.gainful.api.push.v1.WatchlistChanged
-import com.yoke.gainful.data.repository.AccountSwitchCancelResult
-import com.yoke.gainful.data.repository.AccountSwitchResult
-import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
-import com.yoke.gainful.data.repository.LogoutResult
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -416,35 +411,12 @@ class SyncPushServiceTest {
         override val userState = MutableStateFlow(UserState())
         override val userProfile = MutableStateFlow<UserProfile?>(null)
         override val notice = MutableStateFlow<AuthNotice?>(null)
-        override val recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
         override var accountDataGeneration: Long = 0L
         override val isSessionRestored = true
         var refreshCalls = 0
             private set
         var sessionRevokedCalls = 0
             private set
-
-        override suspend fun restoreSession() = Unit
-
-        override suspend fun login(
-            identifier: String,
-            password: String,
-        ): AuthActionResult = AuthActionResult.Success
-
-        override suspend fun register(
-            username: String,
-            email: String,
-            password: String,
-        ): AuthActionResult = AuthActionResult.Success
-
-        override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
-            AccountSwitchResult.Confirmed
-
-        override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
-            AccountSwitchCancelResult(serverRevoked = true)
-
-        override suspend fun logout(clearLocalData: Boolean): LogoutResult =
-            LogoutResult(serverRevoked = true, localDataCleared = false)
 
         override suspend fun refreshProfile() {
             refreshCalls++

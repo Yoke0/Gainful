@@ -2,18 +2,13 @@ package com.yoke.gainful.domain.usecase.transaction
 
 import com.yoke.gainful.api.rest.CreateTransactionRequest
 import com.yoke.gainful.api.rest.TransactionResponse
-import com.yoke.gainful.data.repository.AccountSwitchCancelResult
-import com.yoke.gainful.data.repository.AccountSwitchResult
-import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
-import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
@@ -49,33 +44,10 @@ internal class FakeAuthRepository(
     override val userState = MutableStateFlow(UserState())
     override val userProfile = MutableStateFlow<UserProfile?>(null)
     override val notice = MutableStateFlow<AuthNotice?>(null)
-    override val recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
     override var accountDataGeneration: Long = 0L
     override val isSessionRestored = true
     var notifySessionExpiredCalls = 0
         private set
-
-    override suspend fun restoreSession() = Unit
-
-    override suspend fun login(
-        identifier: String,
-        password: String,
-    ): AuthActionResult = AuthActionResult.Success
-
-    override suspend fun register(
-        username: String,
-        email: String,
-        password: String,
-    ): AuthActionResult = AuthActionResult.Success
-
-    override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
-        AccountSwitchResult.Confirmed
-
-    override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
-        AccountSwitchCancelResult(serverRevoked = true)
-
-    override suspend fun logout(clearLocalData: Boolean): LogoutResult =
-        LogoutResult(serverRevoked = true, localDataCleared = false)
 
     override suspend fun refreshProfile() = Unit
 

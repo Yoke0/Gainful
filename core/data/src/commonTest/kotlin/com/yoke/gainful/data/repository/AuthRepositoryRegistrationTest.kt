@@ -40,8 +40,8 @@ class AuthRepositoryRegistrationTest {
             assertIs<AuthState.LoggedOut>(env.repository.authState.value)
             assertEquals(1, env.publicApi.verifyRegistrationCalls)
 
-            val committed = env.repository.commitRegistration()
-            assertEquals(AuthActionResult.Success, committed)
+            val committed = env.repository.commitVerifiedAccount()
+            assertEquals(AccountSessionResult.Success("user-2"), committed)
             var state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("user-2", state.profile?.id)
             env.repository.refreshProfile()
@@ -51,7 +51,6 @@ class AuthRepositoryRegistrationTest {
             assertEquals("reg-access", env.sessionTokens.access)
             assertEquals("reg-refresh", env.sessionTokens.refresh)
             assertFalse(env.sessionTokens.hasPendingTokens)
-            assertTrue(env.repository.recentAccounts.value.any { it.username == "bob" })
         }
 
     @Test
@@ -147,7 +146,7 @@ class AuthRepositoryRegistrationTest {
             env.repository.verifyRegistration("challenge-1", "123456")
             assertTrue(env.sessionTokens.hasPendingTokens)
 
-            assertTrue(env.repository.cancelPendingRegistration())
+            assertTrue(env.repository.cancelVerifiedAccount())
 
             assertFalse(env.sessionTokens.hasPendingTokens)
             assertTrue("reg-access" in env.authenticatedApi.revokedAccessTokens)
@@ -159,9 +158,9 @@ class AuthRepositoryRegistrationTest {
         runTest {
             val env = createTestEnv(backgroundScope)
 
-            val result = env.repository.commitRegistration()
+            val result = env.repository.commitVerifiedAccount()
 
-            assertIs<AuthActionResult.Failed>(result)
+            assertIs<AccountSessionResult.Failed>(result)
             assertIs<AuthState.LoggedOut>(env.repository.authState.value)
         }
 
@@ -180,11 +179,10 @@ class AuthRepositoryRegistrationTest {
             env.repository.startRegistration("bob", "bob@example.com", "password1")
             env.repository.verifyRegistration("challenge-1", "123456")
 
-            val committed = env.repository.commitRegistration()
-            assertEquals(AuthActionResult.Success, committed)
+            val committed = env.repository.commitVerifiedAccount()
+            assertEquals(AccountSessionResult.Success("user-2"), committed)
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("user-2", env.repository.currentAccountId)
-            assertEquals(0, env.cleaner.clearCalls)
             assertEquals("reg-access", env.sessionTokens.access)
         }
 }

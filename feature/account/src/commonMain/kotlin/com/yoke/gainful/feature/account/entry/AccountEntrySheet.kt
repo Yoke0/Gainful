@@ -27,15 +27,14 @@ import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.feature.account.components.AccountAvatar
 import com.yoke.gainful.feature.account.components.AccountStatusBadge
 import com.yoke.gainful.feature.account.components.AccountStatusTone
+import com.yoke.gainful.feature.account.components.credentialErrorMessage
 import com.yoke.gainful.model.LocalAccount
 import com.yoke.gainful.ui.FailureMessage
 import gainful.core.ui.generated.resources.cancel
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.account_entry_add
 import gainful.feature.account.generated.resources.account_entry_current
-import gainful.feature.account.generated.resources.account_entry_error_invalid_credentials
 import gainful.feature.account.generated.resources.account_entry_error_remove_failed
-import gainful.feature.account.generated.resources.account_entry_error_session_expired
 import gainful.feature.account.generated.resources.account_entry_loading
 import gainful.feature.account.generated.resources.account_entry_password_hint
 import gainful.feature.account.generated.resources.account_entry_password_label
@@ -372,18 +371,9 @@ private fun AccountEntryErrorMessage(error: AccountEntryError?) {
     when (error) {
         null -> {}
 
-        AccountEntryError.InvalidCredentials -> {
+        is AccountEntryError.Credential -> {
             Text(
-                text = stringResource(Res.string.account_entry_error_invalid_credentials),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
-        AccountEntryError.SessionExpired -> {
-            Text(
-                text = stringResource(Res.string.account_entry_error_session_expired),
+                text = credentialErrorMessage(error.error),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.fillMaxWidth(),

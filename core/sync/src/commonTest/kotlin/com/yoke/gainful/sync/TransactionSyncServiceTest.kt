@@ -8,14 +8,10 @@ import com.yoke.gainful.api.rest.TransactionResponse
 import com.yoke.gainful.data.account.TransactionMigrationState
 import com.yoke.gainful.data.account.TransactionMigrationStatus
 import com.yoke.gainful.data.account.TransactionMigrationStore
-import com.yoke.gainful.data.repository.AccountSwitchCancelResult
-import com.yoke.gainful.data.repository.AccountSwitchResult
 import com.yoke.gainful.data.repository.AssetRepository
-import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
-import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
@@ -30,7 +26,6 @@ import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.StockQuote
 import com.yoke.gainful.model.StockTrend
 import com.yoke.gainful.model.Transaction
@@ -2567,7 +2562,6 @@ class TransactionSyncServiceTest {
         override val userState = MutableStateFlow(UserState())
         override val userProfile = MutableStateFlow<UserProfile?>(null)
         override val notice = MutableStateFlow<AuthNotice?>(null)
-        override val recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
         override var accountDataGeneration: Long = 0L
         override val isSessionRestored = true
         var notifySessionExpiredCalls = 0
@@ -2575,28 +2569,6 @@ class TransactionSyncServiceTest {
         val notifySessionExpiredRefreshTokens = mutableListOf<String?>()
         val notifySessionExpiredEpochs = mutableListOf<Long?>()
         var onNotifySessionExpired: () -> Unit = {}
-
-        override suspend fun restoreSession() = Unit
-
-        override suspend fun login(
-            identifier: String,
-            password: String,
-        ): AuthActionResult = AuthActionResult.Success
-
-        override suspend fun register(
-            username: String,
-            email: String,
-            password: String,
-        ): AuthActionResult = AuthActionResult.Success
-
-        override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
-            AccountSwitchResult.Confirmed
-
-        override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
-            AccountSwitchCancelResult(serverRevoked = true)
-
-        override suspend fun logout(clearLocalData: Boolean): LogoutResult =
-            LogoutResult(serverRevoked = true, localDataCleared = false)
 
         override suspend fun refreshProfile() = Unit
 

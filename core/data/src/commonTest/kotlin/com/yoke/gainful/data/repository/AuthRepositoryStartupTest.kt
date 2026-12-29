@@ -27,7 +27,7 @@ class AuthRepositoryStartupTest {
             env.seedTokens()
             env.seedProfileProto("user-1", "alice")
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             val initial = assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("user-1", initial.profile?.id)
@@ -51,7 +51,7 @@ class AuthRepositoryStartupTest {
             env.seedProfileProto("user-1", "alice")
             env.authenticatedApi.profileFailure = Failure.Transport.Network()
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
@@ -69,7 +69,7 @@ class AuthRepositoryStartupTest {
             env.seedProfileProto("user-1", "alice")
             env.authenticatedApi.profileFailure = Failure.Http(HttpStatusCode.Unauthorized, "Unauthorized")
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             val expired = assertIs<AuthState.Expired>(env.repository.authState.value)
@@ -91,7 +91,7 @@ class AuthRepositoryStartupTest {
             env.accountStateDataSource.setLastUserId("user-2")
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
@@ -99,7 +99,6 @@ class AuthRepositoryStartupTest {
             assertNull(env.sessionTokens.refresh)
             assertNull(env.userDataSource.getProfile())
             assertEquals("user-2", env.accountStateDataSource.getLastUserId())
-            assertEquals(0, env.cleaner.clearCalls)
             assertEquals(0, env.authenticatedApi.getProfileCalls)
             assertTrue(env.checker.snapshot.hasAccountData)
         }
@@ -112,7 +111,7 @@ class AuthRepositoryStartupTest {
             env.seedProfileProto("user-1", "alice")
             env.accountStateDataSource.setLastUserId("user-2")
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
@@ -128,7 +127,7 @@ class AuthRepositoryStartupTest {
             val env = createTestEnv(backgroundScope)
             env.seedTokens()
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             val initial = assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertNull(initial.profile)
@@ -150,7 +149,7 @@ class AuthRepositoryStartupTest {
             env.seedTokens()
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
@@ -170,14 +169,13 @@ class AuthRepositoryStartupTest {
             env.authenticatedApi.profileResponse =
                 env.authenticatedApi.profileResponse.copy(id = "user-2", username = "bob")
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.sessionTokens.access)
             assertNull(env.userDataSource.getProfile())
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
-            assertEquals(0, env.cleaner.clearCalls)
             assertTrue(env.checker.snapshot.hasAccountData)
         }
 
@@ -188,7 +186,7 @@ class AuthRepositoryStartupTest {
             env.seedTokens()
             env.authenticatedApi.profileFailure = Failure.Transport.Timeout()
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
@@ -207,7 +205,7 @@ class AuthRepositoryStartupTest {
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
             env.authenticatedApi.profileFailure = Failure.Http(HttpStatusCode.Forbidden, "Forbidden")
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             val expired = assertIs<AuthState.Expired>(env.repository.authState.value)
@@ -216,7 +214,6 @@ class AuthRepositoryStartupTest {
             assertNull(env.sessionTokens.access)
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertTrue(env.checker.snapshot.hasAccountData)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -226,13 +223,12 @@ class AuthRepositoryStartupTest {
             env.seedProfileProto("user-1", "alice")
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertNull(env.userDataSource.getProfile())
             assertTrue(env.checker.snapshot.hasAccountData)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -240,7 +236,7 @@ class AuthRepositoryStartupTest {
         runTest {
             val env = createTestEnv(backgroundScope)
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.accountStateDataSource.getLastUserId())
@@ -261,7 +257,7 @@ class AuthRepositoryStartupTest {
                 AccountDataSnapshot()
             }
 
-            val job = launch { env.repository.restoreSession() }
+            val job = launch { env.repository.restoreLegacySession() }
             runCurrent()
             assertTrue(started.isCompleted)
             job.cancelAndJoin()
@@ -269,7 +265,7 @@ class AuthRepositoryStartupTest {
             assertFalse(env.repository.isSessionRestored)
 
             env.checker.snapshotAction = null
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
 
             assertTrue(env.repository.isSessionRestored)
@@ -298,7 +294,7 @@ class AuthRepositoryStartupTest {
             env.seedProfileProto("user-1", "alice")
             env.checker.snapshotAction = { error("database busy") }
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertTrue(env.repository.isSessionRestored)
@@ -308,7 +304,7 @@ class AuthRepositoryStartupTest {
 
             val nextLaunch = createTestEnv(backgroundScope, dataStore = env.dataStore)
             nextLaunch.seedTokens()
-            nextLaunch.repository.restoreSession()
+            nextLaunch.repository.restoreLegacySession()
             runCurrent()
 
             val state = assertIs<AuthState.Authenticated>(nextLaunch.repository.authState.value)

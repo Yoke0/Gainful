@@ -2,6 +2,7 @@ package com.yoke.gainful.data.account
 
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.data.repository.AccountSessionAuth
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AccountVerificationResult
@@ -13,7 +14,6 @@ import com.yoke.gainful.datastore.AccountDataStore
 import com.yoke.gainful.datastore.AccountDataStoreFactory
 import com.yoke.gainful.datastore.ActiveSessionDataSource
 import com.yoke.gainful.datastore.LocalAccountsDataSource
-import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.model.LocalAccountState
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.proto.GainfulDataProto
@@ -41,6 +41,7 @@ class AccountSessionManagerTest {
             val account = fixture.localAccounts.get("user-a")
             assertEquals("alice", account?.username)
             assertEquals(LocalAccountState.ACTIVE, account?.state)
+            assertEquals(100L, account?.lastUsedAt)
             assertEquals("user-a", fixture.activeSession.getActiveSession()?.accountId)
             assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
         }
@@ -148,7 +149,7 @@ class AccountSessionManagerTest {
 
             assertTrue(restored)
             assertEquals("user-a", fixture.manager.currentScope.value?.accountId)
-            assertTrue(fixture.auth.authState.value is AuthState.Authenticated)
+            assertEquals("user-a", fixture.auth.currentAccountId)
         }
 
     @Test
@@ -161,7 +162,7 @@ class AccountSessionManagerTest {
             assertTrue(restored)
             assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
             assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
-            assertTrue(fixture.auth.authState.value is AuthState.LoggedOut)
+            assertNull(fixture.auth.currentAccountId)
         }
 
     @Test
@@ -192,11 +193,52 @@ class AccountSessionManagerTest {
             assertFalse(removed)
         }
 
+    @Test
+    fun endSessionWithoutClearingDataKeepsAccountDataAndRegistry() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+            fixture.accountData("user-a").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("600519")))
+            }
+            val stopsBefore = fixture.auth.stopSyncCalls
+
+            val result = fixture.manager.endSessionWithoutClearingData()
+
+            assertEquals(1, fixture.auth.stopSyncCalls - stopsBefore)
+            assertEquals(false, result.localDataCleared)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.activeSession.getActiveSession()?.accountId)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
+            assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
+            assertEquals(
+                listOf("600519"),
+                fixture.accountData("user-a").data.first().watchlist?.quote_ids,
+            )
+        }
+
+    @Test
+    fun logoutStopsSyncOnceAndClearsAccountData() =
+        runTest {
+            val fixture = fixture()
+            fixture.manager.enterAccount("alice", "password")
+            fixture.accountData("user-a").update {
+                it.copy(watchlist = WatchlistProto(quote_ids = listOf("600519")))
+            }
+            val stopsBefore = fixture.auth.stopSyncCalls
+
+            val result = fixture.manager.logout()
+
+            assertEquals(1, fixture.auth.stopSyncCalls - stopsBefore)
+            assertEquals(true, result.localDataCleared)
+            assertEquals(LOCAL_ACCOUNT_ID, fixture.manager.currentScope.value?.accountId)
+            assertEquals("alice", fixture.localAccounts.get("user-a")?.username)
+            assertNull(fixture.accountData("user-a").data.first().watchlist)
+        }
+
     private fun fixture(): Fixture {
         val store = TestDataStore(GainfulDataProto())
         val localAccounts = OfflineLocalAccountRepository(LocalAccountsDataSource(store))
         val activeSession = ActiveSessionDataSource(store)
-        val recentAccounts = RecentAccountsDataSource(store)
         val dataStoreFactory = AccountDataStoreFactory(store)
         val scopeProvider = AccountDataScopeProvider()
         val scopeFactory =
@@ -207,7 +249,7 @@ class AccountSessionManagerTest {
                 pnlCacheDao = FakePnlCacheDao(),
                 transactionMigrationDao = FakeTransactionMigrationDao(),
             )
-        val auth = FakeAccountSessionAuth()
+        val auth = FakeAccountSessionAuth(localAccounts)
         val manager =
             AccountSessionManager(
                 auth = auth,
@@ -215,7 +257,6 @@ class AccountSessionManagerTest {
                 activeSession = activeSession,
                 scopeFactory = scopeFactory,
                 scopeProvider = scopeProvider,
-                recentAccounts = recentAccounts,
                 now = { 100L },
             )
         return Fixture(
@@ -240,12 +281,12 @@ class AccountSessionManagerTest {
         val accountData: (String) -> AccountDataStore,
     )
 
-    private class FakeAccountSessionAuth : AccountSessionAuth {
+    private class FakeAccountSessionAuth(
+        private val localAccounts: LocalAccountRepository,
+    ) : AccountSessionAuth {
         private val _authState = MutableStateFlow<AuthState>(AuthState.LoggedOut)
-        override val authState: StateFlow<AuthState> = _authState
         private val _userProfile = MutableStateFlow<UserProfile?>(null)
         override val userProfile: StateFlow<UserProfile?> = _userProfile
-        override val isSessionRestored: Boolean = true
         override val currentAccountId: String?
             get() = (_authState.value as? AuthState.Authenticated)?.profile?.id
 
@@ -266,15 +307,20 @@ class AccountSessionManagerTest {
             return AccountVerificationResult.Success(accountId, identifier)
         }
 
-        override suspend fun verifyRegistration(
+        override suspend fun startRegistration(
             username: String,
             email: String,
             password: String,
-        ): AccountVerificationResult {
-            val accountId = accountIds[username] ?: "user-a"
-            pending = accountId to username
-            return AccountVerificationResult.Success(accountId, username)
-        }
+        ): Result<RegisterStartResponse> =
+            Result.failure(IllegalStateException("Registration is not supported in this test"))
+
+        override suspend fun verifyRegistration(
+            challengeId: String,
+            code: String,
+        ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse> =
+            Result.failure(IllegalStateException("Registration is not supported in this test"))
 
         override suspend fun commitVerifiedAccount(): AccountSessionResult {
             val (id, username) =
@@ -284,6 +330,7 @@ class AccountSessionManagerTest {
             val profile = UserProfile(id = id, username = username, email = "")
             _userProfile.value = profile
             _authState.value = AuthState.Authenticated(profile = profile)
+            localAccounts.upsert(profile, now = 1L, touchLastUsed = false)
             pending = null
             return AccountSessionResult.Success(id)
         }
@@ -293,7 +340,12 @@ class AccountSessionManagerTest {
             return true
         }
 
-        override suspend fun stopSync() = Unit
+        var stopSyncCalls = 0
+            private set
+
+        override suspend fun stopSync() {
+            stopSyncCalls++
+        }
 
         override suspend fun restoreAccountSession(
             accountId: String,
@@ -301,7 +353,17 @@ class AccountSessionManagerTest {
         ): Boolean {
             _userProfile.value = profileSnapshot
             _authState.value = AuthState.Authenticated(profile = profileSnapshot)
+            localAccounts.upsert(profileSnapshot, now = 1L, touchLastUsed = false)
             return true
+        }
+
+        override suspend fun restoreLegacySession() = Unit
+
+        var advanceAccountDataGenerationCalls = 0
+            private set
+
+        override suspend fun advanceAccountDataGeneration() {
+            advanceAccountDataGenerationCalls++
         }
 
         override suspend fun logoutSession(): LogoutResult {

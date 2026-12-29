@@ -99,7 +99,6 @@ class AuthRepositorySessionsTest {
                 assertNull(env.userDataSource.getProfile())
                 assertEquals("user-1", env.accountStateDataSource.getLastUserId())
                 assertTrue(env.checker.snapshot.hasAccountData)
-                assertEquals(0, env.cleaner.clearCalls)
             }
         }
 
@@ -176,7 +175,6 @@ class AuthRepositorySessionsTest {
             assertIs<Failure.Transport.Network>(result.exceptionOrNull())
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -205,7 +203,6 @@ class AuthRepositorySessionsTest {
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
             assertEquals("user-1", env.userDataSource.getProfile()?.id)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -230,7 +227,6 @@ class AuthRepositorySessionsTest {
             assertNull(env.userDataSource.getProfile())
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertTrue(env.checker.snapshot.hasAccountData)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -250,7 +246,6 @@ class AuthRepositorySessionsTest {
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
             assertEquals("user-1", env.userDataSource.getProfile()?.id)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -284,15 +279,14 @@ class AuthRepositorySessionsTest {
             )
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     private suspend fun loggedInEnv(
         backgroundScope: CoroutineScope,
     ): TestEnv {
         val env = createTestEnv(backgroundScope)
-        val result = env.repository.login("alice", "password1")
-        assertEquals(AuthActionResult.Success, result)
+        val result = env.signIn()
+        assertEquals(AccountSessionResult.Success("user-1"), result)
         assertIs<AuthState.Authenticated>(env.repository.authState.value)
         return env
     }

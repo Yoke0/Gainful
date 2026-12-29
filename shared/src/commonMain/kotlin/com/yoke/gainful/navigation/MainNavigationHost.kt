@@ -77,7 +77,7 @@ internal fun MainNavigationHost(
                     registerHoldings(this, navigator)
                     settingsEntry(
                         onNavigateToTransactions = { navigator.navigate(TransactionsNavKey) },
-                        onNavigateToLogin = { navigator.navigate(LoginNavKey) },
+                        onNavigateToLogin = { navigator.navigate(LoginNavKey()) },
                         onNavigateToProfile = { navigator.navigate(ProfileNavKey) },
                         onNavigateToLegal = { navigator.navigate(LegalDocumentNavKey(it)) },
                     )

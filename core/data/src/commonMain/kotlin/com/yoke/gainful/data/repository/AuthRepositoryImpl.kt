@@ -10,7 +10,6 @@ import com.yoke.gainful.api.rest.ForgotPasswordResponse
 import com.yoke.gainful.api.rest.LoginRequest
 import com.yoke.gainful.api.rest.PasswordResetRequest
 import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
-import com.yoke.gainful.api.rest.RegisterRequest
 import com.yoke.gainful.api.rest.RegisterStartRequest
 import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.api.rest.ResendCodeRequest
@@ -20,12 +19,9 @@ import com.yoke.gainful.api.rest.UserResponse
 import com.yoke.gainful.api.rest.VerifyCodeRequest
 import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
 import com.yoke.gainful.data.account.AccountDataChecker
-import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.device.DeviceInfoProvider
 import com.yoke.gainful.datastore.AccountStateDataSource
-import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.UserDataSource
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserDevice
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -46,7 +42,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -67,9 +62,7 @@ internal class AuthRepositoryImpl(
     private val sessionExpiryNotifier: SessionExpiryNotifier,
     private val userDataSource: UserDataSource,
     private val accountStateDataSource: AccountStateDataSource,
-    private val recentAccountsDataSource: RecentAccountsDataSource,
     private val accountDataChecker: AccountDataChecker,
-    private val accountDataCleaner: AccountDataCleaner,
     private val syncLifecycleRegistry: SyncLifecycleRegistry,
     private val deviceInfoProvider: DeviceInfoProvider,
     private val localAccountRepository: LocalAccountRepository? = null,
@@ -93,11 +86,7 @@ internal class AuthRepositoryImpl(
     private val _notice = MutableStateFlow<AuthNotice?>(null)
     override val notice: StateFlow<AuthNotice?> = _notice.asStateFlow()
 
-    private val _recentAccounts = MutableStateFlow<List<RecentAccount>>(emptyList())
-    override val recentAccounts: StateFlow<List<RecentAccount>> = _recentAccounts.asStateFlow()
-
     private val sessionEpochState = MutableStateFlow(0L)
-    private val pendingSwitch = MutableStateFlow<PendingAccountSwitch?>(null)
     private val pendingVerification = MutableStateFlow<PendingVerification?>(null)
     private val restoredState = MutableStateFlow(false)
     private val accountDataGenerationState = MutableStateFlow(0L)
@@ -120,9 +109,6 @@ internal class AuthRepositoryImpl(
     private val sessionEpoch: Long
         get() = sessionEpochState.value
 
-    private val pendingAccountSwitch: PendingAccountSwitch?
-        get() = pendingSwitch.value
-
     private val logoutInProgress: Boolean
         get() = logoutInProgressState.value
 
@@ -132,12 +118,11 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun restoreSession() {
+    override suspend fun restoreLegacySession() {
         authOperationMutex.withLock {
             if (isSessionRestored) return
             restoreMutex.withLock {
                 if (isSessionRestored) return@withLock
-                loadRecentAccountsBestEffort()
                 try {
                     val lastUserId = ensureLastUserIdInitialized()
                     val hasTokens = hasStoredTokens()
@@ -151,7 +136,6 @@ internal class AuthRepositoryImpl(
                                 if (lastUserId != null && lastUserId != cachedProfile.id && hasAccountData) {
                                     clearStoredAuth(clearProfile = true)
                                     clearCachedTokensBestEffort()
-                                    pendingSwitch.value = null
                                     setAuthState(AuthState.LoggedOut)
                                 } else {
                                     if (lastUserId == null || lastUserId != cachedProfile.id) {
@@ -167,7 +151,6 @@ internal class AuthRepositoryImpl(
                                 if (lastUserId == null && hasAccountData) {
                                     clearStoredAuth(clearProfile = true)
                                     clearCachedTokensBestEffort()
-                                    pendingSwitch.value = null
                                     setAuthState(AuthState.LoggedOut)
                                 } else {
                                     beginAuthenticatedLocked(profile = null, sync = ProfileSyncState.Refreshing)
@@ -181,17 +164,15 @@ internal class AuthRepositoryImpl(
                                 }
                                 clearStoredAuth(clearProfile = true)
                                 clearCachedTokensBestEffort()
-                                pendingSwitch.value = null
                                 setAuthState(AuthState.LoggedOut)
                             }
 
                             else -> {
-                                pendingSwitch.value = null
                                 setAuthState(AuthState.LoggedOut)
                             }
                         }
                     }
-                    restoredProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
+                    restoredProfile?.let { syncRegistryProfile(it) }
                     refreshEpoch?.let { epoch ->
                         backgroundScope.launch {
                             refreshProfileInternal(expectedEpoch = epoch, force = false)
@@ -204,7 +185,6 @@ internal class AuthRepositoryImpl(
                     // A transient storage/DB read failure must not destroy valid persisted auth.
                     // Stay signed out for this process; the next launch retries convergence.
                     stateMutex.withLock {
-                        pendingSwitch.value = null
                         setAuthState(AuthState.LoggedOut)
                     }
                     restoredState.value = true
@@ -213,41 +193,12 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    override suspend fun login(
-        identifier: String,
-        password: String,
-    ): AuthActionResult =
-        authenticate {
-            publicApi.login(LoginRequest(username = identifier, password = password, device = deviceInfoProvider.current()))
-        }
-
-    override suspend fun register(
-        username: String,
-        email: String,
-        password: String,
-    ): AuthActionResult =
-        authenticate {
-            publicApi.register(
-                RegisterRequest(
-                    username = username,
-                    email = email,
-                    password = password,
-                    device = deviceInfoProvider.current(),
-                ),
-            )
-        }
-
     override suspend fun startRegistration(
         username: String,
         email: String,
         password: String,
     ): Result<RegisterStartResponse> =
         authOperationMutex.withLock {
-            if (pendingAccountSwitch != null) {
-                return@withLock Result.failure(
-                    Failure.Transport.Unknown(IllegalStateException("An account switch is already pending")),
-                )
-            }
             if (pendingVerification.value != null) {
                 cancelPendingVerification(revoke = true)
             }
@@ -302,15 +253,6 @@ internal class AuthRepositoryImpl(
             Result.failure(Failure.Transport.Unknown(e))
         }
 
-    override suspend fun commitRegistration(): AuthActionResult =
-        when (val result = commitVerifiedAccount()) {
-            is AccountSessionResult.Success -> AuthActionResult.Success
-            AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
-            is AccountSessionResult.Failed -> AuthActionResult.Failed(result.failure)
-        }
-
-    override suspend fun cancelPendingRegistration(): Boolean = cancelVerifiedAccount()
-
     override suspend fun verifyAccount(
         identifier: String,
         password: String,
@@ -318,24 +260,6 @@ internal class AuthRepositoryImpl(
         authOperationMutex.withLock {
             beginVerification {
                 publicApi.login(LoginRequest(username = identifier, password = password, device = deviceInfoProvider.current()))
-            }
-        }
-
-    override suspend fun verifyRegistration(
-        username: String,
-        email: String,
-        password: String,
-    ): AccountVerificationResult =
-        authOperationMutex.withLock {
-            beginVerification {
-                publicApi.register(
-                    RegisterRequest(
-                        username = username,
-                        email = email,
-                        password = password,
-                        device = deviceInfoProvider.current(),
-                    ),
-                )
             }
         }
 
@@ -350,7 +274,6 @@ internal class AuthRepositoryImpl(
                 pendingVerification.value = null
                 return@withLock AccountSessionResult.SessionExpired
             }
-            syncLifecycleRegistry.stopAndAwait()
             if (_authState.value is AuthState.Authenticated && hasStoredTokens()) {
                 try {
                     authenticatedApi.logout()
@@ -368,25 +291,19 @@ internal class AuthRepositoryImpl(
             } catch (_: Exception) {
                 // The pending tokens are still staged; activateSession reports the real failure.
             }
-            val result = activateSession(pending.userId, pending.username, awaitProfile = false)
+            val result = activateSession(pending.userId, pending.username)
             pendingVerification.value = null
             when (result) {
-                AuthActionResult.Success -> {
+                is AccountSessionResult.Success -> {
                     AccountSessionResult.Success(pending.userId)
                 }
 
-                AuthActionResult.SessionExpired -> {
+                AccountSessionResult.SessionExpired -> {
                     AccountSessionResult.SessionExpired
                 }
 
-                is AuthActionResult.Failed -> {
+                is AccountSessionResult.Failed -> {
                     AccountSessionResult.Failed(result.failure)
-                }
-
-                is AuthActionResult.AccountSwitchRequired -> {
-                    AccountSessionResult.Failed(
-                        Failure.Transport.Unknown(IllegalStateException("Unexpected account switch")),
-                    )
                 }
             }
         }
@@ -400,10 +317,16 @@ internal class AuthRepositoryImpl(
         syncLifecycleRegistry.stopAndAwait()
     }
 
+    override suspend fun advanceAccountDataGeneration() {
+        stateMutex.withLock {
+            accountDataGenerationState.value += 1
+        }
+    }
+
     override suspend fun logoutSession(): LogoutResult =
         authOperationMutex.withLock {
             cancelPendingVerification(revoke = true)
-            logoutInternal(clearLocalData = false)
+            logoutInternal()
         }
 
     override suspend fun restoreAccountSession(
@@ -415,12 +338,10 @@ internal class AuthRepositoryImpl(
                 if (isSessionRestored) {
                     return@withLock currentAccountId == accountId && _authState.value is AuthState.Authenticated
                 }
-                loadRecentAccountsBestEffort()
                 try {
                     if (!hasStoredTokens()) {
                         stateMutex.withLock {
                             clearStoredAuth(clearProfile = true)
-                            pendingSwitch.value = null
                             pendingVerification.value = null
                             setAuthState(AuthState.LoggedOut)
                         }
@@ -433,6 +354,7 @@ internal class AuthRepositoryImpl(
                         pendingVerification.value = null
                         beginAuthenticatedLocked(profileSnapshot, ProfileSyncState.Refreshing)
                     }
+                    syncRegistryProfile(profileSnapshot)
                     val epoch = sessionEpoch
                     backgroundScope.launch {
                         refreshProfileInternal(expectedEpoch = epoch, force = false)
@@ -443,7 +365,6 @@ internal class AuthRepositoryImpl(
                     throw e
                 } catch (_: Exception) {
                     stateMutex.withLock {
-                        pendingSwitch.value = null
                         pendingVerification.value = null
                         clearStoredAuth(clearProfile = true)
                         setAuthState(AuthState.LoggedOut)
@@ -709,11 +630,6 @@ internal class AuthRepositoryImpl(
     }
 
     private suspend fun beginVerification(request: suspend () -> AuthResponse): AccountVerificationResult {
-        if (pendingAccountSwitch != null) {
-            return AccountVerificationResult.Failed(
-                Failure.Transport.Unknown(IllegalStateException("An account switch is already pending")),
-            )
-        }
         if (pendingVerification.value != null) {
             cancelPendingVerification(revoke = true)
         }
@@ -769,27 +685,6 @@ internal class AuthRepositoryImpl(
         clearCachedTokensBestEffort()
         return serverRevoked
     }
-
-    override suspend fun confirmAccountSwitch(clearLocalData: Boolean): AccountSwitchResult =
-        authOperationMutex.withLock {
-            withContext(NonCancellable) {
-                confirmAccountSwitchInternal(clearLocalData)
-            }
-        }
-
-    override suspend fun cancelAccountSwitch(): AccountSwitchCancelResult =
-        authOperationMutex.withLock {
-            withContext(NonCancellable) {
-                cancelAccountSwitchInternal(revoke = true)
-            }
-        }
-
-    override suspend fun logout(clearLocalData: Boolean): LogoutResult =
-        authOperationMutex.withLock {
-            withContext(NonCancellable) {
-                logoutInternal(clearLocalData)
-            }
-        }
 
     override suspend fun refreshProfile() {
         val epoch = sessionEpoch
@@ -916,7 +811,6 @@ internal class AuthRepositoryImpl(
                     }
                 }
             }
-            _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
             syncRegistryProfile(_userProfile.value)
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -1055,81 +949,19 @@ internal class AuthRepositoryImpl(
         }
     }
 
-    private suspend fun authenticate(request: suspend () -> AuthResponse): AuthActionResult =
-        authOperationMutex.withLock {
-            if (_authState.value is AuthState.Authenticated) {
-                return@withLock AuthActionResult.Failed(
-                    Failure.Transport.Unknown(IllegalStateException("Already authenticated")),
-                )
-            }
-            if (pendingAccountSwitch != null) {
-                cancelAccountSwitchInternal(revoke = true)
-            }
-            val response =
-                try {
-                    request()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Failure) {
-                    return@withLock AuthActionResult.Failed(e)
-                } catch (e: Exception) {
-                    return@withLock AuthActionResult.Failed(Failure.Transport.Unknown(e))
-                }
-            val lastUserId: String?
-            val hasAccountData: Boolean
-            try {
-                lastUserId = ensureLastUserIdInitialized()
-                hasAccountData = accountDataChecker.snapshot().hasAccountData
-            } catch (e: CancellationException) {
-                abortPendingSession()
-                throw e
-            } catch (e: Exception) {
-                abortPendingSession()
-                return@withLock AuthActionResult.Failed(Failure.Transport.Unknown(e))
-            }
-            if (hasAccountData && lastUserId != response.userId) {
-                try {
-                    // Keep the old committed session out of reach while the switch is pending.
-                    sessionTokens.clearCommittedTokens()
-                    clearCachedTokensBestEffort()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Stale committed tokens are still cleared on cancel/confirm.
-                }
-                val unownedLocalData = lastUserId == null
-                stateMutex.withLock {
-                    pendingSwitch.value =
-                        PendingAccountSwitch(
-                            userId = response.userId,
-                            username = response.username,
-                            unownedLocalData = unownedLocalData,
-                        )
-                }
-                return@withLock AuthActionResult.AccountSwitchRequired(
-                    userId = response.userId,
-                    username = response.username,
-                    unownedLocalData = unownedLocalData,
-                )
-            }
-            activateSession(response.userId, response.username)
-        }
-
     private suspend fun activateSession(
         userId: String,
         username: String,
-        awaitProfile: Boolean = true,
-    ): AuthActionResult {
+    ): AccountSessionResult {
         if (!sessionTokens.hasPendingTokens) {
             clearCachedTokensBestEffort()
             stateMutex.withLock {
                 clearStoredAuth(clearProfile = true)
-                pendingSwitch.value = null
                 if (_authState.value !is AuthState.Authenticated) {
                     setAuthState(AuthState.LoggedOut)
                 }
             }
-            return AuthActionResult.Failed(
+            return AccountSessionResult.Failed(
                 Failure.Transport.Unknown(IllegalStateException("No pending session")),
             )
         }
@@ -1141,7 +973,7 @@ internal class AuthRepositoryImpl(
                 throw e
             } catch (e: Exception) {
                 abortPendingSession()
-                return AuthActionResult.Failed(Failure.Transport.Unknown(e))
+                return AccountSessionResult.Failed(Failure.Transport.Unknown(e))
             }
         val minimal = UserProfile(id = userId, username = username, email = "")
         val identityPersisted =
@@ -1153,7 +985,7 @@ internal class AuthRepositoryImpl(
             }
         if (!identityPersisted) {
             abortPendingSession()
-            return AuthActionResult.Failed(
+            return AccountSessionResult.Failed(
                 Failure.Transport.Unknown(IllegalStateException("Could not persist account identity")),
             )
         }
@@ -1166,160 +998,23 @@ internal class AuthRepositoryImpl(
         } catch (e: Exception) {
             withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId) }
             abortPendingSession()
-            return AuthActionResult.Failed(Failure.Transport.Unknown(e))
+            return AccountSessionResult.Failed(Failure.Transport.Unknown(e))
         }
         clearCachedTokensBestEffort()
         beginAuthenticated(minimal, ProfileSyncState.Refreshing)
-        recordRecentAccount(username)
-        if (!awaitProfile) {
-            val epoch = sessionEpoch
-            backgroundScope.launch {
-                refreshProfileInternal(expectedEpoch = epoch, force = false)
-            }
-            return AuthActionResult.Success
+        syncRegistryProfile(minimal)
+        val epoch = sessionEpoch
+        backgroundScope.launch {
+            refreshProfileInternal(expectedEpoch = epoch, force = false)
         }
-        return when (refreshProfileAfterActivation()) {
-            ProfileRefreshOutcome.Success -> AuthActionResult.Success
-
-            ProfileRefreshOutcome.AlreadyFresh -> AuthActionResult.Success
-
-            ProfileRefreshOutcome.SessionExpired -> AuthActionResult.SessionExpired
-
-            ProfileRefreshOutcome.AccountMismatch -> AuthActionResult.SessionExpired
-
-            is ProfileRefreshOutcome.Failed -> AuthActionResult.Success
-
-            ProfileRefreshOutcome.NotAuthenticated,
-            ProfileRefreshOutcome.SessionChanged,
-            -> AuthActionResult.Success
-        }
+        return AccountSessionResult.Success(userId)
     }
 
-    private suspend fun confirmAccountSwitchInternal(clearLocalData: Boolean): AccountSwitchResult {
-        val pending =
-            pendingAccountSwitch
-                ?: return AccountSwitchResult.Failed(
-                    Failure.Transport.Unknown(IllegalStateException("No pending account switch")),
-                )
-        if (!clearLocalData && !pending.unownedLocalData) {
-            return AccountSwitchResult.Failed(
-                Failure.Transport.Unknown(IllegalStateException("Cannot keep data owned by another account")),
-            )
-        }
-        if (!sessionTokens.hasPendingTokens) {
-            clearCachedTokensBestEffort()
-            stateMutex.withLock {
-                clearStoredAuth(clearProfile = true)
-                pendingSwitch.value = null
-                if (_authState.value !is AuthState.Authenticated) {
-                    setAuthState(AuthState.LoggedOut)
-                }
-            }
-            return AccountSwitchResult.SessionExpired
-        }
-        syncLifecycleRegistry.stopAndAwait()
-        if (clearLocalData) {
-            stateMutex.withLock { accountDataGenerationState.value += 1 }
-            // Old account data must be cleared before any new-account state is committed.
-            try {
-                accountDataCleaner.clearAccountData()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                return AccountSwitchResult.Failed(Failure.Transport.Unknown(e))
-            }
-        }
-        val minimal = UserProfile(id = pending.userId, username = pending.username, email = "")
-        val identityPersisted =
-            try {
-                persistSessionIdentity(pending.userId, pending.username, previousLastUserId = null)
-            } catch (e: CancellationException) {
-                abortPendingSession()
-                throw e
-            }
-        if (!identityPersisted) {
-            abortPendingSession()
-            return AccountSwitchResult.SessionExpired
-        }
-        try {
-            sessionTokens.commitPendingTokens()
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId = null) }
-            abortPendingSession()
-            throw e
-        } catch (e: Exception) {
-            withContext(NonCancellable) { restoreIdentityAfterFailure(previousLastUserId = null) }
-            abortPendingSession()
-            return AccountSwitchResult.SessionExpired
-        }
-        clearCachedTokensBestEffort()
-        beginAuthenticated(minimal, ProfileSyncState.Refreshing)
-        recordRecentAccount(pending.username)
-        return when (refreshProfileAfterActivation()) {
-            ProfileRefreshOutcome.Success -> AccountSwitchResult.Confirmed
-
-            ProfileRefreshOutcome.AlreadyFresh -> AccountSwitchResult.Confirmed
-
-            ProfileRefreshOutcome.SessionExpired -> AccountSwitchResult.SessionExpired
-
-            ProfileRefreshOutcome.AccountMismatch -> AccountSwitchResult.SessionExpired
-
-            is ProfileRefreshOutcome.Failed -> AccountSwitchResult.Confirmed
-
-            ProfileRefreshOutcome.NotAuthenticated,
-            ProfileRefreshOutcome.SessionChanged,
-            -> AccountSwitchResult.Confirmed
-        }
-    }
-
-    private suspend fun cancelAccountSwitchInternal(revoke: Boolean): AccountSwitchCancelResult {
-        if (pendingAccountSwitch == null) return AccountSwitchCancelResult(serverRevoked = true)
-        val pendingAccessToken = sessionTokens.pendingAccessToken
-        var serverRevoked = true
-        if (revoke) {
-            clearCachedTokensBestEffort()
-            if (pendingAccessToken != null) {
-                try {
-                    authenticatedApi.revokeStagedSession(pendingAccessToken)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    serverRevoked = false
-                }
-            } else {
-                serverRevoked = false
-            }
-            clearCachedTokensBestEffort()
-        }
-        stateMutex.withLock {
-            // Also clears any committed tokens from an interrupted confirm.
-            clearStoredAuth(clearProfile = true)
-            sessionTokens.discardPendingTokens()
-            pendingSwitch.value = null
-            if (_authState.value is AuthState.Authenticated) {
-                setAuthState(AuthState.LoggedOut)
-            }
-        }
-        if (!serverRevoked) {
-            setNotice(listOf(AuthNoticeMessage.ACCOUNT_SWITCH_SERVER_SESSION_MAY_REMAIN))
-        }
-        return AccountSwitchCancelResult(serverRevoked = serverRevoked)
-    }
-
-    private suspend fun logoutInternal(clearLocalData: Boolean): LogoutResult {
+    private suspend fun logoutInternal(): LogoutResult {
         logoutInProgressState.value = true
         try {
-            val currentProfile =
-                (_authState.value as? AuthState.Authenticated)?.profile
-                    ?: userDataSource.getProfile()
             var serverRevoked = true
-            if (pendingAccountSwitch != null) {
-                val cancelResult = cancelAccountSwitchInternal(revoke = true)
-                serverRevoked = cancelResult.serverRevoked
-            }
             val hadStoredTokens = hasStoredTokens()
-            // Stop and join sync before any local cleanup.
-            syncLifecycleRegistry.stopAndAwait()
             if (hasStoredTokens()) {
                 try {
                     authenticatedApi.logout()
@@ -1335,50 +1030,25 @@ internal class AuthRepositoryImpl(
                 // may still be valid, so keep the warning instead of reporting success.
                 serverRevoked = false
             }
-            currentProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
             clearCachedTokensBestEffort()
-            if (!clearLocalData) {
-                try {
-                    ensureLastUserIdInitialized()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // Local auth clearing must not be blocked by a marker write failure.
-                }
+            try {
+                ensureLastUserIdInitialized()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Local auth clearing must not be blocked by a marker write failure.
             }
-            // Advance the epoch and clear local auth under the state lock before account-data
-            // cleanup, so a crash cannot restore the session and an in-flight profile/avatar write
-            // cannot commit after the profile is cleared.
             stateMutex.withLock {
                 sessionEpochState.value += 1
-                if (clearLocalData) {
-                    accountDataGenerationState.value += 1
-                }
                 clearStoredAuth(clearProfile = true)
             }
-            var localDataCleared = true
-            if (clearLocalData) {
-                try {
-                    accountDataCleaner.clearAccountData()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    localDataCleared = false
-                }
-            }
             stateMutex.withLock {
-                pendingSwitch.value = null
                 setAuthState(AuthState.LoggedOut)
             }
-            val messages =
-                buildList {
-                    if (!serverRevoked) add(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN)
-                    if (!localDataCleared) add(AuthNoticeMessage.ACCOUNT_DATA_CLEAR_FAILED)
-                }
-            if (messages.isNotEmpty()) {
-                setNotice(messages)
+            if (!serverRevoked) {
+                setNotice(listOf(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN))
             }
-            return LogoutResult(serverRevoked = serverRevoked, localDataCleared = localDataCleared)
+            return LogoutResult(serverRevoked = serverRevoked, localDataCleared = false)
         } finally {
             logoutInProgressState.value = false
         }
@@ -1401,7 +1071,6 @@ internal class AuthRepositoryImpl(
             stateMutex.withLock {
                 clearStoredAuth(clearProfile = true)
                 sessionTokens.discardPendingTokens()
-                pendingSwitch.value = null
                 if (_authState.value is AuthState.Authenticated) {
                     setAuthState(AuthState.LoggedOut)
                 }
@@ -1460,7 +1129,6 @@ internal class AuthRepositoryImpl(
     ): ProfileRefreshOutcome {
         val outcome = refreshProfileLocked(expectedEpoch, force)
         if (outcome == ProfileRefreshOutcome.Success) {
-            _userProfile.value?.let { recordRecentAccount(it.username, it.avatarUrl) }
             syncRegistryProfile(_userProfile.value)
         }
         return outcome
@@ -1561,7 +1229,6 @@ internal class AuthRepositoryImpl(
                     }
                 if (hasAccountData && (lastUserId == null || lastUserId != profile.id)) {
                     clearStoredAuth(clearProfile = true)
-                    pendingSwitch.value = null
                     sessionEpochState.value += 1
                     setAuthState(AuthState.LoggedOut)
                     syncLifecycleRegistry.stop()
@@ -1631,12 +1298,10 @@ internal class AuthRepositoryImpl(
         expectedSessionEpoch: Long? = null,
     ) {
         withContext(NonCancellable) {
-            var expiredProfile: UserProfile? = null
             stateMutex.withLock {
                 if (logoutInProgress) return@withLock
                 val current = _authState.value
                 if (current is AuthState.Expired) return@withLock
-                if (pendingAccountSwitch != null) return@withLock
                 if (expectedSessionEpoch != null && expectedSessionEpoch != sessionEpoch) return@withLock
                 if (current !is AuthState.Authenticated && sessionTokens.hasPendingTokens) return@withLock
                 val currentRefresh = sessionTokens.refreshToken
@@ -1654,7 +1319,6 @@ internal class AuthRepositoryImpl(
                     }
                 val currentProfile = (current as? AuthState.Authenticated)?.profile ?: cachedProfile
                 val username = currentProfile?.username
-                expiredProfile = currentProfile
                 try {
                     ensureLastUserIdInitialized()
                 } catch (e: CancellationException) {
@@ -1666,7 +1330,6 @@ internal class AuthRepositoryImpl(
                 syncLifecycleRegistry.stop()
                 clearCachedTokensBestEffort()
                 clearStoredAuth(clearProfile = true)
-                pendingSwitch.value = null
                 sessionEpochState.value += 1
                 val eventId = ++expiredEventId
                 setAuthState(
@@ -1676,7 +1339,6 @@ internal class AuthRepositoryImpl(
                     ),
                 )
             }
-            expiredProfile?.let { recordRecentAccount(it.username, it.avatarUrl) }
         }
     }
 
@@ -1719,31 +1381,6 @@ internal class AuthRepositoryImpl(
             }
         }
         return lastUserId
-    }
-
-    private suspend fun loadRecentAccountsBestEffort() {
-        try {
-            _recentAccounts.value = recentAccountsDataSource.accounts.first()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Login history is non-critical; keep the current snapshot.
-        }
-    }
-
-    private suspend fun recordRecentAccount(
-        username: String,
-        avatarUrl: String? = null,
-    ) {
-        val trimmed = username.trim()
-        if (trimmed.isEmpty()) return
-        try {
-            _recentAccounts.value = recentAccountsDataSource.record(trimmed, avatarUrl)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Login history must never block authentication or logout.
-        }
     }
 
     private suspend fun clearStoredAuth(clearProfile: Boolean) {
@@ -1792,7 +1429,6 @@ internal class AuthRepositoryImpl(
         sync: ProfileSyncState,
     ) {
         sessionEpochState.value += 1
-        pendingSwitch.value = null
         _notice.value = null
         setAuthState(
             AuthState.Authenticated(
@@ -1831,11 +1467,6 @@ internal class AuthRepositoryImpl(
         if (current is AuthState.Authenticated) {
             setAuthState(current.copy(profileSync = sync))
         }
-    }
-
-    private suspend fun refreshProfileAfterActivation(): ProfileRefreshOutcome {
-        val epoch = sessionEpoch
-        return backgroundScope.async { refreshProfileInternal(expectedEpoch = epoch, force = false) }.await()
     }
 
     private fun setAuthState(state: AuthState) {
@@ -1905,12 +1536,6 @@ internal class AuthRepositoryImpl(
             null
         }
     }
-
-    private data class PendingAccountSwitch(
-        val userId: String,
-        val username: String,
-        val unownedLocalData: Boolean,
-    )
 
     private data class PendingVerification(
         val userId: String,

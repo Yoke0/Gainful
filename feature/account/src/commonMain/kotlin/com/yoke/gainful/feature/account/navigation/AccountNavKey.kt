@@ -4,10 +4,20 @@ import androidx.navigation3.runtime.NavKey
 import kotlinx.serialization.Serializable
 
 @Serializable
-data object LoginNavKey : NavKey
+enum class LoginEntryMode {
+    SignIn,
+    AddAccount,
+}
 
 @Serializable
-data object RegisterNavKey : NavKey
+data class LoginNavKey(
+    val mode: LoginEntryMode = LoginEntryMode.SignIn,
+) : NavKey
+
+@Serializable
+data class RegisterNavKey(
+    val mode: LoginEntryMode = LoginEntryMode.SignIn,
+) : NavKey
 
 @Serializable
 data object ProfileNavKey : NavKey
@@ -22,6 +32,7 @@ data object ChangePasswordNavKey : NavKey
 data class ForgotPasswordNavKey(
     val initialEmail: String = "",
     val exitRegistration: Boolean = false,
+    val mode: LoginEntryMode = LoginEntryMode.SignIn,
 ) : NavKey
 
 @Serializable
@@ -35,4 +46,5 @@ data class LoginWithIdentifierNavKey(
     val identifier: String,
     val sessionExpired: Boolean = false,
     val exitRegistration: Boolean = false,
+    val mode: LoginEntryMode = LoginEntryMode.SignIn,
 ) : NavKey
