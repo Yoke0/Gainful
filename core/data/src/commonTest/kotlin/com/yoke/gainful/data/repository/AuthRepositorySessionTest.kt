@@ -3,8 +3,8 @@ package com.yoke.gainful.data.repository
 import com.yoke.gainful.api.rest.AuthResponse
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataSnapshot
+import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
-import com.yoke.gainful.proto.AppSettingsProto
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -41,7 +41,6 @@ class AuthRepositorySessionTest {
             assertNull(env.userDataSource.getProfile())
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertEquals(1, env.syncLifecycle.stopCalls)
-            assertEquals(0, env.cleaner.clearCalls)
             assertTrue(env.authenticatedApi.clearCachedCalls >= 1)
             assertTrue(env.checker.snapshot.hasAccountData)
             assertEquals(2, env.checker.snapshot.pendingSyncCount)
@@ -57,8 +56,8 @@ class AuthRepositorySessionTest {
             env.repository.notifySessionExpired()
             assertEquals(1L, assertIs<AuthState.Expired>(env.repository.authState.value).sessionExpiredEventId)
 
-            val loginResult = env.repository.login("alice", "password1")
-            assertEquals(AuthActionResult.Success, loginResult)
+            val loginResult = env.signIn()
+            assertEquals(AccountSessionResult.Success("user-1"), loginResult)
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
 
             env.repository.notifySessionExpired()
@@ -84,7 +83,6 @@ class AuthRepositorySessionTest {
                 assertNull(env.userDataSource.getProfile())
                 assertEquals("user-1", env.accountStateDataSource.getLastUserId())
                 assertTrue(env.checker.snapshot.hasAccountData)
-                assertEquals(0, env.cleaner.clearCalls)
             }
         }
 
@@ -116,7 +114,6 @@ class AuthRepositorySessionTest {
             assertIs<ProfileSyncState.Offline>(offline.profileSync)
             assertEquals("access", env.sessionTokens.access)
             assertEquals("user-1", env.userDataSource.getProfile()?.id)
-            assertEquals(0, env.cleaner.clearCalls)
 
             env.authenticatedApi.profileFailure = null
             env.authenticatedApi.profileResponse =
@@ -165,7 +162,6 @@ class AuthRepositorySessionTest {
                 assertNull(env.sessionTokens.access)
                 assertNull(env.userDataSource.getProfile())
                 assertTrue(env.checker.snapshot.hasAccountData)
-                assertEquals(0, env.cleaner.clearCalls)
             }
         }
 
@@ -191,12 +187,11 @@ class AuthRepositorySessionTest {
             val env = loggedInEnv(backgroundScope)
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true, pendingSyncCount = 1)
 
-            val result = env.repository.logout(clearLocalData = false)
+            val result = env.repository.logoutSession()
 
-            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = true), result)
+            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = false), result)
             assertEquals(1, env.authenticatedApi.logoutCalls)
-            assertEquals(1, env.syncLifecycle.stopCalls)
-            assertEquals(0, env.cleaner.clearCalls)
+            assertEquals(0, env.syncLifecycle.stopCalls)
             assertNull(env.sessionTokens.access)
             assertNull(env.sessionTokens.refresh)
             assertNull(env.userDataSource.getProfile())
@@ -212,33 +207,12 @@ class AuthRepositorySessionTest {
             val env = createTestEnv(backgroundScope)
             env.seedProfileProto("user-1", "alice")
 
-            val result = env.repository.logout(clearLocalData = false)
+            val result = env.repository.logoutSession()
 
             assertTrue(result.serverRevoked)
             assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertNull(env.userDataSource.getProfile())
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-        }
-
-    @Test
-    fun `logout clear account data clears account scope but keeps device settings`() =
-        runTest {
-            val env = loggedInEnv(backgroundScope)
-            env.checker.snapshot = AccountDataSnapshot(hasTransactions = true, pendingSyncCount = 3)
-            env.dataStore.updateData { data ->
-                data.copy(app_settings = (data.app_settings ?: AppSettingsProto()).copy(refresh_minutes = 7))
-            }
-
-            val result = env.repository.logout(clearLocalData = true)
-
-            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = true), result)
-            assertEquals(1, env.cleaner.clearCalls)
-            assertNull(env.accountStateDataSource.getLastUserId())
-            assertNull(env.sessionTokens.access)
-            assertNull(env.userDataSource.getProfile())
-            assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-            assertTrue(!env.checker.snapshot.hasAccountData)
-            assertEquals(7, env.dataStore.current.app_settings?.refresh_minutes)
         }
 
     @Test
@@ -248,9 +222,9 @@ class AuthRepositorySessionTest {
             env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
             env.authenticatedApi.logoutFailure = IllegalStateException("offline")
 
-            val result = env.repository.logout(clearLocalData = false)
+            val result = env.repository.logoutSession()
 
-            assertEquals(LogoutResult(serverRevoked = false, localDataCleared = true), result)
+            assertEquals(LogoutResult(serverRevoked = false, localDataCleared = false), result)
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.sessionTokens.access)
             assertNull(env.userDataSource.getProfile())
@@ -259,23 +233,6 @@ class AuthRepositorySessionTest {
             assertEquals(listOf(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN), notice?.messages)
             env.repository.consumeNotice()
             assertNull(env.repository.notice.value)
-        }
-
-    @Test
-    fun `logout cleanup failure still clears auth and surfaces notice`() =
-        runTest {
-            val env = loggedInEnv(backgroundScope)
-            env.checker.snapshot = AccountDataSnapshot(hasTransactions = true)
-            env.cleaner.failure = IllegalStateException("disk full")
-
-            val result = env.repository.logout(clearLocalData = true)
-
-            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = false), result)
-            assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-            assertNull(env.sessionTokens.access)
-            assertNull(env.userDataSource.getProfile())
-            val notice = env.repository.notice.value
-            assertEquals(listOf(AuthNoticeMessage.ACCOUNT_DATA_CLEAR_FAILED), notice?.messages)
         }
 
     @Test
@@ -312,7 +269,6 @@ class AuthRepositorySessionTest {
             assertEquals(current.sessionEpoch, state.sessionEpoch)
             assertEquals("access", env.sessionTokens.access)
             assertEquals("refresh", env.sessionTokens.refresh)
-            assertEquals(0, env.cleaner.clearCalls)
             assertEquals(0, env.syncLifecycle.stopCalls)
         }
 
@@ -328,37 +284,6 @@ class AuthRepositorySessionTest {
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
             assertEquals("refresh", env.sessionTokens.refresh)
-            assertEquals(0, env.cleaner.clearCalls)
-        }
-
-    @Test
-    fun `logout cancellation still completes local cleanup`() =
-        runTest {
-            val env = loggedInEnv(backgroundScope)
-            val started = CompletableDeferred<Unit>()
-            val release = CompletableDeferred<Unit>()
-            env.authenticatedApi.logoutResponder = {
-                started.complete(Unit)
-                release.await()
-            }
-
-            val job = launch { env.repository.logout(clearLocalData = true) }
-            runCurrent()
-            assertTrue(started.isCompleted)
-
-            job.cancel()
-            release.complete(Unit)
-            job.join()
-
-            assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-            assertNull(env.sessionTokens.access)
-            assertNull(env.sessionTokens.refresh)
-            assertNull(env.userDataSource.getProfile())
-            assertNull(env.repository.userProfile.value)
-            assertFalse(env.repository.userState.value.isLoggedIn)
-            assertNull(env.accountStateDataSource.getLastUserId())
-            assertEquals(1, env.cleaner.clearCalls)
-            assertEquals(1, env.syncLifecycle.stopAndAwaitCalls)
         }
 
     @Test
@@ -367,9 +292,9 @@ class AuthRepositorySessionTest {
             val env = loggedInEnv(backgroundScope)
             env.authenticatedApi.logoutFailure = RefreshTokenExpiredException("refresh")
 
-            val result = env.repository.logout(clearLocalData = false)
+            val result = env.repository.logoutSession()
 
-            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = true), result)
+            assertEquals(LogoutResult(serverRevoked = true, localDataCleared = false), result)
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.repository.notice.value)
             assertNull(env.sessionTokens.access)
@@ -385,7 +310,7 @@ class AuthRepositorySessionTest {
                 throw Failure.Http(HttpStatusCode.InternalServerError, "server error")
             }
 
-            val result = env.repository.logout(clearLocalData = false)
+            val result = env.repository.logoutSession()
 
             assertFalse(result.serverRevoked)
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
@@ -438,14 +363,14 @@ class AuthRepositorySessionTest {
             runCurrent()
             assertTrue(started.isCompleted)
 
-            env.repository.logout(clearLocalData = true)
+            env.repository.logoutSession()
             release.complete(Unit)
             refreshJob.join()
             runCurrent()
 
             assertEquals(AuthState.LoggedOut, env.repository.authState.value)
             assertNull(env.userDataSource.getProfile())
-            assertNull(env.accountStateDataSource.getLastUserId())
+            assertEquals("user-1", env.accountStateDataSource.getLastUserId())
             assertNull(env.repository.userProfile.value)
         }
 
@@ -477,7 +402,6 @@ class AuthRepositorySessionTest {
             val state = assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("/avatars/new.png", state.profile?.avatarUrl)
             assertEquals("/avatars/new.png", env.userDataSource.getProfile()?.avatarUrl)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -492,7 +416,6 @@ class AuthRepositorySessionTest {
             assertTrue(result.isFailure)
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
             assertEquals("access", env.sessionTokens.access)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -520,52 +443,6 @@ class AuthRepositorySessionTest {
             assertTrue(result.isFailure)
             assertIs<Failure.Transport.Unknown>(result.exceptionOrNull())
             assertIs<AuthState.Authenticated>(env.repository.authState.value)
-            assertEquals(0, env.cleaner.clearCalls)
-        }
-
-    @Test
-    fun `profile refresh completing during logout cleanup does not resurrect profile or last user`() =
-        runTest {
-            val env = loggedInEnv(backgroundScope)
-            val started = CompletableDeferred<Unit>()
-            val release = CompletableDeferred<Unit>()
-            env.authenticatedApi.profileResponder = {
-                started.complete(Unit)
-                release.await()
-                env.authenticatedApi.profileResponse.copy(nickname = "Stale Alice")
-            }
-
-            val refreshJob = launch { env.repository.refreshProfile() }
-            runCurrent()
-            assertTrue(started.isCompleted)
-            env.cleaner.afterClear = {
-                release.complete(Unit)
-                refreshJob.join()
-            }
-
-            val result = env.repository.logout(clearLocalData = true)
-
-            assertTrue(result.localDataCleared)
-            assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-            assertNull(env.userDataSource.getProfile())
-            assertNull(env.accountStateDataSource.getLastUserId())
-            assertNull(env.repository.userProfile.value)
-        }
-
-    @Test
-    fun `avatar writes during logout cleanup do not survive clear logout`() =
-        runTest {
-            val env = loggedInEnv(backgroundScope)
-            env.cleaner.afterClear = {
-                env.repository.uploadAvatar(byteArrayOf(1), "avatar.png")
-            }
-
-            val result = env.repository.logout(clearLocalData = true)
-
-            assertTrue(result.localDataCleared)
-            assertEquals(AuthState.LoggedOut, env.repository.authState.value)
-            assertNull(env.userDataSource.getProfile())
-            assertNull(env.accountStateDataSource.getLastUserId())
         }
 
     @Test
@@ -575,7 +452,7 @@ class AuthRepositorySessionTest {
             val sessionId = "session-1"
             val payload = Base64.UrlSafe.encode("""{"sid":"$sessionId"}""".encodeToByteArray())
             env.publicApi.loginResponse = AuthResponse("header.$payload.sig", "refresh", "user-1", "alice")
-            assertEquals(AuthActionResult.Success, env.repository.login("alice", "password1"))
+            assertEquals(AccountSessionResult.Success("user-1"), env.signIn())
             assertEquals(sessionId, env.repository.currentSessionId())
 
             env.repository.notifySessionRevoked("other-session")
@@ -589,8 +466,8 @@ class AuthRepositorySessionTest {
         backgroundScope: CoroutineScope,
     ): TestEnv {
         val env = createTestEnv(backgroundScope)
-        val result = env.repository.login("alice", "password1")
-        assertEquals(AuthActionResult.Success, result)
+        val result = env.signIn()
+        assertEquals(AccountSessionResult.Success("user-1"), result)
         assertIs<AuthState.Authenticated>(env.repository.authState.value)
         return env
     }

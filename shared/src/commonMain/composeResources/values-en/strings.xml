@@ -16,8 +16,6 @@
     <string name="window_restore">Restore</string>
     <string name="window_close">Close</string>
     <string name="logout_server_session_notice">Signed out on this device, but the server session may still be active.</string>
-    <string name="account_switch_server_session_notice">Sign-in was cancelled, but the newly created server session may still be active.</string>
-    <string name="logout_account_data_clear_failed">Signed out, but account data could not be cleared. Please try again.</string>
     <string name="profile_retry_title">Couldn\'t load your profile</string>
     <string name="profile_retry_description">Please try again, or check your connection.</string>
     <string name="profile_retry_action">Retry</string>

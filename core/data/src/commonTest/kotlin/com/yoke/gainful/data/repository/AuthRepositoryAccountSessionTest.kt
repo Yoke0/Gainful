@@ -18,7 +18,7 @@ class AuthRepositoryAccountSessionTest {
             env.seedTokens("a-access", "a-refresh")
             env.seedProfile("user-a", "alice")
             env.authenticatedApi.profileResponse = userResponse("user-a", "alice")
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             assertEquals("user-a", env.repository.currentAccountId)
 
             env.publicApi.loginResponse = AuthResponse("b-access", "b-refresh", "user-b", "bob")
@@ -47,7 +47,6 @@ class AuthRepositoryAccountSessionTest {
             assertEquals("user-b", env.repository.currentAccountId)
             assertEquals("b-access", env.sessionTokens.access)
             assertEquals("b-refresh", env.sessionTokens.refresh)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test
@@ -57,7 +56,7 @@ class AuthRepositoryAccountSessionTest {
             env.seedTokens("a-access", "a-refresh")
             env.seedProfile("user-a", "alice")
             env.authenticatedApi.profileResponse = userResponse("user-a", "alice")
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             env.publicApi.loginResponse = AuthResponse("b-access", "b-refresh", "user-b", "bob")
             env.repository.verifyAccount("bob", "password")
@@ -77,14 +76,13 @@ class AuthRepositoryAccountSessionTest {
             env.seedTokens("a-access", "a-refresh")
             env.seedProfile("user-a", "alice")
             env.authenticatedApi.profileResponse = userResponse("user-a", "alice")
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
 
             val result = env.repository.logoutSession()
 
             assertIs<LogoutResult>(result)
             assertIs<AuthState.LoggedOut>(env.repository.authState.value)
             assertEquals(null, env.sessionTokens.access)
-            assertEquals(0, env.cleaner.clearCalls)
         }
 
     @Test

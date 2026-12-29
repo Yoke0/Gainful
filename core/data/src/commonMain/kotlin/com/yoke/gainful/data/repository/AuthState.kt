@@ -47,31 +47,6 @@ sealed interface ProfileSyncState {
         get() = this is Offline || this is Error
 }
 
-sealed interface AuthActionResult {
-    data object Success : AuthActionResult
-
-    data class AccountSwitchRequired(
-        val userId: String,
-        val username: String,
-        /** True when local data has no owner yet (for example, created while signed out). */
-        val unownedLocalData: Boolean = false,
-    ) : AuthActionResult
-
-    data object SessionExpired : AuthActionResult
-
-    data class Failed(val failure: Failure) : AuthActionResult
-}
-
-sealed interface AccountSwitchResult {
-    data object Confirmed : AccountSwitchResult
-
-    data object SessionExpired : AccountSwitchResult
-
-    data class Failed(val failure: Failure) : AccountSwitchResult
-}
-
-data class AccountSwitchCancelResult(val serverRevoked: Boolean)
-
 data class LogoutResult(
     val serverRevoked: Boolean,
     val localDataCleared: Boolean,
@@ -84,6 +59,4 @@ data class AuthNotice(
 
 enum class AuthNoticeMessage {
     SERVER_SESSION_MAY_REMAIN,
-    ACCOUNT_SWITCH_SERVER_SESSION_MAY_REMAIN,
-    ACCOUNT_DATA_CLEAR_FAILED,
 }

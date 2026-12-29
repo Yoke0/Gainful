@@ -5,12 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.RegistrationConflictDetails
-import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.repository.AccountSessionResult
-import com.yoke.gainful.data.repository.AccountSwitchResult
-import com.yoke.gainful.data.repository.AuthActionResult
 import com.yoke.gainful.data.repository.AuthRepository
-import com.yoke.gainful.feature.account.components.AccountSwitchPrompt
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
@@ -26,22 +23,17 @@ import kotlin.time.Clock
 
 class RegisterViewModel(
     private val authRepository: AuthRepository,
-    private val accountSessionManager: AccountSessionManager? = null,
+    private val accountSessionController: AccountSessionController,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
 
     override fun onCleared() {
         super.onCleared()
-        val manager = accountSessionManager
-        val repository = authRepository
+        val controller = accountSessionController
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
-                if (manager != null) {
-                    manager.cancelVerification()
-                } else {
-                    repository.cancelPendingRegistration()
-                }
+                controller.cancelVerification()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -179,18 +171,6 @@ class RegisterViewModel(
             RegisterIntent.ClearError -> {
                 _uiState.update { it.copy(error = null) }
             }
-
-            RegisterIntent.ConfirmAccountSwitch -> {
-                confirmAccountSwitch(clearLocalData = true)
-            }
-
-            RegisterIntent.KeepLocalDataAndLogin -> {
-                confirmAccountSwitch(clearLocalData = false)
-            }
-
-            RegisterIntent.CancelAccountSwitch -> {
-                cancelAccountSwitch()
-            }
         }
     }
 
@@ -203,8 +183,6 @@ class RegisterViewModel(
         if (
             state.isLoading ||
             state.step != RegisterStep.FORM ||
-            state.accountSwitch != null ||
-            state.accountSwitchInProgress ||
             state.registerSuccess
         ) {
             return
@@ -255,14 +233,11 @@ class RegisterViewModel(
                     error = null,
                     conflictSnapshot = null,
                     conflictEditRequired = false,
-                    accountSwitch = null,
-                    accountSwitchInProgress = false,
-                    accountSwitchFailure = null,
                 )
             }
             val result =
                 try {
-                    authRepository.startRegistration(state.username, state.email, state.password)
+                    accountSessionController.startRegistration(state.username, state.email, state.password)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -312,8 +287,6 @@ class RegisterViewModel(
             state.isLoading ||
             state.step != RegisterStep.VERIFY ||
             state.challengeId == null ||
-            state.accountSwitch != null ||
-            state.accountSwitchInProgress ||
             state.registerSuccess
         ) {
             return
@@ -326,7 +299,7 @@ class RegisterViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
-                    authRepository.verifyRegistration(state.challengeId, state.code)
+                    accountSessionController.verifyRegistration(state.challengeId, state.code)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -375,7 +348,7 @@ class RegisterViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
-                    authRepository.resendRegistration(challengeId)
+                    accountSessionController.resendRegistration(challengeId)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -418,9 +391,7 @@ class RegisterViewModel(
         if (
             state.isLoading ||
             state.step != RegisterStep.SUCCESS ||
-            state.registerSuccess ||
-            state.accountSwitch != null ||
-            state.accountSwitchInProgress
+            state.registerSuccess
         ) {
             return
         }
@@ -428,48 +399,26 @@ class RegisterViewModel(
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
-                    if (accountSessionManager != null) {
-                        when (val session = accountSessionManager.commitVerifiedAccount()) {
-                            is AccountSessionResult.Success -> AuthActionResult.Success
-                            AccountSessionResult.SessionExpired -> AuthActionResult.SessionExpired
-                            is AccountSessionResult.Failed -> AuthActionResult.Failed(session.failure)
-                        }
-                    } else {
-                        authRepository.commitRegistration()
-                    }
+                    accountSessionController.commitVerifiedAccount()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    AuthActionResult.Failed(Failure.Transport.Unknown(e))
+                    AccountSessionResult.Failed(Failure.Transport.Unknown(e))
                 }
             when (result) {
-                AuthActionResult.Success -> {
+                is AccountSessionResult.Success -> {
                     _uiState.update {
                         it.copy(isLoading = false, registerSuccess = true, error = null)
                     }
                 }
 
-                is AuthActionResult.AccountSwitchRequired -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            accountSwitch =
-                                AccountSwitchPrompt(
-                                    username = result.username,
-                                    unownedLocalData = result.unownedLocalData,
-                                ),
-                            error = null,
-                        )
-                    }
-                }
-
-                AuthActionResult.SessionExpired -> {
+                AccountSessionResult.SessionExpired -> {
                     _uiState.update {
                         it.copy(isLoading = false, error = RegisterError.SessionExpired)
                     }
                 }
 
-                is AuthActionResult.Failed -> {
+                is AccountSessionResult.Failed -> {
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -483,7 +432,7 @@ class RegisterViewModel(
 
     private fun backToForm() {
         val state = _uiState.value
-        if (state.isLoading || state.accountSwitch != null || state.accountSwitchInProgress) return
+        if (state.isLoading) return
         if (state.step == RegisterStep.CONFLICT) {
             _uiState.update {
                 it.copy(
@@ -499,9 +448,6 @@ class RegisterViewModel(
                     resendAvailableAt = null,
                     code = "",
                     registerSuccess = false,
-                    accountSwitch = null,
-                    accountSwitchInProgress = false,
-                    accountSwitchFailure = null,
                 )
             }
             return
@@ -509,11 +455,7 @@ class RegisterViewModel(
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             try {
-                if (accountSessionManager != null) {
-                    accountSessionManager.cancelVerification()
-                } else {
-                    authRepository.cancelPendingRegistration()
-                }
+                accountSessionController.cancelVerification()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -532,9 +474,6 @@ class RegisterViewModel(
                     conflictSnapshot = null,
                     conflictEditRequired = false,
                     registerSuccess = false,
-                    accountSwitch = null,
-                    accountSwitchInProgress = false,
-                    accountSwitchFailure = null,
                 )
             }
         }
@@ -557,9 +496,6 @@ class RegisterViewModel(
                 resendAvailableAt = null,
                 code = "",
                 registerSuccess = false,
-                accountSwitch = null,
-                accountSwitchInProgress = false,
-                accountSwitchFailure = null,
             )
         }
     }
@@ -609,101 +545,6 @@ class RegisterViewModel(
         }
         return authRepository.userProfile.value?.email
     }
-
-    private fun confirmAccountSwitch(clearLocalData: Boolean) {
-        val state = _uiState.value
-        if (state.accountSwitch == null || state.accountSwitchInProgress) return
-        _uiState.update {
-            it.copy(accountSwitchInProgress = true, accountSwitchFailure = null)
-        }
-        viewModelScope.launch {
-            val result =
-                try {
-                    authRepository.confirmAccountSwitch(clearLocalData)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    _uiState.update {
-                        it.copy(
-                            accountSwitchFailure = Failure.Transport.Unknown(e),
-                            accountSwitchInProgress = false,
-                        )
-                    }
-                    return@launch
-                }
-            when (result) {
-                AccountSwitchResult.Confirmed -> {
-                    _uiState.update {
-                        it.copy(
-                            accountSwitch = null,
-                            accountSwitchFailure = null,
-                            accountSwitchInProgress = false,
-                            registerSuccess = true,
-                            error = null,
-                        )
-                    }
-                }
-
-                AccountSwitchResult.SessionExpired -> {
-                    _uiState.update {
-                        it.copy(
-                            accountSwitch = null,
-                            accountSwitchFailure = null,
-                            accountSwitchInProgress = false,
-                            error = RegisterError.SessionExpired,
-                        )
-                    }
-                }
-
-                is AccountSwitchResult.Failed -> {
-                    _uiState.update {
-                        it.copy(
-                            accountSwitchFailure = result.failure,
-                            accountSwitchInProgress = false,
-                        )
-                    }
-                }
-            }
-        }
-    }
-
-    private fun cancelAccountSwitch() {
-        val state = _uiState.value
-        if (state.accountSwitch == null || state.accountSwitchInProgress) return
-        _uiState.update { it.copy(accountSwitchInProgress = true, accountSwitchFailure = null) }
-        viewModelScope.launch {
-            try {
-                authRepository.cancelAccountSwitch()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _uiState.update {
-                    it.copy(
-                        accountSwitchFailure = Failure.Transport.Unknown(e),
-                        accountSwitchInProgress = false,
-                    )
-                }
-                return@launch
-            }
-            _uiState.update {
-                it.copy(
-                    step = RegisterStep.FORM,
-                    challengeId = null,
-                    maskedEmail = null,
-                    expiresAt = null,
-                    resendAvailableAt = null,
-                    code = "",
-                    accountSwitch = null,
-                    accountSwitchFailure = null,
-                    accountSwitchInProgress = false,
-                    registerSuccess = false,
-                    error = null,
-                    conflictSnapshot = null,
-                    conflictEditRequired = false,
-                )
-            }
-        }
-    }
 }
 
 data class RegisterUiState(
@@ -727,9 +568,6 @@ data class RegisterUiState(
     val conflictSnapshot: RegisterConflictSnapshot? = null,
     val conflictEditRequired: Boolean = false,
     val registerSuccess: Boolean = false,
-    val accountSwitch: AccountSwitchPrompt? = null,
-    val accountSwitchInProgress: Boolean = false,
-    val accountSwitchFailure: Failure? = null,
 )
 
 data class RegisterConflictSnapshot(

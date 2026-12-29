@@ -81,10 +81,10 @@ class AuthRepositoryProfileFreshnessTest {
             val env = loggedInEnv(backgroundScope) { now }
             assertEquals(1, env.authenticatedApi.getProfileCalls)
 
-            env.repository.logout(clearLocalData = false)
+            env.repository.logoutSession()
             assertEquals(
-                AuthActionResult.Success,
-                env.repository.login("alice", "password1"),
+                AccountSessionResult.Success("user-1"),
+                env.signIn(),
             )
 
             assertEquals(2, env.authenticatedApi.getProfileCalls)
@@ -234,7 +234,7 @@ class AuthRepositoryProfileFreshnessTest {
                 response
             }
 
-            env.repository.restoreSession()
+            env.repository.restoreLegacySession()
             runCurrent()
             assertEquals(1, env.authenticatedApi.getProfileCalls)
 
@@ -252,7 +252,7 @@ class AuthRepositoryProfileFreshnessTest {
         nowMillis: () -> Long,
     ): TestEnv {
         val env = createTestEnv(backgroundScope, nowMillis = nowMillis)
-        assertEquals(AuthActionResult.Success, env.repository.login("alice", "password1"))
+        assertEquals(AccountSessionResult.Success("user-1"), env.signIn())
         return env
     }
 }

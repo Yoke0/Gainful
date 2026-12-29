@@ -1,12 +1,9 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.api.rest.EmailChangeStartResponse
-import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.ForgotPasswordResponse
 import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
-import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
-import com.yoke.gainful.model.RecentAccount
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -18,9 +15,6 @@ interface AuthRepository {
     val userProfile: StateFlow<UserProfile?>
     val notice: StateFlow<AuthNotice?>
 
-    /** Device-local recent accounts shown on the login screen. */
-    val recentAccounts: StateFlow<List<RecentAccount>>
-
     /**
      * Monotonic generation of local account-data ownership. It advances before a
      * user-confirmed account-data clear so background writers can drop stale writes.
@@ -29,43 +23,6 @@ interface AuthRepository {
 
     /** True once startup session convergence has completed for this repository instance. */
     val isSessionRestored: Boolean
-
-    /** Converges persisted tokens/profile/lastUserId into a single [AuthState]. Idempotent. */
-    suspend fun restoreSession()
-
-    suspend fun login(
-        identifier: String,
-        password: String,
-    ): AuthActionResult
-
-    suspend fun register(
-        username: String,
-        email: String,
-        password: String,
-    ): AuthActionResult
-
-    /** Starts the two-phase registration flow and returns the OTP challenge metadata. */
-    suspend fun startRegistration(
-        username: String,
-        email: String,
-        password: String,
-    ): Result<RegisterStartResponse> = Result.failure(unsupportedVerification())
-
-    /** Verifies the registration code and stages the session without activating it. */
-    suspend fun verifyRegistration(
-        challengeId: String,
-        code: String,
-    ): Result<Unit> = Result.failure(unsupportedVerification())
-
-    suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse> =
-        Result.failure(unsupportedVerification())
-
-    /** Activates the staged registration session, including the account-switch confirmation. */
-    suspend fun commitRegistration(): AuthActionResult =
-        AuthActionResult.Failed(Failure.Transport.Unknown(UnsupportedOperationException("Registration is not supported")))
-
-    /** Revokes/discards a staged registration session. */
-    suspend fun cancelPendingRegistration(): Boolean = false
 
     suspend fun startEmailChange(
         currentPassword: String,
@@ -116,16 +73,6 @@ interface AuthRepository {
 
     suspend fun resendPasswordReset(challengeId: String): Result<ForgotPasswordResponse> =
         Result.failure(unsupportedVerification())
-
-    /**
-     * Completes a pending account switch. [clearLocalData] must be true for data owned by a
-     * different account; unowned local data (no last user) may also be kept and adopted.
-     */
-    suspend fun confirmAccountSwitch(clearLocalData: Boolean = true): AccountSwitchResult
-
-    suspend fun cancelAccountSwitch(): AccountSwitchCancelResult
-
-    suspend fun logout(clearLocalData: Boolean = false): LogoutResult
 
     /** Forces a profile refresh for the current session. */
     suspend fun refreshProfile()

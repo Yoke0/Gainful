@@ -33,9 +33,8 @@ ownership, account lifecycle, and migration. The API contract is in
 | sync cursor / last sync | DataStore `accounts[accountId].sync_state` | Account | No global transaction cursor |
 | import summary | DataStore `accounts[accountId].import_state` | Account | Import behavior belongs to the account |
 | migration state | DataStore `accounts[accountId].migration_state` | Account | Transaction migration state |
-| local account registry | DataStore device-level `local_accounts` | Device | Display snapshot, `lastUsedAt`, `removing` state |
+| local account registry | DataStore device-level `local_accounts` | Device | Display snapshot, `lastUsedAt`, `removing` state; source for login suggestions and the switch sheet |
 | active session marker | DataStore device-level `active_session` | Device | Only the current account; tokens stay in secure storage |
-| recent login history | DataStore device-level `recent_accounts` | Device | Prefill only; not an account entry or passwordless login |
 | device installation ID | DataStore device-level `device_state` | Device | Stable per installation |
 | tokens | Keychain / Keystore / KSafe | Active session | Only the current account; staged tokens stay in memory |
 | assets, quote snapshots, K-line cache | Room | Device | Shared market data |
@@ -66,6 +65,10 @@ restoring accounts.
 - Login and registration verification stage tokens in memory. On successful account entry, the
   session manager commits the verified session. Cancelling before commit requests revocation
   of the staged session without clearing the current account's data.
+- Login suggestions and the account switch sheet both read the active entries in the local
+  account registry. The legacy `recent_accounts` history is no longer read or written; entries
+  that exist only in that legacy history are not migrated and reappear after the next successful
+  login.
 - **Startup with a marker:** `__local__` opens the device-local profile. For an account marker,
   the app looks up its active registry entry and restores the session using stored tokens and
   the registry's profile snapshot. If the entry is missing or inactive, or restoration fails,
@@ -78,8 +81,8 @@ restoring accounts.
 - Logout stops sync, removes the current account's business data, revokes the server session
   best-effort, clears the token and marker, and returns to local mode. The registry entry stays.
 - Removing an account logs it out if it is active. The app then marks
-  the registry entry `removing`, clears the account's Room/DataStore data, deletes the registry
-  entry, and finally removes the account from recent login history.
+  the registry entry `removing`, clears the account's Room/DataStore data, and deletes the
+  registry entry.
 - Switching stops and awaits the current sync, clears the old token and marker, commits the
   target token and marker, updates `lastUsedAt`, and starts target-account sync.
 
@@ -115,9 +118,8 @@ Public market data and Coil cache are not migrated per account and remain shared
 ## Lifecycle limitations
 
 - Removal is not atomic. If cleanup stops after marking the entry but before deleting it, the
-  entry stays hidden as `removing`; startup does not retry cleanup. If only the final history
-  cleanup fails, removal returns `false` even though the account data and registry entry are
-  already gone. A stale login suggestion may remain.
+  entry stays hidden as `removing`; startup does not retry cleanup. If the final registry
+  deletion fails, removal returns `false` even though the account data has already been cleared.
 - Both actions in the settings logout sheet clear the account's business data. Neither is a
   "sign out and keep data" action.
 
@@ -136,7 +138,7 @@ Public market data and Coil cache are not migrated per account and remain shared
   - Room schema `core/database/schemas/com.yoke.gainful.database.GainfulDatabase/10.json`
 - `core/proto/src/commonMain/proto/com/yoke/gainful/proto/`
   - `gainful_data.proto`, `account_data.proto`, `local_account.proto`,
-    `active_session.proto`, `recent_accounts.proto`, `legacy_account_migration.proto`
+    `active_session.proto`, `legacy_account_migration.proto`
 - `core/common/src/jvmMain/kotlin/com/yoke/gainful/common/DesktopAppData.kt`
   - Desktop data directory resolution and legacy temporary-directory migration
 - `desktopApp/src/main/kotlin/com/yoke/gainful/DesktopInstance.kt`

@@ -51,7 +51,6 @@ import com.yoke.gainful.designsystem.components.PrimaryButton
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.platform.platformImePadding
 import com.yoke.gainful.feature.account.components.AccountDivider
-import com.yoke.gainful.feature.account.components.AccountSwitchDialog
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
@@ -737,22 +736,6 @@ private fun RegisterScreen(
                 }
             }
         }
-    }
-
-    uiState.accountSwitch?.let { prompt ->
-        AccountSwitchDialog(
-            prompt = prompt,
-            inProgress = uiState.accountSwitchInProgress,
-            failure = uiState.accountSwitchFailure,
-            onConfirm = { onIntent(RegisterIntent.ConfirmAccountSwitch) },
-            onConfirmKeep =
-                if (prompt.unownedLocalData) {
-                    { onIntent(RegisterIntent.KeepLocalDataAndLogin) }
-                } else {
-                    null
-                },
-            onCancel = { onIntent(RegisterIntent.CancelAccountSwitch) },
-        )
     }
 }
 

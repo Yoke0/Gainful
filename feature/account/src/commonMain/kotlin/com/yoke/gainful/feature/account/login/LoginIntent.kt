@@ -18,10 +18,4 @@ sealed interface LoginIntent {
     data object Submit : LoginIntent
 
     data object ClearError : LoginIntent
-
-    data object ConfirmAccountSwitch : LoginIntent
-
-    data object KeepLocalDataAndLogin : LoginIntent
-
-    data object CancelAccountSwitch : LoginIntent
 }

@@ -1,6 +1,7 @@
 package com.yoke.gainful.data.repository
 
 import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.model.UserProfile
 import kotlinx.coroutines.flow.StateFlow
 
@@ -24,16 +25,11 @@ sealed interface AccountSessionResult {
 /**
  * Account-aware auth operations used by [com.yoke.gainful.data.account.AccountSessionManager].
  *
- * The legacy [AuthRepository] methods remain until the old entry points are removed. New code
- * must use these methods: they never inspect or clear local account data and they stage the target
- * session before the current one is committed.
+ * Internal session gateway used by the account session manager. It never inspects or clears
+ * account data and it stages the target session before the current one is committed.
  */
-interface AccountSessionAuth {
-    val authState: StateFlow<AuthState>
-
+internal interface AccountSessionAuth {
     val userProfile: StateFlow<UserProfile?>
-
-    val isSessionRestored: Boolean
 
     val currentAccountId: String?
 
@@ -45,11 +41,18 @@ interface AccountSessionAuth {
         password: String,
     ): AccountVerificationResult
 
-    suspend fun verifyRegistration(
+    suspend fun startRegistration(
         username: String,
         email: String,
         password: String,
-    ): AccountVerificationResult
+    ): Result<RegisterStartResponse>
+
+    suspend fun verifyRegistration(
+        challengeId: String,
+        code: String,
+    ): Result<Unit>
+
+    suspend fun resendRegistration(challengeId: String): Result<RegisterStartResponse>
 
     suspend fun commitVerifiedAccount(): AccountSessionResult
 
@@ -60,5 +63,9 @@ interface AccountSessionAuth {
         profileSnapshot: UserProfile,
     ): Boolean
 
+    suspend fun restoreLegacySession()
+
     suspend fun logoutSession(): LogoutResult
+
+    suspend fun advanceAccountDataGeneration()
 }

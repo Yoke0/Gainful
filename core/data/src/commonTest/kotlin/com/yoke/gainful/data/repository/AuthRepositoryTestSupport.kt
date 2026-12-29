@@ -15,11 +15,11 @@ import com.yoke.gainful.api.rest.UpdateProfileRequest
 import com.yoke.gainful.api.rest.UserResponse
 import com.yoke.gainful.api.rest.VerifyCodeRequest
 import com.yoke.gainful.data.account.AccountDataChecker
-import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.device.DeviceInfoProvider
+import com.yoke.gainful.data.repository.AccountSessionResult
+import com.yoke.gainful.data.repository.AccountVerificationResult
 import com.yoke.gainful.datastore.AccountStateDataSource
-import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.UserDataSource
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.network.server.AuthenticatedApi
@@ -41,9 +41,7 @@ internal class TestEnv(
     val authenticatedApi: FakeAuthenticatedApi,
     val userDataSource: UserDataSource,
     val accountStateDataSource: AccountStateDataSource,
-    val recentAccountsDataSource: RecentAccountsDataSource,
     val checker: FakeAccountDataChecker,
-    val cleaner: FakeAccountDataCleaner,
     val syncLifecycle: FakeSyncLifecycle,
     val registry: SyncLifecycleRegistry,
     val notifier: SessionExpiryNotifier,
@@ -61,9 +59,7 @@ internal fun createTestEnv(
     val authenticatedApi = FakeAuthenticatedApi()
     val userDataSource = UserDataSource(dataStore)
     val accountStateDataSource = AccountStateDataSource(dataStore)
-    val recentAccountsDataSource = RecentAccountsDataSource(dataStore)
     val checker = FakeAccountDataChecker()
-    val cleaner = FakeAccountDataCleaner(checker, accountStateDataSource)
     val syncLifecycle = FakeSyncLifecycle()
     val registry = SyncLifecycleRegistry().apply { lifecycle = syncLifecycle }
     val notifier = SessionExpiryNotifier()
@@ -76,9 +72,7 @@ internal fun createTestEnv(
             sessionExpiryNotifier = notifier,
             userDataSource = userDataSource,
             accountStateDataSource = accountStateDataSource,
-            recentAccountsDataSource = recentAccountsDataSource,
             accountDataChecker = checker,
-            accountDataCleaner = cleaner,
             syncLifecycleRegistry = registry,
             deviceInfoProvider = deviceInfoProvider,
             backgroundScope = backgroundScope,
@@ -91,9 +85,7 @@ internal fun createTestEnv(
         authenticatedApi = authenticatedApi,
         userDataSource = userDataSource,
         accountStateDataSource = accountStateDataSource,
-        recentAccountsDataSource = recentAccountsDataSource,
         checker = checker,
-        cleaner = cleaner,
         syncLifecycle = syncLifecycle,
         registry = registry,
         notifier = notifier,
@@ -137,6 +129,21 @@ internal fun TestEnv.seedProfileProto(
             user_profile = UserProfileProto(id = id, username = username),
         ),
     )
+}
+
+internal suspend fun TestEnv.signIn(
+    identifier: String = "alice",
+    password: String = "password1",
+): AccountSessionResult {
+    val verification = repository.verifyAccount(identifier, password)
+    if (verification is AccountVerificationResult.Failed) {
+        return AccountSessionResult.Failed(verification.failure)
+    }
+    val result = repository.commitVerifiedAccount()
+    if (result is AccountSessionResult.Success) {
+        repository.refreshProfileIfStale()
+    }
+    return result
 }
 
 internal class InMemoryDataStore(
@@ -487,27 +494,6 @@ internal class FakeAccountDataChecker(
     override suspend fun snapshot(): AccountDataSnapshot {
         snapshotCalls++
         return snapshotAction?.invoke() ?: snapshot
-    }
-}
-
-internal class FakeAccountDataCleaner(
-    private val checker: FakeAccountDataChecker,
-    private val accountStateDataSource: AccountStateDataSource,
-) : AccountDataCleaner {
-    var clearCalls = 0
-        private set
-    var failure: Throwable? = null
-    var clearLastUserId = true
-    var afterClear: (suspend () -> Unit)? = null
-
-    override suspend fun clearAccountData() {
-        clearCalls++
-        failure?.let { throw it }
-        checker.snapshot = AccountDataSnapshot()
-        if (clearLastUserId) {
-            accountStateDataSource.clearLastUserId()
-        }
-        afterClear?.invoke()
     }
 }
 

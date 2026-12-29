@@ -6,6 +6,7 @@ import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataSnapshot
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.ProfileSyncState
+import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
@@ -305,7 +306,12 @@ class ProfileViewModelTest {
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val viewModel = ProfileViewModel(repository, accountDataChecker = accountDataChecker)
+            val viewModel =
+                ProfileViewModel(
+                    repository,
+                    FakeAccountSessionController(),
+                    accountDataChecker = accountDataChecker,
+                )
             runCurrent()
             block(viewModel)
         } finally {

@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.interaction.gainfulSelectable
-import com.yoke.gainful.model.RecentAccount
+import com.yoke.gainful.model.LocalAccount
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_plus
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,13 +60,13 @@ import kotlin.math.max
 private val AccountTileWidth = 70.dp
 
 /**
- * Swipeable recent-account carousel shown above the login card. The centered page is selected,
+ * Swipeable saved-account carousel shown above the login card. The centered page is selected,
  * items shrink continuously with their distance from the center, and settling a swipe commits
  * the centered account.
  */
 @Composable
-internal fun RecentAccountsRail(
-    accounts: List<RecentAccount>,
+internal fun SavedAccountsRail(
+    accounts: List<LocalAccount>,
     selectedUsername: String?,
     newAccountSelected: Boolean,
     newAccountLabel: String,

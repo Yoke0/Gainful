@@ -6,7 +6,7 @@ import com.yoke.gainful.common.extensions.formatCompactDateTime
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.data.account.AccountDataChecker
 import com.yoke.gainful.data.account.AccountDataSnapshot
-import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
@@ -41,7 +41,7 @@ class SettingsViewModel internal constructor(
     private val accountDataSnapshot: suspend () -> AccountDataSnapshot,
     private val getTransactionsWithAssets: suspend () -> List<TransactionWithAsset>,
     private val getTransactions: () -> Flow<List<Transaction>>,
-    private val accountSessionManager: AccountSessionManager? = null,
+    private val accountSessionController: AccountSessionController,
     private val syncStatusSource: SyncStatusSource? = null,
     private val retrySync: () -> Unit = {},
 ) : ViewModel() {
@@ -51,7 +51,7 @@ class SettingsViewModel internal constructor(
         authRepository: AuthRepository,
         getTransactionsUseCase: GetTransactionsUseCase,
         accountDataChecker: AccountDataChecker,
-        accountSessionManager: AccountSessionManager? = null,
+        accountSessionController: AccountSessionController,
         syncStatusSource: SyncStatusSource? = null,
         retrySync: () -> Unit = {},
     ) : this(
@@ -60,7 +60,7 @@ class SettingsViewModel internal constructor(
         accountDataSnapshot = { accountDataChecker.snapshot() },
         getTransactionsWithAssets = { getTransactionsWithAssetsOnceUseCase() },
         getTransactions = { getTransactionsUseCase() },
-        accountSessionManager = accountSessionManager,
+        accountSessionController = accountSessionController,
         syncStatusSource = syncStatusSource,
         retrySync = retrySync,
     )
@@ -204,8 +204,8 @@ class SettingsViewModel internal constructor(
                 dismissLogoutSheet()
             }
 
-            is SettingsIntent.Logout -> {
-                logout(intent.clearLocalData)
+            SettingsIntent.Logout -> {
+                logout()
             }
 
             is SettingsIntent.ShowSyncStatusSheet -> {
@@ -356,18 +356,14 @@ class SettingsViewModel internal constructor(
         }
     }
 
-    private fun logout(clearLocalData: Boolean) {
+    private fun logout() {
         if (_uiState.value.logoutInProgress) return
         logoutSheetJob?.cancel()
         logoutSheetJob = null
         _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
         viewModelScope.launch {
             try {
-                if (accountSessionManager != null) {
-                    accountSessionManager.logout()
-                } else {
-                    authRepository.logout(clearLocalData)
-                }
+                accountSessionController.logout()
                 _uiState.update {
                     it.copy(
                         logoutInProgress = false,

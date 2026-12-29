@@ -3,11 +3,12 @@ package com.yoke.gainful.feature.account.entry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.rest.Failure
-import com.yoke.gainful.data.account.AccountSessionManager
-import com.yoke.gainful.data.repository.AccountSessionResult
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.repository.LocalAccountRepository
+import com.yoke.gainful.feature.account.credential.CredentialError
+import com.yoke.gainful.feature.account.credential.CredentialOutcome
+import com.yoke.gainful.feature.account.credential.verifyCredentials
 import com.yoke.gainful.model.LocalAccount
-import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +18,7 @@ import kotlinx.coroutines.launch
 
 class AccountEntryViewModel(
     private val localAccountRepository: LocalAccountRepository,
-    private val accountSessionManager: AccountSessionManager,
+    private val accountSessionController: AccountSessionController,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(AccountEntryUiState())
     val uiState: StateFlow<AccountEntryUiState> = _uiState.asStateFlow()
@@ -41,7 +42,7 @@ class AccountEntryViewModel(
             }
         }
         viewModelScope.launch {
-            accountSessionManager.currentScope.collect { scope ->
+            accountSessionController.currentScope.collect { scope ->
                 _uiState.update { it.copy(currentAccountId = scope?.accountId) }
             }
         }
@@ -53,7 +54,7 @@ class AccountEntryViewModel(
                 _uiState.update {
                     it.copy(
                         isOpen = true,
-                        currentAccountId = accountSessionManager.currentScope.value?.accountId,
+                        currentAccountId = accountSessionController.currentScope.value?.accountId,
                         selectedAccount = null,
                         password = "",
                         isPasswordVisible = false,
@@ -161,9 +162,9 @@ class AccountEntryViewModel(
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
-                val sessionResult = accountSessionManager.enterAccount(account.username, state.password)
-                when (val result = sessionResult) {
-                    is AccountSessionResult.Success -> {
+                val outcome = accountSessionController.verifyCredentials(account.username, state.password)
+                when (outcome) {
+                    CredentialOutcome.Success -> {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -175,18 +176,21 @@ class AccountEntryViewModel(
                         }
                     }
 
-                    AccountSessionResult.SessionExpired -> {
+                    CredentialOutcome.SessionExpired -> {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
-                                error = AccountEntryError.SessionExpired,
+                                error = AccountEntryError.Credential(CredentialError.SessionExpired),
                             )
                         }
                     }
 
-                    is AccountSessionResult.Failed -> {
+                    is CredentialOutcome.Failed -> {
                         _uiState.update {
-                            it.copy(isLoading = false, error = result.toAccountEntryError())
+                            it.copy(
+                                isLoading = false,
+                                error = AccountEntryError.Credential(outcome.error),
+                            )
                         }
                     }
                 }
@@ -197,7 +201,10 @@ class AccountEntryViewModel(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = AccountEntryError.Failed(Failure.Transport.Unknown(e)),
+                        error =
+                            AccountEntryError.Credential(
+                                CredentialError.Failed(Failure.Transport.Unknown(e)),
+                            ),
                     )
                 }
             }
@@ -211,7 +218,7 @@ class AccountEntryViewModel(
         _uiState.update { it.copy(removeLoading = true, removeError = null) }
         viewModelScope.launch {
             try {
-                val removed = accountSessionManager.removeAccount(account.id)
+                val removed = accountSessionController.removeAccount(account.id)
                 if (removed) {
                     _uiState.update {
                         it.copy(
@@ -258,21 +265,12 @@ data class AccountEntryUiState(
 )
 
 sealed interface AccountEntryError {
-    data object InvalidCredentials : AccountEntryError
-
-    data object SessionExpired : AccountEntryError
+    data class Credential(val error: CredentialError) : AccountEntryError
 
     data object RemoveFailed : AccountEntryError
 
     data class Failed(val failure: Failure) : AccountEntryError
 }
-
-private fun AccountSessionResult.Failed.toAccountEntryError(): AccountEntryError =
-    if (failure is Failure.Http && failure.status == HttpStatusCode.Unauthorized) {
-        AccountEntryError.InvalidCredentials
-    } else {
-        AccountEntryError.Failed(failure)
-    }
 
 sealed interface AccountEntryIntent {
     data object Open : AccountEntryIntent

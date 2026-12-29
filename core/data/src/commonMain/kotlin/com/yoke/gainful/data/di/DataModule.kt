@@ -1,9 +1,9 @@
 package com.yoke.gainful.data.di
 
 import com.yoke.gainful.data.account.AccountDataChecker
-import com.yoke.gainful.data.account.AccountDataCleaner
 import com.yoke.gainful.data.account.AccountDataScopeFactory
 import com.yoke.gainful.data.account.AccountDataScopeProvider
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.account.AccountSessionManager
 import com.yoke.gainful.data.account.ActiveAccountDataManager
 import com.yoke.gainful.data.account.ActiveAppSettingsRepository
@@ -47,7 +47,6 @@ import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.datastore.AccountStateDataSource
 import com.yoke.gainful.datastore.ImportDataSource
 import com.yoke.gainful.datastore.MigrationDataSource
-import com.yoke.gainful.datastore.RecentAccountsDataSource
 import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.datastore.UserDataSource
@@ -83,7 +82,6 @@ val dataModule =
         single<MigrationDataHandler> { get<TransactionMigrationStore>() }
         single { ActiveAccountDataManager(get()) }
         single<AccountDataChecker> { get<ActiveAccountDataManager>() }
-        single<AccountDataCleaner> { get<ActiveAccountDataManager>() }
         single {
             DefaultAccountDataManager(
                 transactionDao = get(),
@@ -110,9 +108,7 @@ val dataModule =
                 sessionExpiryNotifier = get<SessionExpiryNotifier>(),
                 userDataSource = get<UserDataSource>(),
                 accountStateDataSource = get<AccountStateDataSource>(),
-                recentAccountsDataSource = get<RecentAccountsDataSource>(),
                 accountDataChecker = get<DefaultAccountDataManager>(),
-                accountDataCleaner = get<DefaultAccountDataManager>(),
                 syncLifecycleRegistry = get<SyncLifecycleRegistry>(),
                 deviceInfoProvider = get(),
                 localAccountRepository = get(),
@@ -126,8 +122,7 @@ val dataModule =
                 activeSession = get(),
                 scopeFactory = get(),
                 scopeProvider = get(),
-                recentAccounts = get(),
-                legacyAuth = get<AuthRepository>(),
             )
         }
+        single<AccountSessionController> { get<AccountSessionManager>() }
     }

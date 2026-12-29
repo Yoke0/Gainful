@@ -19,7 +19,7 @@ val settingsViewModelModule =
                 authRepository = get(),
                 getTransactionsUseCase = get(),
                 accountDataChecker = get(),
-                accountSessionManager = get(),
+                accountSessionController = get(),
                 syncStatusSource = get<SyncStatusService>(),
                 retrySync = syncCoordinator::retrySync,
             )

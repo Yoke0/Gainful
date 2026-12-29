@@ -153,8 +153,8 @@ class AuthRepositoryProfileUpdateTest {
 
     private suspend fun loggedInEnv(backgroundScope: CoroutineScope): TestEnv {
         val env = createTestEnv(backgroundScope)
-        val result = env.repository.login("alice", "password1")
-        assertEquals(AuthActionResult.Success, result)
+        val result = env.signIn()
+        assertEquals(AccountSessionResult.Success("user-1"), result)
         assertIs<AuthState.Authenticated>(env.repository.authState.value)
         return env
     }

@@ -12,6 +12,7 @@ import com.yoke.gainful.data.repository.LogoutResult
 import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.feature.settings.model.CsvConfig
+import com.yoke.gainful.feature.settings.testing.FakeAccountSessionController
 import com.yoke.gainful.feature.settings.testing.FakeAuthRepository
 import com.yoke.gainful.file.CsvSaveResult
 import com.yoke.gainful.model.AppSettings
@@ -443,21 +444,21 @@ class SettingsViewModelTest {
     fun logout_disablesDuplicateRequestsUntilComplete() =
         runTest {
             val completed = CompletableDeferred<Unit>()
-            val auth =
-                FakeAuthRepository(
+            val controller =
+                FakeAccountSessionController(
                     logoutAction = {
                         completed.await()
-                        LogoutResult(serverRevoked = true, localDataCleared = false)
+                        LogoutResult(serverRevoked = true, localDataCleared = true)
                     },
                 )
-            withViewModel(auth = auth) { vm ->
+            withViewModel(controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
-                assertEquals(1, auth.logoutCalls)
+                assertEquals(1, controller.logoutCalls)
                 assertTrue(vm.uiState.value.logoutInProgress)
                 completed.complete(Unit)
                 runCurrent()
@@ -468,16 +469,16 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun logout_signOutOnly_callsRepositoryWithFalseAndCloses() =
+    fun logout_callsControllerAndCloses() =
         runTest {
-            val auth = FakeAuthRepository()
-            withViewModel(auth = auth) { vm ->
+            val controller = FakeAccountSessionController()
+            withViewModel(controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
-                assertEquals(listOf(false), auth.logoutClearLocalDataArgs)
+                assertEquals(1, controller.logoutCalls)
                 assertFalse(vm.uiState.value.showLogoutConfirm)
                 assertFalse(vm.uiState.value.logoutInProgress)
                 assertFalse(vm.uiState.value.logoutError)
@@ -486,46 +487,27 @@ class SettingsViewModelTest {
         }
 
     @Test
-    fun logout_clearAccountData_callsRepositoryWithTrueAndCloses() =
-        runTest {
-            val auth = FakeAuthRepository()
-            val checker = FakeAccountDataChecker(data = AccountDataSnapshot(pendingSyncCount = 2))
-            withViewModel(auth = auth, accountDataChecker = checker) { vm ->
-                runCurrent()
-                vm.onIntent(SettingsIntent.ShowLogoutConfirm)
-                runCurrent()
-                assertEquals(2, vm.uiState.value.pendingSyncCount)
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = true))
-                runCurrent()
-                assertEquals(listOf(true), auth.logoutClearLocalDataArgs)
-                assertFalse(vm.uiState.value.showLogoutConfirm)
-                assertFalse(vm.uiState.value.logoutInProgress)
-                assertEquals(0, vm.uiState.value.pendingSyncCount)
-            }
-        }
-
-    @Test
     fun logoutFailure_keepsConfirmationAndAllowsRetry() =
         runTest {
             var calls = 0
-            val auth =
-                FakeAuthRepository(
-                    logoutAction = { clearLocalData ->
+            val controller =
+                FakeAccountSessionController(
+                    logoutAction = {
                         calls++
                         if (calls == 1) error("logout failed")
-                        LogoutResult(serverRevoked = true, localDataCleared = clearLocalData)
+                        LogoutResult(serverRevoked = true, localDataCleared = true)
                     },
                 )
-            withViewModel(auth = auth) { vm ->
+            withViewModel(controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
                 assertTrue(vm.uiState.value.logoutError)
                 assertTrue(vm.uiState.value.showLogoutConfirm)
                 assertFalse(vm.uiState.value.logoutInProgress)
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
                 assertEquals(2, calls)
                 assertFalse(vm.uiState.value.logoutError)
@@ -536,8 +518,8 @@ class SettingsViewModelTest {
     @Test
     fun dismissLogoutConfirm_doesNotLogout() =
         runTest {
-            val auth = FakeAuthRepository()
-            withViewModel(auth = auth) { vm ->
+            val controller = FakeAccountSessionController()
+            withViewModel(controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
@@ -545,8 +527,7 @@ class SettingsViewModelTest {
                 vm.onIntent(SettingsIntent.DismissLogoutConfirm)
                 runCurrent()
                 assertFalse(vm.uiState.value.showLogoutConfirm)
-                assertEquals(0, auth.logoutCalls)
-                assertTrue(auth.logoutClearLocalDataArgs.isEmpty())
+                assertEquals(0, controller.logoutCalls)
             }
         }
 
@@ -554,18 +535,18 @@ class SettingsViewModelTest {
     fun dismissDuringLogout_isIgnoredAndFailureStaysVisible() =
         runTest {
             val completed = CompletableDeferred<Unit>()
-            val auth =
-                FakeAuthRepository(
+            val controller =
+                FakeAccountSessionController(
                     logoutAction = {
                         completed.await()
                         error("logout failed")
                     },
                 )
-            withViewModel(auth = auth) { vm ->
+            withViewModel(controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
                 assertTrue(vm.uiState.value.logoutInProgress)
                 vm.onIntent(SettingsIntent.DismissLogoutConfirm)
@@ -586,22 +567,23 @@ class SettingsViewModelTest {
     fun serverRevocationFailure_closesSheetAndLeavesNoticeToRepository() =
         runTest {
             val notice = AuthNotice(id = 1L, messages = listOf(AuthNoticeMessage.SERVER_SESSION_MAY_REMAIN))
-            val auth =
-                FakeAuthRepository(
-                    logoutAction = { clearLocalData ->
-                        noticeFlow.value = notice
-                        LogoutResult(serverRevoked = false, localDataCleared = clearLocalData)
+            val auth = FakeAuthRepository()
+            val controller =
+                FakeAccountSessionController(
+                    logoutAction = {
+                        auth.noticeFlow.value = notice
+                        LogoutResult(serverRevoked = false, localDataCleared = true)
                     },
                 )
-            withViewModel(auth = auth) { vm ->
+            withViewModel(auth = auth, controller = controller) { vm ->
                 runCurrent()
                 vm.onIntent(SettingsIntent.ShowLogoutConfirm)
                 runCurrent()
-                vm.onIntent(SettingsIntent.Logout(clearLocalData = false))
+                vm.onIntent(SettingsIntent.Logout)
                 runCurrent()
                 assertFalse(vm.uiState.value.showLogoutConfirm)
                 assertFalse(vm.uiState.value.logoutError)
-                assertEquals(listOf(false), auth.logoutClearLocalDataArgs)
+                assertEquals(1, controller.logoutCalls)
                 assertEquals(notice, auth.notice.value)
             }
         }
@@ -609,6 +591,7 @@ class SettingsViewModelTest {
     private suspend fun TestScope.withViewModel(
         repository: FakeSettingsRepository = FakeSettingsRepository(),
         auth: FakeAuthRepository = FakeAuthRepository(),
+        controller: FakeAccountSessionController = FakeAccountSessionController(),
         accountDataChecker: FakeAccountDataChecker = FakeAccountDataChecker(),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         export: suspend () -> List<TransactionWithAsset> = { listOf(item("a")) },
@@ -624,6 +607,7 @@ class SettingsViewModelTest {
                 accountDataSnapshot = { accountDataChecker.snapshot() },
                 getTransactionsWithAssets = export,
                 getTransactions = { transactions },
+                accountSessionController = controller,
                 syncStatusSource = syncStatusSource,
                 retrySync = retrySync,
             )

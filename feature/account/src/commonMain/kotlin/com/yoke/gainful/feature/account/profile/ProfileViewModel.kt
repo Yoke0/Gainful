@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.account.AccountDataChecker
-import com.yoke.gainful.data.account.AccountSessionManager
+import com.yoke.gainful.data.account.AccountSessionController
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.model.UserProfile
@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 class ProfileViewModel(
     private val authRepository: AuthRepository,
-    private val accountSessionManager: AccountSessionManager? = null,
+    private val accountSessionController: AccountSessionController,
     private val accountDataChecker: AccountDataChecker? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ProfileUiState())
@@ -122,12 +122,11 @@ class ProfileViewModel(
     }
 
     private fun confirmLogout() {
-        val manager = accountSessionManager ?: return
         if (_uiState.value.logoutInProgress) return
         _uiState.update { it.copy(logoutInProgress = true, logoutError = false) }
         viewModelScope.launch {
             try {
-                manager.logout()
+                accountSessionController.logout()
                 _uiState.update {
                     it.copy(
                         showLogoutConfirm = false,

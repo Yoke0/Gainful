@@ -26,16 +26,22 @@ import com.yoke.gainful.navigation.Navigator
 import org.koin.compose.viewmodel.koinViewModel
 
 fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
-    entry<LoginNavKey> {
+    entry<LoginNavKey> { key ->
         val viewModel = koinViewModel<LoginViewModel>()
         LoginScreen(
             viewModel = viewModel,
             onBack = { navigator.goBack() },
-            onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
+            onNavigateToRegister = { navigator.navigate(RegisterNavKey(key.mode)) },
             onNavigateToForgotPassword = { initialEmail ->
-                navigator.navigate(ForgotPasswordNavKey(initialEmail = initialEmail.orEmpty()))
+                navigator.navigate(
+                    ForgotPasswordNavKey(
+                        initialEmail = initialEmail.orEmpty(),
+                        mode = key.mode,
+                    ),
+                )
             },
             onLoginSuccess = { navigator.goBack() },
+            mode = key.mode,
         )
     }
     entry<LoginWithIdentifierNavKey> { key ->
@@ -49,12 +55,13 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             viewModel = viewModel,
             initialIdentifier = key.identifier,
             onBack = { navigator.goBack() },
-            onNavigateToRegister = { navigator.navigate(RegisterNavKey) },
+            onNavigateToRegister = { navigator.navigate(RegisterNavKey(key.mode)) },
             onNavigateToForgotPassword = { initialEmail ->
                 navigator.navigate(
                     ForgotPasswordNavKey(
                         initialEmail = initialEmail.orEmpty(),
                         exitRegistration = key.exitRegistration,
+                        mode = key.mode,
                     ),
                 )
             },
@@ -65,22 +72,35 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
                     navigator.goBack()
                 }
             },
+            mode = key.mode,
         )
     }
-    entry<RegisterNavKey> {
+    entry<RegisterNavKey> { key ->
         val viewModel = koinViewModel<RegisterViewModel>()
         RegisterScreen(
             viewModel = viewModel,
             onBack = { navigator.goBack() },
             onNavigateToLogin = { identifier ->
                 if (identifier != null) {
-                    navigator.navigate(LoginWithIdentifierNavKey(identifier, exitRegistration = true))
+                    navigator.navigate(
+                        LoginWithIdentifierNavKey(
+                            identifier,
+                            exitRegistration = true,
+                            mode = key.mode,
+                        ),
+                    )
                 } else {
                     navigator.goBack()
                 }
             },
             onNavigateToForgotPassword = { email ->
-                navigator.navigate(ForgotPasswordNavKey(initialEmail = email, exitRegistration = true))
+                navigator.navigate(
+                    ForgotPasswordNavKey(
+                        initialEmail = email,
+                        exitRegistration = true,
+                        mode = key.mode,
+                    ),
+                )
             },
             onReturnToCurrentAccount = {
                 navigator.resetSubStackTo(navigator.state.currentTopLevelKey)
@@ -98,7 +118,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
             avatarEditorViewModel = avatarEditorViewModel,
             accountEntryViewModel = accountEntryViewModel,
             onBack = { navigator.goBack() },
-            onAddAccount = { navigator.navigate(LoginNavKey) },
+            onAddAccount = { navigator.navigate(LoginNavKey(LoginEntryMode.AddAccount)) },
             onNavigateToAccountSecurity = { navigator.navigate(AccountSecurityNavKey) },
         )
     }
@@ -131,6 +151,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
                     LoginWithIdentifierNavKey(
                         identifier = email,
                         exitRegistration = key.exitRegistration,
+                        mode = key.mode,
                     ),
                 )
             },
@@ -139,6 +160,7 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
                     LoginWithIdentifierNavKey(
                         identifier = email,
                         exitRegistration = key.exitRegistration,
+                        mode = key.mode,
                     ),
                 )
             },
