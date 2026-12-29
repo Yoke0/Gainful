@@ -73,6 +73,7 @@ fun GainfulSideSheet(
     dismissEnabled: Boolean = true,
     contentScrollable: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
+    feedback: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var panelWidthPx by remember { mutableIntStateOf(0) }
@@ -204,6 +205,7 @@ fun GainfulSideSheet(
                     contentWindowInsets = contentWindowInsets,
                     contentBottomPadding = if (footer == null) 24.dp else 0.dp,
                     footerWindowInsets = footerWindowInsets,
+                    feedback = feedback,
                     footerModifier =
                         Modifier
                             .padding(horizontal = 24.dp)

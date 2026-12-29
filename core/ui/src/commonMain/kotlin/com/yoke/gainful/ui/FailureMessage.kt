@@ -22,6 +22,8 @@ import gainful.core.ui.generated.resources.failure_unauthorized
 import gainful.core.ui.generated.resources.failure_unknown
 import gainful.core.ui.generated.resources.failure_unsupported_media_type
 import io.ktor.http.HttpStatusCode
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -45,76 +47,83 @@ fun FailureMessage(
  */
 @Composable
 fun failureMessageText(failure: Failure?): String =
+    stringResource(failureMessageResource(failure))
+
+/** Suspending variant for event collectors that cannot call composables. */
+suspend fun failureMessage(failure: Failure?): String =
+    getString(failureMessageResource(failure))
+
+private fun failureMessageResource(failure: Failure?): StringResource =
     when (failure) {
         null -> {
-            stringResource(Res.string.failure_unknown)
+            Res.string.failure_unknown
         }
 
         is Failure.Http -> {
             when (failure.status) {
                 HttpStatusCode.BadRequest -> {
-                    stringResource(Res.string.failure_bad_request)
+                    Res.string.failure_bad_request
                 }
 
                 HttpStatusCode.Unauthorized -> {
-                    stringResource(Res.string.failure_unauthorized)
+                    Res.string.failure_unauthorized
                 }
 
                 HttpStatusCode.Forbidden -> {
-                    stringResource(Res.string.failure_forbidden)
+                    Res.string.failure_forbidden
                 }
 
                 HttpStatusCode.NotFound -> {
-                    stringResource(Res.string.failure_not_found)
+                    Res.string.failure_not_found
                 }
 
                 HttpStatusCode.MethodNotAllowed -> {
-                    stringResource(Res.string.failure_method_not_allowed)
+                    Res.string.failure_method_not_allowed
                 }
 
                 HttpStatusCode.Conflict -> {
-                    stringResource(Res.string.failure_conflict)
+                    Res.string.failure_conflict
                 }
 
                 HttpStatusCode.PayloadTooLarge -> {
-                    stringResource(Res.string.failure_payload_too_large)
+                    Res.string.failure_payload_too_large
                 }
 
                 HttpStatusCode.UnsupportedMediaType -> {
-                    stringResource(Res.string.failure_unsupported_media_type)
+                    Res.string.failure_unsupported_media_type
                 }
 
                 HttpStatusCode.TooManyRequests -> {
-                    stringResource(Res.string.failure_rate_limited)
+                    Res.string.failure_rate_limited
                 }
 
                 HttpStatusCode.InternalServerError -> {
-                    stringResource(Res.string.failure_server)
+                    Res.string.failure_server
                 }
 
                 else -> {
                     if (failure.status.value >= 500) {
-                        stringResource(Res.string.failure_server)
+                        Res.string.failure_server
                     } else {
-                        stringResource(Res.string.failure_unknown)
+                        Res.string.failure_unknown
                     }
                 }
             }
         }
 
         is Failure.Transport.Network -> {
-            stringResource(Res.string.failure_network)
+            Res.string.failure_network
         }
 
         is Failure.Transport.Timeout -> {
-            stringResource(Res.string.failure_timeout)
+            Res.string.failure_timeout
         }
 
         is Failure.Transport.Serialization -> {
-            stringResource(Res.string.failure_serialization)
+            Res.string.failure_serialization
         }
 
         is Failure.Transport.Unknown -> {
-            stringResource(Res.string.failure_unknown)
+            Res.string.failure_unknown
         }
     }

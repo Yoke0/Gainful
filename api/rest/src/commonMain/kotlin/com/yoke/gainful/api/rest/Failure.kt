@@ -52,3 +52,6 @@ val Failure.canRetry: Boolean
             is Failure.Http -> status == HttpStatusCode.TooManyRequests || status.value >= 500
             is Failure.Transport -> this !is Failure.Transport.Unknown
         }
+
+/** Wraps an unexpected throwable as a UI-mappable [Failure] without leaking its message. */
+fun Throwable.toFailure(): Failure = this as? Failure ?: Failure.Transport.Unknown(this)

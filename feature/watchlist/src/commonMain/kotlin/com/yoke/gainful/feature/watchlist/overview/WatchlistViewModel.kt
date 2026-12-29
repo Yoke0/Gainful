@@ -2,7 +2,9 @@ package com.yoke.gainful.feature.watchlist.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.WatchlistRules
+import com.yoke.gainful.api.rest.toFailure
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
@@ -17,6 +19,7 @@ import com.yoke.gainful.model.WatchlistAddResult
 import com.yoke.gainful.model.WatchlistItem
 import com.yoke.gainful.sync.StockPriceFetchService
 import com.yoke.gainful.ui.EventChannel
+import com.yoke.gainful.ui.SnackbarEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -76,8 +80,12 @@ class WatchlistViewModel internal constructor(
 
     private val _events = EventChannel<WatchlistEvent>()
     val events = _events.events
+    private val _snackbarEvents = EventChannel<SnackbarEvent>()
+    val snackbarEvents = _snackbarEvents.events
+    private val searchRetry = MutableStateFlow(0)
 
     private var pollingJob: Job? = null
+    private var watchlistJob: Job? = null
     private val mutationMutex = Mutex()
     private var observedItems: List<WatchlistItem> = emptyList()
     private var pendingOrder: List<String>? = null
@@ -104,6 +112,7 @@ class WatchlistViewModel internal constructor(
                             searchResults = emptyList(),
                             searchQuotes = emptyMap(),
                             isSearching = intent.query.isNotBlank(),
+                            searchError = null,
                         )
                     }
                 }
@@ -124,34 +133,55 @@ class WatchlistViewModel internal constructor(
             WatchlistIntent.ToggleEdit -> {
                 toggleEdit()
             }
+
+            WatchlistIntent.RetrySearch -> {
+                _uiState.update {
+                    it.copy(isSearching = it.query.isNotBlank(), searchError = null)
+                }
+                searchRetry.update { it + 1 }
+            }
+
+            WatchlistIntent.RetryLoad -> {
+                watchlistJob?.cancel()
+                _uiState.update { it.copy(isLoading = true, loadError = null) }
+                observeWatchlist()
+            }
         }
     }
 
     private fun observeWatchlist() {
-        viewModelScope.launch {
-            var errorReported = false
-            getWatchlist()
-                .retryWhen { error, _ ->
-                    _uiState.update { it.copy(isLoading = false) }
-                    if (!errorReported) {
-                        errorReported = true
-                        _events.send(WatchlistEvent.Error(error.message))
-                    }
-                    delay(OBSERVE_RETRY_MS.milliseconds)
-                    true
-                }
-                .collect { items ->
-                    errorReported = false
-                    pendingRemovals = pendingRemovals.intersect(items.map { it.quoteId }.toSet())
-                    observedItems = items.filterNot { it.quoteId in pendingRemovals }
-                    pendingOrder =
-                        pendingOrder?.filter { id ->
-                            items.any { it.quoteId == id }
+        watchlistJob =
+            viewModelScope.launch {
+                var errorReported = false
+                getWatchlist()
+                    .retryWhen { error, _ ->
+                        val hasItems = _uiState.value.items.isNotEmpty()
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                loadError = if (hasItems) null else error.toFailure(),
+                            )
                         }
-                    if (items.map { it.quoteId } == pendingOrder) pendingOrder = null
-                    updateObservedItems()
-                }
-        }
+                        if (hasItems && !errorReported) {
+                            errorReported = true
+                            _snackbarEvents.send(SnackbarEvent.Error(failure = error.toFailure()))
+                        }
+                        delay(OBSERVE_RETRY_MS.milliseconds)
+                        true
+                    }
+                    .collect { items ->
+                        errorReported = false
+                        _uiState.update { it.copy(loadError = null) }
+                        pendingRemovals = pendingRemovals.intersect(items.map { it.quoteId }.toSet())
+                        observedItems = items.filterNot { it.quoteId in pendingRemovals }
+                        pendingOrder =
+                            pendingOrder?.filter { id ->
+                                items.any { it.quoteId == id }
+                            }
+                        if (items.map { it.quoteId } == pendingOrder) pendingOrder = null
+                        updateObservedItems()
+                    }
+            }
     }
 
     private fun observeLocalEntryCount() {
@@ -180,31 +210,65 @@ class WatchlistViewModel internal constructor(
 
     private fun observeSearchQuery() {
         viewModelScope.launch {
-            _uiState
-                .map { it.query }
+            combine(_uiState.map { it.query }, searchRetry) { query, retry -> query to retry }
                 .distinctUntilChanged()
-                .collectLatest { query ->
+                .collectLatest { (query, _) ->
                     if (query.isBlank()) return@collectLatest
                     // Delay inside collectLatest so a new keystroke cancels work immediately.
                     delay(SEARCH_DEBOUNCE_MS.milliseconds)
-                    val results = watchlistAttempt { searchAssets(query) }.getOrDefault(emptyList())
-                    val quotes =
-                        if (results.isEmpty()) {
-                            emptyMap()
+                    val results = watchlistAttempt { searchAssets(query) }
+                    val assets = results.getOrNull()
+                    if (assets == null) {
+                        val failure = results.exceptionOrNull()?.toFailure() ?: Failure.Transport.Unknown()
+                        _uiState.update { state ->
+                            if (state.query != query) {
+                                state
+                            } else {
+                                state.copy(
+                                    searchResults = emptyList(),
+                                    searchQuotes = emptyMap(),
+                                    isSearching = false,
+                                    searchError = failure,
+                                )
+                            }
+                        }
+                        return@collectLatest
+                    }
+                    val quoteResult =
+                        if (assets.isEmpty()) {
+                            Result.success(emptyMap())
                         } else {
                             watchlistAttempt {
-                                getBatchQuotes(results.mapNotNull { it.quoteId.takeIf(String::isNotBlank) })
+                                getBatchQuotes(assets.mapNotNull { it.quoteId.takeIf(String::isNotBlank) })
                                     .associateBy { it.code }
-                            }.getOrDefault(emptyMap())
+                            }
                         }
+                    val quotes = quoteResult.getOrNull()
+                    if (quotes == null) {
+                        val failure = quoteResult.exceptionOrNull()?.toFailure() ?: Failure.Transport.Unknown()
+                        _uiState.update { state ->
+                            if (state.query != query) {
+                                state
+                            } else {
+                                state.copy(
+                                    searchResults = emptyList(),
+                                    searchQuotes = emptyMap(),
+                                    isSearching = false,
+                                    searchError = failure,
+                                )
+                            }
+                        }
+                        return@collectLatest
+                    }
                     _uiState.update { state ->
                         if (state.query != query) {
                             state
                         } else {
                             state.copy(
-                                searchResults = results.sortedBy { it.quoteId in state.followedQuoteIds },
+                                searchResults = assets.sortedBy { it.quoteId in state.followedQuoteIds },
                                 searchQuotes = quotes,
                                 isSearching = false,
+                                searchError = null,
                             )
                         }
                     }
@@ -234,7 +298,7 @@ class WatchlistViewModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _events.send(WatchlistEvent.Error(e.message))
+                _snackbarEvents.send(SnackbarEvent.Error(failure = e.toFailure()))
             }
         }
     }
@@ -258,7 +322,7 @@ class WatchlistViewModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _events.send(WatchlistEvent.Error(e.message))
+                _snackbarEvents.send(SnackbarEvent.Error(failure = e.toFailure()))
             }
         }
     }
@@ -283,7 +347,7 @@ class WatchlistViewModel internal constructor(
                     pendingOrder = null
                     updateObservedItems()
                 }
-                _events.send(WatchlistEvent.Error(e.message))
+                _snackbarEvents.send(SnackbarEvent.Error(failure = e.toFailure()))
             }
         }
     }
@@ -346,11 +410,13 @@ class WatchlistViewModel internal constructor(
 data class WatchlistUiState(
     val items: List<WatchlistItem> = emptyList(),
     val isLoading: Boolean = true,
+    val loadError: Failure? = null,
     val editMode: Boolean = false,
     val query: String = "",
     val searchResults: List<Asset> = emptyList(),
     val searchQuotes: Map<String, StockQuote> = emptyMap(),
     val isSearching: Boolean = false,
+    val searchError: Failure? = null,
     val lastUpdated: Long? = null,
     val localEntryCount: Int = 0,
 ) {

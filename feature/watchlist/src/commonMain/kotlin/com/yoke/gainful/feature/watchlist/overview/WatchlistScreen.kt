@@ -50,16 +50,22 @@ import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchBar
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistSearchPanel
 import com.yoke.gainful.feature.watchlist.overview.components.WatchlistToolbar
 import com.yoke.gainful.timeago.rememberTimeAgoText
+import com.yoke.gainful.ui.GainfulErrorPage
+import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
+import com.yoke.gainful.ui.ObserveSnackbarEvents
 import gainful.feature.watchlist.generated.resources.Res
 import gainful.feature.watchlist.generated.resources.cancel
 import gainful.feature.watchlist.generated.resources.confirm
 import gainful.feature.watchlist.generated.resources.delete
+import gainful.feature.watchlist.generated.resources.load_failed
+import gainful.feature.watchlist.generated.resources.load_failed_desc
 import gainful.feature.watchlist.generated.resources.market_updated
 import gainful.feature.watchlist.generated.resources.market_updated_unknown
 import gainful.feature.watchlist.generated.resources.operation_failed
 import gainful.feature.watchlist.generated.resources.remove_confirm_message
 import gainful.feature.watchlist.generated.resources.remove_confirm_title
+import gainful.feature.watchlist.generated.resources.retry
 import gainful.feature.watchlist.generated.resources.watchlist_followed_ago
 import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_body
 import gainful.feature.watchlist.generated.resources.watchlist_limit_reached_title
@@ -78,6 +84,13 @@ fun WatchlistScreen(
     onStockClick: (String, String, String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = LocalSnackbarHostState.current
+    val operationFailedMessage = stringResource(Res.string.operation_failed)
+    ObserveSnackbarEvents(
+        events = viewModel.snackbarEvents,
+        snackbarHostState = snackbarHostState,
+        fallbackMessage = operationFailedMessage,
+    )
 
     WatchlistScreen(
         uiState = uiState,
@@ -143,7 +156,6 @@ private fun WatchlistScreen(
     var highlightedQuoteId by remember { mutableStateOf<String?>(null) }
     var pendingScrollToBottom by remember { mutableStateOf(false) }
     var pendingRemovalQuoteId by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<WatchlistEvent.Error?>(null) }
     var limitReachedLimit by remember { mutableStateOf<Int?>(null) }
     val currentUiState by rememberUpdatedState(uiState)
     val currentOnIntent by rememberUpdatedState(onIntent)
@@ -168,7 +180,6 @@ private fun WatchlistScreen(
                 is WatchlistEvent.Added -> {
                     // A successful add is a programmatic edit, not a ViewModel value echo.
                     searchState.clearText()
-                    error = null
                     focusManager.clearFocus()
                     highlightedQuoteId = event.quoteId
                     if (currentUiState.items.any { it.quoteId == event.quoteId }) {
@@ -178,13 +189,7 @@ private fun WatchlistScreen(
                     }
                 }
 
-                is WatchlistEvent.Error -> {
-                    pendingRemovalQuoteId = null
-                    error = event
-                }
-
                 is WatchlistEvent.LimitReached -> {
-                    error = null
                     limitReachedLimit = event.limit
                 }
             }
@@ -224,29 +229,6 @@ private fun WatchlistScreen(
                         )
                     }
                 }
-            },
-        )
-    }
-
-    error?.let { failure ->
-        GainfulDialog(
-            title = stringResource(Res.string.operation_failed),
-            onDismiss = { error = null },
-            content = {
-                failure.message?.takeIf { it.isNotBlank() }?.let { message ->
-                    Text(
-                        text = message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            buttons = {
-                PrimaryButton(
-                    label = stringResource(Res.string.confirm),
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { error = null },
-                )
             },
         )
     }
@@ -327,6 +309,8 @@ private fun WatchlistScreen(
                             followedQuoteIds = uiState.followedQuoteIds,
                             atLimit = uiState.isAtLimit,
                             isSearching = uiState.isSearching,
+                            searchFailed = uiState.searchError != null,
+                            onRetrySearch = { onIntent(WatchlistIntent.RetrySearch) },
                             onResultClick = { asset -> onIntent(WatchlistIntent.AddResult(asset)) },
                             listState = searchListState,
                             firstResultFocusRequester = firstSearchResultFocusRequester,
@@ -371,6 +355,16 @@ private fun WatchlistScreen(
                                 ) {
                                     LoadingDots()
                                 }
+                            }
+
+                            uiState.loadError != null && uiState.items.isEmpty() -> {
+                                GainfulErrorPage(
+                                    title = stringResource(Res.string.load_failed),
+                                    description = stringResource(Res.string.load_failed_desc),
+                                    onRetry = { onIntent(WatchlistIntent.RetryLoad) },
+                                    retryLabel = stringResource(Res.string.retry),
+                                    backLabel = "",
+                                )
                             }
 
                             uiState.items.isEmpty() -> {

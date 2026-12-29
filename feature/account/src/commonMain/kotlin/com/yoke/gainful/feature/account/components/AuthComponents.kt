@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,6 +23,11 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.ui.LocalSnackbarHostState
+import com.yoke.gainful.ui.SnackbarTone
+import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_alert
 import org.jetbrains.compose.resources.painterResource
@@ -81,6 +87,25 @@ internal fun AuthErrorRow(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+internal fun AuthFailureSnackbarEffect(
+    failure: Failure?,
+    onConsumed: () -> Unit,
+) {
+    val snackbarHostState = LocalSnackbarHostState.current
+    val message = failure?.let { failureMessageText(it) }
+
+    LaunchedEffect(failure) {
+        if (failure != null && message != null) {
+            snackbarHostState.showGainfulSnackbar(
+                message = message,
+                tone = SnackbarTone.Error,
+            )
+            onConsumed()
+        }
     }
 }
 

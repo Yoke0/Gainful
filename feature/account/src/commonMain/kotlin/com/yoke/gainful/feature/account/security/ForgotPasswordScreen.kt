@@ -41,6 +41,7 @@ import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
+import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
@@ -48,7 +49,6 @@ import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
-import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_key
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_mail
@@ -114,6 +114,10 @@ fun ForgotPasswordScreen(
     onDone: (String) -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    AuthFailureSnackbarEffect(
+        failure = (uiState.error as? ForgotPasswordError.Failed)?.failure,
+        onConsumed = { viewModel.onIntent(ForgotPasswordIntent.ClearError) },
+    )
     LaunchedEffect(initialEmail) {
         if (initialEmail.isNotBlank()) {
             viewModel.onIntent(ForgotPasswordIntent.SetInitialEmail(initialEmail))
@@ -514,7 +518,7 @@ private fun forgotPasswordErrorText(error: ForgotPasswordError?): String? =
         }
 
         is ForgotPasswordError.Failed -> {
-            failureMessageText(error.failure)
+            null
         }
 
         null -> {

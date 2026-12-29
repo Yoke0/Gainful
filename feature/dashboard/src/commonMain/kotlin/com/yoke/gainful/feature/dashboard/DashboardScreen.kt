@@ -35,15 +35,18 @@ import com.yoke.gainful.feature.dashboard.components.DashboardTrendCardMinHeight
 import com.yoke.gainful.feature.dashboard.components.PnlOverviewCard
 import com.yoke.gainful.feature.dashboard.components.dashboardHoldingsSectionHeight
 import com.yoke.gainful.model.PnlPeriodType
+import com.yoke.gainful.ui.GainfulErrorPage
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.ObserveSnackbarEvents
 import com.yoke.gainful.ui.formatMonthDayText
 import gainful.feature.dashboard.generated.resources.Res
 import gainful.feature.dashboard.generated.resources.load_failed
+import gainful.feature.dashboard.generated.resources.load_failed_desc
 import gainful.feature.dashboard.generated.resources.pnl_detail_date_range
 import gainful.feature.dashboard.generated.resources.pnl_detail_day_format
 import gainful.feature.dashboard.generated.resources.pnl_year_label
 import gainful.feature.dashboard.generated.resources.pnl_year_month_label
+import gainful.feature.dashboard.generated.resources.retry
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.stringResource
@@ -106,6 +109,16 @@ private fun DashboardScreen(
                 ) {
                     LoadingDots()
                 }
+            }
+
+            uiState.loadError != null && !uiState.hasPortfolioData -> {
+                GainfulErrorPage(
+                    title = stringResource(Res.string.load_failed),
+                    description = stringResource(Res.string.load_failed_desc),
+                    onRetry = { onIntent(DashboardIntent.RetryLoad) },
+                    retryLabel = stringResource(Res.string.retry),
+                    backLabel = "",
+                )
             }
 
             !uiState.hasPortfolioData -> {

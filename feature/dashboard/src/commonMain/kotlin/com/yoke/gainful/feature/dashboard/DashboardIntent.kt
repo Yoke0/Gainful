@@ -5,6 +5,8 @@ import com.yoke.gainful.model.PnlPeriodType
 sealed interface DashboardIntent {
     data object Refresh : DashboardIntent
 
+    data object RetryLoad : DashboardIntent
+
     data class SelectPnlPeriod(val periodType: PnlPeriodType) : DashboardIntent
 
     data class NavigatePnlPeriod(val direction: Int) : DashboardIntent

@@ -2,6 +2,7 @@ package com.yoke.gainful.feature.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.toFailure
 import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.domain.usecase.dashboard.ComputePnlUseCase
@@ -121,6 +122,7 @@ class DashboardViewModel internal constructor(
     fun onIntent(intent: DashboardIntent) {
         when (intent) {
             DashboardIntent.Refresh -> refresh(force = true)
+            DashboardIntent.RetryLoad -> retryLoad()
             is DashboardIntent.SelectPnlPeriod -> selectPnlPeriod(intent.periodType)
             is DashboardIntent.NavigatePnlPeriod -> navigatePnlPeriod(intent.direction)
             is DashboardIntent.SelectPnlCell -> selectPnlCell(intent)
@@ -166,6 +168,7 @@ class DashboardViewModel internal constructor(
                                 _uiState.update { state ->
                                     state.copy(
                                         isLoading = false,
+                                        loadError = null,
                                         holdings = holdings,
                                         holdingDailyPnl = dailyPnl,
                                         totalBuys = transactions.filter { it.type == TransactionType.BUY }.sumOf { it.amount },
@@ -184,8 +187,16 @@ class DashboardViewModel internal constructor(
                     } catch (error: CancellationException) {
                         throw error
                     } catch (error: Exception) {
-                        _uiState.update { it.copy(isLoading = false) }
-                        _events.send(SnackbarEvent.Error(message = error.message))
+                        val hasData = _uiState.value.hasPortfolioData
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                loadError = if (hasData) null else error.toFailure(),
+                            )
+                        }
+                        if (hasData) {
+                            _events.send(SnackbarEvent.Error(failure = error.toFailure()))
+                        }
                         delay(RETRY_DELAY_MILLIS.milliseconds)
                     }
                 }
@@ -249,9 +260,15 @@ class DashboardViewModel internal constructor(
                             isPnlLoading = false,
                         )
                     }
-                    _events.send(SnackbarEvent.Error(message = error.message))
+                    _events.send(SnackbarEvent.Error(failure = error.toFailure()))
                 }
             }
+    }
+
+    private fun retryLoad() {
+        portfolioJob?.cancel()
+        _uiState.update { it.copy(isLoading = true, loadError = null) }
+        observePortfolio()
     }
 
     private fun startPolling() {
@@ -314,7 +331,7 @@ class DashboardViewModel internal constructor(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            _events.send(SnackbarEvent.Error(message = error.message))
+            _events.send(SnackbarEvent.Error(failure = error.toFailure()))
         } finally {
             _isRefreshing.value = false
         }
@@ -411,7 +428,7 @@ class DashboardViewModel internal constructor(
                 } catch (error: CancellationException) {
                     throw error
                 } catch (error: Exception) {
-                    _events.send(SnackbarEvent.Error(message = error.message))
+                    _events.send(SnackbarEvent.Error(failure = error.toFailure()))
                 }
             }
     }

@@ -55,6 +55,7 @@ fun GainfulDialog(
     titleAlign: TextAlign = TextAlign.Start,
     content: @Composable ColumnScope.() -> Unit = {},
     buttons: @Composable () -> Unit,
+    feedback: (@Composable () -> Unit)? = null,
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     // Callers may ignore a dismissal while a dialog action is in progress, so retry later.
@@ -114,6 +115,14 @@ fun GainfulDialog(
                     Column { content() }
 
                     buttons()
+                }
+            }
+
+            feedback?.let {
+                Box(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    it()
                 }
             }
         }

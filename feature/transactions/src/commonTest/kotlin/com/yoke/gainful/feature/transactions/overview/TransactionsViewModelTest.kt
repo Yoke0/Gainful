@@ -1,6 +1,7 @@
 package com.yoke.gainful.feature.transactions.overview
 
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.domain.usecase.transaction.TransactionWithAsset
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
@@ -61,7 +62,9 @@ class TransactionsViewModelTest {
                 runCurrent()
                 vm.onIntent(TransactionsIntent.DeleteTransaction("a"))
                 runCurrent()
-                assertEquals(listOf<TransactionsEvent>(TransactionsEvent.DeleteFailed("delete failed")), events)
+                assertEquals(1, events.size)
+                val failure = (events.single() as TransactionsEvent.DeleteFailed).failure
+                assertTrue(failure is Failure.Transport.Unknown)
                 assertEquals(listOf("a"), vm.uiState.value.transactions.map { it.id })
             }
         }

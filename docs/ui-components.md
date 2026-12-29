@@ -142,7 +142,7 @@ Rules:
 | `MarketCapTreemap` | `MarketCapTreemap.kt` | Holdings weight treemap (investment weight) |
 | `TransactionCard` | `TransactionCard.kt` | Transaction card |
 | `TransactionTypeBadge` | `TransactionTypeUi.kt` | Transaction type badge and display helpers |
-| `GainfulSnackbar` / `GainfulSnackbarHost` / `ObserveSnackbarEvents` | `Snackbar.kt` | Tone-aware snackbar, host with bottom-bar/IME/side-inset avoidance, and event bridge |
+| `GainfulSnackbar` / `GainfulSnackbarHost` / `GainfulModalSnackbarHost` / `ObserveSnackbarEvents` | `Snackbar.kt` | Tone-aware snackbar, global and modal hosts, and event bridge |
 | `GainfulErrorPage` | `ErrorPage.kt` | Error page |
 | `AutoSizeText` | `AutoSizeText.kt` | Auto-sizing text with a MaterialTheme style |
 | `ProvideGainLossColors` | `GainLossColors.kt` | Gain/loss color context |

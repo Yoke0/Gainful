@@ -141,14 +141,13 @@ class StockDetailViewModel internal constructor(
                             if (generation != loadGeneration) return@launch
                         }
                         applyResult(data, resetUi = !hasCache)
-                    }.onFailure { e ->
+                    }.onFailure {
                         if (!hasCache) {
                             _uiState.value =
                                 StockDetailUiState.Error(
                                     code = stockCode,
                                     name = name,
                                     pinYin = pinYin,
-                                    errorMessage = e.message ?: "Unknown error",
                                 )
                         }
                     }
@@ -354,7 +353,6 @@ sealed interface StockDetailUiState {
         override val code: String,
         override val name: String,
         override val pinYin: String,
-        val errorMessage: String,
     ) : StockDetailUiState
 
     data class Success(

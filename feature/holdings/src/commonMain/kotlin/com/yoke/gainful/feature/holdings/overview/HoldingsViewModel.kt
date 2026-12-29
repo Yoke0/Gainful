@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.holdings.overview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoke.gainful.api.rest.Failure
+import com.yoke.gainful.api.rest.toFailure
 import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
@@ -22,8 +24,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,16 +60,32 @@ class HoldingsViewModel internal constructor(
     private val _refreshEvents = EventChannel<HoldingsEvent>()
     val refreshEvents = _refreshEvents.events
 
+    private val loadRevision = MutableStateFlow(0)
+    private val loadError = MutableStateFlow<Failure?>(null)
+    private var holdingsLoaded = false
+
     private val holdingsFlow =
-        getHoldings().catch { error ->
-            _events.send(SnackbarEvent.Error(error.message))
-            emit(emptyList())
+        loadRevision.flatMapLatest {
+            getHoldings()
+                .onEach {
+                    holdingsLoaded = true
+                    loadError.value = null
+                }
+                .catch { error ->
+                    loadError.value = error.toFailure()
+                    if (holdingsLoaded) {
+                        _events.send(SnackbarEvent.Error(failure = error.toFailure()))
+                    }
+                    emit(emptyList())
+                }
         }
 
     private val closedFlow =
-        getClosed().catch { error ->
-            _events.send(SnackbarEvent.Error(error.message))
-            emit(emptyList())
+        loadRevision.flatMapLatest {
+            getClosed().catch { error ->
+                _events.send(SnackbarEvent.Error(error.toFailure()))
+                emit(emptyList())
+            }
         }
 
     private val portfolioFlow =
@@ -82,7 +102,7 @@ class HoldingsViewModel internal constructor(
                     .map { transactions -> ModalState(selection = selection, transactions = transactions) }
                     .onStart { emit(ModalState(selection = selection, transactions = emptyList())) }
                     .catch { error ->
-                        _events.send(SnackbarEvent.Error(error.message))
+                        _events.send(SnackbarEvent.Error(error.toFailure()))
                         emit(ModalState(selection = selection, transactions = emptyList()))
                     }
             }
@@ -98,7 +118,7 @@ class HoldingsViewModel internal constructor(
         }
 
     val uiState: StateFlow<HoldingsUiState> =
-        combine(portfolioFlow, preferencesFlow, modalFlow) { portfolio, preferences, modal ->
+        combine(portfolioFlow, preferencesFlow, modalFlow, loadError) { portfolio, preferences, modal, error ->
             val totalValue = portfolio.holdings.sumOf { it.totalMarketValue }
             val holdingPnl = portfolio.holdings.sumOf { it.totalGain }
             val totalBuys = portfolio.holdings.sumOf { it.totalBuys }
@@ -118,6 +138,7 @@ class HoldingsViewModel internal constructor(
                 isAllocationOpen = preferences.isAllocationOpen,
                 selectedDetail = modal.selection,
                 detailTransactions = modal.transactions,
+                loadError = error,
             )
         }.stateIn(
             scope = viewModelScope,
@@ -127,13 +148,38 @@ class HoldingsViewModel internal constructor(
 
     fun onIntent(intent: HoldingsIntent) {
         when (intent) {
-            HoldingsIntent.Refresh -> refresh()
-            is HoldingsIntent.SetSort -> sort.value = intent.sort
-            is HoldingsIntent.OpenHoldingDetail -> selectedDetail.value = SelectedDetail.Holding(intent.assetId)
-            is HoldingsIntent.OpenClosedDetail -> selectedDetail.value = SelectedDetail.Closed(intent.assetId)
-            HoldingsIntent.DismissDetail -> selectedDetail.value = null
-            HoldingsIntent.OpenAllocation -> isAllocationOpen.value = true
-            HoldingsIntent.DismissAllocation -> isAllocationOpen.value = false
+            HoldingsIntent.Refresh -> {
+                refresh()
+            }
+
+            HoldingsIntent.RetryLoad -> {
+                loadError.value = null
+                loadRevision.update { it + 1 }
+            }
+
+            is HoldingsIntent.SetSort -> {
+                sort.value = intent.sort
+            }
+
+            is HoldingsIntent.OpenHoldingDetail -> {
+                selectedDetail.value = SelectedDetail.Holding(intent.assetId)
+            }
+
+            is HoldingsIntent.OpenClosedDetail -> {
+                selectedDetail.value = SelectedDetail.Closed(intent.assetId)
+            }
+
+            HoldingsIntent.DismissDetail -> {
+                selectedDetail.value = null
+            }
+
+            HoldingsIntent.OpenAllocation -> {
+                isAllocationOpen.value = true
+            }
+
+            HoldingsIntent.DismissAllocation -> {
+                isAllocationOpen.value = false
+            }
         }
     }
 

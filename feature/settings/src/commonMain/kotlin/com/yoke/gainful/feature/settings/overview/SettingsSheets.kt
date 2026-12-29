@@ -17,8 +17,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +35,9 @@ import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.theme.Green
 import com.yoke.gainful.model.GainLossColorScheme
+import com.yoke.gainful.ui.GainfulModalSnackbarHost
+import com.yoke.gainful.ui.SnackbarTone
+import com.yoke.gainful.ui.showGainfulSnackbar
 import com.yoke.gainful.ui.toColors
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.feature.settings.generated.resources.Res
@@ -206,6 +212,17 @@ internal fun ExportSheet(
 ) {
     val exportResult = result
     val success = exportResult != null
+    val snackbarHostState = remember { SnackbarHostState() }
+    val exportErrorText = stringResource(if (success) Res.string.export_history_error else Res.string.export_error)
+
+    LaunchedEffect(error) {
+        if (error) {
+            snackbarHostState.showGainfulSnackbar(
+                message = exportErrorText,
+                tone = SnackbarTone.Error,
+            )
+        }
+    }
 
     SettingsSheet(
         title = stringResource(Res.string.export_transactions),
@@ -218,6 +235,7 @@ internal fun ExportSheet(
                 },
             ),
         onDismiss = onDismiss,
+        feedback = { GainfulModalSnackbarHost(snackbarHostState) },
         footer = { requestDismiss ->
             if (success) {
                 GainfulSheetFooter(
@@ -239,14 +257,6 @@ internal fun ExportSheet(
             ExportSuccessContent(fileName = "${exportResult.fileName}.csv")
         } else {
             ExportConfirmContent(recordCount = recordCount, fileName = "$fileName.csv")
-        }
-        if (error) {
-            Text(
-                text = stringResource(if (success) Res.string.export_history_error else Res.string.export_error),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp),
-            )
         }
     }
 }

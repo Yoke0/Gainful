@@ -27,13 +27,13 @@ import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
+import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
 import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
-import com.yoke.gainful.ui.failureMessageText
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.account_session_expired
@@ -77,6 +77,10 @@ fun ChangePasswordScreen(
     onComplete: () -> Unit,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    AuthFailureSnackbarEffect(
+        failure = (uiState.error as? ChangePasswordError.Failed)?.failure,
+        onConsumed = { viewModel.onIntent(ChangePasswordIntent.ClearError) },
+    )
     ChangePasswordContent(
         uiState = uiState,
         onIntent = viewModel::onIntent,
@@ -286,6 +290,6 @@ private fun changePasswordErrorText(error: ChangePasswordError?): String? =
         ChangePasswordError.SameAsCurrent -> stringResource(Res.string.change_password_error_same)
         ChangePasswordError.Mismatch -> stringResource(Res.string.error_password_mismatch)
         ChangePasswordError.SessionExpired -> stringResource(Res.string.account_session_expired)
-        is ChangePasswordError.Failed -> failureMessageText(error.failure)
+        is ChangePasswordError.Failed -> null
         null -> null
     }

@@ -48,6 +48,7 @@ import com.yoke.gainful.designsystem.platform.platformImePadding
 import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
+import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
 import com.yoke.gainful.feature.account.components.AuthFieldError
 import com.yoke.gainful.feature.account.components.SavedAccountsRail
 import com.yoke.gainful.feature.account.components.credentialErrorMessage
@@ -96,6 +97,12 @@ fun LoginScreen(
     mode: LoginEntryMode = LoginEntryMode.SignIn,
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val genericFailure =
+        ((uiState.error as? LoginError.Credential)?.error as? CredentialError.Failed)?.failure
+    AuthFailureSnackbarEffect(
+        failure = genericFailure,
+        onConsumed = { viewModel.onIntent(LoginIntent.ClearError) },
+    )
 
     LaunchedEffect(initialIdentifier) {
         if (initialIdentifier.isNotBlank()) {
@@ -498,7 +505,11 @@ private fun loginErrorMessage(uiState: LoginUiState): String? =
         }
 
         is LoginError.Credential -> {
-            credentialErrorMessage(error.error)
+            if (error.error is CredentialError.Failed) {
+                null
+            } else {
+                credentialErrorMessage(error.error)
+            }
         }
     }
 

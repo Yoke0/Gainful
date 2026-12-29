@@ -12,4 +12,8 @@ sealed interface WatchlistIntent {
     data class CommitOrder(val quoteIds: List<String>) : WatchlistIntent
 
     data object ToggleEdit : WatchlistIntent
+
+    data object RetrySearch : WatchlistIntent
+
+    data object RetryLoad : WatchlistIntent
 }
