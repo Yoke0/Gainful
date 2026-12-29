@@ -320,6 +320,15 @@
     <string name="avatar_source_camera">Take photo</string>
     <string name="avatar_source_gallery">Choose photo</string>
     <string name="avatar_source_cancel">Cancel</string>
+    <string name="avatar_history_title">Avatar history</string>
+    <string name="avatar_history_current">Current avatar</string>
+    <string name="avatar_history_versions">Previous avatars</string>
+    <string name="avatar_history_empty_title">No avatar history yet</string>
+    <string name="avatar_history_empty_body">When you change your avatar, the previous one will be saved here.</string>
+    <string name="avatar_history_load_failed">Couldn't load avatar history</string>
+    <string name="avatar_history_retry">Reload</string>
+    <string name="avatar_history_switched">Avatar switched</string>
+    <string name="avatar_history_switch">Switch to this avatar</string>
     <string name="avatar_crop_title">Crop photo</string>
     <string name="avatar_crop_close">Close</string>
     <string name="avatar_crop_zoom">Zoom photo</string>

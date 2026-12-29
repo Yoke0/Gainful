@@ -1,5 +1,7 @@
 package com.yoke.gainful.network
 
+import com.yoke.gainful.api.rest.AvatarHistoryItem
+import com.yoke.gainful.api.rest.AvatarHistoryResponse
 import com.yoke.gainful.api.rest.SessionResponse
 import com.yoke.gainful.network.server.AuthenticatedApiImpl
 import io.ktor.client.HttpClient
@@ -139,6 +141,109 @@ class AuthenticatedApiImplTest {
                 ),
                 sessions,
             )
+        }
+
+    @Test
+    fun `getAvatarHistory fetches the current avatar and retained versions`() =
+        runTest {
+            var method: HttpMethod? = null
+            var path: String? = null
+            val engine =
+                MockEngine { request ->
+                    method = request.method
+                    path = request.url.encodedPath
+                    respond(
+                        content =
+                            """
+                            {
+                              "currentAvatarUrl": "/avatars/current.jpg",
+                              "items": [
+                                {
+                                  "fileId": "file-1",
+                                  "avatarUrl": "/avatars/current.jpg",
+                                  "createdAt": 1700000000000,
+                                  "lastUsedAt": 1700000100000,
+                                  "isCurrent": true
+                                },
+                                {
+                                  "fileId": "file-2",
+                                  "avatarUrl": "/avatars/previous.jpg",
+                                  "createdAt": 1699990000000,
+                                  "lastUsedAt": 1700000000000,
+                                  "isCurrent": false
+                                }
+                              ]
+                            }
+                            """.trimIndent(),
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) {
+                        json()
+                    }
+                }
+            val api = AuthenticatedApiImpl(client)
+
+            val history = api.getAvatarHistory()
+
+            assertEquals(HttpMethod.Get, method)
+            assertEquals("/api/users/avatar/history", path)
+            assertEquals(
+                AvatarHistoryResponse(
+                    currentAvatarUrl = "/avatars/current.jpg",
+                    items =
+                        listOf(
+                            AvatarHistoryItem(
+                                fileId = "file-1",
+                                avatarUrl = "/avatars/current.jpg",
+                                createdAt = 1_700_000_000_000L,
+                                lastUsedAt = 1_700_000_100_000L,
+                                isCurrent = true,
+                            ),
+                            AvatarHistoryItem(
+                                fileId = "file-2",
+                                avatarUrl = "/avatars/previous.jpg",
+                                createdAt = 1_699_990_000_000L,
+                                lastUsedAt = 1_700_000_000_000L,
+                                isCurrent = false,
+                            ),
+                        ),
+                ),
+                history,
+            )
+        }
+
+    @Test
+    fun `restoreAvatar posts the file id and returns the restored url`() =
+        runTest {
+            var method: HttpMethod? = null
+            var path: String? = null
+            val engine =
+                MockEngine { request ->
+                    method = request.method
+                    path = request.url.encodedPath
+                    respond(
+                        content = """{"avatarUrl":"/avatars/restored.jpg"}""",
+                        status = HttpStatusCode.OK,
+                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                    )
+                }
+            val client =
+                HttpClient(engine) {
+                    install(ContentNegotiation) {
+                        json()
+                    }
+                }
+            val api = AuthenticatedApiImpl(client)
+
+            val avatarUrl = api.restoreAvatar("file-1")
+
+            assertEquals(HttpMethod.Post, method)
+            assertEquals("/api/users/avatar/history/file-1/restore", path)
+            assertEquals("/avatars/restored.jpg", avatarUrl)
         }
 
     @Test

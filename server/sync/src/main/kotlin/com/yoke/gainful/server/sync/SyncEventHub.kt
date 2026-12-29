@@ -54,6 +54,13 @@ class SyncEventHub(
         broadcast(userId, SyncEvent.WatchlistChanged(version), originSessionId)
     }
 
+    override fun profileChanged(
+        userId: Uuid,
+        originSessionId: Uuid?,
+    ) {
+        broadcast(userId, SyncEvent.ProfileChanged, originSessionId)
+    }
+
     override fun sessionRevoked(
         userId: Uuid,
         sessionId: Uuid,

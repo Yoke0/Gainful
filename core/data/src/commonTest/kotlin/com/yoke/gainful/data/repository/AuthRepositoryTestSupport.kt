@@ -2,6 +2,7 @@ package com.yoke.gainful.data.repository
 
 import androidx.datastore.core.DataStore
 import com.yoke.gainful.api.rest.AuthResponse
+import com.yoke.gainful.api.rest.AvatarHistoryResponse
 import com.yoke.gainful.api.rest.ChangePasswordRequest
 import com.yoke.gainful.api.rest.DeviceInfo
 import com.yoke.gainful.api.rest.LoginRequest
@@ -469,6 +470,11 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var avatarFailure: Throwable? = null
     var avatarResponder: (suspend () -> String)? = null
     var avatarUrl = "/avatars/avatar.png"
+    var avatarHistoryResponse = AvatarHistoryResponse(currentAvatarUrl = null, items = emptyList())
+    var avatarHistoryFailure: Throwable? = null
+    var restoreAvatarFailure: Throwable? = null
+    var restoreAvatarResponder: (suspend () -> String)? = null
+    var restoredAvatarUrl = "/avatars/restored.png"
     var getProfileCalls = 0
         private set
     var updateProfileCalls = 0
@@ -480,6 +486,12 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var getSessionsCalls = 0
         private set
     var revokeSessionCalls = 0
+        private set
+    var getAvatarHistoryCalls = 0
+        private set
+    var restoreAvatarCalls = 0
+        private set
+    var lastRestoredFileId: String? = null
         private set
     var clearCachedCalls = 0
         private set
@@ -514,6 +526,20 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
         avatarFailure?.let { throw it }
         avatarResponder?.let { return it() }
         return avatarUrl
+    }
+
+    override suspend fun getAvatarHistory(): AvatarHistoryResponse {
+        getAvatarHistoryCalls++
+        avatarHistoryFailure?.let { throw it }
+        return avatarHistoryResponse
+    }
+
+    override suspend fun restoreAvatar(fileId: String): String {
+        restoreAvatarCalls++
+        lastRestoredFileId = fileId
+        restoreAvatarFailure?.let { throw it }
+        restoreAvatarResponder?.let { return it() }
+        return restoredAvatarUrl
     }
 
     override suspend fun logout() {

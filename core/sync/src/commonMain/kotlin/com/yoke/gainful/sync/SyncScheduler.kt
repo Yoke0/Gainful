@@ -273,6 +273,7 @@ class SyncScheduler(
         requestTransactions(force = true)
         requestWatchlist(force = true)
         requestOutbox()
+        authRepository.refreshProfile()
     }
 
     suspend fun onForeground() {

@@ -18,6 +18,11 @@ interface SyncEventPublisher {
         version: Long? = null,
     )
 
+    fun profileChanged(
+        userId: Uuid,
+        originSessionId: Uuid?,
+    )
+
     fun sessionRevoked(
         userId: Uuid,
         sessionId: Uuid,
@@ -42,6 +47,11 @@ object NoOpSyncEventPublisher : SyncEventPublisher {
         userId: Uuid,
         originSessionId: Uuid?,
         version: Long?,
+    ) = Unit
+
+    override fun profileChanged(
+        userId: Uuid,
+        originSessionId: Uuid?,
     ) = Unit
 
     override fun sessionRevoked(

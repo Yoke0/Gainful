@@ -14,6 +14,7 @@ object PushProtocol {
 object PushEventTypes {
     const val TRANSACTION_CHANGED = "gainful.transaction.changed.v1"
     const val WATCHLIST_CHANGED = "gainful.watchlist.changed.v1"
+    const val PROFILE_CHANGED = "gainful.profile.changed.v1"
     const val SESSION_REVOKED = "gainful.session.revoked.v1"
     const val FORCE_RESYNC = "gainful.sync.force_resync.v1"
     const val HEARTBEAT = "gainful.sync.heartbeat.v1"

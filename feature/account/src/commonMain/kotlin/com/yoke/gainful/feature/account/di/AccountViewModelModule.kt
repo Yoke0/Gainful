@@ -4,6 +4,7 @@ import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.feature.account.login.LoginViewModel
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.feature.account.profile.AvatarEditorViewModel
+import com.yoke.gainful.feature.account.profile.AvatarHistoryViewModel
 import com.yoke.gainful.feature.account.profile.ProfileViewModel
 import com.yoke.gainful.feature.account.register.RegisterViewModel
 import com.yoke.gainful.feature.account.security.AccountSecurityViewModel
@@ -33,4 +34,5 @@ val accountViewModelModule =
         viewModel { ChangeEmailViewModel(get()) }
         viewModel { VerifyEmailViewModel(get()) }
         viewModel { AvatarEditorViewModel(get()) }
+        viewModel { AvatarHistoryViewModel(get()) }
     }

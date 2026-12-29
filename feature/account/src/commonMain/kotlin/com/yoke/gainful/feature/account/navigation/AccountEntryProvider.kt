@@ -7,6 +7,7 @@ import com.yoke.gainful.feature.account.entry.AccountEntryViewModel
 import com.yoke.gainful.feature.account.login.LoginScreen
 import com.yoke.gainful.feature.account.login.LoginViewModel
 import com.yoke.gainful.feature.account.profile.AvatarEditorViewModel
+import com.yoke.gainful.feature.account.profile.AvatarHistoryViewModel
 import com.yoke.gainful.feature.account.profile.ProfileScreen
 import com.yoke.gainful.feature.account.profile.ProfileViewModel
 import com.yoke.gainful.feature.account.register.RegisterScreen
@@ -112,10 +113,12 @@ fun EntryProviderScope<NavKey>.accountEntry(navigator: Navigator) {
     entry<ProfileNavKey> {
         val profileViewModel = koinViewModel<ProfileViewModel>()
         val avatarEditorViewModel = koinViewModel<AvatarEditorViewModel>()
+        val avatarHistoryViewModel = koinViewModel<AvatarHistoryViewModel>()
         val accountEntryViewModel = koinViewModel<AccountEntryViewModel>()
         ProfileScreen(
             profileViewModel = profileViewModel,
             avatarEditorViewModel = avatarEditorViewModel,
+            avatarHistoryViewModel = avatarHistoryViewModel,
             accountEntryViewModel = accountEntryViewModel,
             onBack = { navigator.goBack() },
             onAddAccount = { navigator.navigate(LoginNavKey(LoginEntryMode.AddAccount)) },

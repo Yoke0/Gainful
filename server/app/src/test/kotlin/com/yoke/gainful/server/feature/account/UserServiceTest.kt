@@ -6,6 +6,7 @@ import com.yoke.gainful.server.infra.database.UserSessions
 import com.yoke.gainful.server.infra.database.Users
 import com.yoke.gainful.server.infra.http.NotFoundException
 import com.yoke.gainful.server.infra.http.ValidationException
+import com.yoke.gainful.server.sync.SyncHintRecorder
 import com.yoke.gainful.server.testPasswordHash
 import kotlinx.datetime.TimeZoneContext
 import kotlinx.datetime.TransitionHandler
@@ -29,6 +30,7 @@ class UserServiceTest {
     private lateinit var database: Database
     private lateinit var userService: UserService
     private lateinit var testUserId: Uuid
+    private lateinit var syncHints: RecordingSyncHints
 
     @BeforeTest
     fun setup() {
@@ -37,7 +39,8 @@ class UserServiceTest {
             SchemaUtils.create(Users, Transactions, UserSessions)
         }
 
-        userService = UserService()
+        syncHints = RecordingSyncHints()
+        userService = UserService(syncHints)
 
         testUserId = Uuid.random()
         val seededAt = Instant.parse("2026-01-01T00:00:00.123Z").toLocalDateTime(TimeZoneContext.System.currentTimeZone())
@@ -91,6 +94,20 @@ class UserServiceTest {
     }
 
     @Test
+    fun `updateProfile records a profile change hint`() {
+        val originSessionId = Uuid.random()
+
+        userService.updateProfile(
+            userId = testUserId,
+            request = UpdateProfileRequest(nickname = "New Nickname"),
+            originSessionId = originSessionId,
+        )
+
+        val expected: List<Pair<Uuid, Uuid?>> = listOf(testUserId to originSessionId)
+        assertEquals(expected, syncHints.profileChanges)
+    }
+
+    @Test
     fun `updateProfile rejects email updates`() {
         assertFailsWith<ValidationException> {
             userService.updateProfile(testUserId, UpdateProfileRequest(email = "new@test.com"))
@@ -120,6 +137,29 @@ class UserServiceTest {
     fun `updateProfile for non-existent user throws NotFoundException`() {
         assertFailsWith<NotFoundException> {
             userService.updateProfile(Uuid.random(), UpdateProfileRequest(nickname = "Missing"))
+        }
+    }
+
+    private class RecordingSyncHints : SyncHintRecorder {
+        val profileChanges = mutableListOf<Pair<Uuid, Uuid?>>()
+
+        override fun recordTransactionChanged(
+            userId: Uuid,
+            transactionId: String,
+            originSessionId: Uuid?,
+        ) = Unit
+
+        override fun recordWatchlistChanged(
+            userId: Uuid,
+            version: Long,
+            originSessionId: Uuid?,
+        ) = Unit
+
+        override fun recordProfileChanged(
+            userId: Uuid,
+            originSessionId: Uuid?,
+        ) {
+            profileChanges += userId to originSessionId
         }
     }
 }

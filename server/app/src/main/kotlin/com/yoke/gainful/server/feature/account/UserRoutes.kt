@@ -64,7 +64,12 @@ fun Route.userRoutes() {
         put(USERS_ME) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val request = call.receive<UpdateProfileRequest>()
-            val user = userService.updateProfile(principal.userId, request)
+            val user =
+                userService.updateProfile(
+                    userId = principal.userId,
+                    request = request,
+                    originSessionId = principal.sessionId,
+                )
             call.respond(user)
         }
 
@@ -185,7 +190,12 @@ fun Route.userRoutes() {
             post(USERS_AVATAR) {
                 val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
                 val multipart = call.receiveMultipart()
-                val avatarUrl = avatarService.uploadAvatar(principal.userId, multipart)
+                val avatarUrl =
+                    avatarService.uploadAvatar(
+                        userId = principal.userId,
+                        multipart = multipart,
+                        originSessionId = principal.sessionId,
+                    )
                 call.respond(AvatarResponse(avatarUrl))
             }
         }
@@ -198,7 +208,15 @@ fun Route.userRoutes() {
         post("$USERS_AVATAR_HISTORY/{fileId}/restore") {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
             val fileId = call.pathUuid("fileId", "file id")
-            call.respond(AvatarResponse(avatarService.restoreAvatar(principal.userId, fileId)))
+            call.respond(
+                AvatarResponse(
+                    avatarService.restoreAvatar(
+                        userId = principal.userId,
+                        fileId = fileId,
+                        originSessionId = principal.sessionId,
+                    ),
+                ),
+            )
         }
 
         get(USERS_SESSIONS) {

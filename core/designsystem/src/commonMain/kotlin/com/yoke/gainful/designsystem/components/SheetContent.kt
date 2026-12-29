@@ -85,41 +85,53 @@ internal fun ColumnScope.SheetPanelContent(
         Spacer(modifier = Modifier.height(14.dp))
     }
 
-    Column(
+    Box(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .weight(1f, fill = fillContentHeight)
-                .then(
-                    if (contentScrollable) {
-                        Modifier.verticalScroll(rememberScrollState())
-                    } else {
-                        Modifier
-                    },
-                ).padding(horizontal = 24.dp)
-                // Reserve IME space outside the scroll area, preserving other safe
-                // insets without adding a keyboard-sized empty scroll tail.
-                .then(
-                    contentWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
-                ).padding(bottom = contentBottomPadding),
+                .weight(1f, fill = fillContentHeight),
     ) {
-        if (headerInScroll) {
-            // In short windows the header must scroll too, so search and results remain
-            // reachable even when the keyboard leaves less space than the header needs.
-            SheetHeader(
-                header = header,
-                showCloseButton = showCloseButton,
-                onDismiss = onClose,
-                modifier = scrollHeaderModifier,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (contentScrollable) {
+                            Modifier.verticalScroll(rememberScrollState())
+                        } else {
+                            Modifier
+                        },
+                    ).padding(horizontal = 24.dp)
+                    // Reserve IME space outside the scroll area, preserving other safe
+                    // insets without adding a keyboard-sized empty scroll tail.
+                    .then(
+                        contentWindowInsets?.let { Modifier.windowInsetsPadding(it) } ?: Modifier,
+                    ).padding(bottom = contentBottomPadding),
+        ) {
+            if (headerInScroll) {
+                // In short windows the header must scroll too, so search and results remain
+                // reachable even when the keyboard leaves less space than the header needs.
+                SheetHeader(
+                    header = header,
+                    showCloseButton = showCloseButton,
+                    onDismiss = onClose,
+                    modifier = scrollHeaderModifier,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+            content()
         }
-        content()
-    }
 
-    feedback?.let {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            it()
+        feedback?.let {
+            Box(
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .padding(bottom = if (footer != null) SheetBottomPadding else contentBottomPadding),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                it()
+            }
         }
     }
 

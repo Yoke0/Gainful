@@ -10,6 +10,7 @@ import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.data.repository.WatchlistSyncScope
 import com.yoke.gainful.data.repository.WatchlistSyncScopeProvider
 import com.yoke.gainful.data.repository.WatchlistSyncStore
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -382,6 +383,11 @@ class WatchlistSyncServiceTest {
             imageBytes: ByteArray,
             fileName: String,
         ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun getAvatarHistory(): Result<AvatarHistory> =
+            Result.success(AvatarHistory(null, emptyList()))
+
+        override suspend fun restoreAvatar(fileId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
 

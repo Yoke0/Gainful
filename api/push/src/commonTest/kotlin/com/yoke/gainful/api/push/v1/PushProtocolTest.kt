@@ -93,4 +93,27 @@ class PushProtocolTest {
         assertNull(decoded.transaction_changed)
         assertNull(decoded.session_revoked)
     }
+
+    @Test
+    fun `profile change event round trips without payload`() {
+        val message =
+            ServerMessage(
+                protocol_version = PushProtocol.VERSION,
+                id = "event-4",
+                source = PushProtocol.SOURCE,
+                type = PushEventTypes.PROFILE_CHANGED,
+                subject = "profile",
+                occurred_at_ms = 44L,
+                origin_session_id = "session-origin",
+                profile_changed = ProfileChanged(),
+            )
+
+        val decoded = ServerMessage.ADAPTER.decode(ServerMessage.ADAPTER.encode(message))
+
+        assertEquals(PushEventTypes.PROFILE_CHANGED, decoded.type)
+        assertEquals("profile", decoded.subject)
+        assertEquals("session-origin", decoded.origin_session_id)
+        assertNotNull(decoded.profile_changed)
+        assertNull(decoded.transaction_changed)
+    }
 }

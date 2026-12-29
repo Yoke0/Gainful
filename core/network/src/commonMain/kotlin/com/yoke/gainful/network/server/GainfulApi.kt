@@ -1,6 +1,7 @@
 package com.yoke.gainful.network.server
 
 import com.yoke.gainful.api.rest.AuthResponse
+import com.yoke.gainful.api.rest.AvatarHistoryResponse
 import com.yoke.gainful.api.rest.ChangePasswordRequest
 import com.yoke.gainful.api.rest.EmailChangeStartRequest
 import com.yoke.gainful.api.rest.EmailChangeStartResponse
@@ -81,6 +82,10 @@ interface AuthenticatedApi {
     suspend fun changePassword(request: ChangePasswordRequest): Unit = error("Not implemented")
 
     suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): String
+
+    suspend fun getAvatarHistory(): AvatarHistoryResponse
+
+    suspend fun restoreAvatar(fileId: String): String
 
     /** Revokes the current session on the server (requires valid bearer credentials). */
     suspend fun logout()

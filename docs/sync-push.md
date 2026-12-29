@@ -22,8 +22,8 @@ core/sync/     SyncStatusService Durable status snapshot for the Settings sync e
 
 `:server:sync` does not depend on `:server:app`, the database, Koin, or Exposed. The app
 validates the JWT and session before handing a socket to the sync handler. The app records
-transaction/watchlist hints and session revocations inside the owning database transaction and
-publishes them through an outbox poller.
+transaction/watchlist/profile hints and session revocations inside the owning database
+transaction and publishes them through an outbox poller.
 
 ## Protocol
 
@@ -33,6 +33,7 @@ publishes them through an outbox poller.
 - Events:
   - `gainful.transaction.changed.v1`
   - `gainful.watchlist.changed.v1`
+  - `gainful.profile.changed.v1`
   - `gainful.session.revoked.v1`
   - `gainful.sync.heartbeat.v1`
   - `gainful.sync.force_resync.v1` (reserved; currently ignored by clients)
@@ -40,6 +41,8 @@ publishes them through an outbox poller.
   `heartbeat_interval_ms`. These are the authoritative REST watermarks, not a second revision
   stream.
 - Data events carry `origin_session_id`; the server skips the originating session.
+- Profile changes (nickname and avatar) are delivered as hints; clients refresh the profile over
+  REST so the avatar cache and account registry stay in sync.
 - `session.revoked` is always sent to the target session and closes it with `4401`.
 - Events are hints and may be delayed, duplicated, or dropped. Clients reconcile through the
   existing REST endpoints; heartbeat watermarks detect missed hints. Nothing is replayed.
@@ -50,9 +53,9 @@ publishes them through an outbox poller.
 
 - Handshake: JWT at the HTTP upgrade, then `SessionService.findActiveSession`; invalid
   sessions close with `4401`.
-- Transactional outbox: `TransactionService` and `WatchlistService` insert a hint into
-  `sync_outbox` inside the same database transaction as the business change. A rollback leaves
-  no hint; a committed change always has a durable hint.
+- Transactional outbox: `TransactionService`, `WatchlistService`, `UserService`, and
+  `AvatarService` insert a hint into `sync_outbox` inside the same database transaction as the
+  business change. A rollback leaves no hint; a committed change always has a durable hint.
 - Outbox poller: each server instance polls the shared outbox by id and broadcasts hints only
   to its local connections. It starts at the current maximum id; clients force a REST sync on
   connect, so historical hints do not need replay. Old rows are cleaned up after the retention
@@ -92,6 +95,8 @@ publishes them through an outbox poller.
 - `SyncScheduler` is the single production trigger. It gives each domain a single-flight
   worker with trailing requests, debounces push hints, and requests only lagging domains when
   a heartbeat watermark differs from the local cursor/version.
+- A `profile.changed` hint forces a profile refresh. Reconnecting also refreshes the profile so
+  changes made while the socket was disconnected are picked up.
 - While push is connected and heartbeat-capable, no fixed remote polling tick runs. When push
   is disconnected, unsupported, or legacy, a five-minute fallback tick runs.
 - Local outbox retries run on an independent timer. Transient failures keep backing off with a

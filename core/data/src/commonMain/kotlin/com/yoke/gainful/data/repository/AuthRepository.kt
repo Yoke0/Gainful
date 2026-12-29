@@ -4,6 +4,7 @@ import com.yoke.gainful.api.rest.EmailChangeStartResponse
 import com.yoke.gainful.api.rest.ForgotPasswordResponse
 import com.yoke.gainful.api.rest.PasswordResetVerifyResponse
 import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -108,6 +109,12 @@ interface AuthRepository {
     suspend fun notifySessionRevoked(sessionId: String) = Unit
 
     suspend fun uploadAvatar(imageBytes: ByteArray, fileName: String): Result<Unit>
+
+    /** Returns the current avatar plus retained versions, ordered by last use. */
+    suspend fun getAvatarHistory(): Result<AvatarHistory>
+
+    /** Makes one of the current account's retained versions current. */
+    suspend fun restoreAvatar(fileId: String): Result<Unit>
 
     /** Returns active sessions for the current account, including the current device. */
     suspend fun getSessions(): Result<List<UserSession>>

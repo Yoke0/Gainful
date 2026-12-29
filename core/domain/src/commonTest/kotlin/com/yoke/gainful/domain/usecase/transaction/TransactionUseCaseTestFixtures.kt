@@ -9,6 +9,7 @@ import com.yoke.gainful.data.repository.SyncQueueItem
 import com.yoke.gainful.data.repository.SyncQueueRepository
 import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.TransactionSyncRepository
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
 import com.yoke.gainful.model.UserProfile
@@ -66,6 +67,11 @@ internal class FakeAuthRepository(
         imageBytes: ByteArray,
         fileName: String,
     ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun getAvatarHistory(): Result<AvatarHistory> =
+        Result.success(AvatarHistory(null, emptyList()))
+
+    override suspend fun restoreAvatar(fileId: String): Result<Unit> = Result.success(Unit)
 
     override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
 

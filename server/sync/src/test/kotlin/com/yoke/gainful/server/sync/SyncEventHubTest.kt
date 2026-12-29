@@ -55,6 +55,25 @@ class SyncEventHubTest {
     }
 
     @Test
+    fun `profile change broadcasts to other sessions only`() {
+        val hub = SyncEventHub(SyncPushConfig(), mapper)
+        val userId = Uuid.random()
+        val originSession = Uuid.random()
+        val origin = FakeConnection(userId, originSession)
+        val other = FakeConnection(userId, Uuid.random())
+        hub.register(origin)
+        hub.register(other)
+
+        hub.profileChanged(userId, originSession)
+
+        assertTrue(origin.sent.isEmpty())
+        val message = other.sent.single()
+        assertEquals(PushEventTypes.PROFILE_CHANGED, message.type)
+        assertEquals("profile", message.subject)
+        assertEquals(originSession.toString(), message.origin_session_id)
+    }
+
+    @Test
     fun `session revoked closes every connection for the target session`() {
         val hub = SyncEventHub(SyncPushConfig(), mapper)
         val userId = Uuid.random()

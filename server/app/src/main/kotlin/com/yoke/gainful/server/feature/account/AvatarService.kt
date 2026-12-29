@@ -11,6 +11,8 @@ import com.yoke.gainful.server.infra.http.PayloadTooLargeException
 import com.yoke.gainful.server.infra.http.UnsupportedMediaTypeException
 import com.yoke.gainful.server.infra.http.ValidationException
 import com.yoke.gainful.server.infra.storage.FileStorage
+import com.yoke.gainful.server.sync.NoOpSyncHintRecorder
+import com.yoke.gainful.server.sync.SyncHintRecorder
 import io.ktor.http.content.MultiPartData
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
@@ -38,6 +40,7 @@ class AvatarService(
     private val uploadConfig: UploadConfig,
     private val fileStorage: FileStorage,
     private val imageProcessor: AvatarImageProcessor,
+    private val syncHints: SyncHintRecorder = NoOpSyncHintRecorder,
 ) {
     private val log = LoggerFactory.getLogger(AvatarService::class.java)
 
@@ -45,7 +48,11 @@ class AvatarService(
     // single-instance; multi-instance deployments need a shared lock or a compare-and-set update.
     private val uploadLocks = Array(UPLOAD_LOCK_STRIPES) { Mutex() }
 
-    suspend fun uploadAvatar(userId: Uuid, multipart: MultiPartData): String {
+    suspend fun uploadAvatar(
+        userId: Uuid,
+        multipart: MultiPartData,
+        originSessionId: Uuid? = null,
+    ): String {
         val uploadedBytes = readUpload(multipart)
         val normalized = imageProcessor.normalize(uploadedBytes)
         val fileId = Uuid.random()
@@ -58,6 +65,7 @@ class AvatarService(
                 fileId = fileId,
                 storageKey = storageKey,
                 normalized = normalized,
+                originSessionId = originSessionId,
             )
         }
     }
@@ -75,7 +83,7 @@ class AvatarService(
             val currentRows = rows.filter { it[Files.storageKey] == currentKey }
             val historyRows =
                 rows.filter { it[Files.storageKey] != currentKey }
-                    .sortedByDescending { it[Files.createdAt] }
+                    .sortedByDescending { avatarLastUsedAt(it) }
                     .take(MAX_AVATAR_HISTORY)
             AvatarHistoryResponse(
                 currentAvatarUrl = user[Users.avatarUrl],
@@ -91,13 +99,18 @@ class AvatarService(
                                         TransitionHandler.USE_OFFSET_BEFORE,
                                     )
                                     .toEpochMilliseconds(),
+                            lastUsedAt = avatarLastUsedAtMillis(row),
                             isCurrent = row[Files.storageKey] == currentKey,
                         )
                     },
             )
         }
 
-    suspend fun restoreAvatar(userId: Uuid, fileId: Uuid): String =
+    suspend fun restoreAvatar(
+        userId: Uuid,
+        fileId: Uuid,
+        originSessionId: Uuid? = null,
+    ): String =
         uploadLocks[Math.floorMod(userId.hashCode(), uploadLocks.size)].withLock {
             val target =
                 transaction {
@@ -135,6 +148,7 @@ class AvatarService(
                 Users.update({ Users.id eq userId }) {
                     it[Users.avatarUrl] = targetUrl
                 }
+                syncHints.recordProfileChanged(userId, originSessionId)
             }
             targetUrl
         }
@@ -195,6 +209,7 @@ class AvatarService(
         fileId: Uuid,
         storageKey: String,
         normalized: NormalizedAvatar,
+        originSessionId: Uuid?,
     ): String {
         val newAvatarUrl = avatarUrl(storageKey)
         try {
@@ -225,6 +240,7 @@ class AvatarService(
                 Users.update({ Users.id eq userId }) {
                     it[Users.avatarUrl] = newAvatarUrl
                 }
+                syncHints.recordProfileChanged(userId, originSessionId)
             }
         } catch (cause: CancellationException) {
             throw cause

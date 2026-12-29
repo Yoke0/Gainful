@@ -152,6 +152,13 @@ class SyncOutboxPoller(
                 )
             }
 
+            KIND_PROFILE_CHANGED -> {
+                publisher.profileChanged(
+                    userId = row.userId,
+                    originSessionId = row.originSessionId,
+                )
+            }
+
             KIND_SESSION_REVOKED -> {
                 val sessionId =
                     payload.sessionId
@@ -194,6 +201,7 @@ class SyncOutboxPoller(
     private companion object {
         const val KIND_TRANSACTION = "transaction"
         const val KIND_WATCHLIST = "watchlist"
+        const val KIND_PROFILE_CHANGED = "profile_changed"
         const val KIND_SESSION_REVOKED = "session_revoked"
         val CLEANUP_INTERVAL: Duration = 1.hours
     }

@@ -77,6 +77,27 @@ class SyncOutboxTest {
         }
 
     @Test
+    fun `poller delivers profile changes with the originating session`() =
+        runTest {
+            val db = newDatabase()
+            val userId = insertUser(db)
+            val originSessionId = Uuid.random()
+            val publisher = RecordingPublisher()
+            val poller = SyncOutboxPoller(publisher = publisher, config = SyncPushConfig())
+            poller.pollOnce()
+
+            transaction(db) {
+                SyncOutboxRecorder().recordProfileChanged(userId, originSessionId)
+            }
+
+            poller.pollOnce()
+
+            val call = publisher.profiles.single()
+            assertEquals(userId, call.userId)
+            assertEquals(originSessionId, call.originSessionId)
+        }
+
+    @Test
     fun `watermark service reads the latest transaction cursor and watchlist version`() =
         runTest {
             val db = newDatabase()
@@ -202,6 +223,7 @@ class SyncOutboxTest {
     private class RecordingPublisher : SyncEventPublisher {
         val transactions = mutableListOf<TransactionCall>()
         val watchlists = mutableListOf<WatchlistCall>()
+        val profiles = mutableListOf<ProfileCall>()
         val revocations = mutableListOf<RevocationCall>()
 
         override fun transactionChanged(
@@ -218,6 +240,13 @@ class SyncOutboxTest {
             version: Long?,
         ) {
             watchlists += WatchlistCall(userId, originSessionId, version)
+        }
+
+        override fun profileChanged(
+            userId: Uuid,
+            originSessionId: Uuid?,
+        ) {
+            profiles += ProfileCall(userId, originSessionId)
         }
 
         override fun sessionRevoked(
@@ -245,6 +274,11 @@ class SyncOutboxTest {
         val userId: Uuid,
         val originSessionId: Uuid?,
         val version: Long?,
+    )
+
+    private data class ProfileCall(
+        val userId: Uuid,
+        val originSessionId: Uuid?,
     )
 
     private data class RevocationCall(

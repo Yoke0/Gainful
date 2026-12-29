@@ -1,6 +1,7 @@
 package com.yoke.gainful.network.server
 
 import com.yoke.gainful.api.rest.ApiPaths
+import com.yoke.gainful.api.rest.AvatarHistoryResponse
 import com.yoke.gainful.api.rest.AvatarResponse
 import com.yoke.gainful.api.rest.ChangePasswordRequest
 import com.yoke.gainful.api.rest.EmailChangeStartRequest
@@ -9,6 +10,7 @@ import com.yoke.gainful.api.rest.ImageType
 import com.yoke.gainful.api.rest.ResendCodeRequest
 import com.yoke.gainful.api.rest.SessionResponse
 import com.yoke.gainful.api.rest.USERS_AVATAR
+import com.yoke.gainful.api.rest.USERS_AVATAR_HISTORY
 import com.yoke.gainful.api.rest.USERS_ME
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_RESEND
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_START
@@ -122,6 +124,12 @@ internal class AuthenticatedApiImpl(
             ).body()
         return resp.avatarUrl
     }
+
+    override suspend fun getAvatarHistory(): AvatarHistoryResponse =
+        client.get(USERS_AVATAR_HISTORY).body()
+
+    override suspend fun restoreAvatar(fileId: String): String =
+        client.post(ApiPaths.avatarHistoryRestore(fileId)).body<AvatarResponse>().avatarUrl
 
     override suspend fun logout() {
         // Revokes the current server session. The Auth plugin attaches (and refreshes if needed)

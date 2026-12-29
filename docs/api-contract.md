@@ -183,8 +183,9 @@ are stored in UTC and compared in UTC.
 - `GET /avatars/{filename}` — serve an uploaded avatar with immutable cache headers and ETag
   conditional-request support. Legacy `.png`/`.webp` avatars remain accessible.
 - `GET /api/users/avatar/history` — return `AvatarHistoryResponse` with the current avatar URL
-  and retained versions. Tracked versions include a stable `fileId`, URL, creation time, and
-  `isCurrent`; a legacy current URL may appear only in `currentAvatarUrl`.
+  and retained versions. Tracked versions include a stable `fileId`, URL, creation time,
+  `lastUsedAt`, and `isCurrent`; the current version is first and the remaining versions are
+  ordered by last use, newest first. A legacy current URL may appear only in `currentAvatarUrl`.
 - `POST /api/users/avatar/history/{fileId}/restore` — make one of the caller's retained versions
   current and return `AvatarResponse`. The file is not copied. Another user's file id or a
   missing file returns `404`; the previous current version becomes history.
@@ -462,8 +463,9 @@ do not use it continue to poll the REST sync endpoints.
 - **Frames** — the server sends binary WebSocket frames, each containing one `ServerMessage`
   protobuf envelope defined in `api/push`. The envelope carries `id`, `source`, `type`,
   `subject`, `occurred_at_ms`, `origin_session_id`, and a typed `oneof event`.
-- **Events** — `gainful.transaction.changed.v1`, `gainful.watchlist.changed.v1`, and
-  `gainful.session.revoked.v1`, plus the additive `gainful.sync.heartbeat.v1`. Events are
+- **Events** — `gainful.transaction.changed.v1`, `gainful.watchlist.changed.v1`,
+  `gainful.profile.changed.v1`, and `gainful.session.revoked.v1`, plus the additive
+  `gainful.sync.heartbeat.v1`. Events are
   hints only; clients still pull through the existing REST cursor/version endpoints.
   `gainful.sync.force_resync.v1` is reserved.
 - **Heartbeat** — `SyncHeartbeat` carries the current `transaction_cursor`,

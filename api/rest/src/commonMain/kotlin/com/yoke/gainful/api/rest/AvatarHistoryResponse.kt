@@ -7,6 +7,7 @@ data class AvatarHistoryItem(
     val fileId: String,
     val avatarUrl: String,
     val createdAt: Long,
+    val lastUsedAt: Long = 0L,
     val isCurrent: Boolean,
 )
 

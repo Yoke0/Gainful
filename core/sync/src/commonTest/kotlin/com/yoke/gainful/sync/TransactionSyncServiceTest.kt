@@ -23,6 +23,7 @@ import com.yoke.gainful.datastore.SyncDataSource
 import com.yoke.gainful.datastore.TransactionSyncDataSource
 import com.yoke.gainful.domain.usecase.asset.SearchAssetsUseCase
 import com.yoke.gainful.model.Asset
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.FqType
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
@@ -2590,6 +2591,11 @@ class TransactionSyncServiceTest {
             imageBytes: ByteArray,
             fileName: String,
         ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun getAvatarHistory(): Result<AvatarHistory> =
+            Result.success(AvatarHistory(null, emptyList()))
+
+        override suspend fun restoreAvatar(fileId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
 

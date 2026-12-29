@@ -39,7 +39,7 @@ class AvatarFileCleanupService(private val fileStorage: FileStorage) {
                 for ((userId, rows) in grouped) {
                     val currentKey = currentKeys[userId]
                     var keptHistory = 0
-                    for (row in rows.sortedByDescending { it[Files.createdAt] }) {
+                    for (row in rows.sortedByDescending { avatarLastUsedAt(it) }) {
                         val key = row[Files.storageKey]
                         if (key == currentKey) continue
                         if (keptHistory < MAX_AVATAR_HISTORY) {

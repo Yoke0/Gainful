@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.api.push.v1.ProfileChanged
 import com.yoke.gainful.api.push.v1.PushCloseCodes
 import com.yoke.gainful.api.push.v1.PushEventTypes
 import com.yoke.gainful.api.push.v1.PushProtocol
@@ -12,6 +13,7 @@ import com.yoke.gainful.api.push.v1.WatchlistChanged
 import com.yoke.gainful.data.repository.AuthNotice
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.model.AvatarHistory
 import com.yoke.gainful.model.UserProfile
 import com.yoke.gainful.model.UserSession
 import com.yoke.gainful.model.UserState
@@ -158,6 +160,61 @@ class SyncPushServiceTest {
 
             assertEquals(1, hints.watchlistHints)
             assertEquals(3L, hints.lastWatchlistVersion)
+        }
+
+    @Test
+    fun `remote profile event refreshes the profile`() =
+        runTest {
+            val auth = FakeAuthRepository()
+            val hints = Hints()
+            val client =
+                FakePushClient(
+                    Step(
+                        outcome = closed(PushCloseCodes.SESSION_INVALID),
+                        connected = true,
+                        messages =
+                            listOf(
+                                message(
+                                    type = PushEventTypes.PROFILE_CHANGED,
+                                    profileChanged = ProfileChanged(),
+                                ),
+                            ),
+                    ),
+                )
+            val (service, _) = service(client, auth, hints)
+
+            service.start()
+            advanceUntilIdle()
+
+            assertEquals(1, auth.refreshCalls)
+        }
+
+    @Test
+    fun `own profile event is ignored by origin filter`() =
+        runTest {
+            val auth = FakeAuthRepository()
+            val hints = Hints()
+            val client =
+                FakePushClient(
+                    Step(
+                        outcome = closed(PushCloseCodes.SESSION_INVALID),
+                        connected = true,
+                        messages =
+                            listOf(
+                                message(
+                                    type = PushEventTypes.PROFILE_CHANGED,
+                                    originSessionId = CURRENT_SESSION,
+                                    profileChanged = ProfileChanged(),
+                                ),
+                            ),
+                    ),
+                )
+            val (service, _) = service(client, auth, hints)
+
+            service.start()
+            advanceUntilIdle()
+
+            assertEquals(0, auth.refreshCalls)
         }
 
     @Test
@@ -328,6 +385,7 @@ class SyncPushServiceTest {
         originSessionId: String? = null,
         transactionChanged: TransactionChanged? = null,
         watchlistChanged: WatchlistChanged? = null,
+        profileChanged: ProfileChanged? = null,
         sessionRevoked: SessionRevoked? = null,
         heartbeat: SyncHeartbeat? = null,
     ) = ServerMessage(
@@ -339,6 +397,7 @@ class SyncPushServiceTest {
         origin_session_id = originSessionId,
         transaction_changed = transactionChanged,
         watchlist_changed = watchlistChanged,
+        profile_changed = profileChanged,
         session_revoked = sessionRevoked,
         heartbeat = heartbeat,
     )
@@ -444,6 +503,11 @@ class SyncPushServiceTest {
             imageBytes: ByteArray,
             fileName: String,
         ): Result<Unit> = Result.success(Unit)
+
+        override suspend fun getAvatarHistory(): Result<AvatarHistory> =
+            Result.success(AvatarHistory(null, emptyList()))
+
+        override suspend fun restoreAvatar(fileId: String): Result<Unit> = Result.success(Unit)
 
         override suspend fun getSessions(): Result<List<UserSession>> = Result.success(emptyList())
 

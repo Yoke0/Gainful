@@ -23,6 +23,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 
@@ -108,6 +109,35 @@ class AvatarFileCleanupServiceTest {
         }
 
     @Test
+    fun `retains history by last used time rather than creation time`() =
+        runTest {
+            val now = Clock.System.now()
+            val currentKey = "current.jpg"
+            setAvatarUrl(currentKey)
+            writeFile(currentKey, now)
+            insertFile(currentKey, now, current = true)
+            repeat(MAX_AVATAR_HISTORY + 1) { index ->
+                val key = "history-$index.jpg"
+                val createdAt = now.minus((index + 1).hours)
+                val supersededAt =
+                    when (index) {
+                        MAX_AVATAR_HISTORY -> now.minus(1.minutes)
+                        MAX_AVATAR_HISTORY - 1 -> now.minus(100.hours)
+                        else -> createdAt
+                    }
+                writeFile(key, now)
+                insertFile(key, createdAt, current = false, supersededAt = supersededAt)
+            }
+
+            service.cleanup(now, 24.hours)
+
+            val remainingKeys = transaction(database) { Files.selectAll().map { it[Files.storageKey] }.toSet() }
+            assertTrue("history-${MAX_AVATAR_HISTORY}.jpg" in remainingKeys)
+            assertFalse("history-${MAX_AVATAR_HISTORY - 1}.jpg" in remainingKeys)
+            assertEquals(MAX_AVATAR_HISTORY + 1, remainingKeys.size)
+        }
+
+    @Test
     fun `keeps a legacy avatar referenced only by users avatar url`() =
         runTest {
             val now = Clock.System.now()
@@ -132,6 +162,7 @@ class AvatarFileCleanupServiceTest {
         key: String,
         createdAt: Instant,
         current: Boolean,
+        supersededAt: Instant? = if (current) null else createdAt,
     ) {
         val ownerId = userId
         transaction(database) {
@@ -146,12 +177,7 @@ class AvatarFileCleanupServiceTest {
                 it[height] = 512
                 it[sha256] = "a".repeat(64)
                 it[Files.createdAt] = createdAt.toLocalDateTime(TimeZone.UTC)
-                it[Files.supersededAt] =
-                    if (current) {
-                        null
-                    } else {
-                        Clock.System.now().toLocalDateTime(TimeZone.UTC)
-                    }
+                it[Files.supersededAt] = supersededAt?.toLocalDateTime(TimeZone.UTC)
             }
         }
     }

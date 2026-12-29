@@ -320,6 +320,15 @@
     <string name="avatar_source_camera">拍照</string>
     <string name="avatar_source_gallery">选择图片</string>
     <string name="avatar_source_cancel">取消</string>
+    <string name="avatar_history_title">历史头像</string>
+    <string name="avatar_history_current">当前头像</string>
+    <string name="avatar_history_versions">历史版本</string>
+    <string name="avatar_history_empty_title">还没有历史头像</string>
+    <string name="avatar_history_empty_body">更换头像后，旧头像会自动保存在这里。</string>
+    <string name="avatar_history_load_failed">历史头像加载失败</string>
+    <string name="avatar_history_retry">重新加载</string>
+    <string name="avatar_history_switched">头像已切换</string>
+    <string name="avatar_history_switch">切换为此头像</string>
     <string name="avatar_crop_title">裁剪头像</string>
     <string name="avatar_crop_close">关闭</string>
     <string name="avatar_crop_zoom">缩放头像</string>
