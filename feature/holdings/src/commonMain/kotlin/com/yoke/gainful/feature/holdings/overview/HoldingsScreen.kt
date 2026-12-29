@@ -27,8 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -46,7 +44,6 @@ import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.transition.LocalSharedTransitionScope
 import com.yoke.gainful.feature.holdings.overview.components.AllocationCard
 import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
-import com.yoke.gainful.feature.holdings.overview.components.AllocationPanelBounds
 import com.yoke.gainful.feature.holdings.overview.components.ClosedListHeader
 import com.yoke.gainful.feature.holdings.overview.components.DetailCell
 import com.yoke.gainful.feature.holdings.overview.components.HoldingDetailSheet
@@ -93,7 +90,6 @@ import gainful.feature.holdings.generated.resources.trade_note_closed
 import gainful.feature.holdings.generated.resources.trade_note_holding
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
@@ -149,9 +145,6 @@ private fun HoldingsScreen(
         allocationItems = overlayState?.items ?: liveItems,
         allocationOpen = overlayState?.visibility?.targetState ?: uiState.isAllocationOpen,
         allocationOverlayMounted = overlayState?.mounted ?: uiState.isAllocationOpen,
-        onAllocationPanelBoundsChanged = { bounds ->
-            overlayState?.panelBounds?.value = bounds
-        },
         onIntent = onIntent,
         sharedTransitionScope = LocalSharedTransitionScope.current,
     )
@@ -207,7 +200,6 @@ private fun HoldingsContent(
     allocationItems: List<AllocationItem>,
     allocationOpen: Boolean,
     allocationOverlayMounted: Boolean,
-    onAllocationPanelBoundsChanged: (AllocationPanelBounds) -> Unit,
     onIntent: (HoldingsIntent) -> Unit,
     sharedTransitionScope: SharedTransitionScope?,
 ) {
@@ -215,9 +207,6 @@ private fun HoldingsContent(
     // Plain holder: the measured card height is only needed when the overlay opens, so it must
     // not feed back into composition on every layout pass.
     val measuredAllocationHeightPx = remember { intArrayOf(0) }
-    // Plain holder: only left/width matter, and they change on window/sidebar resize, not on
-    // scroll, so they must not write snapshot state on every layout pass.
-    val measuredAllocationBounds = remember { arrayOfNulls<AllocationPanelBounds>(1) }
     val density = LocalDensity.current
     val frozenAllocationHeight = with(density) { frozenAllocationHeightPx.toDp() }
     val holdingRows = remember(uiState.holdings) { uiState.holdings.map { it.toStockRowData() } }
@@ -277,23 +266,7 @@ private fun HoldingsContent(
                                     } else {
                                         Modifier
                                     },
-                                )
-                                .onGloballyPositioned { coordinates ->
-                                    val bounds = coordinates.boundsInRoot()
-                                    val left = bounds.left.roundToInt()
-                                    val width = bounds.width.roundToInt()
-                                    val previous = measuredAllocationBounds[0]
-                                    if (
-                                        previous == null ||
-                                        previous.leftPx != left ||
-                                        previous.widthPx != width
-                                    ) {
-                                        val updated =
-                                            AllocationPanelBounds(leftPx = left, widthPx = width)
-                                        measuredAllocationBounds[0] = updated
-                                        onAllocationPanelBoundsChanged(updated)
-                                    }
-                                },
+                                ),
                     ) {
                         AllocationCard(
                             items = allocationItems,

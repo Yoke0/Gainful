@@ -34,6 +34,7 @@
     <string name="view_detail_content_description">View %1$s details</string>
     <string name="sort_content_description">Sort holdings, currently by %1$s</string>
     <string name="fullscreen">Full screen</string>
+    <string name="exit_fullscreen">Exit full screen</string>
     <string name="total_market_value">Total value</string>
     <string name="holdings_label">Holdings</string>
     <string name="detail_holding_kicker">Holding details</string>

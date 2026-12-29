@@ -34,6 +34,7 @@
     <string name="view_detail_content_description">查看%1$s详情</string>
     <string name="sort_content_description">持仓排序，当前按%1$s</string>
     <string name="fullscreen">全屏</string>
+    <string name="exit_fullscreen">退出全屏</string>
     <string name="total_market_value">总市值</string>
     <string name="holdings_label">持仓数</string>
     <string name="detail_holding_kicker">持仓详情</string>

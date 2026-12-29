@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 
@@ -39,7 +38,8 @@ internal fun rememberAllocationProgress(open: Boolean): State<Float> {
 
 /**
  * The card/expanded surface. At 0 it is the card (14dp, Midnight850, 1dp border); at 1 it is
- * the expanded background (0dp, Midnight950, no border).
+ * the expanded card surface (14dp, Midnight850, no border on mobile; the desktop panel keeps
+ * the card frame).
  *
  * The shape and colors are resolved in the layer/draw phase so the 500ms morph does not
  * recompose either side of the transition.
@@ -48,8 +48,8 @@ internal fun rememberAllocationProgress(open: Boolean): State<Float> {
 internal fun AllocationPanelSurface(
     progress: State<Float>,
     modifier: Modifier = Modifier,
+    keepCardFrame: Boolean = false,
 ) {
-    val background = MaterialTheme.colorScheme.background
     val border = MaterialTheme.colorScheme.outlineVariant
     val card = MaterialTheme.colorScheme.surfaceContainer
     Box(
@@ -57,19 +57,26 @@ internal fun AllocationPanelSurface(
             modifier
                 .fillMaxSize()
                 .graphicsLayer {
-                    shape = RoundedCornerShape(lerp(14.dp, 0.dp, progress.value))
+                    val shapeFraction = if (keepCardFrame) 0f else progress.value
+                    shape = RoundedCornerShape(lerp(14.dp, 0.dp, shapeFraction))
                     clip = true
                 }
                 .drawBehind {
                     val fraction = progress.value
-                    drawRect(color = lerp(card, background, fraction))
+                    drawRect(color = card)
 
-                    val borderWidth = lerp(1.dp, 0.dp, fraction).toPx()
+                    val borderWidth =
+                        if (keepCardFrame) {
+                            1.dp.toPx()
+                        } else {
+                            lerp(1.dp, 0.dp, fraction).toPx()
+                        }
                     if (borderWidth > 0.01f) {
-                        val radius = lerp(14.dp, 0.dp, fraction).toPx()
+                        val shapeFraction = if (keepCardFrame) 0f else fraction
+                        val radius = lerp(14.dp, 0.dp, shapeFraction).toPx()
                         val inset = borderWidth / 2f
                         drawRoundRect(
-                            color = border.copy(alpha = 1f - fraction),
+                            color = border.copy(alpha = if (keepCardFrame) 1f else 1f - fraction),
                             topLeft = Offset(inset, inset),
                             size = Size(size.width - borderWidth, size.height - borderWidth),
                             cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
