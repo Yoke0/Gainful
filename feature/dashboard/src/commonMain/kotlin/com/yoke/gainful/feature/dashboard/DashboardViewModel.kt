@@ -54,7 +54,7 @@ class DashboardViewModel internal constructor(
     private val getTransactions: () -> Flow<List<Transaction>>,
     private val getPnlDataUseCase: GetPnlDataUseCase,
     private val getAssets: () -> Flow<List<Asset>>,
-    private val refreshQuotes: suspend () -> Unit,
+    private val refreshQuotes: suspend (Boolean) -> Unit,
     private val refreshMinutes: Flow<Int>,
     private val syncWidget: suspend () -> Unit,
     private val computePnl: suspend () -> Unit,
@@ -76,7 +76,7 @@ class DashboardViewModel internal constructor(
         getTransactions = { getTransactionsUseCase() },
         getPnlDataUseCase = getPnlDataUseCase,
         getAssets = { assetRepository.getAssets() },
-        refreshQuotes = { stockPriceFetchService.fetchAllHoldings() },
+        refreshQuotes = { force -> stockPriceFetchService.fetchAllHoldings(force) },
         refreshMinutes = appSettingsRepository.appSettings.map { it.refreshMinutes },
         syncWidget = {
             val pnl = getTodayPnlUseCase.compute(title = "", noDataText = "")
@@ -112,7 +112,7 @@ class DashboardViewModel internal constructor(
 
     init {
         observePortfolio()
-        refresh()
+        refresh(force = false)
         viewModelScope.launch {
             refreshMinutes.distinctUntilChanged().drop(1).collect { startPolling() }
         }
@@ -120,7 +120,7 @@ class DashboardViewModel internal constructor(
 
     fun onIntent(intent: DashboardIntent) {
         when (intent) {
-            DashboardIntent.Refresh -> refresh()
+            DashboardIntent.Refresh -> refresh(force = true)
             is DashboardIntent.SelectPnlPeriod -> selectPnlPeriod(intent.periodType)
             is DashboardIntent.NavigatePnlPeriod -> navigatePnlPeriod(intent.direction)
             is DashboardIntent.SelectPnlCell -> selectPnlCell(intent)
@@ -265,7 +265,7 @@ class DashboardViewModel internal constructor(
                         delay(1000.milliseconds)
                     }
                     _countdown.value = 0
-                    fetchQuotes()
+                    fetchQuotes(force = false)
                 }
             }
     }
@@ -294,23 +294,23 @@ class DashboardViewModel internal constructor(
     }
 
     /** Stop the old timer before a manual refresh so it cannot race the new interval. */
-    private fun refresh() {
+    private fun refresh(force: Boolean) {
         if (_isRefreshing.value || refreshJob?.isActive == true) return
         pollingJob?.cancel()
         refreshJob =
             viewModelScope.launch {
                 _countdown.value = 0
-                fetchQuotes()
+                fetchQuotes(force = force)
                 if (portfolioJob?.isActive != true) observePortfolio()
                 startPolling()
             }
     }
 
-    private suspend fun fetchQuotes() {
+    private suspend fun fetchQuotes(force: Boolean) {
         if (_isRefreshing.value) return
         _isRefreshing.value = true
         try {
-            refreshQuotes()
+            refreshQuotes(force)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {

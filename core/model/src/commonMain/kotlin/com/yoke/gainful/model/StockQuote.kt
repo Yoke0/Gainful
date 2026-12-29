@@ -20,4 +20,6 @@ data class StockQuote(
     val totalMarketCap: Double,
     val circulatingMarketCap: Double,
     val industry: String,
-)
+) {
+    val quoteId: String get() = "$market.$code"
+}

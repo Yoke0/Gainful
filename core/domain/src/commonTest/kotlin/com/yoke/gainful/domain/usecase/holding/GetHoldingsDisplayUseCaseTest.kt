@@ -30,6 +30,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
 
@@ -150,6 +151,25 @@ class GetHoldingsDisplayUseCaseTest {
             assertEquals(264.0, holding.dayPnl)
         }
 
+    @Test
+    fun awaitQuotesWithoutTrendsLoadsOnlyQuote() =
+        runTest {
+            val cache = EmptyQuoteCacheRepository()
+            val market = EmptyMarketRepository { snapshot().quote }
+            val useCase =
+                GetHoldingsDisplayUseCase(
+                    transactionRepository = Transactions(),
+                    assetRepository = Assets(listOf(asset("0.000001"))),
+                    quoteCacheRepository = cache,
+                    ensureQuotes = EnsureQuotesUseCase(market, cache),
+                )
+
+            val holding = useCase(awaitQuotes = true, refreshTrends = false).first().single()
+
+            assertEquals(12.0, holding.currentPrice)
+            assertTrue(holding.trends.isEmpty())
+        }
+
     private fun localInstant(date: String): Instant =
         LocalDateTime.parse(date).toInstant(TimeZoneContext.System.currentTimeZone(), TransitionHandler.USE_OFFSET_BEFORE)
 
@@ -236,7 +256,8 @@ class GetHoldingsDisplayUseCaseTest {
 
         override suspend fun search(query: String, count: Int): List<Asset> = error("unused")
 
-        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> = error("unused")
+        override suspend fun getBatchQuotes(secIds: List<String>): List<StockQuote> =
+            secIds.mapNotNull { quote(it) }
 
         override suspend fun getTrends(secId: String): List<StockTrend> = error("unused")
 

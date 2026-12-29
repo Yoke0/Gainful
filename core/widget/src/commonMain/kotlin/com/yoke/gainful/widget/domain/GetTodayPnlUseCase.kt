@@ -9,7 +9,8 @@ class GetTodayPnlUseCase(
     private val getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
 ) {
     suspend fun compute(title: String, noDataText: String): PnlWidgetData {
-        val holdings = getHoldingsDisplayUseCase(awaitQuotes = true).firstOrNull() ?: emptyList()
+        val holdings =
+            getHoldingsDisplayUseCase(awaitQuotes = true, refreshTrends = false).firstOrNull() ?: emptyList()
 
         if (holdings.isEmpty()) return PnlWidgetData(title = title, noDataText = noDataText)
 

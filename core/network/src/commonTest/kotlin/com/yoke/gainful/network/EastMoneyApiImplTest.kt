@@ -2,6 +2,7 @@ package com.yoke.gainful.network
 
 import com.yoke.gainful.network.eastmoney.EastMoneyApi
 import com.yoke.gainful.network.eastmoney.EastMoneyApiImpl
+import com.yoke.gainful.network.eastmoney.QuoteData
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -115,6 +116,12 @@ class EastMoneyApiImplTest {
         }
 
     @Test
+    fun resolvedLatestPrice_fallsBackToPreCloseForZeroPriceInSingleAndBatchMappings() {
+        assertEquals(10.0, QuoteData(latestPriceSingle = 0.0, preCloseSingle = 10.0).resolvedLatestPrice)
+        assertEquals(10.0, QuoteData(latestPrice = 0.0, preClose = 10.0).resolvedLatestPrice)
+    }
+
+    @Test
     fun getBatchQuotes_parsesMultipleStocks() =
         runTest {
             val api =
@@ -138,6 +145,25 @@ class EastMoneyApiImplTest {
             assertEquals("五 粮 液", quotes[1].name)
             assertEquals("601318", quotes[2].code)
             assertEquals("中国平安", quotes[2].name)
+        }
+
+    @Test
+    fun getBatchQuotes_skipsItemsThatFailNumericDecoding() =
+        runTest {
+            val api =
+                createApi(
+                    MockEngine { _ ->
+                        respond(
+                            content = BATCH_RESPONSE_WITH_INVALID_ITEM_JSON,
+                            status = HttpStatusCode.OK,
+                            headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                        )
+                    },
+                )
+
+            val quotes = api.getBatchQuotes(listOf("1.600519", "0.000858", "1.601318"))
+
+            assertEquals(listOf("600519", "601318"), quotes.map { it.code })
         }
 
     @Test
@@ -317,6 +343,20 @@ class EastMoneyApiImplTest {
                 "diff": [
                   {"f2": 1271.1, "f3": -1.61, "f4": -20.81, "f12": "600519", "f13": 1, "f14": "贵州茅台"},
                   {"f2": 79.63, "f3": -0.36, "f4": -0.29, "f12": "000858", "f13": 0, "f14": "五 粮 液"},
+                  {"f2": 54.23, "f3": 0.41, "f4": 0.22, "f12": "601318", "f13": 1, "f14": "中国平安"}
+                ]
+              }
+            }
+            """.trimIndent()
+
+        private val BATCH_RESPONSE_WITH_INVALID_ITEM_JSON =
+            """
+            {
+              "rc": 0, "data": {
+                "total": 3,
+                "diff": [
+                  {"f2": 1271.1, "f3": -1.61, "f4": -20.81, "f12": "600519", "f13": 1, "f14": "贵州茅台"},
+                  {"f2": "-", "f3": "-", "f4": "-", "f12": "000858", "f13": 0, "f14": "五 粮 液"},
                   {"f2": 54.23, "f3": 0.41, "f4": 0.22, "f12": "601318", "f13": 1, "f14": "中国平安"}
                 ]
               }

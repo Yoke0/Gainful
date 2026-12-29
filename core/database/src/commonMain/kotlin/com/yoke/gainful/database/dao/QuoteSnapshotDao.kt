@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.yoke.gainful.database.model.QuoteSnapshotEntity
+import com.yoke.gainful.model.StockTrend
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -31,6 +32,12 @@ interface QuoteSnapshotDao {
         val current = getByQuoteIds(listOf(snapshot.quoteId)).firstOrNull()
         if (current != null && current.lastUpdated > snapshot.lastUpdated) return
         insertSnapshot(snapshot.copy(trendData = current?.trendData.orEmpty()))
+    }
+
+    @Transaction
+    suspend fun updateTrends(quoteId: String, trends: List<StockTrend>) {
+        val current = getByQuoteIds(listOf(quoteId)).firstOrNull() ?: return
+        insertSnapshot(current.copy(trendData = trends))
     }
 
     @Transaction

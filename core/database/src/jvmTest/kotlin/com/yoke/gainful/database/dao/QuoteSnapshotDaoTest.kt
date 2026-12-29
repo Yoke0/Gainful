@@ -119,6 +119,41 @@ class QuoteSnapshotDaoTest {
             }
         }
 
+    @Test
+    fun updateTrendsPreservesNewerQuoteAndItsTimestamp() =
+        runTest {
+            val database = database()
+            try {
+                val dao = database.quoteSnapshotDao()
+                dao.upsertQuote(snapshot(price = 12.0, updatedAt = 300L))
+                val trends = listOf(StockTrend("09:31", 12.0), StockTrend("09:32", 13.0))
+
+                dao.updateTrends("1.asset", trends)
+
+                val result = dao.getByQuoteIds(listOf("1.asset")).single()
+                assertEquals(12.0, result.latestPrice)
+                assertEquals(300L, result.lastUpdated)
+                assertEquals(trends, result.trendData)
+            } finally {
+                database.close()
+            }
+        }
+
+    @Test
+    fun updateTrendsDoesNotCreateMissingSnapshot() =
+        runTest {
+            val database = database()
+            try {
+                val dao = database.quoteSnapshotDao()
+
+                dao.updateTrends("1.missing", listOf(StockTrend("09:31", 12.0)))
+
+                assertEquals(emptyList(), dao.getByQuoteIds(listOf("1.missing")))
+            } finally {
+                database.close()
+            }
+        }
+
     private fun database(): GainfulDatabase =
         Room.inMemoryDatabaseBuilder<GainfulDatabase>()
             .setDriver(BundledSQLiteDriver())
