@@ -201,7 +201,7 @@ android screen capture -o .tmp/<task>/screen.png
 
 ## UI & Design
 
-Design-system composables live in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/`; charts, pickers, and business UI live in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`; relative time labels live in `core/timeago/src/commonMain/kotlin/com/yoke/gainful/timeago/`. The full component index is in `docs/ui-components.md`; the visual design reference is in `docs/design-system.html`.
+Design-system composables live flat in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/`, with one file per component family like Material 3. Supporting concerns live in `designsystem/interaction/`, `designsystem/platform/`, `designsystem/theme/`, and `designsystem/transition/`. Charts, pickers, and business UI live in `core/ui/src/commonMain/kotlin/com/yoke/gainful/ui/`; relative time labels live in `core/timeago/src/commonMain/kotlin/com/yoke/gainful/timeago/`. The full component index is in `docs/ui-components.md`; the visual design reference is in `docs/design-system.html`.
 
 - `GainfulTheme` (`core/designsystem/theme/Theme.kt`) wraps `MaterialTheme` with a dark-only color scheme, `GainfulTypography`, and `GainfulShapes`. Use `MaterialTheme.colorScheme`, `typography`, and `shapes`; do not hardcode colors, font sizes, font weights, line heights, or page-level corner radii.
 - Interaction feedback uses the shared modifiers in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/interaction/` (`gainfulClickable`, `gainfulListRowClickable`, `gainfulSelectable`, `gainfulToggleable`, `gainfulCombinedClickable`, `gainfulPressScale`, `gainfulScrimClickable`). Do not add raw `.clickable` / `.selectable` / `.toggleable` / `.combinedClickable` calls outside that package (the Glance widget is the only exception). `indication = null` is only allowed inside `gainfulScrimClickable`; `MutableInteractionSource` is only for press scale or visibility reveals. Keep the shared quiet indication and do not reintroduce Material 3 Ripple.
@@ -260,7 +260,7 @@ GainfulScaffold(
 - `GainfulScaffold` already applies 16dp horizontal padding by default; do not add another horizontal 16dp inside the screen
 - The top bar and content are centered independently. `topBarMaxWidth` defaults to `PageContentMaxWidth` (960dp); `contentMaxWidth` defaults to 960dp. Single-column forms use `FormContentMaxWidth` (560dp) for content; auth content uses `AuthContentMaxWidth` (420dp); the top bar always keeps the page width. Pass `null` only for intentional full-bleed regions.
 - `appTopBar` is for navigation chrome and shares `topBarMaxWidth`.
-- Located in `core/designsystem/components/Scaffold.kt`
+- Located in `core/designsystem/src/commonMain/kotlin/com/yoke/gainful/designsystem/components/Scaffold.kt`
 
 ### Inner Column
 

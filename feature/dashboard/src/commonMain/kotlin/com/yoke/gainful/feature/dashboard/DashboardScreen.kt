@@ -25,7 +25,7 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
-import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.platform.platformNavigationBarsPadding
 import com.yoke.gainful.feature.dashboard.components.DashboardEmptyState
 import com.yoke.gainful.feature.dashboard.components.DashboardHoldingsSection
 import com.yoke.gainful.feature.dashboard.components.DashboardSummaryCard

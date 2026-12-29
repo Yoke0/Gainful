@@ -49,8 +49,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.common.extensions.formatTimeText
 import com.yoke.gainful.common.extensions.pad2
-import com.yoke.gainful.designsystem.components.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
+import com.yoke.gainful.designsystem.interaction.rememberListIndexHaptic
 import com.yoke.gainful.designsystem.theme.GainfulTheme
 import gainful.core.designsystem.generated.resources.ic_chevron_down
 import gainful.core.designsystem.generated.resources.ic_clock

@@ -29,7 +29,7 @@ import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulSheetFooter
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
-import com.yoke.gainful.designsystem.components.platformImePadding
+import com.yoke.gainful.designsystem.platform.platformImePadding
 import com.yoke.gainful.feature.account.components.AccountDivider
 import com.yoke.gainful.feature.account.components.AccountRow
 import com.yoke.gainful.feature.account.components.AccountSection

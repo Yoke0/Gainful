@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.interaction.GainfulInteractionTokens
 import com.yoke.gainful.designsystem.interaction.gainfulClickable
 import com.yoke.gainful.designsystem.interaction.gainfulPressScale
+import com.yoke.gainful.designsystem.platform.platformNavigationBarsPadding
 
 val BottomBarHeight = 80.dp
 val PageBottomPadding = 16.dp

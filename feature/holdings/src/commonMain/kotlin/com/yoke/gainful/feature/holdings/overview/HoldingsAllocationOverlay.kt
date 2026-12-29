@@ -23,7 +23,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
+import com.yoke.gainful.designsystem.transition.LocalSharedTransitionScope
 import com.yoke.gainful.feature.holdings.overview.components.ALLOCATION_OVERLAY_HOLD_DURATION
 import com.yoke.gainful.feature.holdings.overview.components.AllocationFullscreen
 import com.yoke.gainful.feature.holdings.overview.components.AllocationItem

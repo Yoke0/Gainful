@@ -1,4 +1,4 @@
-package com.yoke.gainful.designsystem.components
+package com.yoke.gainful.designsystem.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -7,7 +7,7 @@ import androidx.compose.ui.window.DialogProperties
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal actual fun PlatformSheetDialog(
+internal actual fun PlatformDialog(
     onDismissRequest: () -> Unit,
     animateHostTransition: Boolean,
     content: @Composable () -> Unit,

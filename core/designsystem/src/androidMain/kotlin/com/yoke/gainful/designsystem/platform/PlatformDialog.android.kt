@@ -1,4 +1,4 @@
-package com.yoke.gainful.designsystem.components
+package com.yoke.gainful.designsystem.platform
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -14,7 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 
 @Composable
 @Suppress("UNUSED_PARAMETER")
-internal actual fun PlatformSheetDialog(
+internal actual fun PlatformDialog(
     onDismissRequest: () -> Unit,
     animateHostTransition: Boolean,
     content: @Composable () -> Unit,
@@ -36,7 +36,7 @@ internal actual fun PlatformSheetDialog(
         DisposableEffect(view) {
             val root = view.rootView
             // Compose dialogs are edge-to-edge and do not resize for the IME by themselves.
-            // Publish the keyboard inset so the sheet can keep its content above the keyboard.
+            // Publish the keyboard inset so dialogs and sheets keep their content above the keyboard.
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
                 imeInsetPx.intValue = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
                 insets
@@ -48,7 +48,7 @@ internal actual fun PlatformSheetDialog(
         }
 
         val imeInset = with(density) { imeInsetPx.intValue.toDp() }
-        CompositionLocalProvider(LocalSheetImeInset provides imeInset) {
+        CompositionLocalProvider(LocalDialogImeInset provides imeInset) {
             content()
         }
     }

@@ -24,7 +24,7 @@ import com.yoke.gainful.data.repository.ProfileSyncState
 import com.yoke.gainful.designsystem.components.LoadingDots
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.PrimaryButton
-import com.yoke.gainful.designsystem.components.platformNavigationBarsPadding
+import com.yoke.gainful.designsystem.platform.platformNavigationBarsPadding
 import com.yoke.gainful.ui.FailureMessage
 import gainful.shared.generated.resources.Res
 import gainful.shared.generated.resources.profile_loading

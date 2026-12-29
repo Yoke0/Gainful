@@ -40,10 +40,10 @@ import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.components.LocalSharedTransitionScope
 import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
+import com.yoke.gainful.designsystem.transition.LocalSharedTransitionScope
 import com.yoke.gainful.feature.holdings.overview.components.AllocationCard
 import com.yoke.gainful.feature.holdings.overview.components.AllocationItem
 import com.yoke.gainful.feature.holdings.overview.components.AllocationPanelBounds

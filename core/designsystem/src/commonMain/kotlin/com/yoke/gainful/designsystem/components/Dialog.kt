@@ -35,6 +35,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.designsystem.interaction.gainfulScrimClickable
+import com.yoke.gainful.designsystem.platform.LocalDialogImeInset
+import com.yoke.gainful.designsystem.platform.PlatformDialog
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.sheet_close
 import org.jetbrains.compose.resources.stringResource
@@ -58,10 +60,10 @@ fun GainfulDialog(
     // Callers may ignore a dismissal while a dialog action is in progress, so retry later.
     val requestDismiss: () -> Unit = { currentOnDismiss() }
 
-    PlatformSheetDialog(onDismissRequest = requestDismiss) {
+    PlatformDialog(onDismissRequest = requestDismiss) {
         val density = LocalDensity.current
         val composeImeInset = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-        val imeInset = maxOf(LocalSheetImeInset.current, composeImeInset)
+        val imeInset = maxOf(LocalDialogImeInset.current, composeImeInset)
 
         Box(
             modifier = Modifier.fillMaxSize().padding(bottom = imeInset),
