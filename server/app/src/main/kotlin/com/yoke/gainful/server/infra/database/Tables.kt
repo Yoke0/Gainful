@@ -23,6 +23,26 @@ object Users : Table("users") {
     override val primaryKey = PrimaryKey(id)
 }
 
+object Files : Table("files") {
+    val id = uuid("id")
+    val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)
+    val purpose = varchar("purpose", 32)
+    val storageKey = varchar("storage_key", 255).uniqueIndex()
+    val mimeType = varchar("mime_type", 64)
+    val sizeBytes = long("size_bytes")
+    val width = integer("width").nullable()
+    val height = integer("height").nullable()
+    val sha256 = varchar("sha256", 64)
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+    val supersededAt = datetime("superseded_at").nullable()
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, userId, purpose)
+    }
+}
+
 object Transactions : Table("transactions") {
     val id = uuid("id")
     val userId = reference("user_id", Users.id, onDelete = ReferenceOption.CASCADE)

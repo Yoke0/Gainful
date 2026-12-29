@@ -71,6 +71,8 @@ class AppConfigTest {
                 "rateLimit.verification.windowMillis" to "60000",
                 "rateLimit.passwordReset.limit" to "10",
                 "rateLimit.passwordReset.windowMillis" to "900000",
+                "rateLimit.avatarUpload.limit" to "10",
+                "rateLimit.avatarUpload.windowMillis" to "60000",
                 "rateLimit.api.authenticated.limit" to "120",
                 "rateLimit.api.authenticated.windowMillis" to "60000",
                 "rateLimit.api.unauthenticated.limit" to "60",
@@ -245,6 +247,8 @@ class AppConfigTest {
         assertEquals(60_000, rateLimit.verification.windowMillis)
         assertEquals(10, rateLimit.passwordReset.limit)
         assertEquals(900_000, rateLimit.passwordReset.windowMillis)
+        assertEquals(10, rateLimit.avatarUpload.limit)
+        assertEquals(60_000, rateLimit.avatarUpload.windowMillis)
         assertEquals(120, rateLimit.api.authenticated.limit)
         assertEquals(60_000, rateLimit.api.authenticated.windowMillis)
         assertEquals(60, rateLimit.api.unauthenticated.limit)

@@ -6,6 +6,7 @@ import com.yoke.gainful.api.rest.ChangePasswordRequest
 import com.yoke.gainful.api.rest.EmailChangeStartRequest
 import com.yoke.gainful.api.rest.ResendCodeRequest
 import com.yoke.gainful.api.rest.USERS_AVATAR
+import com.yoke.gainful.api.rest.USERS_AVATAR_HISTORY
 import com.yoke.gainful.api.rest.USERS_ME
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_RESEND
 import com.yoke.gainful.api.rest.USERS_ME_EMAIL_START
@@ -22,6 +23,7 @@ import com.yoke.gainful.server.feature.account.AccountSecurityService
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
+import com.yoke.gainful.server.infra.http.AvatarUploadRateLimit
 import com.yoke.gainful.server.infra.http.UnauthorizedException
 import com.yoke.gainful.server.infra.http.UserPrincipal
 import com.yoke.gainful.server.infra.http.ValidationException
@@ -34,6 +36,7 @@ import com.yoke.gainful.server.sync.SyncEventPublisher
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
@@ -178,11 +181,24 @@ fun Route.userRoutes() {
             call.respond(HttpStatusCode.NoContent)
         }
 
-        post(USERS_AVATAR) {
+        rateLimit(AvatarUploadRateLimit) {
+            post(USERS_AVATAR) {
+                val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
+                val multipart = call.receiveMultipart()
+                val avatarUrl = avatarService.uploadAvatar(principal.userId, multipart)
+                call.respond(AvatarResponse(avatarUrl))
+            }
+        }
+
+        get(USERS_AVATAR_HISTORY) {
             val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
-            val multipart = call.receiveMultipart()
-            val avatarUrl = avatarService.uploadAvatar(principal.userId, multipart)
-            call.respond(AvatarResponse(avatarUrl))
+            call.respond(avatarService.listAvatarHistory(principal.userId))
+        }
+
+        post("$USERS_AVATAR_HISTORY/{fileId}/restore") {
+            val principal = call.principal<UserPrincipal>() ?: throw UnauthorizedException("Not authenticated")
+            val fileId = call.pathUuid("fileId", "file id")
+            call.respond(AvatarResponse(avatarService.restoreAvatar(principal.userId, fileId)))
         }
 
         get(USERS_SESSIONS) {

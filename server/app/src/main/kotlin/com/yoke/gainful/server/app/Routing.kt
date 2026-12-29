@@ -16,14 +16,17 @@ import com.yoke.gainful.server.infra.http.REQUEST_ID_HEADER
 import com.yoke.gainful.server.infra.http.configureClientIp
 import com.yoke.gainful.server.infra.http.configureRateLimits
 import com.yoke.gainful.server.infra.security.token.TokenConfig
+import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
+import io.ktor.server.http.content.ETagProvider
 import io.ktor.server.http.content.staticFiles
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
+import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
 import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.plugins.swagger.swaggerUI
@@ -54,6 +57,10 @@ private val SecurityHeadersPlugin =
         }
     }
 
+private object ImmutablePublicCacheControl : CacheControl(CacheControl.Visibility.Public) {
+    override fun toString(): String = "public, max-age=31536000, immutable"
+}
+
 fun Application.configureRouting(config: RoutingConfig) {
     val uploadConfig by inject<UploadConfig>()
     val tokenConfig by inject<TokenConfig>()
@@ -61,6 +68,7 @@ fun Application.configureRouting(config: RoutingConfig) {
     configureRateLimits(config.rateLimit, tokenConfig)
     configureClientIp(config.trustedProxies)
     configureCors(config.cors)
+    install(ConditionalHeaders)
     if (config.environment == AppEnv.PRODUCTION) {
         install(SecurityHeadersPlugin)
     }
@@ -89,7 +97,10 @@ fun Application.configureRouting(config: RoutingConfig) {
             transactionRoutes()
             watchlistRoutes()
         }
-        staticFiles("/avatars", File(uploadConfig.dir))
+        staticFiles("/avatars", File(uploadConfig.dir)) {
+            cacheControl { listOf(ImmutablePublicCacheControl) }
+            etag(ETagProvider.StrongSha256)
+        }
 
         if (config.environment != AppEnv.PRODUCTION) {
             get("/openapi/documentation.yaml") {

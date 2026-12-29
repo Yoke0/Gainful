@@ -177,8 +177,17 @@ are stored in UTC and compared in UTC.
 - `POST /api/users/avatar` — upload a JPEG, PNG, or WebP avatar. The multipart body must contain
   exactly one file part named `file`; a wrong part name or multiple file parts return `400`,
   and a missing file part returns `415`. The declared content type must match the detected file
-  signature; mismatches return `415`. The server generates the stored filename.
-- `GET /avatars/{filename}` — serve an uploaded avatar.
+  signature; mismatches return `415`. The server decodes and re-encodes the image to a 512×512
+  JPEG, strips metadata, rejects animated PNG/WebP and images over 16,777,216 pixels or 4096
+  pixels on either side (`413`), and generates a `.jpg` filename. A corrupted image returns `415`.
+- `GET /avatars/{filename}` — serve an uploaded avatar with immutable cache headers and ETag
+  conditional-request support. Legacy `.png`/`.webp` avatars remain accessible.
+- `GET /api/users/avatar/history` — return `AvatarHistoryResponse` with the current avatar URL
+  and retained versions. Tracked versions include a stable `fileId`, URL, creation time, and
+  `isCurrent`; a legacy current URL may appear only in `currentAvatarUrl`.
+- `POST /api/users/avatar/history/{fileId}/restore` — make one of the caller's retained versions
+  current and return `AvatarResponse`. The file is not copied. Another user's file id or a
+  missing file returns `404`; the previous current version becomes history.
 
 Registration usernames are 2–20 Unicode letters, digits, `_`, or `-`, matched after trimming
 and lowercasing while preserving the display value. Emails are trimmed and lowercased and are

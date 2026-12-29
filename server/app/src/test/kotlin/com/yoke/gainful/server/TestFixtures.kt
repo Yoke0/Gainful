@@ -3,6 +3,7 @@ package com.yoke.gainful.server
 import com.yoke.gainful.server.app.RoutingConfig
 import com.yoke.gainful.server.app.configureRouting
 import com.yoke.gainful.server.feature.account.AccountSecurityService
+import com.yoke.gainful.server.feature.account.AvatarImageProcessor
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
@@ -33,6 +34,8 @@ import com.yoke.gainful.server.infra.http.configureStatusPages
 import com.yoke.gainful.server.infra.security.token.JwtTokenService
 import com.yoke.gainful.server.infra.security.token.TokenConfig
 import com.yoke.gainful.server.infra.security.token.TokenService
+import com.yoke.gainful.server.infra.storage.FileStorage
+import com.yoke.gainful.server.infra.storage.LocalFileStorage
 import com.yoke.gainful.server.infra.sync.SyncOutboxPoller
 import com.yoke.gainful.server.infra.sync.SyncOutboxRecorder
 import com.yoke.gainful.server.infra.sync.SyncWatermarkService
@@ -92,6 +95,7 @@ internal val DEFAULT_TEST_RATE_LIMIT_CONFIG =
         refresh = RateLimitRule(limit = 30, windowMillis = 60_000),
         verification = RateLimitRule(limit = 60, windowMillis = 60_000),
         passwordReset = RateLimitRule(limit = 10, windowMillis = 900_000),
+        avatarUpload = RateLimitRule(limit = 10, windowMillis = 60_000),
         api =
             ApiRateLimitConfig(
                 authenticated = RateLimitRule(limit = 120, windowMillis = 60_000),
@@ -131,6 +135,8 @@ internal fun Application.installTestServer(
         modules(
             module {
                 single { uploadConfig }
+                single<FileStorage> { LocalFileStorage(get<UploadConfig>().dir) }
+                single { AvatarImageProcessor() }
                 single<TokenService> { JwtTokenService() }
                 single { TEST_TOKEN_CONFIG }
                 single { TEST_PASSWORD_CONFIG }
@@ -211,7 +217,7 @@ internal fun Application.installTestServer(
                 single { SessionService(get(), get()) }
                 single { TransactionService(syncHints = get()) }
                 single { WatchlistService(syncHints = get()) }
-                single { AvatarService(get()) }
+                single { AvatarService(get(), get(), get()) }
             },
         )
     }

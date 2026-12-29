@@ -1,6 +1,5 @@
 package com.yoke.gainful.server.infra.http
 
-import com.yoke.gainful.server.feature.auth.LoginAttemptService
 import com.yoke.gainful.server.infra.config.RateLimitConfig
 import com.yoke.gainful.server.infra.security.token.TokenConfig
 import com.yoke.gainful.server.infra.util.MAX_CLIENT_IP_LENGTH
@@ -15,10 +14,6 @@ import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.RateLimiter
 import io.ktor.util.AttributeKey
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.uuid.Uuid
 
@@ -27,6 +22,7 @@ internal val AuthRefreshRateLimit = RateLimitName("auth-refresh")
 internal val AuthVerificationRateLimit = RateLimitName("auth-verification")
 internal val AuthPasswordResetRateLimit = RateLimitName("auth-password-reset")
 internal val ApiRateLimit = RateLimitName("api")
+internal val AvatarUploadRateLimit = RateLimitName("avatar-upload")
 
 private val TrustedProxiesKey = AttributeKey<Set<String>>("GainfulTrustedProxies")
 
@@ -59,6 +55,13 @@ fun Application.configureRateLimits(rateLimitConfig: RateLimitConfig, tokenConfi
                 refillPeriod = rateLimitConfig.passwordReset.windowMillis.milliseconds,
             )
             requestKey { call -> IpRateLimitKey(call.clientIp()) }
+        }
+        register(AvatarUploadRateLimit) {
+            requestKey { call -> apiRateLimitKey(call, tokenConfig) }
+            rateLimiter(
+                limit = rateLimitConfig.avatarUpload.limit,
+                refillPeriod = rateLimitConfig.avatarUpload.windowMillis.milliseconds,
+            )
         }
         register(ApiRateLimit) {
             requestKey { call -> apiRateLimitKey(call, tokenConfig) }
@@ -134,24 +137,6 @@ fun ApplicationCall.clientIp(): String {
         }
     }
     return localAddress
-}
-
-fun Application.configureLoginAttemptCleanup(service: LoginAttemptService, intervalMillis: Long) {
-    launch {
-        while (isActive) {
-            delay(intervalMillis.milliseconds)
-            try {
-                val removed = service.cleanupExpired()
-                if (removed > 0) {
-                    environment.log.debug("Removed {} expired login attempt records", removed)
-                }
-            } catch (cause: CancellationException) {
-                throw cause
-            } catch (cause: Exception) {
-                environment.log.warn("Failed to clean up expired login attempt records", cause)
-            }
-        }
-    }
 }
 
 private fun apiRateLimitKey(call: ApplicationCall, tokenConfig: TokenConfig): Any {

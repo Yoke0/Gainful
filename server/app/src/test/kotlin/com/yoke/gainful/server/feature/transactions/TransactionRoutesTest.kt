@@ -8,6 +8,7 @@ import com.yoke.gainful.server.TEST_PASSWORD_UTILS
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
 import com.yoke.gainful.server.app.RoutingConfig
 import com.yoke.gainful.server.app.configureRouting
+import com.yoke.gainful.server.feature.account.AvatarImageProcessor
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
@@ -29,6 +30,8 @@ import com.yoke.gainful.server.infra.security.token.JwtTokenService
 import com.yoke.gainful.server.infra.security.token.TokenClaim
 import com.yoke.gainful.server.infra.security.token.TokenConfig
 import com.yoke.gainful.server.infra.security.token.TokenService
+import com.yoke.gainful.server.infra.storage.FileStorage
+import com.yoke.gainful.server.infra.storage.LocalFileStorage
 import com.yoke.gainful.server.sync.NoOpSyncEventPublisher
 import com.yoke.gainful.server.sync.SyncEventPublisher
 import com.yoke.gainful.server.testPasswordHash
@@ -159,6 +162,8 @@ class TransactionRoutesTest {
             modules(
                 module {
                     single { UploadConfig("test-uploads", 2 * 1024 * 1024) }
+                    single<FileStorage> { LocalFileStorage(get<UploadConfig>().dir) }
+                    single { AvatarImageProcessor() }
                     single<TokenService> { JwtTokenService() }
                     single { TEST_TOKEN_CONFIG }
                     single { TEST_PASSWORD_CONFIG }
@@ -169,7 +174,7 @@ class TransactionRoutesTest {
                     single { sessionService }
                     single { TransactionService(pagination) }
                     single { WatchlistService() }
-                    single { AvatarService(get()) }
+                    single { AvatarService(get(), get(), get()) }
                     single<SyncEventPublisher> { NoOpSyncEventPublisher }
                 },
             )
