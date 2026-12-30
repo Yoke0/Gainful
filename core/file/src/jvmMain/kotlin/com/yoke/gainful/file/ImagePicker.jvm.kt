@@ -25,7 +25,10 @@ actual fun rememberImagePickerLauncher(onResult: (ImagePickResult) -> Unit): Ima
             override fun launch() {
                 if (picking) return
                 picking = true
-                scope.launch {
+                // Show the modal AWT dialog on the Swing main dispatcher. Launching it on the
+                // composition scope's FlushCoroutineDispatcher re-enters its task queue while the
+                // dialog pumps events, which runs the coroutine twice and corrupts coroutine state.
+                scope.launch(Dispatchers.Main) {
                     try {
                         val result =
                             try {
