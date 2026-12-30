@@ -43,6 +43,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
+import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
 import com.yoke.gainful.designsystem.components.LabeledPasswordField
@@ -90,6 +91,10 @@ import gainful.feature.account.generated.resources.register_error_email_taken
 import gainful.feature.account.generated.resources.register_error_empty
 import gainful.feature.account.generated.resources.register_error_session_expired
 import gainful.feature.account.generated.resources.register_error_username_taken
+import gainful.feature.account.generated.resources.register_guest_import_body
+import gainful.feature.account.generated.resources.register_guest_import_confirm
+import gainful.feature.account.generated.resources.register_guest_import_skip
+import gainful.feature.account.generated.resources.register_guest_import_title
 import gainful.feature.account.generated.resources.register_has_account
 import gainful.feature.account.generated.resources.register_hero_subtitle
 import gainful.feature.account.generated.resources.register_hero_title
@@ -159,6 +164,28 @@ fun RegisterScreen(
         onReturnToCurrentAccount = onReturnToCurrentAccount,
         onNavigateToLegal = onNavigateToLegal,
     )
+
+    if (uiState.showGuestImportPrompt && !uiState.isLoading) {
+        ConfirmDialog(
+            title = stringResource(Res.string.register_guest_import_title),
+            confirmText = stringResource(Res.string.register_guest_import_confirm),
+            dismissText = stringResource(Res.string.register_guest_import_skip),
+            onConfirm = { viewModel.onIntent(RegisterIntent.ImportGuestTransactions) },
+            onDismiss = { viewModel.onIntent(RegisterIntent.SkipGuestImport) },
+            confirmColor = MaterialTheme.colorScheme.primary,
+            confirmContentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        Res.string.register_guest_import_body,
+                        uiState.guestTransactionCount,
+                    ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

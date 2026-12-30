@@ -87,6 +87,12 @@
     <string name="register_conflict_action_edit">修改注册信息</string>
     <string name="register_conflict_action_current">返回当前账号</string>
 
+    <!-- Guest transaction import -->
+    <string name="register_guest_import_title">本机还有游客交易</string>
+    <string name="register_guest_import_body">你之前以游客身份记录了 %1$d 笔交易。要导入到新账号吗？</string>
+    <string name="register_guest_import_confirm">导入到新账号</string>
+    <string name="register_guest_import_skip">暂不导入</string>
+
 
     <!-- Registration verification -->
     <string name="register_username_meta">2–20 位</string>

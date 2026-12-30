@@ -16,6 +16,8 @@ import com.yoke.gainful.data.account.ActiveTransactionSyncDataSource
 import com.yoke.gainful.data.account.ActiveWatchlistRepository
 import com.yoke.gainful.data.account.DefaultAccountDataManager
 import com.yoke.gainful.data.account.DefaultTransactionMigrationStore
+import com.yoke.gainful.data.account.GuestTransactionImportSource
+import com.yoke.gainful.data.account.GuestTransactionImporter
 import com.yoke.gainful.data.account.LegacyAccountDataMigrator
 import com.yoke.gainful.data.account.MigrationDataHandler
 import com.yoke.gainful.data.account.TransactionMigrationStore
@@ -78,6 +80,7 @@ val dataModule =
         single { TransactionWriteCoordinator() }
         single { LegacyAccountDataMigrator(get(), get()) }
         single { AccountDataScopeFactory(get(), get(), get(), get(), get()) }
+        single<GuestTransactionImportSource> { GuestTransactionImporter(get(), get()) }
         single<TransactionMigrationStore> { ActiveTransactionMigrationStore(get()) }
         single<MigrationDataHandler> { get<TransactionMigrationStore>() }
         single { ActiveAccountDataManager(get()) }

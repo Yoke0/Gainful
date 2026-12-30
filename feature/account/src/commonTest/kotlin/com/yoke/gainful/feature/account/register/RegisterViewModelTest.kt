@@ -3,6 +3,7 @@ package com.yoke.gainful.feature.account.register
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.api.rest.RegistrationConflictDetails
+import com.yoke.gainful.data.account.GuestTransactionImportSource
 import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.model.UserProfile
@@ -671,6 +672,43 @@ class RegisterViewModelTest {
         }
 
     @Test
+    fun `guest transactions prompt before leaving registration`() =
+        withViewModel(importer = FakeGuestTransactionImporter(count = 3)) { viewModel, _, _ ->
+            reachSuccess(viewModel)
+            viewModel.onIntent(RegisterIntent.EnterApp)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertTrue(state.showGuestImportPrompt)
+            assertEquals(3, state.guestTransactionCount)
+            assertFalse(state.registerSuccess)
+
+            viewModel.onIntent(RegisterIntent.SkipGuestImport)
+            runCurrent()
+
+            assertFalse(viewModel.uiState.value.showGuestImportPrompt)
+            assertTrue(viewModel.uiState.value.registerSuccess)
+        }
+
+    @Test
+    fun `importing guest transactions targets the newly registered account`() {
+        val importer = FakeGuestTransactionImporter(count = 2)
+        withViewModel(importer = importer) { viewModel, _, _ ->
+            reachSuccess(viewModel)
+            viewModel.onIntent(RegisterIntent.EnterApp)
+            runCurrent()
+
+            viewModel.onIntent(RegisterIntent.ImportGuestTransactions)
+            runCurrent()
+
+            val state = viewModel.uiState.value
+            assertFalse(state.showGuestImportPrompt)
+            assertTrue(state.registerSuccess)
+            assertEquals("user-1", importer.importedAccountId)
+        }
+    }
+
+    @Test
     fun `resend updates the challenge and clears the code`() =
         withViewModel(
             repository = TestAuthRepository(),
@@ -759,15 +797,30 @@ class RegisterViewModelTest {
     private fun withViewModel(
         repository: TestAuthRepository = TestAuthRepository(),
         controller: FakeAccountSessionController = FakeAccountSessionController(),
+        importer: GuestTransactionImportSource = FakeGuestTransactionImporter(count = 0),
         block: suspend TestScope.(RegisterViewModel, TestAuthRepository, FakeAccountSessionController) -> Unit,
     ) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            val viewModel = RegisterViewModel(repository, controller)
+            val viewModel = RegisterViewModel(repository, controller, importer)
             runCurrent()
             block(viewModel, repository, controller)
         } finally {
             Dispatchers.resetMain()
         }
+    }
+}
+
+private class FakeGuestTransactionImporter(
+    private val count: Int,
+) : GuestTransactionImportSource {
+    var importedAccountId: String? = null
+        private set
+
+    override suspend fun guestTransactionCount(): Int = count
+
+    override suspend fun importGuestTransactions(targetAccountId: String): Int {
+        importedAccountId = targetAccountId
+        return count
     }
 }

@@ -27,5 +27,9 @@ sealed interface RegisterIntent {
 
     data object EnterApp : RegisterIntent
 
+    data object ImportGuestTransactions : RegisterIntent
+
+    data object SkipGuestImport : RegisterIntent
+
     data object ClearError : RegisterIntent
 }

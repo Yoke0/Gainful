@@ -12,13 +12,14 @@ ownership, account lifecycle, and migration. The API contract is in
   logout clears the current account's business data but keeps its entry; account removal deletes
   the entry and its data.
 - With no account signed in, the app uses a device-local profile with its own `__local__`
-  scope. Device-local data is not merged into an account automatically.
+  scope. Device-local data is not merged into an account automatically; after a new account is
+  registered, the app offers to copy guest transactions into it.
 - Logout removes the current account's business data but keeps its local account entry. Session
   expiry clears authentication state but preserves all account data.
 - Account data is isolated per account. Public market data and caches remain device-level.
 - No SQLCipher, biometric lock, or app lock is implemented; OS sandboxing and device encryption
-  are the baseline. There is no account-data merge; unowned or conflicting legacy data is
-  discarded rather than guessed.
+  are the baseline. Guest transactions can be copied into a newly registered account after
+  explicit confirmation; unowned or conflicting legacy data is discarded rather than guessed.
 
 ## Storage ownership
 
@@ -88,6 +89,17 @@ restoring accounts.
 - Switching stops and awaits the current sync, clears the old token and marker, commits the
   target token and marker, updates `lastUsedAt`, and starts target-account sync.
 
+## Guest transaction import on registration
+
+After a registration commits the new account, the success step checks the `__local__` scope for
+transactions. If any exist, the user can choose to copy them into the new account.
+
+- Confirming copies all guest transactions into the target account with fresh CREATE outbox
+  entries; the guest scope and its transactions remain untouched.
+- The import is registration-only. Existing-account login, account switching, guest watchlist,
+  settings, deletion, and deduplication are not part of this flow.
+- The target account must still be empty; a non-empty target is never overwritten.
+
 ## Legacy migration
 
 Room schema v10 adds `account_id` to transactions, sync_queue, pnl_cache, and
@@ -132,6 +144,7 @@ Public market data and Coil cache are not migrated per account and remain shared
   - `DefaultAccountDataManager.kt`
   - `LegacyAccountDataMigrator.kt`
   - `AccountDataScope.kt`
+  - `GuestTransactionImporter.kt`
 - `core/datastore/src/commonMain/kotlin/com/yoke/gainful/datastore/`
   - `AccountDataStore.kt`
   - `LocalAccountsDataSource.kt`
