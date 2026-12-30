@@ -16,6 +16,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      digest: ${{ steps.image.outputs.digest }}
     permissions:
       contents: read
       packages: write
@@ -29,6 +32,25 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
+      - name: Read version
+        id: version
+        run: |
+          set -euo pipefail
+          VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d'=' -f2)
+          if [ -z "$VERSION" ]; then
+            echo "VERSION_NAME is missing from gradle.properties" >&2
+            exit 1
+          fi
+          if [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            if [ "${GITHUB_REF_NAME#v}" != "$VERSION" ]; then
+              echo "Tag ${GITHUB_REF_NAME} does not match VERSION_NAME=${VERSION}" >&2
+              exit 1
+            fi
+          else
+            VERSION="${VERSION}+sha-${GITHUB_SHA:0:7}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
       - name: Test server
         run: ./gradlew :server:app:test :server:sync:test
 
@@ -39,12 +61,27 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build and push server image
+        id: image
         env:
           BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          IMAGE="ghcr.io/yoke0/gainful-server-deploy:${GITHUB_SHA}"
-          docker build -f server/Dockerfile -t "$IMAGE" .
-          docker push "$IMAGE"
+          set -euo pipefail
+          IMAGE="ghcr.io/yoke0/gainful-server-deploy"
+          SHA_IMAGE="${IMAGE}:${GITHUB_SHA}"
+          docker build -f server/Dockerfile \
+            --build-arg VERSION="$VERSION" \
+            --build-arg REVISION="$GITHUB_SHA" \
+            --build-arg SOURCE="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            -t "$SHA_IMAGE" .
+          docker push "$SHA_IMAGE"
+          if [ "${GITHUB_REF_TYPE}" == "tag" ]; then
+            VERSION_IMAGE="${IMAGE}:${VERSION}"
+            docker tag "$SHA_IMAGE" "$VERSION_IMAGE"
+            docker push "$VERSION_IMAGE"
+          fi
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$SHA_IMAGE")
+          echo "digest=${DIGEST#*@}" >> "$GITHUB_OUTPUT"
 
   deploy:
     needs: build
@@ -54,10 +91,16 @@ jobs:
       contents: read
       packages: read
     env:
-      SERVER_IMAGE: ghcr.io/yoke0/gainful-server-deploy:${{ github.sha }}
+      SERVER_VERSION: ${{ needs.build.outputs.version }}
+      SERVER_IMAGE: ghcr.io/yoke0/gainful-server-deploy@${{ needs.build.outputs.digest }}
     steps:
       - name: Login to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Show deployment target
+        run: |
+          echo "Deploying Gainful server ${SERVER_VERSION}"
+          echo "Image: ${SERVER_IMAGE}"
 
       - name: Pull image
         run: |

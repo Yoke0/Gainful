@@ -221,6 +221,14 @@ WebSocket connection/hub layer and does not depend on the app, database, or Koin
 
 ## Deployment and migrations
 
+Production deployment runs from `.github/workflows/deploy-server.yml`. Pushing a `v*` release tag
+validates that the tag matches `VERSION_NAME`, runs the server tests, and builds one image. The
+image is published as both the version tag and a commit-addressed tag, and the production deploy
+uses the image digest so it always runs the exact tested build. `version`, `revision`, and `source`
+are recorded as OCI image labels. The version tag is only pushed when the workflow runs from a tag;
+`workflow_dispatch` from `master` publishes only a commit-tagged image for emergency deployments,
+labeled with a `+sha-<short>` version suffix instead of an official release version.
+
 Production startup (the default `APP_ENV=production`) fails fast unless an explicit `JWT_SECRET` (at least 32 bytes, not a default/example value) is provided. `scripts/deploy-server-docker.sh` validates both variables and passes them to Docker Compose.
 
 Schema migrations are versioned SQL files in `server/app/src/main/resources/db/migration`, generated from the Exposed table definitions with the Exposed Gradle plugin:
