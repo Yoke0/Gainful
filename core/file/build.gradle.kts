@@ -18,6 +18,7 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(projects.core.common)
+            implementation(libs.kotlinx.coroutines.swing)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
