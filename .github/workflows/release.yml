@@ -206,17 +206,14 @@ jobs:
               -Pcompose.desktop.mac.notarization.teamID="$MAC_NOTARY_TEAM_ID"
             )
             TASKS+=(:desktopApp:notarizeDmg)
-          elif [ "${GITHUB_REF_TYPE}" == "tag" ]; then
-            echo "macOS signing certificate is required for tag releases." >&2
-            exit 1
           fi
           ./gradlew "${TASKS[@]}" "${SIGN_ARGS[@]}"
           APP="desktopApp/build/compose/binaries/main/app/Gainful.app"
           test "$(plutil -extract LSMinimumSystemVersion raw "$APP/Contents/Info.plist")" = "13.0"
           test -d "$APP/Contents/Resources/zh-Hans.lproj"
           test -d "$APP/Contents/Resources/en.lproj"
-          codesign --verify --deep --strict "$APP"
           if [ -n "$MAC_SIGN_CERT_P12_BASE64" ]; then
+            codesign --verify --deep --strict "$APP"
             DMG=$(find desktopApp/build/compose/binaries/main/dmg -maxdepth 1 -name '*.dmg' -print -quit)
             test -n "$DMG"
             xcrun stapler validate "$DMG"
@@ -253,8 +250,6 @@ jobs:
               throw "signtool.exe not found."
             }
             $env:SIGNTOOL_PATH = $signtool.FullName ?? $signtool.Source
-          } elseif ($env:GITHUB_REF_TYPE -eq "tag") {
-            throw "Windows signing certificate is required for tag releases."
           }
           .\gradlew.bat :desktopApp:signWindowsMsi
           $msi = Get-ChildItem desktopApp/build/compose/binaries/main/msi/*.msi |

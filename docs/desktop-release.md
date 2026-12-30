@@ -52,8 +52,10 @@ localization fall back to English for OS metadata.
 
 ## Signing secrets
 
-The release workflow is in `.github/workflows/release.yml`. Tag releases require the relevant
-signing secrets; `workflow_dispatch` builds artifacts but skips the GitHub Release.
+The release workflow is in `.github/workflows/release.yml`. Desktop signing is optional: tag
+releases sign macOS and Windows packages when the corresponding secrets are configured, and still
+publish unsigned packages when they are not. Android tag releases continue to require the Android
+signing secrets. `workflow_dispatch` builds artifacts but skips the GitHub Release.
 
 ### Android
 
@@ -78,9 +80,10 @@ Tag releases require these secrets. `workflow_dispatch` without them builds an u
 | `MAC_NOTARY_PASSWORD` | App-specific password |
 | `MAC_NOTARY_TEAM_ID` | Apple Developer team ID |
 
-The workflow imports the certificate into a temporary keychain, builds with
-`-Pcompose.desktop.mac.sign=true`, notarizes with `notarizeDmg`, and validates the app signature
-and stapled DMG.
+When the secrets are configured, the workflow imports the certificate into a temporary keychain,
+builds with `-Pcompose.desktop.mac.sign=true`, notarizes with `notarizeDmg`, and validates the app
+signature and stapled DMG. Without them, it builds an unsigned DMG and skips the signature and
+notarization checks.
 
 ### Windows
 
@@ -90,8 +93,9 @@ and stapled DMG.
 | `WINDOWS_SIGN_CERT_PASSWORD` | `.pfx` password |
 | `WINDOWS_SIGN_TIMESTAMP_URL` | Optional timestamp server; defaults to DigiCert |
 
-The workflow locates `signtool`, signs the launcher executable before building the MSI, signs the
-MSI, and verifies the MSI signature.
+When the secrets are configured, the workflow locates `signtool`, signs the launcher executable
+before building the MSI, signs the MSI, and verifies the MSI signature. Without them, it builds an
+unsigned MSI and skips signing and verification.
 
 ### Linux
 
@@ -119,8 +123,9 @@ Release. Release notes are generated from the tag range.
   `LSApplicationCategoryType = public.app-category.finance`, and the expected copyright.
 - `Gainful.app/Contents/Resources/zh-Hans.lproj` and `en.lproj` exist; Finder, Dock, and the menu
   bar show `盈迹` or `Gainful` according to the system language.
-- `codesign --verify --deep --strict Gainful.app` succeeds.
-- Signed builds pass `spctl -a -vv Gainful.app` and `xcrun stapler validate <dmg>`.
+- Signed builds pass `codesign --verify --deep --strict Gainful.app`, `spctl -a -vv Gainful.app`,
+  and `xcrun stapler validate <dmg>`.
+- Unsigned builds require the user to confirm the Gatekeeper warning before opening the app.
 - The DMG installs by replacing an older app; data and login state survive.
 
 ### Windows
@@ -135,6 +140,7 @@ Release. Release notes are generated from the tag range.
   in `%LOCALAPPDATA%\Gainful`.
 - Uninstall removes the localized desktop shortcut and Start menu group/shortcut.
 - `signtool verify /pa /v <msi>` succeeds when signing secrets are configured.
+- Unsigned builds show the Windows SmartScreen prompt with an unknown publisher.
 
 ### Linux
 
