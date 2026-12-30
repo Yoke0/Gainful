@@ -2,13 +2,47 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.4.2] - 2026-12-30
+
+### Added
+
+#### Accounts & Authentication
+- Added a confirmation flow after registration when guest transactions exist, copying guest transactions into the new empty account with a fresh outbox while keeping guest data on the device
+- Added real-time field validation and inline errors across login, registration, forgot password, change password, change email, and verify email forms; six-digit OTPs auto-submit with duplicate-submit guards; usernames are restricted to ASCII characters
+- Added server-side avatar history retention, listing, and restore APIs, plus server-side image normalization and file metadata on avatar uploads; added an adaptive avatar history sheet in the client for switching to recent avatars
+- Unified session lifecycle and login entry for login, registration, sign-out, and password reset; added add-account mode and current-account guards
+
+#### Sync
+- Added reliable WebSocket sync push with a transactional outbox, heartbeats, multi-instance session revocation delivery, persistent sync status UI, and local retries
+- Broadcast profile changes over sync push so other devices refresh avatars and nicknames
+
+#### Desktop
+- Added desktop release packaging and single-instance support with macOS/Windows/Linux installers, signing and notarization configuration, Linux desktop menu localization, and SVG icon generation
+- Moved desktop Room and DataStore files to the user application-data directory and migrated legacy temporary-directory data on first launch; added a single-instance lock that activates the existing window
+- Added Windows installer install-directory selection, same-version maintenance prompts, localized Start menu/desktop shortcuts, and safe uninstall; fixed Windows 10/11 window corners, title-bar dragging, double-click maximize, and maximize bounds
+- Updated the desktop title bar to 44dp with a brand header and 46×32 vector window controls; kept native macOS traffic lights and system window radius
+
+#### Shared UI
+- Unified snackbars with tone-aware icons and action/dismiss buttons; transient operation failures now use structured Failure payloads and localized messages, sheets provide local feedback slots, and watchlist search supports retry
+- Added an immersive edge-to-edge mobile allocation fullscreen view with a hidden status bar while keeping the desktop panel within the content max width; removed the weight list and added an exit-fullscreen icon
+
+### Improvements
+
+- Batched stock quote refreshes by deduplicating bought, sold, and followed symbols into one request universe, decoupling price and trend updates, and sharing a single-flight quote coordinator while preserving cached snapshots
+- Moved desktop image-picker and CSV import/export dialogs to the Swing main dispatcher to avoid blocking the UI and running coroutines twice
+- Centralized desktop OS detection in `DesktopOs`; fixed Linux deb desktop entry lookup and added localized Name/Comment entries
+- Fixed desktop keyboard focus restoration, hover tooltips, and drag cursor feedback so inactive tooltips dismiss and focus is not taken from inputs
+- Reorganized design system packages: flattened components under `designsystem.components`, split icon buttons, chips, overlay width, and shared sheet content into focused files, and moved platform, haptics, and transitions into dedicated packages
+
+### Fixed
+
+- Repaired avatar capture and cropping with account-scoped cache authorization, hardened iOS camera permissions, local avatar persistence under `cache/accounts` with local-file precedence, retake/confirm for camera crops, and a single confirm action for gallery crops
+- Fixed the local avatar cache not refreshing when the avatar URL changes
+- Fixed WebSocket event URL construction so sync push connections establish
+- Fixed the server image pulling legacy `javax.mail` classes and a second `logback.xml` from an unused Ktor OpenAPI dependency, restoring Jakarta Mail delivery and INFO logging
 
 ### Build & Release
 
-- Store desktop Room and DataStore files in the user application-data directory and migrate legacy temporary-directory data on first launch
-- Add a desktop single-instance lock; a second launch activates the existing window
-- Centralize desktop OS detection in `DesktopOs` instead of parsing OS names in each module
 - Move desktop packaging configuration into the `gainful.desktop.application` convention plugin; `desktopApp/build.gradle.kts` now only applies the plugin
 - Group desktop packaging helpers under the `com.yoke.gainful.desktop` package; keep the plugin entry point at the convention root
 - Keep icon tooling dependencies under `scripts/icons/`; single-file scripts remain in the `scripts/` root
@@ -19,6 +53,11 @@ All notable changes to the Gainful application are documented in this file. Form
 - Add localized macOS display names, the finance category, the macOS 13 minimum, signing, and notarization configuration
 - Add Linux icons, application menu entry, package name, category, maintainer, and localized `.desktop` names
 - Add desktop signing verification, architecture-specific artifact names, SHA-256 checksums, and GitHub Release publishing
+- Add automated server deployment with a production Compose stack and Caddy configuration; GitHub Actions builds and publishes the server image and deploys it on a self-hosted runner
+- Switch the server image to a dedicated GHCR package and disable default image attestations
+- Add actionlint checks for all GitHub Actions workflows to CI and unsigned release validation when a pull request changes the release workflow
+- Increase Android versionCode to 15 and app version to 1.4.2
+- Increase iOS MARKETING_VERSION to 1.4.2 and CURRENT_PROJECT_VERSION to 15
 
 ## [1.4.1] - 2026-12-27
 
