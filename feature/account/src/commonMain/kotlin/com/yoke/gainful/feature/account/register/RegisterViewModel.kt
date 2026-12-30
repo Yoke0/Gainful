@@ -6,6 +6,7 @@ import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.RegistrationConflictDetails
 import com.yoke.gainful.data.account.AccountSessionController
+import com.yoke.gainful.data.account.GuestTransactionImportSource
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
@@ -24,9 +25,11 @@ import kotlin.time.Clock
 class RegisterViewModel(
     private val authRepository: AuthRepository,
     private val accountSessionController: AccountSessionController,
+    private val guestTransactionImporter: GuestTransactionImportSource,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
+    private var verifiedAccountId: String? = null
 
     override fun onCleared() {
         super.onCleared()
@@ -166,6 +169,14 @@ class RegisterViewModel(
 
             RegisterIntent.EnterApp -> {
                 enterApp()
+            }
+
+            RegisterIntent.ImportGuestTransactions -> {
+                importGuestTransactions()
+            }
+
+            RegisterIntent.SkipGuestImport -> {
+                skipGuestImport()
             }
 
             RegisterIntent.ClearError -> {
@@ -391,7 +402,8 @@ class RegisterViewModel(
         if (
             state.isLoading ||
             state.step != RegisterStep.SUCCESS ||
-            state.registerSuccess
+            state.registerSuccess ||
+            state.showGuestImportPrompt
         ) {
             return
         }
@@ -407,8 +419,28 @@ class RegisterViewModel(
                 }
             when (result) {
                 is AccountSessionResult.Success -> {
-                    _uiState.update {
-                        it.copy(isLoading = false, registerSuccess = true, error = null)
+                    verifiedAccountId = result.accountId
+                    val guestTransactionCount =
+                        try {
+                            guestTransactionImporter.guestTransactionCount()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Exception) {
+                            0
+                        }
+                    if (guestTransactionCount > 0) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = null,
+                                guestTransactionCount = guestTransactionCount,
+                                showGuestImportPrompt = true,
+                            )
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(isLoading = false, registerSuccess = true, error = null)
+                        }
                     }
                 }
 
@@ -427,6 +459,52 @@ class RegisterViewModel(
                     }
                 }
             }
+        }
+    }
+
+    private fun importGuestTransactions() {
+        val state = _uiState.value
+        val accountId = verifiedAccountId ?: return
+        if (state.isLoading || !state.showGuestImportPrompt) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            try {
+                guestTransactionImporter.importGuestTransactions(accountId)
+                verifiedAccountId = null
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        showGuestImportPrompt = false,
+                        guestTransactionCount = 0,
+                        registerSuccess = true,
+                        error = null,
+                    )
+                }
+            } catch (e: CancellationException) {
+                _uiState.update { it.copy(isLoading = false) }
+                throw e
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        error = RegisterError.Failed(Failure.Transport.Unknown(e)),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun skipGuestImport() {
+        val state = _uiState.value
+        if (state.isLoading || !state.showGuestImportPrompt) return
+        verifiedAccountId = null
+        _uiState.update {
+            it.copy(
+                showGuestImportPrompt = false,
+                guestTransactionCount = 0,
+                registerSuccess = true,
+                error = null,
+            )
         }
     }
 
@@ -568,6 +646,8 @@ data class RegisterUiState(
     val conflictSnapshot: RegisterConflictSnapshot? = null,
     val conflictEditRequired: Boolean = false,
     val registerSuccess: Boolean = false,
+    val showGuestImportPrompt: Boolean = false,
+    val guestTransactionCount: Int = 0,
 )
 
 data class RegisterConflictSnapshot(

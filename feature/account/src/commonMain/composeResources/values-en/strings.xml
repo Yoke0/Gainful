@@ -87,6 +87,12 @@
     <string name="register_conflict_action_edit">Edit registration</string>
     <string name="register_conflict_action_current">Back to current account</string>
 
+    <!-- Guest transaction import -->
+    <string name="register_guest_import_title">Guest transactions found</string>
+    <string name="register_guest_import_body">You recorded %1$d transactions as a guest. Import them into your new account?</string>
+    <string name="register_guest_import_confirm">Import to new account</string>
+    <string name="register_guest_import_skip">Not now</string>
+
 
     <!-- Registration verification -->
     <string name="register_username_meta">2–20 chars</string>

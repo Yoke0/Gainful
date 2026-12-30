@@ -26,7 +26,7 @@ val accountViewModelModule =
             )
         }
         viewModel { AccountEntryViewModel(get(), get()) }
-        viewModel { RegisterViewModel(get(), get()) }
+        viewModel { RegisterViewModel(get(), get(), get()) }
         viewModel { ProfileViewModel(get(), get(), get()) }
         viewModel { AccountSecurityViewModel(get()) }
         viewModel { ChangePasswordViewModel(get()) }
