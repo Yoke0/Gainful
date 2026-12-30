@@ -48,6 +48,8 @@ jobs:
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build and push server image
+        env:
+          BUILDX_NO_DEFAULT_ATTESTATIONS: "1"
         run: |
           IMAGE="ghcr.io/yoke0/gainful-server-deploy:${GITHUB_SHA}"
           docker build -f server/Dockerfile -t "$IMAGE" .
