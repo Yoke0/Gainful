@@ -1,0 +1,11 @@
+# Temporary access by ECS public IP (no domain yet).
+:80 {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:8081
+}
+
+# After a domain is ready and ICP filing is complete, replace the block above:
+# api.example.com {
+#     encode zstd gzip
+#     reverse_proxy 127.0.0.1:8081
+# }

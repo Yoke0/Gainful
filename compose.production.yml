@@ -1,0 +1,61 @@
+# Production-style deployment on a single ECS host.
+# Run with: docker compose --env-file .env.production -f compose.production.yml ...
+# The server only listens on localhost; Caddy on the host terminates HTTP/HTTPS.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-gainful}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME:-gainful}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 400m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  migrate:
+    image: ${SERVER_IMAGE:-gainful-server:local}
+    profiles: ["migrate"]
+    env_file:
+      - .env.production
+    entrypoint: ["java", "-cp", "/app/app.jar", "com.yoke.gainful.server.MigrateKt"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  server:
+    image: ${SERVER_IMAGE:-gainful-server:local}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.production
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms256m -Xmx512m -XX:MaxMetaspaceSize=192m -XX:ReservedCodeCacheSize=64m -XX:+ExitOnOutOfMemoryError"
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - ./data/uploads:/app/data/uploads
+    mem_limit: 900m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
