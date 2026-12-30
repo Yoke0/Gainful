@@ -42,7 +42,8 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
     implementation(libs.ktor.server.swagger)
-    implementation(libs.ktor.server.openapi)
+    // Swagger UI serves the checked-in OpenAPI document. The OpenAPI generator plugin is unused
+    // and would pull legacy javax.mail classes plus a second logback.xml into the fat JAR.
     implementation(libs.ktor.server.websockets)
     implementation(libs.imageio.jpeg)
     implementation(libs.imageio.webp)
