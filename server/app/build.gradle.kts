@@ -1,3 +1,5 @@
+import org.gradle.api.file.DuplicatesStrategy
+
 plugins {
     alias(libs.plugins.kotlinJvm)
     alias(libs.plugins.kotlinSerialization)
@@ -47,6 +49,8 @@ dependencies {
     implementation(libs.jakarta.mail)
 
     compileOnly(libs.flyway.core)
+    runtimeOnly(libs.flyway.core)
+    runtimeOnly(libs.flyway.database.postgresql)
 
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.websockets)
@@ -114,6 +118,7 @@ tasks.processResources {
 tasks.shadowJar {
     archiveBaseName.set("server")
     archiveClassifier.set("")
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
     mergeServiceFiles()
     manifest {
         attributes["Main-Class"] = "com.yoke.gainful.server.ApplicationKt"
