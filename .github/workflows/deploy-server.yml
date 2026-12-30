@@ -3,17 +3,8 @@ name: Deploy Server
 on:
   workflow_dispatch:
   push:
-    branches: [master]
-    paths:
-      - "server/**"
-      - "api/**"
-      - "gradle/**"
-      - "build.gradle.kts"
-      - "settings.gradle.kts"
-      - "gradle.properties"
-      - "gradlew"
-      - "compose.production.yml"
-      - ".github/workflows/deploy-server.yml"
+    tags:
+      - "v*"
 
 concurrency:
   group: deploy-server-production
