@@ -8,15 +8,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -28,12 +34,15 @@ import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
 import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
+import com.yoke.gainful.feature.account.components.AuthFieldError
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
 import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.account_session_expired
@@ -42,6 +51,7 @@ import gainful.feature.account.generated.resources.change_password_confirm_label
 import gainful.feature.account.generated.resources.change_password_current_hint
 import gainful.feature.account.generated.resources.change_password_current_label
 import gainful.feature.account.generated.resources.change_password_done
+import gainful.feature.account.generated.resources.change_password_error_confirm_required
 import gainful.feature.account.generated.resources.change_password_error_current_invalid
 import gainful.feature.account.generated.resources.change_password_error_current_required
 import gainful.feature.account.generated.resources.change_password_error_same
@@ -96,15 +106,32 @@ private fun ChangePasswordContent(
     onBack: () -> Unit,
     onComplete: () -> Unit,
 ) {
+    val currentPasswordFocus = remember { FocusRequester() }
+    val newPasswordFocus = remember { FocusRequester() }
+    val confirmPasswordFocus = remember { FocusRequester() }
     val currentInvalid =
-        uiState.error == ChangePasswordError.CurrentRequired ||
+        AccountField.CurrentPassword in uiState.visibleFieldErrors ||
             uiState.error == ChangePasswordError.CurrentPasswordInvalid
-    val newInvalid =
-        uiState.error == ChangePasswordError.NewTooShort ||
-            uiState.error == ChangePasswordError.NewTooLong ||
-            uiState.error == ChangePasswordError.SameAsCurrent
-    val confirmInvalid = uiState.error == ChangePasswordError.Mismatch
+    val newInvalid = AccountField.NewPassword in uiState.visibleFieldErrors
+    val confirmInvalid = AccountField.ConfirmPassword in uiState.visibleFieldErrors
     val errorText = changePasswordErrorText(uiState.error)
+
+    LaunchedEffect(uiState.validationAttempt) {
+        if (uiState.validationAttempt == 0) return@LaunchedEffect
+        when {
+            AccountField.CurrentPassword in uiState.visibleFieldErrors -> {
+                currentPasswordFocus.requestFocus()
+            }
+
+            AccountField.NewPassword in uiState.visibleFieldErrors -> {
+                newPasswordFocus.requestFocus()
+            }
+
+            AccountField.ConfirmPassword in uiState.visibleFieldErrors -> {
+                confirmPasswordFocus.requestFocus()
+            }
+        }
+    }
 
     GainfulScaffold(
         contentMaxWidth = AuthContentMaxWidth,
@@ -188,10 +215,20 @@ private fun ChangePasswordContent(
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
                             },
+                        focusRequester = currentPasswordFocus,
                         enabled = !uiState.isLoading,
+                        inputTransformation =
+                            InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                        onFocusLost = {
+                            onIntent(ChangePasswordIntent.MarkFieldTouched(AccountField.CurrentPassword))
+                        },
                         shape = MaterialTheme.shapes.medium,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
+                    changePasswordFieldErrorText(
+                        AccountField.CurrentPassword,
+                        uiState.visibleFieldErrors[AccountField.CurrentPassword],
+                    )?.let { AuthFieldError(text = it) }
                     LabeledPasswordField(
                         initialText = uiState.newPassword,
                         onTextChanged = { onIntent(ChangePasswordIntent.SetNewPassword(it)) },
@@ -219,13 +256,23 @@ private fun ChangePasswordContent(
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
                             },
+                        focusRequester = newPasswordFocus,
                         enabled = !uiState.isLoading,
+                        inputTransformation =
+                            InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                        onFocusLost = {
+                            onIntent(ChangePasswordIntent.MarkFieldTouched(AccountField.NewPassword))
+                        },
                         shape = MaterialTheme.shapes.medium,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
                     if (uiState.newPassword.isNotEmpty()) {
                         PasswordStrengthMeter(strength = uiState.passwordStrength)
                     }
+                    changePasswordFieldErrorText(
+                        AccountField.NewPassword,
+                        uiState.visibleFieldErrors[AccountField.NewPassword],
+                    )?.let { AuthFieldError(text = it) }
                     LabeledPasswordField(
                         initialText = uiState.confirmPassword,
                         onTextChanged = { onIntent(ChangePasswordIntent.SetConfirmPassword(it)) },
@@ -246,10 +293,20 @@ private fun ChangePasswordContent(
                             } else {
                                 MaterialTheme.colorScheme.outlineVariant
                             },
+                        focusRequester = confirmPasswordFocus,
                         enabled = !uiState.isLoading,
+                        inputTransformation =
+                            InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                        onFocusLost = {
+                            onIntent(ChangePasswordIntent.MarkFieldTouched(AccountField.ConfirmPassword))
+                        },
                         shape = MaterialTheme.shapes.medium,
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     )
+                    changePasswordFieldErrorText(
+                        AccountField.ConfirmPassword,
+                        uiState.visibleFieldErrors[AccountField.ConfirmPassword],
+                    )?.let { AuthFieldError(text = it) }
                     Text(
                         text = stringResource(Res.string.change_password_hint),
                         style = MaterialTheme.typography.bodySmall,
@@ -283,13 +340,55 @@ private fun ChangePasswordContent(
 @Composable
 private fun changePasswordErrorText(error: ChangePasswordError?): String? =
     when (error) {
-        ChangePasswordError.CurrentRequired -> stringResource(Res.string.change_password_error_current_required)
         ChangePasswordError.CurrentPasswordInvalid -> stringResource(Res.string.change_password_error_current_invalid)
-        ChangePasswordError.NewTooShort -> stringResource(Res.string.error_password_too_short)
-        ChangePasswordError.NewTooLong -> stringResource(Res.string.error_password_too_long)
-        ChangePasswordError.SameAsCurrent -> stringResource(Res.string.change_password_error_same)
-        ChangePasswordError.Mismatch -> stringResource(Res.string.error_password_mismatch)
         ChangePasswordError.SessionExpired -> stringResource(Res.string.account_session_expired)
         is ChangePasswordError.Failed -> null
         null -> null
+    }
+
+@Composable
+private fun changePasswordFieldErrorText(
+    field: AccountField,
+    error: AccountFieldError?,
+): String? =
+    when (error) {
+        null -> {
+            null
+        }
+
+        AccountFieldError.Required -> {
+            when (field) {
+                AccountField.CurrentPassword -> {
+                    stringResource(Res.string.change_password_error_current_required)
+                }
+
+                AccountField.ConfirmPassword -> {
+                    stringResource(Res.string.change_password_error_confirm_required)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        AccountFieldError.PasswordTooShort -> {
+            stringResource(Res.string.error_password_too_short)
+        }
+
+        AccountFieldError.PasswordTooLong -> {
+            stringResource(Res.string.error_password_too_long)
+        }
+
+        AccountFieldError.PasswordSameAsCurrent -> {
+            stringResource(Res.string.change_password_error_same)
+        }
+
+        AccountFieldError.PasswordMismatch -> {
+            stringResource(Res.string.error_password_mismatch)
+        }
+
+        else -> {
+            null
+        }
     }

@@ -5,6 +5,8 @@ import com.yoke.gainful.api.rest.ForgotPasswordResponse
 import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ForgotPasswordViewModelTest {
@@ -238,7 +241,7 @@ class ForgotPasswordViewModelTest {
                 },
         ) { viewModel, repository, controller ->
             reachOtp(viewModel)
-            viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
+            viewModel.onIntent(ForgotPasswordIntent.SetOtp("12345"))
             viewModel.onIntent(ForgotPasswordIntent.ResendOtp)
             runCurrent()
 
@@ -255,7 +258,75 @@ class ForgotPasswordViewModelTest {
             viewModel.onIntent(ForgotPasswordIntent.SubmitEmail)
             runCurrent()
 
-            assertEquals(ForgotPasswordError.EmailInvalid, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.EmailInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Email],
+            )
+        }
+
+    @Test
+    fun `editing a field validates it immediately`() =
+        withViewModel { viewModel, _, _ ->
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(ForgotPasswordIntent.SetEmail("not-an-email"))
+
+            assertEquals(
+                AccountFieldError.EmailInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Email],
+            )
+        }
+
+    @Test
+    fun `otp auto submits once and manual retry works after failure`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    verifyPasswordResetResult =
+                        Result.failure(Failure.Transport.Unknown(RuntimeException("offline")))
+                },
+        ) { viewModel, repository, _ ->
+            reachOtp(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
+            runCurrent()
+
+            assertEquals(1, repository.verifyPasswordResetCalls)
+            assertTrue(viewModel.uiState.value.error is ForgotPasswordError.Failed)
+
+            viewModel.onIntent(ForgotPasswordIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(1, repository.verifyPasswordResetCalls)
+
+            viewModel.onIntent(ForgotPasswordIntent.SubmitOtp)
+            runCurrent()
+            assertEquals(2, repository.verifyPasswordResetCalls)
+        }
+
+    @Test
+    fun `new password mismatch is rejected locally`() =
+        withViewModel { viewModel, repository, _ ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("OtherPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SubmitNewPassword)
+
+            assertEquals(
+                AccountFieldError.PasswordMismatch,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.ConfirmPassword],
+            )
+            assertEquals(0, repository.resetPasswordCalls)
+        }
+
+    @Test
+    fun `confirmation mismatch shows before the field loses focus`() =
+        withViewModel { viewModel, _, _ ->
+            reachNewPassword(viewModel)
+            viewModel.onIntent(ForgotPasswordIntent.SetNewPassword("NewPass@123"))
+            viewModel.onIntent(ForgotPasswordIntent.SetConfirmPassword("OtherPass@123"))
+
+            assertEquals(
+                AccountFieldError.PasswordMismatch,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.ConfirmPassword],
+            )
         }
 
     private fun TestScope.reachOtp(viewModel: ForgotPasswordViewModel) {

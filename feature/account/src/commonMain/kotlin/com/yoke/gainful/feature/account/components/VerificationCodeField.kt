@@ -41,6 +41,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
@@ -53,7 +54,7 @@ internal fun VerificationCodeField(
     focusRequester: FocusRequester? = null,
     contentDescription: String? = null,
 ) {
-    val state = rememberTextFieldState(value.filter(Char::isDigit).take(6))
+    val state = rememberTextFieldState(value.filter(Char::isDigit).take(AccountFormValidation.OTP_CODE_LENGTH))
     val currentValue by rememberUpdatedState(value)
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     var focused by remember { mutableStateOf(false) }
@@ -65,7 +66,7 @@ internal fun VerificationCodeField(
             }
     }
     LaunchedEffect(value) {
-        val filtered = value.filter(Char::isDigit).take(6)
+        val filtered = value.filter(Char::isDigit).take(AccountFormValidation.OTP_CODE_LENGTH)
         if (state.text.toString() != filtered) {
             state.edit {
                 replace(0, length, filtered)
@@ -91,7 +92,7 @@ internal fun VerificationCodeField(
         inputTransformation =
             InputTransformation {
                 val raw = asCharSequence().toString()
-                val filtered = raw.filter(Char::isDigit).take(6)
+                val filtered = raw.filter(Char::isDigit).take(AccountFormValidation.OTP_CODE_LENGTH)
                 if (filtered != raw) {
                     replace(0, length, filtered)
                 }

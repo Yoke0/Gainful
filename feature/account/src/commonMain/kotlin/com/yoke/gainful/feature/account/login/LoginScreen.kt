@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -33,6 +36,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yoke.gainful.api.rest.AccountRules
@@ -54,9 +59,12 @@ import com.yoke.gainful.feature.account.components.SavedAccountsRail
 import com.yoke.gainful.feature.account.components.credentialErrorMessage
 import com.yoke.gainful.feature.account.credential.CredentialError
 import com.yoke.gainful.feature.account.navigation.LoginEntryMode
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import gainful.core.designsystem.generated.resources.ic_close
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.feature.account.generated.resources.Res
+import gainful.feature.account.generated.resources.error_password_too_long
 import gainful.feature.account.generated.resources.login_add_card_title
 import gainful.feature.account.generated.resources.login_add_hero_subtitle
 import gainful.feature.account.generated.resources.login_add_hero_title
@@ -170,22 +178,16 @@ private fun LoginScreen(
         }
     }
     LaunchedEffect(uiState.error) {
-        when (val error = uiState.error) {
-            LoginError.EmptyFields -> {
-                if (uiState.identifier.isBlank()) {
-                    identifierFocus.requestFocus()
-                } else {
-                    passwordFocus.requestFocus()
-                }
-            }
-
-            is LoginError.Credential -> {
-                if (error.error == CredentialError.InvalidCredentials) {
-                    passwordFocus.requestFocus()
-                }
-            }
-
-            else -> {}
+        val error = uiState.error
+        if (error is LoginError.Credential && error.error == CredentialError.InvalidCredentials) {
+            passwordFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(uiState.validationAttempt) {
+        if (uiState.validationAttempt == 0) return@LaunchedEffect
+        when {
+            AccountField.Identifier in uiState.visibleFieldErrors -> identifierFocus.requestFocus()
+            AccountField.Password in uiState.visibleFieldErrors -> passwordFocus.requestFocus()
         }
     }
 
@@ -204,21 +206,16 @@ private fun LoginScreen(
             )
         }
     val errorText = loginErrorMessage(uiState)
-    val identifierInvalid = LoginField.Identifier in uiState.invalidFields
-    val passwordInvalid = LoginField.Password in uiState.invalidFields
-    val emptyFields = uiState.error == LoginError.EmptyFields
+    val serverInvalidCredentials =
+        (uiState.error as? LoginError.Credential)?.error == CredentialError.InvalidCredentials
+    val identifierInvalid =
+        AccountField.Identifier in uiState.visibleFieldErrors || serverInvalidCredentials
+    val passwordInvalid =
+        AccountField.Password in uiState.visibleFieldErrors || serverInvalidCredentials
     val identifierError =
-        if (emptyFields && uiState.identifier.isBlank()) {
-            stringResource(Res.string.login_error_username_required)
-        } else {
-            null
-        }
+        loginFieldErrorText(AccountField.Identifier, uiState.visibleFieldErrors[AccountField.Identifier])
     val passwordError =
-        if (emptyFields && uiState.password.isBlank()) {
-            stringResource(Res.string.login_error_password_required)
-        } else {
-            null
-        }
+        loginFieldErrorText(AccountField.Password, uiState.visibleFieldErrors[AccountField.Password])
     val navigationIcon: (@Composable () -> Unit)? =
         if (showBack) {
             { BackNavigationIcon(onClick = onBack, enabled = !uiState.isLoading) }
@@ -361,6 +358,12 @@ private fun LoginScreen(
                     enabled = !uiState.isLoading,
                     state = identifierState,
                     reportInitialValue = false,
+                    keyboardOptions =
+                        KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            capitalization = KeyboardCapitalization.None,
+                        ),
+                    onFocusLost = { onIntent(LoginIntent.MarkFieldTouched(AccountField.Identifier)) },
                     shape = MaterialTheme.shapes.medium,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     trailingIcon =
@@ -413,6 +416,8 @@ private fun LoginScreen(
                         },
                     enabled = !uiState.isLoading,
                     state = passwordState,
+                    inputTransformation = InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                    onFocusLost = { onIntent(LoginIntent.MarkFieldTouched(AccountField.Password)) },
                     shape = MaterialTheme.shapes.medium,
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 )
@@ -496,7 +501,7 @@ private fun LoginScreen(
 @Composable
 private fun loginErrorMessage(uiState: LoginUiState): String? =
     when (val error = uiState.error) {
-        null, LoginError.EmptyFields -> {
+        null -> {
             null
         }
 
@@ -510,6 +515,41 @@ private fun loginErrorMessage(uiState: LoginUiState): String? =
             } else {
                 credentialErrorMessage(error.error)
             }
+        }
+    }
+
+@Composable
+private fun loginFieldErrorText(
+    field: AccountField,
+    error: AccountFieldError?,
+): String? =
+    when (error) {
+        null -> {
+            null
+        }
+
+        AccountFieldError.Required -> {
+            when (field) {
+                AccountField.Identifier -> {
+                    stringResource(Res.string.login_error_username_required)
+                }
+
+                AccountField.Password -> {
+                    stringResource(Res.string.login_error_password_required)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        AccountFieldError.PasswordTooLong -> {
+            stringResource(Res.string.error_password_too_long)
+        }
+
+        else -> {
+            null
         }
     }
 

@@ -7,6 +7,8 @@ import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.FakeLocalAccountRepository
 import com.yoke.gainful.feature.account.TestAuthRepository
 import com.yoke.gainful.feature.account.credential.CredentialError
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import com.yoke.gainful.model.LocalAccount
 import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
@@ -117,7 +119,7 @@ class LoginViewModelTest {
         }
 
     @Test
-    fun `blank credentials show empty fields error without calling controller`() =
+    fun `blank credentials show field errors without calling controller`() =
         runWithMain {
             val controller = FakeAccountSessionController()
             val viewModel = createViewModel(controller = controller)
@@ -125,7 +127,10 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
 
-            assertEquals(LoginError.EmptyFields, viewModel.uiState.value.error)
+            val state = viewModel.uiState.value
+            assertNull(state.error)
+            assertEquals(AccountFieldError.Required, state.visibleFieldErrors[AccountField.Identifier])
+            assertEquals(AccountFieldError.Required, state.visibleFieldErrors[AccountField.Password])
             assertEquals(0, controller.enterAccountCalls)
         }
 
@@ -394,7 +399,7 @@ class LoginViewModelTest {
         }
 
     @Test
-    fun `empty and invalid credential errors expose invalid fields`() =
+    fun `local validation and server credential errors expose their fields`() =
         runWithMain {
             val controller = FakeAccountSessionController()
             val viewModel = createViewModel(controller = controller)
@@ -402,24 +407,115 @@ class LoginViewModelTest {
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
             assertEquals(
-                setOf(LoginField.Identifier, LoginField.Password),
-                viewModel.uiState.value.invalidFields,
+                setOf(AccountField.Identifier, AccountField.Password),
+                viewModel.uiState.value.visibleFieldErrors.keys,
             )
 
             viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
-            assertEquals(setOf(LoginField.Password), viewModel.uiState.value.invalidFields)
+            assertEquals(
+                setOf(AccountField.Password),
+                viewModel.uiState.value.visibleFieldErrors.keys,
+            )
 
             controller.enterAccountResult =
                 AccountSessionResult.Failed(Failure.Http(HttpStatusCode.Unauthorized, "Unauthorized"))
             viewModel.onIntent(LoginIntent.SetPassword("wrong"))
             viewModel.onIntent(LoginIntent.Submit)
             runCurrent()
+            val state = viewModel.uiState.value
             assertEquals(
-                setOf(LoginField.Identifier, LoginField.Password),
-                viewModel.uiState.value.invalidFields,
+                LoginError.Credential(CredentialError.InvalidCredentials),
+                state.error,
             )
+            assertTrue(state.visibleFieldErrors.isEmpty())
+        }
+
+    @Test
+    fun `editing a field validates it immediately`() =
+        runWithMain {
+            val viewModel = createViewModel()
+
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(LoginIntent.SetIdentifier("   "))
+            assertEquals(
+                AccountFieldError.Required,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Identifier],
+            )
+            assertNull(viewModel.uiState.value.visibleFieldErrors[AccountField.Password])
+
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+            assertNull(viewModel.uiState.value.visibleFieldErrors[AccountField.Password])
+            viewModel.onIntent(LoginIntent.SetPassword(""))
+            assertEquals(
+                AccountFieldError.Required,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Password],
+            )
+        }
+
+    @Test
+    fun `overlong login password is rejected locally`() =
+        runWithMain {
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
+            viewModel.onIntent(LoginIntent.SetPassword("a".repeat(129)))
+
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+
+            assertEquals(
+                AccountFieldError.PasswordTooLong,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Password],
+            )
+            assertEquals(0, controller.enterAccountCalls)
+        }
+
+    @Test
+    fun `whitespace only password is sent to the controller`() =
+        runWithMain {
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
+            viewModel.onIntent(LoginIntent.SetIdentifier("alice"))
+            viewModel.onIntent(LoginIntent.SetPassword("        "))
+
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+
+            assertEquals(1, controller.enterAccountCalls)
+            assertEquals("        ", controller.lastEnterPassword)
+        }
+
+    @Test
+    fun `legacy identifier is forwarded without registration format validation`() =
+        runWithMain {
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
+            viewModel.onIntent(LoginIntent.SetIdentifier("legacy user"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+
+            assertEquals(1, controller.enterAccountCalls)
+            assertEquals("legacy user", controller.lastEnterIdentifier)
+        }
+
+    @Test
+    fun `chinese username is forwarded without a local format error`() =
+        runWithMain {
+            val controller = FakeAccountSessionController()
+            val viewModel = createViewModel(controller = controller)
+            viewModel.onIntent(LoginIntent.SetIdentifier("张三"))
+            viewModel.onIntent(LoginIntent.SetPassword("password1"))
+
+            viewModel.onIntent(LoginIntent.Submit)
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            assertEquals(1, controller.enterAccountCalls)
+            assertEquals("张三", controller.lastEnterIdentifier)
         }
 
     private fun createViewModel(

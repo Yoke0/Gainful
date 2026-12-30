@@ -10,6 +10,10 @@ import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
 import com.yoke.gainful.feature.account.navigation.AuthEntryCoordinator
 import com.yoke.gainful.feature.account.register.PasswordStrength
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
+import com.yoke.gainful.feature.account.validation.OtpAutoSubmitGuard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,11 +29,22 @@ class ForgotPasswordViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ForgotPasswordUiState())
     val uiState: StateFlow<ForgotPasswordUiState> = _uiState.asStateFlow()
+    private val otpGuard = OtpAutoSubmitGuard()
 
     fun onIntent(intent: ForgotPasswordIntent) {
         when (intent) {
             is ForgotPasswordIntent.SetEmail -> {
-                _uiState.update { it.copy(email = intent.value, error = null) }
+                _uiState.update { state ->
+                    if (state.email == intent.value) {
+                        state
+                    } else {
+                        state.copy(
+                            email = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.Email,
+                        )
+                    }
+                }
             }
 
             is ForgotPasswordIntent.SetInitialEmail -> {
@@ -47,12 +62,18 @@ class ForgotPasswordViewModel(
             }
 
             is ForgotPasswordIntent.SetOtp -> {
+                val code =
+                    intent.value
+                        .filter(Char::isDigit)
+                        .take(AccountFormValidation.OTP_CODE_LENGTH)
                 _uiState.update {
                     it.copy(
-                        code = intent.value.filter(Char::isDigit).take(6),
+                        code = code,
                         error = null,
                     )
                 }
+                otpGuard.onCodeChanged(code)
+                autoSubmitOtpIfComplete()
             }
 
             ForgotPasswordIntent.SubmitOtp -> {
@@ -68,18 +89,31 @@ class ForgotPasswordViewModel(
             }
 
             is ForgotPasswordIntent.SetNewPassword -> {
-                val changed = _uiState.value.newPassword != intent.value
+                val state = _uiState.value
+                if (state.newPassword == intent.value) return
+                val changed = state.newPassword != intent.value
                 _uiState.update {
                     it.copy(
                         newPassword = intent.value,
                         passwordStrength = if (changed) calculatePasswordStrength(intent.value) else it.passwordStrength,
                         error = null,
+                        touchedFields = it.touchedFields + AccountField.NewPassword,
                     )
                 }
             }
 
             is ForgotPasswordIntent.SetConfirmPassword -> {
-                _uiState.update { it.copy(confirmPassword = intent.value, error = null) }
+                _uiState.update { state ->
+                    if (state.confirmPassword == intent.value) {
+                        state
+                    } else {
+                        state.copy(
+                            confirmPassword = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.ConfirmPassword,
+                        )
+                    }
+                }
             }
 
             ForgotPasswordIntent.ToggleNewVisibility -> {
@@ -101,21 +135,33 @@ class ForgotPasswordViewModel(
             ForgotPasswordIntent.ClearError -> {
                 _uiState.update { it.copy(error = null) }
             }
+
+            is ForgotPasswordIntent.MarkFieldTouched -> {
+                _uiState.update { state ->
+                    if (intent.field !in ForgotPasswordFields || intent.field in state.touchedFields) {
+                        state
+                    } else {
+                        state.copy(touchedFields = state.touchedFields + intent.field)
+                    }
+                }
+            }
         }
     }
 
     private fun submitEmail() {
         val state = _uiState.value
         if (state.isLoading || state.step != ForgotPasswordStep.EMAIL) return
+        if (AccountField.Email in state.fieldErrors) {
+            _uiState.update {
+                it.copy(
+                    touchedFields = it.touchedFields + AccountField.Email,
+                    validationAttempt = it.validationAttempt + 1,
+                    error = null,
+                )
+            }
+            return
+        }
         val email = state.email.trim()
-        if (email.isEmpty()) {
-            _uiState.update { it.copy(error = ForgotPasswordError.EmailRequired) }
-            return
-        }
-        if (!AccountRules.isValidEmail(email)) {
-            _uiState.update { it.copy(error = ForgotPasswordError.EmailInvalid) }
-            return
-        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
@@ -140,8 +186,11 @@ class ForgotPasswordViewModel(
                                 Clock.System.now().toEpochMilliseconds() +
                                     response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                             code = "",
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -155,16 +204,25 @@ class ForgotPasswordViewModel(
         }
     }
 
+    private fun autoSubmitOtpIfComplete() {
+        val state = _uiState.value
+        val challengeId = state.challengeId ?: return
+        if (state.step != ForgotPasswordStep.OTP || state.isLoading) return
+        if (!otpGuard.shouldAutoSubmit(challengeId, state.code)) return
+        submitOtp()
+    }
+
     private fun submitOtp() {
         val state = _uiState.value
         val challengeId = state.challengeId ?: return
         if (state.isLoading || state.step != ForgotPasswordStep.OTP) return
-        if (state.code.length != 6) {
+        if (state.code.length != AccountFormValidation.OTP_CODE_LENGTH) {
             _uiState.update { it.copy(error = ForgotPasswordError.OtpIncomplete) }
             return
         }
+        otpGuard.markSubmitted(challengeId, state.code)
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
                     authRepository.verifyPasswordReset(challengeId, state.code)
@@ -182,11 +240,17 @@ class ForgotPasswordViewModel(
                             step = ForgotPasswordStep.NEW_PASSWORD,
                             resetTicket = response.resetTicket,
                             resetTicketExpiresAt = response.expiresAt,
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toForgotPasswordError()
+                    if (mapped is ForgotPasswordError.OtpInvalid) {
+                        otpGuard.reset()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -229,6 +293,7 @@ class ForgotPasswordViewModel(
                                 now + response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -246,16 +311,14 @@ class ForgotPasswordViewModel(
         val state = _uiState.value
         val resetTicket = state.resetTicket ?: return
         if (state.isLoading || state.step != ForgotPasswordStep.NEW_PASSWORD) return
-        if (state.newPassword.length < AccountRules.PASSWORD_MIN_LENGTH) {
-            _uiState.update { it.copy(error = ForgotPasswordError.NewTooShort) }
-            return
-        }
-        if (state.newPassword.length > AccountRules.PASSWORD_MAX_LENGTH) {
-            _uiState.update { it.copy(error = ForgotPasswordError.NewTooLong) }
-            return
-        }
-        if (state.newPassword != state.confirmPassword) {
-            _uiState.update { it.copy(error = ForgotPasswordError.Mismatch) }
+        if (state.fieldErrors.keys.any { it in ForgotPasswordStepFields }) {
+            _uiState.update {
+                it.copy(
+                    touchedFields = it.touchedFields + ForgotPasswordStepFields,
+                    validationAttempt = it.validationAttempt + 1,
+                    error = null,
+                )
+            }
             return
         }
         viewModelScope.launch {
@@ -278,6 +341,8 @@ class ForgotPasswordViewModel(
                             step = ForgotPasswordStep.SUCCESS,
                             currentAccountReset = resetCurrentAccount,
                             completed = false,
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
                 },
@@ -348,8 +413,11 @@ class ForgotPasswordViewModel(
                 error = null,
                 currentAccountReset = false,
                 completed = false,
+                touchedFields = emptySet(),
+                validationAttempt = 0,
             )
         }
+        otpGuard.reset()
     }
 }
 
@@ -372,7 +440,24 @@ data class ForgotPasswordUiState(
     val error: ForgotPasswordError? = null,
     val currentAccountReset: Boolean = false,
     val completed: Boolean = false,
-)
+    val touchedFields: Set<AccountField> = emptySet(),
+    val validationAttempt: Int = 0,
+) {
+    val fieldErrors: Map<AccountField, AccountFieldError>
+        get() =
+            buildMap {
+                AccountFormValidation.email(email)?.let { put(AccountField.Email, it) }
+                AccountFormValidation.newPassword(newPassword)?.let {
+                    put(AccountField.NewPassword, it)
+                }
+                AccountFormValidation.confirmPassword(newPassword, confirmPassword)?.let {
+                    put(AccountField.ConfirmPassword, it)
+                }
+            }
+
+    val visibleFieldErrors: Map<AccountField, AccountFieldError>
+        get() = fieldErrors.filterKeys { it in touchedFields }
+}
 
 enum class ForgotPasswordStep {
     EMAIL,
@@ -408,14 +493,12 @@ sealed interface ForgotPasswordIntent {
 
     data object Complete : ForgotPasswordIntent
 
+    data class MarkFieldTouched(val field: AccountField) : ForgotPasswordIntent
+
     data object ClearError : ForgotPasswordIntent
 }
 
 sealed interface ForgotPasswordError {
-    data object EmailRequired : ForgotPasswordError
-
-    data object EmailInvalid : ForgotPasswordError
-
     data object OtpIncomplete : ForgotPasswordError
 
     data class OtpInvalid(val attemptsRemaining: Int? = null) : ForgotPasswordError
@@ -425,12 +508,6 @@ sealed interface ForgotPasswordError {
     data object OtpLocked : ForgotPasswordError
 
     data object TicketInvalid : ForgotPasswordError
-
-    data object NewTooShort : ForgotPasswordError
-
-    data object NewTooLong : ForgotPasswordError
-
-    data object Mismatch : ForgotPasswordError
 
     data class Failed(val failure: Failure) : ForgotPasswordError
 }
@@ -459,3 +536,16 @@ private fun Failure.toForgotPasswordError(): ForgotPasswordError =
             ForgotPasswordError.Failed(this)
         }
     }
+
+private val ForgotPasswordFields =
+    setOf(
+        AccountField.Email,
+        AccountField.NewPassword,
+        AccountField.ConfirmPassword,
+    )
+
+private val ForgotPasswordStepFields =
+    setOf(
+        AccountField.NewPassword,
+        AccountField.ConfirmPassword,
+    )

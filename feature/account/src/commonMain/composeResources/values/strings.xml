@@ -38,6 +38,7 @@
     <string name="account_entry_submit">进入</string>
     <string name="account_entry_loading">验证中...</string>
     <string name="account_entry_error_invalid_credentials">账号或密码错误</string>
+    <string name="account_entry_error_password_required">请输入密码</string>
     <string name="account_entry_error_remove_failed">移除失败，请重试</string>
     <string name="account_entry_error_session_expired">登录已过期，请重新登录</string>
     <string name="account_entry_remove">移除</string>
@@ -51,7 +52,7 @@
     <string name="register_hero_title">创建账号</string>
     <string name="register_hero_subtitle">先验证邮箱，再开始记录你的每一笔交易</string>
     <string name="register_nickname_label">用户名</string>
-    <string name="register_nickname_hint">2-20 位字母、数字、_ 或 -</string>
+    <string name="register_nickname_hint">2-20 位英文字母、数字、_ 或 -</string>
     <string name="register_email_label">邮箱</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">密码</string>
@@ -63,6 +64,9 @@
     <string name="register_has_account">已有账号？</string>
     <string name="register_login_link">去登录</string>
     <string name="register_error_empty">请填写所有必填项</string>
+    <string name="register_error_username_required">请输入用户名</string>
+    <string name="register_error_email_required">请输入邮箱</string>
+    <string name="register_error_confirm_password_required">请再次输入密码</string>
     <string name="register_error_email_invalid">请输入有效的邮箱地址</string>
     <string name="register_error_conflict">用户名或邮箱已被注册</string>
     <string name="register_error_conflict_edit_first">请先修改标出的信息，再重新发送验证码。</string>
@@ -142,6 +146,7 @@
     <string name="change_password_submit">保存新密码</string>
     <string name="change_password_submitting">保存中...</string>
     <string name="change_password_error_current_required">请输入当前密码</string>
+    <string name="change_password_error_confirm_required">请再次输入新密码</string>
     <string name="change_password_error_current_invalid">当前密码不正确</string>
     <string name="change_password_error_same">新密码不能与当前密码相同</string>
     <string name="change_password_success_title">修改成功</string>
@@ -167,6 +172,7 @@
     <string name="forgot_password_remember">想起密码了？</string>
     <string name="forgot_password_go_login">去登录</string>
     <string name="forgot_password_error_email_required">请输入邮箱</string>
+    <string name="forgot_password_error_confirm_required">请再次输入新密码</string>
     <string name="forgot_password_otp_hero_title">输入验证码</string>
     <string name="forgot_password_otp_hero_subtitle">验证码已发送至 %1$s</string>
     <string name="forgot_password_otp_info">验证通过后，你会获得 5 分钟有效的重置凭证。</string>
@@ -352,7 +358,7 @@
     <string name="register_privacy_policy">《隐私政策》</string>
 
     <!-- Validation -->
-    <string name="error_username_invalid">用户名需为 2-20 个字符，仅支持字母、数字、_ 和 -</string>
+    <string name="error_username_invalid">用户名需为 2-20 个字符，仅支持英文字母、数字、_ 和 -</string>
     <string name="error_password_mismatch">两次密码输入不一致</string>
     <string name="error_password_too_short">密码至少需要8个字符</string>
     <string name="error_password_too_long">密码最多支持128个字符</string>

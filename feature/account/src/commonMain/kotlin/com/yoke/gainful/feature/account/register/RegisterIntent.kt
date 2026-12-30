@@ -1,5 +1,7 @@
 package com.yoke.gainful.feature.account.register
 
+import com.yoke.gainful.feature.account.validation.AccountField
+
 sealed interface RegisterIntent {
     data class SetUsername(val value: String) : RegisterIntent
 
@@ -14,6 +16,8 @@ sealed interface RegisterIntent {
     data object ToggleAgreement : RegisterIntent
 
     data object Submit : RegisterIntent
+
+    data class MarkFieldTouched(val field: AccountField) : RegisterIntent
 
     data class SetOtp(val value: String) : RegisterIntent
 

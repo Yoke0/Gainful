@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -24,11 +27,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -42,12 +48,15 @@ import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
 import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
+import com.yoke.gainful.feature.account.components.AuthFieldError
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
 import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_mail
 import gainful.core.designsystem.generated.resources.ic_shield
@@ -93,6 +102,7 @@ import gainful.feature.account.generated.resources.change_email_success_other_va
 import gainful.feature.account.generated.resources.change_email_success_step_title
 import gainful.feature.account.generated.resources.change_email_success_title
 import gainful.feature.account.generated.resources.change_email_title
+import gainful.feature.account.generated.resources.error_password_too_long
 import gainful.feature.account.generated.resources.register_error_email_invalid
 import gainful.feature.account.generated.resources.register_otp_expired
 import gainful.feature.account.generated.resources.register_otp_incomplete
@@ -133,6 +143,8 @@ private fun ChangeEmailContent(
     onComplete: () -> Unit,
 ) {
     val otpFocus = remember { FocusRequester() }
+    val newEmailFocus = remember { FocusRequester() }
+    val currentPasswordFocus = remember { FocusRequester() }
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
 
     LaunchedEffect(Unit) {
@@ -144,6 +156,20 @@ private fun ChangeEmailContent(
     LaunchedEffect(uiState.step) {
         if (uiState.step == ChangeEmailStep.OTP_OLD || uiState.step == ChangeEmailStep.OTP_NEW) {
             otpFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(uiState.validationAttempt) {
+        if (uiState.validationAttempt == 0 || uiState.step != ChangeEmailStep.FORM) {
+            return@LaunchedEffect
+        }
+        when {
+            AccountField.Email in uiState.visibleFieldErrors -> {
+                newEmailFocus.requestFocus()
+            }
+
+            AccountField.CurrentPassword in uiState.visibleFieldErrors -> {
+                currentPasswordFocus.requestFocus()
+            }
         }
     }
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -246,27 +272,37 @@ private fun ChangeEmailContent(
                             placeholder = stringResource(Res.string.change_email_new_hint),
                             modifier = Modifier.fillMaxWidth(),
                             focusedBorderColor =
-                                if (uiState.error == ChangeEmailError.EmailInvalid ||
-                                    uiState.error == ChangeEmailError.EmailRequired ||
-                                    uiState.error == ChangeEmailError.SameEmail
-                                ) {
+                                if (AccountField.Email in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             unfocusedBorderColor =
-                                if (uiState.error == ChangeEmailError.EmailInvalid ||
-                                    uiState.error == ChangeEmailError.EmailRequired ||
-                                    uiState.error == ChangeEmailError.SameEmail
-                                ) {
+                                if (AccountField.Email in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
+                            focusRequester = newEmailFocus,
                             enabled = !uiState.isLoading,
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Email,
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.EMAIL_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(ChangeEmailIntent.MarkFieldTouched(AccountField.Email))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
+                        changeEmailFieldErrorText(
+                            AccountField.Email,
+                            uiState.visibleFieldErrors[AccountField.Email],
+                        )?.let { AuthFieldError(text = it) }
                         LabeledPasswordField(
                             initialText = uiState.currentPassword,
                             onTextChanged = { onIntent(ChangeEmailIntent.SetCurrentPassword(it)) },
@@ -276,7 +312,7 @@ private fun ChangeEmailContent(
                             onToggleVisibility = { onIntent(ChangeEmailIntent.ToggleCurrentPasswordVisibility) },
                             modifier = Modifier.fillMaxWidth(),
                             focusedBorderColor =
-                                if (uiState.error == ChangeEmailError.PasswordRequired ||
+                                if (AccountField.CurrentPassword in uiState.visibleFieldErrors ||
                                     uiState.error == ChangeEmailError.CurrentPasswordInvalid
                                 ) {
                                     MaterialTheme.colorScheme.error
@@ -284,17 +320,29 @@ private fun ChangeEmailContent(
                                     MaterialTheme.colorScheme.primary
                                 },
                             unfocusedBorderColor =
-                                if (uiState.error == ChangeEmailError.PasswordRequired ||
+                                if (AccountField.CurrentPassword in uiState.visibleFieldErrors ||
                                     uiState.error == ChangeEmailError.CurrentPasswordInvalid
                                 ) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
+                            focusRequester = currentPasswordFocus,
                             enabled = !uiState.isLoading,
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(
+                                    ChangeEmailIntent.MarkFieldTouched(AccountField.CurrentPassword),
+                                )
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
+                        changeEmailFieldErrorText(
+                            AccountField.CurrentPassword,
+                            uiState.visibleFieldErrors[AccountField.CurrentPassword],
+                        )?.let { AuthFieldError(text = it) }
                         AuthInfoCard(text = stringResource(Res.string.change_email_info))
                         changeEmailErrorText(uiState.error)?.let { AuthErrorRow(text = it) }
                         PrimaryButton(
@@ -424,22 +472,6 @@ private fun ChangeEmailContent(
 @Composable
 private fun changeEmailErrorText(error: ChangeEmailError?): String? =
     when (error) {
-        ChangeEmailError.EmailRequired -> {
-            stringResource(Res.string.change_email_error_email_required)
-        }
-
-        ChangeEmailError.EmailInvalid -> {
-            stringResource(Res.string.register_error_email_invalid)
-        }
-
-        ChangeEmailError.SameEmail -> {
-            stringResource(Res.string.change_email_error_same)
-        }
-
-        ChangeEmailError.PasswordRequired -> {
-            stringResource(Res.string.change_email_error_password_required)
-        }
-
         ChangeEmailError.CurrentPasswordInvalid -> {
             stringResource(Res.string.change_email_error_current_password)
         }
@@ -478,6 +510,49 @@ private fun changeEmailErrorText(error: ChangeEmailError?): String? =
         }
 
         null -> {
+            null
+        }
+    }
+
+@Composable
+private fun changeEmailFieldErrorText(
+    field: AccountField,
+    error: AccountFieldError?,
+): String? =
+    when (error) {
+        null -> {
+            null
+        }
+
+        AccountFieldError.Required -> {
+            when (field) {
+                AccountField.Email -> {
+                    stringResource(Res.string.change_email_error_email_required)
+                }
+
+                AccountField.CurrentPassword -> {
+                    stringResource(Res.string.change_email_error_password_required)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        AccountFieldError.EmailInvalid -> {
+            stringResource(Res.string.register_error_email_invalid)
+        }
+
+        AccountFieldError.EmailSameAsCurrent -> {
+            stringResource(Res.string.change_email_error_same)
+        }
+
+        AccountFieldError.PasswordTooLong -> {
+            stringResource(Res.string.error_password_too_long)
+        }
+
+        else -> {
             null
         }
     }

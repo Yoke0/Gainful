@@ -30,7 +30,11 @@ object AccountRules {
     }
 
     fun isAllowedUsernameCharacter(character: Char): Boolean =
-        character.isLetter() || character.isDigit() || character == '_' || character == '-'
+        character in 'a'..'z' ||
+            character in 'A'..'Z' ||
+            character in '0'..'9' ||
+            character == '_' ||
+            character == '-'
 
     fun isValidRegistrationUsername(value: String): Boolean =
         value.length in USERNAME_MIN_LENGTH..USERNAME_MAX_LENGTH &&

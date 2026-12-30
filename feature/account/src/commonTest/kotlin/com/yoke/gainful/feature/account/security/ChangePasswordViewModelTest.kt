@@ -2,6 +2,8 @@ package com.yoke.gainful.feature.account.security
 
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.feature.account.TestAuthRepository
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,7 +66,10 @@ class ChangePasswordViewModelTest {
             viewModel.onIntent(ChangePasswordIntent.Submit)
             runCurrent()
 
-            assertEquals(ChangePasswordError.SameAsCurrent, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.PasswordSameAsCurrent,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.NewPassword],
+            )
             assertEquals(0, repository.refreshProfileCalls)
             assertEquals(0, repository.refreshProfileIfStaleCalls)
         }
@@ -76,7 +81,10 @@ class ChangePasswordViewModelTest {
             viewModel.onIntent(ChangePasswordIntent.Submit)
             runCurrent()
 
-            assertEquals(ChangePasswordError.Mismatch, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.PasswordMismatch,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.ConfirmPassword],
+            )
         }
 
     @Test
@@ -86,7 +94,74 @@ class ChangePasswordViewModelTest {
             viewModel.onIntent(ChangePasswordIntent.Submit)
             runCurrent()
 
-            assertEquals(ChangePasswordError.NewTooShort, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.PasswordTooShort,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.NewPassword],
+            )
+        }
+
+    @Test
+    fun `field errors stay hidden until the field is touched`() =
+        withViewModel { viewModel, _ ->
+            viewModel.onIntent(ChangePasswordIntent.SetCurrentPassword(""))
+
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+
+            viewModel.onIntent(ChangePasswordIntent.MarkFieldTouched(AccountField.CurrentPassword))
+
+            assertEquals(
+                AccountFieldError.Required,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.CurrentPassword],
+            )
+        }
+
+    @Test
+    fun `clearing a field validates it immediately`() =
+        withViewModel { viewModel, _ ->
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(ChangePasswordIntent.SetCurrentPassword("OldPass@123"))
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(ChangePasswordIntent.SetCurrentPassword(""))
+
+            assertEquals(
+                AccountFieldError.Required,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.CurrentPassword],
+            )
+        }
+
+    @Test
+    fun `overlong current password is rejected locally`() =
+        withViewModel { viewModel, repository ->
+            fill(viewModel, current = "a".repeat(129), new = "NewPass@123")
+            viewModel.onIntent(ChangePasswordIntent.Submit)
+            runCurrent()
+
+            assertEquals(
+                AccountFieldError.PasswordTooLong,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.CurrentPassword],
+            )
+            assertEquals(0, repository.changePasswordCalls)
+        }
+
+    @Test
+    fun `whitespace current password is sent to the repository`() =
+        withViewModel { viewModel, repository ->
+            fill(viewModel, current = "        ", new = "NewPass@123")
+            viewModel.onIntent(ChangePasswordIntent.Submit)
+            runCurrent()
+
+            assertEquals(1, repository.changePasswordCalls)
+        }
+
+    @Test
+    fun `confirmation mismatch shows before the field loses focus`() =
+        withViewModel { viewModel, _ ->
+            fill(viewModel, current = "OldPass@123", new = "NewPass@123", confirm = "OtherPass@123")
+
+            assertEquals(
+                AccountFieldError.PasswordMismatch,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.ConfirmPassword],
+            )
         }
 
     private fun fill(

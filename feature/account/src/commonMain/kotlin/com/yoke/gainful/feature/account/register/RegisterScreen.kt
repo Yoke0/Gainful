@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,11 +40,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.ConfirmDialog
 import com.yoke.gainful.designsystem.components.GainfulScaffold
@@ -63,6 +69,8 @@ import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import com.yoke.gainful.feature.legal.LegalDocument
 import gainful.core.designsystem.generated.resources.ic_check
 import gainful.core.designsystem.generated.resources.ic_mail
@@ -84,12 +92,14 @@ import gainful.feature.account.generated.resources.register_email_hint
 import gainful.feature.account.generated.resources.register_email_label
 import gainful.feature.account.generated.resources.register_enter_app
 import gainful.feature.account.generated.resources.register_entering_app
+import gainful.feature.account.generated.resources.register_error_confirm_password_required
 import gainful.feature.account.generated.resources.register_error_conflict
 import gainful.feature.account.generated.resources.register_error_conflict_edit_first
 import gainful.feature.account.generated.resources.register_error_email_invalid
+import gainful.feature.account.generated.resources.register_error_email_required
 import gainful.feature.account.generated.resources.register_error_email_taken
-import gainful.feature.account.generated.resources.register_error_empty
 import gainful.feature.account.generated.resources.register_error_session_expired
+import gainful.feature.account.generated.resources.register_error_username_required
 import gainful.feature.account.generated.resources.register_error_username_taken
 import gainful.feature.account.generated.resources.register_guest_import_body
 import gainful.feature.account.generated.resources.register_guest_import_confirm
@@ -247,80 +257,60 @@ private fun RegisterScreen(
     )
 
     val error = uiState.error
-    val emptyFields = error == RegisterError.EmptyFields
     val conflictDetails = (error as? RegisterError.Conflict)?.details
     val conflictEmailInvalid = error is RegisterError.Conflict && conflictDetails?.emailRegistered == true
     val conflictUsernameInvalid = error is RegisterError.Conflict && conflictDetails?.usernameRegistered == true
     val usernameInvalid =
-        error == RegisterError.UsernameInvalid ||
-            conflictUsernameInvalid ||
-            (emptyFields && uiState.username.isBlank())
+        AccountField.Username in uiState.visibleFieldErrors || conflictUsernameInvalid
     val emailInvalid =
-        error == RegisterError.EmailInvalid ||
-            conflictEmailInvalid ||
-            (emptyFields && uiState.email.isBlank())
-    val passwordInvalid =
-        error == RegisterError.PasswordTooShort ||
-            error == RegisterError.PasswordTooLong ||
-            (emptyFields && uiState.password.isBlank())
-    val confirmInvalid =
-        error == RegisterError.PasswordMismatch ||
-            (emptyFields && uiState.confirmPassword.isBlank())
-    val agreementInvalid = error == RegisterError.AgreementRequired
+        AccountField.Email in uiState.visibleFieldErrors || conflictEmailInvalid
+    val passwordInvalid = AccountField.NewPassword in uiState.visibleFieldErrors
+    val confirmInvalid = AccountField.ConfirmPassword in uiState.visibleFieldErrors
+    val agreementInvalid = AccountField.Agreement in uiState.visibleFieldErrors
 
     val usernameError =
         when {
-            error == RegisterError.UsernameInvalid -> {
-                stringResource(Res.string.error_username_invalid)
-            }
-
             conflictUsernameInvalid -> {
                 stringResource(Res.string.register_error_username_taken)
             }
 
             else -> {
-                null
+                registerFieldErrorText(
+                    AccountField.Username,
+                    uiState.visibleFieldErrors[AccountField.Username],
+                )
             }
         }
     val emailError =
         when {
-            error == RegisterError.EmailInvalid -> {
-                stringResource(Res.string.register_error_email_invalid)
-            }
-
             conflictEmailInvalid -> {
                 stringResource(Res.string.register_error_email_taken)
             }
 
             else -> {
-                null
+                registerFieldErrorText(AccountField.Email, uiState.visibleFieldErrors[AccountField.Email])
             }
         }
     val passwordError =
-        when (error) {
-            RegisterError.PasswordTooShort -> {
-                stringResource(Res.string.error_password_too_short)
-            }
-
-            RegisterError.PasswordTooLong -> {
-                stringResource(Res.string.error_password_too_long)
-            }
-
-            else -> {
-                null
-            }
-        }
-    val confirmError = if (error == RegisterError.PasswordMismatch) stringResource(Res.string.error_password_mismatch) else null
-    val agreementError = if (error == RegisterError.AgreementRequired) stringResource(Res.string.error_agreement_required) else null
+        registerFieldErrorText(
+            AccountField.NewPassword,
+            uiState.visibleFieldErrors[AccountField.NewPassword],
+        )
+    val confirmError =
+        registerFieldErrorText(
+            AccountField.ConfirmPassword,
+            uiState.visibleFieldErrors[AccountField.ConfirmPassword],
+        )
+    val agreementError =
+        registerFieldErrorText(
+            AccountField.Agreement,
+            uiState.visibleFieldErrors[AccountField.Agreement],
+        )
     val formErrorText =
         if (uiState.conflictEditRequired) {
             stringResource(Res.string.register_error_conflict_edit_first)
         } else {
             when (error) {
-                RegisterError.EmptyFields -> {
-                    stringResource(Res.string.register_error_empty)
-                }
-
                 is RegisterError.Conflict -> {
                     if (conflictDetails == null) {
                         stringResource(Res.string.register_error_conflict)
@@ -345,35 +335,6 @@ private fun RegisterScreen(
 
     LaunchedEffect(error, uiState.step) {
         when (error) {
-            RegisterError.EmptyFields -> {
-                if (uiState.step == RegisterStep.FORM) {
-                    when {
-                        uiState.username.isBlank() -> usernameFocus.requestFocus()
-                        uiState.email.isBlank() -> emailFocus.requestFocus()
-                        uiState.password.isBlank() -> passwordFocus.requestFocus()
-                        uiState.confirmPassword.isBlank() -> confirmPasswordFocus.requestFocus()
-                    }
-                }
-            }
-
-            RegisterError.UsernameInvalid -> {
-                if (uiState.step == RegisterStep.FORM) usernameFocus.requestFocus()
-            }
-
-            RegisterError.EmailInvalid -> {
-                if (uiState.step == RegisterStep.FORM) emailFocus.requestFocus()
-            }
-
-            RegisterError.PasswordTooShort,
-            RegisterError.PasswordTooLong,
-            -> {
-                if (uiState.step == RegisterStep.FORM) passwordFocus.requestFocus()
-            }
-
-            RegisterError.PasswordMismatch -> {
-                if (uiState.step == RegisterStep.FORM) confirmPasswordFocus.requestFocus()
-            }
-
             RegisterError.OtpIncomplete,
             is RegisterError.OtpInvalid,
             RegisterError.OtpExpired,
@@ -383,6 +344,15 @@ private fun RegisterScreen(
             }
 
             else -> {}
+        }
+    }
+    LaunchedEffect(uiState.validationAttempt) {
+        if (uiState.validationAttempt == 0 || uiState.step != RegisterStep.FORM) return@LaunchedEffect
+        when {
+            AccountField.Username in uiState.visibleFieldErrors -> usernameFocus.requestFocus()
+            AccountField.Email in uiState.visibleFieldErrors -> emailFocus.requestFocus()
+            AccountField.NewPassword in uiState.visibleFieldErrors -> passwordFocus.requestFocus()
+            AccountField.ConfirmPassword in uiState.visibleFieldErrors -> confirmPasswordFocus.requestFocus()
         }
     }
 
@@ -479,6 +449,16 @@ private fun RegisterScreen(
                             onKeyboardAction = KeyboardActionHandler { emailFocus.requestFocus() },
                             focusRequester = usernameFocus,
                             enabled = !uiState.isLoading,
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.USERNAME_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(RegisterIntent.MarkFieldTouched(AccountField.Username))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
@@ -508,6 +488,17 @@ private fun RegisterScreen(
                             focusRequester = emailFocus,
                             onKeyboardAction = KeyboardActionHandler { passwordFocus.requestFocus() },
                             enabled = !uiState.isLoading,
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Email,
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.EMAIL_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(RegisterIntent.MarkFieldTouched(AccountField.Email))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
@@ -546,6 +537,11 @@ private fun RegisterScreen(
                             focusRequester = passwordFocus,
                             onKeyboardAction = KeyboardActionHandler { confirmPasswordFocus.requestFocus() },
                             enabled = !uiState.isLoading,
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(RegisterIntent.MarkFieldTouched(AccountField.NewPassword))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
@@ -586,6 +582,11 @@ private fun RegisterScreen(
                                     }
                                 },
                             enabled = !uiState.isLoading,
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(RegisterIntent.MarkFieldTouched(AccountField.ConfirmPassword))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
@@ -882,6 +883,65 @@ private fun otpErrorText(error: RegisterError?): String? =
 
         is RegisterError.Failed -> {
             null
+        }
+
+        else -> {
+            null
+        }
+    }
+
+@Composable
+private fun registerFieldErrorText(
+    field: AccountField,
+    error: AccountFieldError?,
+): String? =
+    when (error) {
+        null -> {
+            null
+        }
+
+        AccountFieldError.Required -> {
+            when (field) {
+                AccountField.Username -> {
+                    stringResource(Res.string.register_error_username_required)
+                }
+
+                AccountField.Email -> {
+                    stringResource(Res.string.register_error_email_required)
+                }
+
+                AccountField.ConfirmPassword -> {
+                    stringResource(Res.string.register_error_confirm_password_required)
+                }
+
+                AccountField.Agreement -> {
+                    stringResource(Res.string.error_agreement_required)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        AccountFieldError.UsernameInvalid -> {
+            stringResource(Res.string.error_username_invalid)
+        }
+
+        AccountFieldError.EmailInvalid -> {
+            stringResource(Res.string.register_error_email_invalid)
+        }
+
+        AccountFieldError.PasswordTooShort -> {
+            stringResource(Res.string.error_password_too_short)
+        }
+
+        AccountFieldError.PasswordTooLong -> {
+            stringResource(Res.string.error_password_too_long)
+        }
+
+        AccountFieldError.PasswordMismatch -> {
+            stringResource(Res.string.error_password_mismatch)
         }
 
         else -> {

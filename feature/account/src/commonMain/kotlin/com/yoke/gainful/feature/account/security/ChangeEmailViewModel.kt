@@ -2,11 +2,14 @@ package com.yoke.gainful.feature.account.security
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.api.rest.EmailChangeStep
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
+import com.yoke.gainful.feature.account.validation.OtpAutoSubmitGuard
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +33,7 @@ class ChangeEmailViewModel(
             ),
         )
     val uiState: StateFlow<ChangeEmailUiState> = _uiState.asStateFlow()
+    private val otpGuard = OtpAutoSubmitGuard()
 
     init {
         viewModelScope.launch {
@@ -47,11 +51,31 @@ class ChangeEmailViewModel(
     fun onIntent(intent: ChangeEmailIntent) {
         when (intent) {
             is ChangeEmailIntent.SetNewEmail -> {
-                _uiState.update { it.copy(newEmail = intent.value, error = null) }
+                _uiState.update { state ->
+                    if (state.newEmail == intent.value) {
+                        state
+                    } else {
+                        state.copy(
+                            newEmail = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.Email,
+                        )
+                    }
+                }
             }
 
             is ChangeEmailIntent.SetCurrentPassword -> {
-                _uiState.update { it.copy(currentPassword = intent.value, error = null) }
+                _uiState.update { state ->
+                    if (state.currentPassword == intent.value) {
+                        state
+                    } else {
+                        state.copy(
+                            currentPassword = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.CurrentPassword,
+                        )
+                    }
+                }
             }
 
             ChangeEmailIntent.ToggleCurrentPasswordVisibility -> {
@@ -65,12 +89,18 @@ class ChangeEmailViewModel(
             }
 
             is ChangeEmailIntent.SetOtp -> {
+                val code =
+                    intent.value
+                        .filter(Char::isDigit)
+                        .take(AccountFormValidation.OTP_CODE_LENGTH)
                 _uiState.update {
                     it.copy(
-                        code = intent.value.filter(Char::isDigit).take(6),
+                        code = code,
                         error = null,
                     )
                 }
+                otpGuard.onCodeChanged(code)
+                autoSubmitOtpIfComplete()
             }
 
             ChangeEmailIntent.SubmitOtpOld -> {
@@ -92,29 +122,33 @@ class ChangeEmailViewModel(
             ChangeEmailIntent.ClearError -> {
                 _uiState.update { it.copy(error = null) }
             }
+
+            is ChangeEmailIntent.MarkFieldTouched -> {
+                _uiState.update { state ->
+                    if (intent.field !in ChangeEmailFields || intent.field in state.touchedFields) {
+                        state
+                    } else {
+                        state.copy(touchedFields = state.touchedFields + intent.field)
+                    }
+                }
+            }
         }
     }
 
     private fun submitForm() {
         val state = _uiState.value
         if (state.isLoading || state.step != ChangeEmailStep.FORM) return
+        if (state.fieldErrors.keys.any { it in ChangeEmailFields }) {
+            _uiState.update {
+                it.copy(
+                    touchedFields = it.touchedFields + ChangeEmailFields,
+                    validationAttempt = it.validationAttempt + 1,
+                    error = null,
+                )
+            }
+            return
+        }
         val newEmail = state.newEmail.trim()
-        if (newEmail.isEmpty()) {
-            _uiState.update { it.copy(error = ChangeEmailError.EmailRequired) }
-            return
-        }
-        if (!AccountRules.isValidEmail(newEmail)) {
-            _uiState.update { it.copy(error = ChangeEmailError.EmailInvalid) }
-            return
-        }
-        if (state.currentEmail.isNotBlank() && newEmail.equals(state.currentEmail, ignoreCase = true)) {
-            _uiState.update { it.copy(error = ChangeEmailError.SameEmail) }
-            return
-        }
-        if (state.currentPassword.isEmpty()) {
-            _uiState.update { it.copy(error = ChangeEmailError.PasswordRequired) }
-            return
-        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
@@ -145,8 +179,11 @@ class ChangeEmailViewModel(
                                 Clock.System.now().toEpochMilliseconds() +
                                     response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                             code = "",
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -160,16 +197,29 @@ class ChangeEmailViewModel(
         }
     }
 
+    private fun autoSubmitOtpIfComplete() {
+        val state = _uiState.value
+        val challengeId = state.challengeId ?: return
+        if (state.isLoading) return
+        if (!otpGuard.shouldAutoSubmit(challengeId, state.code)) return
+        when (state.step) {
+            ChangeEmailStep.OTP_OLD -> submitOtpOld()
+            ChangeEmailStep.OTP_NEW -> submitOtpNew()
+            else -> Unit
+        }
+    }
+
     private fun submitOtpOld() {
         val state = _uiState.value
         val challengeId = state.challengeId ?: return
         if (state.isLoading || state.step != ChangeEmailStep.OTP_OLD) return
-        if (state.code.length != 6) {
+        if (state.code.length != AccountFormValidation.OTP_CODE_LENGTH) {
             _uiState.update { it.copy(error = ChangeEmailError.OtpIncomplete) }
             return
         }
+        otpGuard.markSubmitted(challengeId, state.code)
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
                     authRepository.verifyEmailChangeOld(challengeId, state.code)
@@ -192,11 +242,17 @@ class ChangeEmailViewModel(
                                 Clock.System.now().toEpochMilliseconds() +
                                     response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                             code = "",
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toChangeEmailError()
+                    if (mapped is ChangeEmailError.OtpInvalid) {
+                        otpGuard.reset()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -213,12 +269,13 @@ class ChangeEmailViewModel(
         val state = _uiState.value
         val challengeId = state.challengeId ?: return
         if (state.isLoading || state.step != ChangeEmailStep.OTP_NEW) return
-        if (state.code.length != 6) {
+        if (state.code.length != AccountFormValidation.OTP_CODE_LENGTH) {
             _uiState.update { it.copy(error = ChangeEmailError.OtpIncomplete) }
             return
         }
+        otpGuard.markSubmitted(challengeId, state.code)
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
                     authRepository.verifyEmailChangeNew(challengeId, state.code)
@@ -234,11 +291,17 @@ class ChangeEmailViewModel(
                             isLoading = false,
                             error = null,
                             step = ChangeEmailStep.SUCCESS,
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toChangeEmailError()
+                    if (mapped is ChangeEmailError.OtpInvalid) {
+                        otpGuard.reset()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -282,6 +345,7 @@ class ChangeEmailViewModel(
                                 now + response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -307,8 +371,11 @@ class ChangeEmailViewModel(
                 resendAvailableAt = null,
                 code = "",
                 error = null,
+                touchedFields = emptySet(),
+                validationAttempt = 0,
             )
         }
+        otpGuard.reset()
     }
 }
 
@@ -325,7 +392,23 @@ data class ChangeEmailUiState(
     val code: String = "",
     val isLoading: Boolean = false,
     val error: ChangeEmailError? = null,
-)
+    val touchedFields: Set<AccountField> = emptySet(),
+    val validationAttempt: Int = 0,
+) {
+    val fieldErrors: Map<AccountField, AccountFieldError>
+        get() =
+            buildMap {
+                AccountFormValidation.newEmail(newEmail, currentEmail)?.let {
+                    put(AccountField.Email, it)
+                }
+                AccountFormValidation.currentPassword(currentPassword)?.let {
+                    put(AccountField.CurrentPassword, it)
+                }
+            }
+
+    val visibleFieldErrors: Map<AccountField, AccountFieldError>
+        get() = fieldErrors.filterKeys { it in touchedFields }
+}
 
 enum class ChangeEmailStep {
     FORM,
@@ -353,18 +436,12 @@ sealed interface ChangeEmailIntent {
 
     data object BackToForm : ChangeEmailIntent
 
+    data class MarkFieldTouched(val field: AccountField) : ChangeEmailIntent
+
     data object ClearError : ChangeEmailIntent
 }
 
 sealed interface ChangeEmailError {
-    data object EmailRequired : ChangeEmailError
-
-    data object EmailInvalid : ChangeEmailError
-
-    data object SameEmail : ChangeEmailError
-
-    data object PasswordRequired : ChangeEmailError
-
     data object CurrentPasswordInvalid : ChangeEmailError
 
     data object EmailUnavailable : ChangeEmailError
@@ -414,3 +491,9 @@ private fun Failure.toChangeEmailError(): ChangeEmailError =
             ChangeEmailError.Failed(this)
         }
     }
+
+private val ChangeEmailFields =
+    setOf(
+        AccountField.Email,
+        AccountField.CurrentPassword,
+    )

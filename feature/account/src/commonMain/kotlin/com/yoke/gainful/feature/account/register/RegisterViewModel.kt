@@ -10,6 +10,10 @@ import com.yoke.gainful.data.account.GuestTransactionImportSource
 import com.yoke.gainful.data.repository.AccountSessionResult
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.feature.account.components.calculatePasswordStrength
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
+import com.yoke.gainful.feature.account.validation.OtpAutoSubmitGuard
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,6 +34,7 @@ class RegisterViewModel(
     private val _uiState = MutableStateFlow(RegisterUiState())
     val uiState: StateFlow<RegisterUiState> = _uiState.asStateFlow()
     private var verifiedAccountId: String? = null
+    private val otpGuard = OtpAutoSubmitGuard()
 
     override fun onCleared() {
         super.onCleared()
@@ -57,6 +62,7 @@ class RegisterViewModel(
                                 AccountRules.normalizeUsername(intent.value)
                         state.copy(
                             username = intent.value,
+                            touchedFields = state.touchedFields + AccountField.Username,
                             error =
                                 if (changed) {
                                     state.error.afterFieldEdit(RegisterConflictField.Username)
@@ -79,6 +85,7 @@ class RegisterViewModel(
                                 AccountRules.normalizeEmail(intent.value)
                         state.copy(
                             email = intent.value,
+                            touchedFields = state.touchedFields + AccountField.Email,
                             error =
                                 if (changed) {
                                     state.error.afterFieldEdit(RegisterConflictField.Email)
@@ -98,6 +105,7 @@ class RegisterViewModel(
                 _uiState.update {
                     it.copy(
                         password = intent.value,
+                        touchedFields = it.touchedFields + AccountField.NewPassword,
                         error = it.error.preserveConflict(),
                     )
                 }
@@ -111,6 +119,7 @@ class RegisterViewModel(
                     } else {
                         state.copy(
                             confirmPassword = intent.value,
+                            touchedFields = state.touchedFields + AccountField.ConfirmPassword,
                             error = state.error.preserveConflict(),
                         )
                     }
@@ -128,6 +137,7 @@ class RegisterViewModel(
                     } else {
                         state.copy(
                             agreedToTerms = !state.agreedToTerms,
+                            touchedFields = state.touchedFields + AccountField.Agreement,
                             error = state.error.preserveConflict(),
                         )
                     }
@@ -139,16 +149,22 @@ class RegisterViewModel(
             }
 
             is RegisterIntent.SetOtp -> {
+                val code =
+                    intent.value
+                        .filter(Char::isDigit)
+                        .take(AccountFormValidation.OTP_CODE_LENGTH)
                 _uiState.update { state ->
                     if (state.step != RegisterStep.VERIFY) {
                         state
                     } else {
                         state.copy(
-                            code = intent.value.filter(Char::isDigit).take(6),
+                            code = code,
                             error = null,
                         )
                     }
                 }
+                otpGuard.onCodeChanged(code)
+                autoSubmitOtpIfComplete()
             }
 
             RegisterIntent.SubmitOtp -> {
@@ -182,6 +198,16 @@ class RegisterViewModel(
             RegisterIntent.ClearError -> {
                 _uiState.update { it.copy(error = null) }
             }
+
+            is RegisterIntent.MarkFieldTouched -> {
+                _uiState.update { state ->
+                    if (intent.field !in RegisterFormFields || intent.field in state.touchedFields) {
+                        state
+                    } else {
+                        state.copy(touchedFields = state.touchedFields + intent.field)
+                    }
+                }
+            }
         }
     }
 
@@ -198,37 +224,15 @@ class RegisterViewModel(
         ) {
             return
         }
-        if (
-            state.username.isBlank() ||
-            state.email.isBlank() ||
-            state.password.isBlank() ||
-            state.confirmPassword.isBlank()
-        ) {
-            _uiState.update { it.copy(error = RegisterError.EmptyFields, conflictEditRequired = false) }
-            return
-        }
-        if (!AccountRules.isValidRegistrationUsername(state.username)) {
-            _uiState.update { it.copy(error = RegisterError.UsernameInvalid, conflictEditRequired = false) }
-            return
-        }
-        if (!AccountRules.isValidEmail(state.email)) {
-            _uiState.update { it.copy(error = RegisterError.EmailInvalid, conflictEditRequired = false) }
-            return
-        }
-        if (state.password.length < AccountRules.PASSWORD_MIN_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PasswordTooShort, conflictEditRequired = false) }
-            return
-        }
-        if (state.password.length > AccountRules.PASSWORD_MAX_LENGTH) {
-            _uiState.update { it.copy(error = RegisterError.PasswordTooLong, conflictEditRequired = false) }
-            return
-        }
-        if (state.password != state.confirmPassword) {
-            _uiState.update { it.copy(error = RegisterError.PasswordMismatch, conflictEditRequired = false) }
-            return
-        }
-        if (!state.agreedToTerms) {
-            _uiState.update { it.copy(error = RegisterError.AgreementRequired, conflictEditRequired = false) }
+        if (state.fieldErrors.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    touchedFields = it.touchedFields + RegisterFormFields,
+                    validationAttempt = it.validationAttempt + 1,
+                    error = it.error as? RegisterError.Conflict,
+                    conflictEditRequired = false,
+                )
+            }
             return
         }
         val conflictSnapshot = state.conflictSnapshot
@@ -272,8 +276,11 @@ class RegisterViewModel(
                                 Clock.System.now().toEpochMilliseconds() +
                                     response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                             code = "",
+                            touchedFields = emptySet(),
+                            validationAttempt = 0,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toRegisterError()
@@ -292,6 +299,14 @@ class RegisterViewModel(
         }
     }
 
+    private fun autoSubmitOtpIfComplete() {
+        val state = _uiState.value
+        val challengeId = state.challengeId ?: return
+        if (state.step != RegisterStep.VERIFY || state.isLoading || state.registerSuccess) return
+        if (!otpGuard.shouldAutoSubmit(challengeId, state.code)) return
+        submitOtp()
+    }
+
     private fun submitOtp() {
         val state = _uiState.value
         if (
@@ -302,15 +317,17 @@ class RegisterViewModel(
         ) {
             return
         }
-        if (state.code.length != 6) {
+        if (state.code.length != AccountFormValidation.OTP_CODE_LENGTH) {
             _uiState.update { it.copy(error = RegisterError.OtpIncomplete) }
             return
         }
+        val challengeId = state.challengeId
+        otpGuard.markSubmitted(challengeId, state.code)
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
-                    accountSessionController.verifyRegistration(state.challengeId, state.code)
+                    accountSessionController.verifyRegistration(challengeId, state.code)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -330,12 +347,16 @@ class RegisterViewModel(
                             registerSuccess = false,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toRegisterError()
                     if (mapped is RegisterError.Conflict) {
                         enterConflict(mapped.details)
                     } else {
+                        if (mapped is RegisterError.OtpInvalid) {
+                            otpGuard.reset()
+                        }
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -379,6 +400,7 @@ class RegisterViewModel(
                                 now + response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toRegisterError()
@@ -526,8 +548,11 @@ class RegisterViewModel(
                     resendAvailableAt = null,
                     code = "",
                     registerSuccess = false,
+                    touchedFields = emptySet(),
+                    validationAttempt = 0,
                 )
             }
+            otpGuard.reset()
             return
         }
         _uiState.update { it.copy(isLoading = true) }
@@ -552,8 +577,11 @@ class RegisterViewModel(
                     conflictSnapshot = null,
                     conflictEditRequired = false,
                     registerSuccess = false,
+                    touchedFields = emptySet(),
+                    validationAttempt = 0,
                 )
             }
+            otpGuard.reset()
         }
     }
 
@@ -574,8 +602,11 @@ class RegisterViewModel(
                 resendAvailableAt = null,
                 code = "",
                 registerSuccess = false,
+                touchedFields = emptySet(),
+                validationAttempt = 0,
             )
         }
+        otpGuard.reset()
     }
 
     private suspend fun enterConflict(details: RegistrationConflictDetails?) {
@@ -604,8 +635,11 @@ class RegisterViewModel(
                 expiresAt = null,
                 resendAvailableAt = null,
                 code = "",
+                touchedFields = emptySet(),
+                validationAttempt = 0,
             )
         }
+        otpGuard.reset()
     }
 
     private suspend fun currentAccountEmail(): String? {
@@ -648,7 +682,32 @@ data class RegisterUiState(
     val registerSuccess: Boolean = false,
     val showGuestImportPrompt: Boolean = false,
     val guestTransactionCount: Int = 0,
-)
+    val touchedFields: Set<AccountField> = emptySet(),
+    val validationAttempt: Int = 0,
+) {
+    val fieldErrors: Map<AccountField, AccountFieldError>
+        get() =
+            buildMap {
+                AccountFormValidation.registrationUsername(username)?.let {
+                    put(AccountField.Username, it)
+                }
+                AccountFormValidation.email(email)?.let {
+                    put(AccountField.Email, it)
+                }
+                AccountFormValidation.newPassword(password)?.let {
+                    put(AccountField.NewPassword, it)
+                }
+                AccountFormValidation.confirmPassword(password, confirmPassword)?.let {
+                    put(AccountField.ConfirmPassword, it)
+                }
+                AccountFormValidation.agreement(agreedToTerms)?.let {
+                    put(AccountField.Agreement, it)
+                }
+            }
+
+    val visibleFieldErrors: Map<AccountField, AccountFieldError>
+        get() = fieldErrors.filterKeys { it in touchedFields }
+}
 
 data class RegisterConflictSnapshot(
     val username: String,
@@ -671,20 +730,6 @@ enum class PasswordStrength(val level: Int) {
 }
 
 sealed interface RegisterError {
-    data object EmptyFields : RegisterError
-
-    data object UsernameInvalid : RegisterError
-
-    data object EmailInvalid : RegisterError
-
-    data object PasswordMismatch : RegisterError
-
-    data object PasswordTooShort : RegisterError
-
-    data object PasswordTooLong : RegisterError
-
-    data object AgreementRequired : RegisterError
-
     data class Conflict(val details: RegistrationConflictDetails? = null) : RegisterError
 
     data object SessionExpired : RegisterError
@@ -763,3 +808,12 @@ private fun RegisterUiState.hasResolvedConflict(snapshot: RegisterConflictSnapsh
             (!details.emailRegistered || emailChanged)
     }
 }
+
+private val RegisterFormFields =
+    setOf(
+        AccountField.Username,
+        AccountField.Email,
+        AccountField.NewPassword,
+        AccountField.ConfirmPassword,
+        AccountField.Agreement,
+    )

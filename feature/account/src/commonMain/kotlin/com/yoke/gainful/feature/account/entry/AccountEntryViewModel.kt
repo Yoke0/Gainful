@@ -8,6 +8,8 @@ import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.feature.account.credential.CredentialError
 import com.yoke.gainful.feature.account.credential.CredentialOutcome
 import com.yoke.gainful.feature.account.credential.verifyCredentials
+import com.yoke.gainful.feature.account.validation.AccountFieldError
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
 import com.yoke.gainful.model.LocalAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,7 +112,19 @@ class AccountEntryViewModel(
             }
 
             is AccountEntryIntent.SetPassword -> {
-                _uiState.update { it.copy(password = intent.value, error = null) }
+                _uiState.update { state ->
+                    if (state.password == intent.value) {
+                        state
+                    } else {
+                        val error =
+                            when (AccountFormValidation.currentPassword(intent.value)) {
+                                AccountFieldError.Required -> AccountEntryError.PasswordRequired
+                                AccountFieldError.PasswordTooLong -> AccountEntryError.PasswordTooLong
+                                else -> null
+                            }
+                        state.copy(password = intent.value, error = error)
+                    }
+                }
             }
 
             AccountEntryIntent.TogglePasswordVisibility -> {
@@ -158,7 +172,26 @@ class AccountEntryViewModel(
     private fun submit() {
         val state = _uiState.value
         val account = state.selectedAccount ?: return
-        if (state.isLoading || state.password.isBlank()) return
+        if (state.isLoading) return
+        when (AccountFormValidation.currentPassword(state.password)) {
+            AccountFieldError.Required -> {
+                _uiState.update { it.copy(error = AccountEntryError.PasswordRequired) }
+                return
+            }
+
+            AccountFieldError.PasswordTooLong -> {
+                _uiState.update { it.copy(error = AccountEntryError.PasswordTooLong) }
+                return
+            }
+
+            null -> {
+                Unit
+            }
+
+            else -> {
+                return
+            }
+        }
         _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
             try {
@@ -266,6 +299,10 @@ data class AccountEntryUiState(
 
 sealed interface AccountEntryError {
     data class Credential(val error: CredentialError) : AccountEntryError
+
+    data object PasswordRequired : AccountEntryError
+
+    data object PasswordTooLong : AccountEntryError
 
     data object RemoveFailed : AccountEntryError
 

@@ -38,6 +38,7 @@
     <string name="account_entry_submit">Sign in</string>
     <string name="account_entry_loading">Verifying...</string>
     <string name="account_entry_error_invalid_credentials">Incorrect username or password</string>
+    <string name="account_entry_error_password_required">Enter your password</string>
     <string name="account_entry_error_remove_failed">Couldn\'t remove the account. Try again.</string>
     <string name="account_entry_error_session_expired">Session expired, please login again</string>
     <string name="account_entry_remove">Remove</string>
@@ -51,7 +52,7 @@
     <string name="register_hero_title">Create Account</string>
     <string name="register_hero_subtitle">Verify your email before recording every transaction</string>
     <string name="register_nickname_label">Username</string>
-    <string name="register_nickname_hint">2-20 letters, digits, _ or -</string>
+    <string name="register_nickname_hint">2-20 English letters, digits, _ or -</string>
     <string name="register_email_label">Email</string>
     <string name="register_email_hint">your@email.com</string>
     <string name="register_password_label">Password</string>
@@ -63,6 +64,9 @@
     <string name="register_has_account">Already have an account? </string>
     <string name="register_login_link">Login</string>
     <string name="register_error_empty">Please fill in all required fields</string>
+    <string name="register_error_username_required">Enter a username</string>
+    <string name="register_error_email_required">Enter your email</string>
+    <string name="register_error_confirm_password_required">Re-enter your password</string>
     <string name="register_error_email_invalid">Enter a valid email address</string>
     <string name="register_error_conflict">Username or email is already registered</string>
     <string name="register_error_conflict_edit_first">Edit the highlighted fields before requesting a new code.</string>
@@ -142,6 +146,7 @@
     <string name="change_password_submit">Save new password</string>
     <string name="change_password_submitting">Saving...</string>
     <string name="change_password_error_current_required">Enter your current password</string>
+    <string name="change_password_error_confirm_required">Re-enter your new password</string>
     <string name="change_password_error_current_invalid">Current password is incorrect</string>
     <string name="change_password_error_same">New password must differ from the current password</string>
     <string name="change_password_success_title">Password changed</string>
@@ -167,6 +172,7 @@
     <string name="forgot_password_remember">Remembered your password?</string>
     <string name="forgot_password_go_login">Login</string>
     <string name="forgot_password_error_email_required">Enter your email</string>
+    <string name="forgot_password_error_confirm_required">Re-enter your new password</string>
     <string name="forgot_password_otp_hero_title">Enter verification code</string>
     <string name="forgot_password_otp_hero_subtitle">Code sent to %1$s</string>
     <string name="forgot_password_otp_info">After verification, you will get a 5-minute reset ticket.</string>
@@ -352,7 +358,7 @@
     <string name="register_privacy_policy">Privacy Policy</string>
 
     <!-- Validation -->
-    <string name="error_username_invalid">Username must be 2-20 characters using letters, digits, _ and -</string>
+    <string name="error_username_invalid">Username must be 2-20 characters using English letters, digits, _ or -</string>
     <string name="error_password_mismatch">Passwords do not match</string>
     <string name="error_password_too_short">Password needs at least 8 characters</string>
     <string name="error_password_too_long">Password can be at most 128 characters</string>
