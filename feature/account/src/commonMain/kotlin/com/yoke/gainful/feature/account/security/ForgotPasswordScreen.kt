@@ -9,6 +9,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -25,10 +28,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulScaffold
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
@@ -42,6 +48,7 @@ import com.yoke.gainful.feature.account.components.AuthCard
 import com.yoke.gainful.feature.account.components.AuthContentMaxWidth
 import com.yoke.gainful.feature.account.components.AuthErrorRow
 import com.yoke.gainful.feature.account.components.AuthFailureSnackbarEffect
+import com.yoke.gainful.feature.account.components.AuthFieldError
 import com.yoke.gainful.feature.account.components.AuthHero
 import com.yoke.gainful.feature.account.components.AuthInfoCard
 import com.yoke.gainful.feature.account.components.AuthSuccessScreen
@@ -49,6 +56,8 @@ import com.yoke.gainful.feature.account.components.AuthSummaryCard
 import com.yoke.gainful.feature.account.components.AuthSummaryRow
 import com.yoke.gainful.feature.account.components.OtpVerificationContent
 import com.yoke.gainful.feature.account.components.PasswordStrengthMeter
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import gainful.core.designsystem.generated.resources.ic_key
 import gainful.core.designsystem.generated.resources.ic_lock
 import gainful.core.designsystem.generated.resources.ic_mail
@@ -66,6 +75,7 @@ import gainful.feature.account.generated.resources.forgot_password_email_info
 import gainful.feature.account.generated.resources.forgot_password_email_label
 import gainful.feature.account.generated.resources.forgot_password_email_submit
 import gainful.feature.account.generated.resources.forgot_password_email_submitting
+import gainful.feature.account.generated.resources.forgot_password_error_confirm_required
 import gainful.feature.account.generated.resources.forgot_password_error_email_required
 import gainful.feature.account.generated.resources.forgot_password_error_ticket_invalid
 import gainful.feature.account.generated.resources.forgot_password_go_login
@@ -141,6 +151,9 @@ private fun ForgotPasswordContent(
     onDone: (String) -> Unit,
 ) {
     val otpFocus = remember { FocusRequester() }
+    val emailFocus = remember { FocusRequester() }
+    val newPasswordFocus = remember { FocusRequester() }
+    val confirmPasswordFocus = remember { FocusRequester() }
     val emailState = rememberTextFieldState(uiState.email)
     var now by remember { mutableLongStateOf(Clock.System.now().toEpochMilliseconds()) }
     var syncInitialized by remember { mutableStateOf(false) }
@@ -171,6 +184,32 @@ private fun ForgotPasswordContent(
     LaunchedEffect(uiState.step) {
         if (uiState.step == ForgotPasswordStep.OTP) {
             otpFocus.requestFocus()
+        }
+    }
+    LaunchedEffect(uiState.validationAttempt) {
+        if (uiState.validationAttempt == 0) return@LaunchedEffect
+        when (uiState.step) {
+            ForgotPasswordStep.EMAIL -> {
+                if (AccountField.Email in uiState.visibleFieldErrors) {
+                    emailFocus.requestFocus()
+                }
+            }
+
+            ForgotPasswordStep.NEW_PASSWORD -> {
+                when {
+                    AccountField.NewPassword in uiState.visibleFieldErrors -> {
+                        newPasswordFocus.requestFocus()
+                    }
+
+                    AccountField.ConfirmPassword in uiState.visibleFieldErrors -> {
+                        confirmPasswordFocus.requestFocus()
+                    }
+                }
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
     LaunchedEffect(uiState.completed) {
@@ -256,23 +295,39 @@ private fun ForgotPasswordContent(
                             placeholder = stringResource(Res.string.forgot_password_email_hint),
                             modifier = Modifier.fillMaxWidth(),
                             focusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.EmailInvalid) {
+                                if (AccountField.Email in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             unfocusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.EmailInvalid) {
+                                if (AccountField.Email in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
+                            focusRequester = emailFocus,
                             enabled = !uiState.isLoading,
                             state = emailState,
                             reportInitialValue = false,
+                            keyboardOptions =
+                                KeyboardOptions(
+                                    keyboardType = KeyboardType.Email,
+                                    autoCorrectEnabled = false,
+                                    capitalization = KeyboardCapitalization.None,
+                                ),
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.EMAIL_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(ForgotPasswordIntent.MarkFieldTouched(AccountField.Email))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
+                        forgotPasswordFieldErrorText(
+                            AccountField.Email,
+                            uiState.visibleFieldErrors[AccountField.Email],
+                        )?.let { AuthFieldError(text = it) }
                         AuthInfoCard(text = stringResource(Res.string.forgot_password_email_info))
                         forgotPasswordErrorText(uiState.error)?.let { AuthErrorRow(text = it) }
                         PrimaryButton(
@@ -372,28 +427,34 @@ private fun ForgotPasswordContent(
                             onToggleVisibility = { onIntent(ForgotPasswordIntent.ToggleNewVisibility) },
                             modifier = Modifier.fillMaxWidth(),
                             focusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.NewTooShort ||
-                                    uiState.error == ForgotPasswordError.NewTooLong
-                                ) {
+                                if (AccountField.NewPassword in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             unfocusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.NewTooShort ||
-                                    uiState.error == ForgotPasswordError.NewTooLong
-                                ) {
+                                if (AccountField.NewPassword in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
+                            focusRequester = newPasswordFocus,
                             enabled = !uiState.isLoading,
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(ForgotPasswordIntent.MarkFieldTouched(AccountField.NewPassword))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
                         if (uiState.newPassword.isNotEmpty()) {
                             PasswordStrengthMeter(strength = uiState.passwordStrength)
                         }
+                        forgotPasswordFieldErrorText(
+                            AccountField.NewPassword,
+                            uiState.visibleFieldErrors[AccountField.NewPassword],
+                        )?.let { AuthFieldError(text = it) }
                         LabeledPasswordField(
                             initialText = uiState.confirmPassword,
                             onTextChanged = { onIntent(ForgotPasswordIntent.SetConfirmPassword(it)) },
@@ -403,21 +464,31 @@ private fun ForgotPasswordContent(
                             onToggleVisibility = { onIntent(ForgotPasswordIntent.ToggleConfirmVisibility) },
                             modifier = Modifier.fillMaxWidth(),
                             focusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.Mismatch) {
+                                if (AccountField.ConfirmPassword in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.primary
                                 },
                             unfocusedBorderColor =
-                                if (uiState.error == ForgotPasswordError.Mismatch) {
+                                if (AccountField.ConfirmPassword in uiState.visibleFieldErrors) {
                                     MaterialTheme.colorScheme.error
                                 } else {
                                     MaterialTheme.colorScheme.outlineVariant
                                 },
+                            focusRequester = confirmPasswordFocus,
                             enabled = !uiState.isLoading,
+                            inputTransformation =
+                                InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
+                            onFocusLost = {
+                                onIntent(ForgotPasswordIntent.MarkFieldTouched(AccountField.ConfirmPassword))
+                            },
                             shape = MaterialTheme.shapes.medium,
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         )
+                        forgotPasswordFieldErrorText(
+                            AccountField.ConfirmPassword,
+                            uiState.visibleFieldErrors[AccountField.ConfirmPassword],
+                        )?.let { AuthFieldError(text = it) }
                         AuthInfoCard(text = stringResource(Res.string.forgot_password_new_info))
                         forgotPasswordErrorText(uiState.error)?.let { AuthErrorRow(text = it) }
                         PrimaryButton(
@@ -472,14 +543,6 @@ private fun ForgotPasswordContent(
 @Composable
 private fun forgotPasswordErrorText(error: ForgotPasswordError?): String? =
     when (error) {
-        ForgotPasswordError.EmailRequired -> {
-            stringResource(Res.string.forgot_password_error_email_required)
-        }
-
-        ForgotPasswordError.EmailInvalid -> {
-            stringResource(Res.string.register_error_email_invalid)
-        }
-
         ForgotPasswordError.OtpIncomplete -> {
             stringResource(Res.string.register_otp_incomplete)
         }
@@ -505,23 +568,58 @@ private fun forgotPasswordErrorText(error: ForgotPasswordError?): String? =
             stringResource(Res.string.forgot_password_error_ticket_invalid)
         }
 
-        ForgotPasswordError.NewTooShort -> {
-            stringResource(Res.string.error_password_too_short)
-        }
-
-        ForgotPasswordError.NewTooLong -> {
-            stringResource(Res.string.error_password_too_long)
-        }
-
-        ForgotPasswordError.Mismatch -> {
-            stringResource(Res.string.error_password_mismatch)
-        }
-
         is ForgotPasswordError.Failed -> {
             null
         }
 
         null -> {
+            null
+        }
+    }
+
+@Composable
+private fun forgotPasswordFieldErrorText(
+    field: AccountField,
+    error: AccountFieldError?,
+): String? =
+    when (error) {
+        null -> {
+            null
+        }
+
+        AccountFieldError.Required -> {
+            when (field) {
+                AccountField.Email -> {
+                    stringResource(Res.string.forgot_password_error_email_required)
+                }
+
+                AccountField.ConfirmPassword -> {
+                    stringResource(Res.string.forgot_password_error_confirm_required)
+                }
+
+                else -> {
+                    null
+                }
+            }
+        }
+
+        AccountFieldError.EmailInvalid -> {
+            stringResource(Res.string.register_error_email_invalid)
+        }
+
+        AccountFieldError.PasswordTooShort -> {
+            stringResource(Res.string.error_password_too_short)
+        }
+
+        AccountFieldError.PasswordTooLong -> {
+            stringResource(Res.string.error_password_too_long)
+        }
+
+        AccountFieldError.PasswordMismatch -> {
+            stringResource(Res.string.error_password_mismatch)
+        }
+
+        else -> {
             null
         }
     }

@@ -15,7 +15,7 @@ object UserValidation {
             )
         }
         if (!value.all(AccountRules::isAllowedUsernameCharacter)) {
-            throw ValidationException("Username may only contain letters, digits, '_' and '-'")
+            throw ValidationException("Username may only contain ASCII letters, digits, '_' and '-'")
         }
     }
 

@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -946,6 +948,7 @@ private fun NicknameEditor(
                     )
                     .padding(horizontal = 16.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            inputTransformation = InputTransformation.maxLengthTrim(AccountRules.NICKNAME_MAX_LENGTH),
             onKeyboardAction = { performDefaultAction ->
                 if (canSave) {
                     saveCurrent()

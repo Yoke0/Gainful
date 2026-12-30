@@ -53,7 +53,7 @@ class VerifyEmailViewModelTest {
                         )
                 },
         ) { viewModel, repository ->
-            viewModel.onIntent(VerifyEmailIntent.SetOtp("123456"))
+            viewModel.onIntent(VerifyEmailIntent.SetOtp("12345"))
             viewModel.onIntent(VerifyEmailIntent.ResendOtp)
             runCurrent()
 
@@ -85,6 +85,30 @@ class VerifyEmailViewModelTest {
 
             assertEquals(VerifyEmailError.OtpInvalid(2), viewModel.uiState.value.error)
             assertEquals("", viewModel.uiState.value.code)
+        }
+
+    @Test
+    fun `otp auto submits once and manual retry works after failure`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    verifyCurrentEmailResult =
+                        Result.failure(Failure.Transport.Unknown(RuntimeException("offline")))
+                },
+        ) { viewModel, repository ->
+            viewModel.onIntent(VerifyEmailIntent.SetOtp("123456"))
+            runCurrent()
+
+            assertEquals(1, repository.verifyCurrentEmailCalls)
+            assertTrue(viewModel.uiState.value.error is VerifyEmailError.Failed)
+
+            viewModel.onIntent(VerifyEmailIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(1, repository.verifyCurrentEmailCalls)
+
+            viewModel.onIntent(VerifyEmailIntent.SubmitOtp)
+            runCurrent()
+            assertEquals(2, repository.verifyCurrentEmailCalls)
         }
 
     @Test

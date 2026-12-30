@@ -6,6 +6,8 @@ import com.yoke.gainful.api.rest.RegistrationConflictDetails
 import com.yoke.gainful.data.account.GuestTransactionImportSource
 import com.yoke.gainful.feature.account.FakeAccountSessionController
 import com.yoke.gainful.feature.account.TestAuthRepository
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +32,10 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, password = "1234567")
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.PasswordTooShort, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.PasswordTooShort,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.NewPassword],
+            )
             assertEquals(0, controller.startRegistrationCalls)
         }
 
@@ -54,7 +59,10 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, password = "a".repeat(129))
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.PasswordTooLong, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.PasswordTooLong,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.NewPassword],
+            )
         }
 
     @Test
@@ -63,17 +71,23 @@ class RegisterViewModelTest {
             fillValidForm(viewModel, username = "bad name")
             viewModel.onIntent(RegisterIntent.Submit)
 
-            assertEquals(RegisterError.UsernameInvalid, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.UsernameInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Username],
+            )
         }
 
     @Test
-    fun `unicode username and allowed characters pass validation`() =
+    fun `chinese username is rejected`() =
         withViewModel { viewModel, repository, controller ->
             fillValidForm(viewModel, username = "测试_user-1")
             viewModel.onIntent(RegisterIntent.Submit)
-            runCurrent()
 
-            assertEquals(RegisterStep.VERIFY, viewModel.uiState.value.step)
+            assertEquals(
+                AccountFieldError.UsernameInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Username],
+            )
+            assertEquals(0, controller.startRegistrationCalls)
         }
 
     @Test
@@ -726,7 +740,7 @@ class RegisterViewModelTest {
                 },
         ) { viewModel, repository, controller ->
             startVerification(viewModel)
-            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            viewModel.onIntent(RegisterIntent.SetOtp("12345"))
             viewModel.onIntent(RegisterIntent.ResendOtp)
             runCurrent()
 
@@ -758,6 +772,182 @@ class RegisterViewModelTest {
 
             assertEquals(1, controller.startRegistrationCalls)
             assertEquals(RegisterStep.VERIFY, viewModel.uiState.value.step)
+        }
+
+    @Test
+    fun `editing a field validates it immediately`() =
+        withViewModel { viewModel, _, _ ->
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(RegisterIntent.SetUsername("a"))
+
+            assertEquals(
+                AccountFieldError.UsernameInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Username],
+            )
+        }
+
+    @Test
+    fun `invalid email mismatch and agreement errors block registration`() =
+        withViewModel { viewModel, _, controller ->
+            fillValidForm(viewModel, email = "not-an-email")
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("different"))
+            viewModel.onIntent(RegisterIntent.ToggleAgreement)
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            val errors = viewModel.uiState.value.visibleFieldErrors
+            assertEquals(AccountFieldError.EmailInvalid, errors[AccountField.Email])
+            assertEquals(AccountFieldError.PasswordMismatch, errors[AccountField.ConfirmPassword])
+            assertEquals(AccountFieldError.Required, errors[AccountField.Agreement])
+            assertEquals(0, controller.startRegistrationCalls)
+        }
+
+    @Test
+    fun `whitespace password of valid length starts verification`() =
+        withViewModel { viewModel, _, controller ->
+            fillValidForm(viewModel, password = "        ")
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+
+            assertEquals(RegisterStep.VERIFY, viewModel.uiState.value.step)
+            assertEquals(1, controller.startRegistrationCalls)
+        }
+
+    @Test
+    fun `confirmation mismatch shows before the field loses focus`() =
+        withViewModel { viewModel, _, _ ->
+            viewModel.onIntent(RegisterIntent.SetPassword("12345678"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("1234567"))
+
+            assertEquals(
+                AccountFieldError.PasswordMismatch,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.ConfirmPassword],
+            )
+        }
+
+    @Test
+    fun `otp auto submits once and manual retry works after failure`() =
+        withViewModel(
+            controller =
+                FakeAccountSessionController().apply {
+                    verifyRegistrationResult =
+                        Result.failure(Failure.Transport.Unknown(RuntimeException("offline")))
+                },
+        ) { viewModel, _, controller ->
+            startVerification(viewModel)
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+
+            assertEquals(1, controller.verifyRegistrationCalls)
+            assertTrue(viewModel.uiState.value.error is RegisterError.Failed)
+            assertEquals("123456", viewModel.uiState.value.code)
+
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(1, controller.verifyRegistrationCalls)
+
+            viewModel.onIntent(RegisterIntent.SubmitOtp)
+            runCurrent()
+            assertEquals(2, controller.verifyRegistrationCalls)
+
+            viewModel.onIntent(RegisterIntent.SetOtp("12345"))
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(3, controller.verifyRegistrationCalls)
+        }
+
+    @Test
+    fun `invalid otp clears the code so the next complete code auto submits again`() =
+        withViewModel(
+            controller =
+                FakeAccountSessionController().apply {
+                    verifyRegistrationResult =
+                        Result.failure(
+                            Failure.Http(
+                                status = HttpStatusCode.BadRequest,
+                                message = "Invalid code",
+                                code = "VERIFICATION_INVALID",
+                            ),
+                        )
+                },
+        ) { viewModel, _, controller ->
+            startVerification(viewModel)
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+
+            assertEquals("", viewModel.uiState.value.code)
+            assertTrue(viewModel.uiState.value.error is RegisterError.OtpInvalid)
+
+            viewModel.onIntent(RegisterIntent.SetOtp("654321"))
+            runCurrent()
+            assertEquals(2, controller.verifyRegistrationCalls)
+        }
+
+    @Test
+    fun `resend resets auto submit for the new challenge`() =
+        withViewModel(
+            controller =
+                FakeAccountSessionController().apply {
+                    verifyRegistrationResult =
+                        Result.failure(Failure.Transport.Unknown(RuntimeException("offline")))
+                    resendRegistrationResult =
+                        Result.success(
+                            RegisterStartResponse(
+                                challengeId = "challenge-2",
+                                maskedEmail = "t••••@test.com",
+                                expiresAt = 1_700_000_600_000L,
+                                resendAfterSeconds = 0,
+                            ),
+                        )
+                },
+        ) { viewModel, _, controller ->
+            startVerification(viewModel)
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(1, controller.verifyRegistrationCalls)
+
+            viewModel.onIntent(RegisterIntent.ResendOtp)
+            runCurrent()
+            assertEquals("challenge-2", viewModel.uiState.value.challengeId)
+
+            viewModel.onIntent(RegisterIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(2, controller.verifyRegistrationCalls)
+        }
+
+    @Test
+    fun `local validation failure preserves the registration conflict markers`() =
+        withViewModel(
+            controller =
+                FakeAccountSessionController().apply {
+                    startRegistrationResult =
+                        Result.failure(
+                            conflictFailure(
+                                RegistrationConflictDetails(emailRegistered = true, usernameRegistered = false),
+                            ),
+                        )
+                },
+        ) { viewModel, _, _ ->
+            fillValidForm(viewModel)
+            viewModel.onIntent(RegisterIntent.Submit)
+            runCurrent()
+            viewModel.onIntent(RegisterIntent.EditRegistration)
+            viewModel.onIntent(RegisterIntent.SetPassword("short"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("short"))
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            assertTrue(viewModel.uiState.value.error is RegisterError.Conflict)
+            assertEquals(
+                AccountFieldError.PasswordTooShort,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.NewPassword],
+            )
+
+            viewModel.onIntent(RegisterIntent.SetPassword("12345678"))
+            viewModel.onIntent(RegisterIntent.SetConfirmPassword("12345678"))
+            viewModel.onIntent(RegisterIntent.Submit)
+
+            val state = viewModel.uiState.value
+            assertTrue(state.conflictEditRequired)
+            assertTrue(state.error is RegisterError.Conflict)
         }
 
     private fun TestScope.startVerification(viewModel: RegisterViewModel) {

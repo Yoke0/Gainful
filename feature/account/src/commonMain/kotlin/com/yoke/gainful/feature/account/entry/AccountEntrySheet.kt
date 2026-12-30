@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -18,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yoke.gainful.api.rest.AccountRules
 import com.yoke.gainful.designsystem.components.BackNavigationIcon
 import com.yoke.gainful.designsystem.components.GainfulAdaptiveSheet
 import com.yoke.gainful.designsystem.components.GainfulDialog
@@ -41,6 +44,7 @@ import gainful.core.ui.generated.resources.cancel
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.account_entry_add
 import gainful.feature.account.generated.resources.account_entry_current
+import gainful.feature.account.generated.resources.account_entry_error_password_required
 import gainful.feature.account.generated.resources.account_entry_error_remove_failed
 import gainful.feature.account.generated.resources.account_entry_loading
 import gainful.feature.account.generated.resources.account_entry_password_hint
@@ -53,6 +57,7 @@ import gainful.feature.account.generated.resources.account_entry_remove_title
 import gainful.feature.account.generated.resources.account_entry_submit
 import gainful.feature.account.generated.resources.account_entry_title
 import gainful.feature.account.generated.resources.account_entry_verify_title
+import gainful.feature.account.generated.resources.error_password_too_long
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.ui.generated.resources.Res as UiRes
 
@@ -227,7 +232,7 @@ private fun AccountEntryFooter(
                         },
                     ),
                 onPrimary = { onIntent(AccountEntryIntent.Submit) },
-                primaryEnabled = !uiState.isLoading && uiState.password.isNotBlank(),
+                primaryEnabled = !uiState.isLoading,
                 primaryLoading = uiState.isLoading,
             )
         }
@@ -329,6 +334,7 @@ private fun VerifyAccountContent(
             onToggleVisibility = { onIntent(AccountEntryIntent.TogglePasswordVisibility) },
             placeholder = stringResource(Res.string.account_entry_password_hint),
             enabled = !isLoading,
+            inputTransformation = InputTransformation.maxLengthTrim(AccountRules.PASSWORD_MAX_LENGTH),
         )
         AccountEntryErrorMessage(error = error)
     }
@@ -346,8 +352,15 @@ private fun RemoveAccountDialog(
     val errorText =
         when (error) {
             null -> null
+
             AccountEntryError.RemoveFailed -> stringResource(Res.string.account_entry_error_remove_failed)
+
+            AccountEntryError.PasswordRequired,
+            AccountEntryError.PasswordTooLong,
+            -> null
+
             is AccountEntryError.Failed -> failureMessageText(error.failure)
+
             is AccountEntryError.Credential -> credentialErrorMessage(error.error)
         }
 
@@ -425,6 +438,24 @@ private fun AccountEntryErrorMessage(error: AccountEntryError?) {
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+        }
+
+        AccountEntryError.PasswordRequired -> {
+            Text(
+                text = stringResource(Res.string.account_entry_error_password_required),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        AccountEntryError.PasswordTooLong -> {
+            Text(
+                text = stringResource(Res.string.error_password_too_long),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         AccountEntryError.RemoveFailed -> {

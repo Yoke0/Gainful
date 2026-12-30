@@ -11,6 +11,9 @@ import com.yoke.gainful.data.repository.LocalAccountRepository
 import com.yoke.gainful.feature.account.credential.CredentialError
 import com.yoke.gainful.feature.account.credential.CredentialOutcome
 import com.yoke.gainful.feature.account.credential.verifyCredentials
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
 import com.yoke.gainful.model.LocalAccount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -49,7 +52,11 @@ class LoginViewModel(
                     if (state.identifier == intent.value) {
                         state
                     } else {
-                        state.copy(identifier = intent.value, error = null)
+                        state.copy(
+                            identifier = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.Identifier,
+                        )
                     }
                 }
             }
@@ -59,7 +66,11 @@ class LoginViewModel(
                     if (state.password == intent.value) {
                         state
                     } else {
-                        state.copy(password = intent.value, error = null)
+                        state.copy(
+                            password = intent.value,
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.Password,
+                        )
                     }
                 }
             }
@@ -82,6 +93,8 @@ class LoginViewModel(
                         password = if (sameAccount) state.password else "",
                         isPasswordVisible = if (sameAccount) state.isPasswordVisible else false,
                         error = null,
+                        touchedFields = emptySet(),
+                        validationAttempt = 0,
                     )
                 }
             }
@@ -93,12 +106,24 @@ class LoginViewModel(
                         password = "",
                         isPasswordVisible = false,
                         error = null,
+                        touchedFields = emptySet(),
+                        validationAttempt = 0,
                     )
                 }
             }
 
             LoginIntent.ClearIdentifier -> {
-                _uiState.update { it.copy(identifier = "", error = null) }
+                _uiState.update { state ->
+                    if (state.identifier.isEmpty()) {
+                        state
+                    } else {
+                        state.copy(
+                            identifier = "",
+                            error = null,
+                            touchedFields = state.touchedFields + AccountField.Identifier,
+                        )
+                    }
+                }
             }
 
             is LoginIntent.TogglePasswordVisibility -> {
@@ -107,6 +132,16 @@ class LoginViewModel(
 
             is LoginIntent.Submit -> {
                 submit()
+            }
+
+            is LoginIntent.MarkFieldTouched -> {
+                _uiState.update { state ->
+                    if (intent.field !in LoginFields || intent.field in state.touchedFields) {
+                        state
+                    } else {
+                        state.copy(touchedFields = state.touchedFields + intent.field)
+                    }
+                }
             }
 
             is LoginIntent.ClearError -> {
@@ -120,8 +155,14 @@ class LoginViewModel(
         if (state.isLoading || state.loginSuccess) {
             return
         }
-        if (state.identifier.isBlank() || state.password.isBlank()) {
-            _uiState.update { it.copy(error = LoginError.EmptyFields) }
+        if (state.fieldErrors.isNotEmpty()) {
+            _uiState.update {
+                it.copy(
+                    touchedFields = it.touchedFields + LoginFields,
+                    validationAttempt = it.validationAttempt + 1,
+                    error = null,
+                )
+            }
             return
         }
         if (isCurrentAccount(state.identifier)) {
@@ -184,6 +225,8 @@ data class LoginUiState(
     val isLoading: Boolean = false,
     val error: LoginError? = null,
     val loginSuccess: Boolean = false,
+    val touchedFields: Set<AccountField> = emptySet(),
+    val validationAttempt: Int = 0,
 ) {
     val selectedAccount: String?
         get() =
@@ -191,39 +234,25 @@ data class LoginUiState(
                 .firstOrNull { it.username.equals(identifier.trim(), ignoreCase = true) }
                 ?.username
 
-    val invalidFields: Set<LoginField>
+    val fieldErrors: Map<AccountField, AccountFieldError>
         get() =
-            when (val current = error) {
-                LoginError.EmptyFields -> {
-                    buildSet {
-                        if (identifier.isBlank()) add(LoginField.Identifier)
-                        if (password.isBlank()) add(LoginField.Password)
-                    }
+            buildMap {
+                AccountFormValidation.loginIdentifier(identifier)?.let {
+                    put(AccountField.Identifier, it)
                 }
-
-                is LoginError.Credential -> {
-                    if (current.error == CredentialError.InvalidCredentials) {
-                        setOf(LoginField.Identifier, LoginField.Password)
-                    } else {
-                        emptySet()
-                    }
-                }
-
-                LoginError.AlreadySignedIn, null -> {
-                    emptySet()
+                AccountFormValidation.loginPassword(password)?.let {
+                    put(AccountField.Password, it)
                 }
             }
-}
 
-enum class LoginField {
-    Identifier,
-    Password,
+    val visibleFieldErrors: Map<AccountField, AccountFieldError>
+        get() = fieldErrors.filterKeys { it in touchedFields }
 }
 
 sealed interface LoginError {
-    data object EmptyFields : LoginError
-
     data object AlreadySignedIn : LoginError
 
     data class Credential(val error: CredentialError) : LoginError
 }
+
+private val LoginFields = setOf(AccountField.Identifier, AccountField.Password)

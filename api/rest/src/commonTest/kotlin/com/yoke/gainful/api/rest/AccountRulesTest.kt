@@ -7,10 +7,9 @@ import kotlin.test.assertTrue
 
 class AccountRulesTest {
     @Test
-    fun `registration username allows unicode letters digits underscore and hyphen`() {
+    fun `registration username allows ascii letters digits underscore and hyphen`() {
         assertTrue(AccountRules.isValidRegistrationUsername("ab"))
         assertTrue(AccountRules.isValidRegistrationUsername("a".repeat(20)))
-        assertTrue(AccountRules.isValidRegistrationUsername("张三"))
         assertTrue(AccountRules.isValidRegistrationUsername("user_name-1"))
     }
 
@@ -24,6 +23,8 @@ class AccountRulesTest {
             "bad.name",
             "bad\u0000name",
             "emoji\uD83D\uDE00",
+            "张三",
+            "测试_user-1",
         ).forEach { username ->
             assertFalse(AccountRules.isValidRegistrationUsername(username), username)
         }

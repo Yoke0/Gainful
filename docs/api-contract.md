@@ -190,8 +190,9 @@ are stored in UTC and compared in UTC.
   current and return `AvatarResponse`. The file is not copied. Another user's file id or a
   missing file returns `404`; the previous current version becomes history.
 
-Registration usernames are 2–20 Unicode letters, digits, `_`, or `-`, matched after trimming
-and lowercasing while preserving the display value. Emails are trimmed and lowercased and are
+Registration usernames are 2–20 ASCII letters, digits, `_`, or `-`, matched after trimming
+and lowercasing while preserving the display value. Existing usernames, including legacy
+non-ASCII usernames, remain loginable. Emails are trimmed and lowercased and are
 at most 100 characters. New passwords are 8–128 characters; login accepts legacy shorter
 passwords but enforces the 128-character maximum. A new account's `nickname` defaults to its
 username; legacy accounts without a nickname are backfilled to their username. Duplicate

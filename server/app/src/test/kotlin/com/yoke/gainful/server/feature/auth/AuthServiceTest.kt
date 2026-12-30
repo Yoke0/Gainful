@@ -277,6 +277,7 @@ class AuthServiceTest {
                 "bad@name",
                 "bad\u0000name",
                 "emoji\uD83D\uDE00",
+                "张三",
             )
         invalidUsernames.forEachIndexed { index, username ->
             assertFailsWith<ValidationException> {
@@ -291,14 +292,14 @@ class AuthServiceTest {
             }
         }
 
-        val response = registerVerified("张三", "  User@Example.COM  ", "12345678")
-        assertEquals("张三", response.username)
+        val response = registerVerified("User123", "  User@Example.COM  ", "12345678")
+        assertEquals("User123", response.username)
         val row =
             transaction(database) {
                 Users.selectAll().where { Users.id eq Uuid.parse(response.userId) }.single()
             }
-        assertEquals("张三", row[Users.username])
-        assertEquals("张三", row[Users.usernameNormalized])
+        assertEquals("User123", row[Users.username])
+        assertEquals("user123", row[Users.usernameNormalized])
         assertEquals("user@example.com", row[Users.email])
         assertEquals("user@example.com", row[Users.emailNormalized])
     }

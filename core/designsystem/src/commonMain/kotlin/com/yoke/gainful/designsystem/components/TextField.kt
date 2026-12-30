@@ -248,8 +248,12 @@ fun LabeledTextField(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     trailingIcon: (@Composable () -> Unit)? = null,
     labelTrailing: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    inputTransformation: InputTransformation? = null,
+    onFocusLost: () -> Unit = {},
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
     val textFieldState = state ?: rememberTextFieldState(initialText)
     ReportTextFieldChanges(textFieldState, onTextChanged, reportInitialValue)
 
@@ -281,16 +285,25 @@ fun LabeledTextField(
                         if (isFocused) focusedBorderColor else unfocusedBorderColor,
                         shape,
                     )
-                    .onFocusChanged { isFocused = it.isFocused }
+                    .onFocusChanged { focusState ->
+                        isFocused = focusState.isFocused
+                        if (focusState.isFocused) {
+                            wasFocused = true
+                        } else if (wasFocused) {
+                            wasFocused = false
+                            onFocusLost()
+                        }
+                    }
                     .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
                     .padding(horizontal = 16.dp),
             textStyle =
                 MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
-            keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            keyboardOptions = keyboardOptions.copy(imeAction = imeAction),
             onKeyboardAction = onKeyboardAction,
             lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = inputTransformation,
             enabled = enabled,
             readOnly = readOnly,
             trailingIcon = trailingIcon,
@@ -317,8 +330,12 @@ fun LabeledPasswordField(
     shape: Shape = MaterialTheme.shapes.small,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     labelTrailing: (@Composable () -> Unit)? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+    inputTransformation: InputTransformation? = null,
+    onFocusLost: () -> Unit = {},
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    var wasFocused by remember { mutableStateOf(false) }
     val textFieldState = state ?: rememberTextFieldState(initialText)
     ReportTextFieldChanges(textFieldState, onTextChanged)
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -352,15 +369,24 @@ fun LabeledPasswordField(
                         if (isFocused) focusedBorderColor else unfocusedBorderColor,
                         shape,
                     )
-                    .onFocusChanged { isFocused = it.isFocused }
+                    .onFocusChanged { focusState ->
+                        isFocused = focusState.isFocused
+                        if (focusState.isFocused) {
+                            wasFocused = true
+                        } else if (wasFocused) {
+                            wasFocused = false
+                            onFocusLost()
+                        }
+                    }
                     .then(focusRequester?.let { Modifier.focusRequester(it) } ?: Modifier),
             textStyle =
                 MaterialTheme.typography.bodyLarge.copy(
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = imeAction),
+            keyboardOptions = keyboardOptions.copy(imeAction = imeAction),
             onKeyboardAction = onKeyboardAction,
+            inputTransformation = inputTransformation,
             enabled = enabled,
             textObfuscationMode =
                 if (isPasswordVisible) {

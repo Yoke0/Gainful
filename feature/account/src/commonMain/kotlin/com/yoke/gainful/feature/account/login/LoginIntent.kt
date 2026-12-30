@@ -1,5 +1,7 @@
 package com.yoke.gainful.feature.account.login
 
+import com.yoke.gainful.feature.account.validation.AccountField
+
 sealed interface LoginIntent {
     data class SetIdentifier(val value: String) : LoginIntent
 
@@ -16,6 +18,8 @@ sealed interface LoginIntent {
     data object TogglePasswordVisibility : LoginIntent
 
     data object Submit : LoginIntent
+
+    data class MarkFieldTouched(val field: AccountField) : LoginIntent
 
     data object ClearError : LoginIntent
 }

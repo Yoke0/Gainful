@@ -5,6 +5,8 @@ import com.yoke.gainful.api.rest.EmailChangeStep
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthState
 import com.yoke.gainful.feature.account.TestAuthRepository
+import com.yoke.gainful.feature.account.validation.AccountField
+import com.yoke.gainful.feature.account.validation.AccountFieldError
 import com.yoke.gainful.model.UserProfile
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
@@ -130,7 +132,10 @@ class ChangeEmailViewModelTest {
             viewModel.onIntent(ChangeEmailIntent.SubmitForm)
             runCurrent()
 
-            assertEquals(ChangeEmailError.SameEmail, viewModel.uiState.value.error)
+            assertEquals(
+                AccountFieldError.EmailSameAsCurrent,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Email],
+            )
         }
 
     @Test
@@ -153,7 +158,7 @@ class ChangeEmailViewModelTest {
             fillForm(viewModel)
             viewModel.onIntent(ChangeEmailIntent.SubmitForm)
             runCurrent()
-            viewModel.onIntent(ChangeEmailIntent.SetOtp("123456"))
+            viewModel.onIntent(ChangeEmailIntent.SetOtp("12345"))
             viewModel.onIntent(ChangeEmailIntent.ResendOtp)
             runCurrent()
 
@@ -175,6 +180,63 @@ class ChangeEmailViewModelTest {
             assertEquals(ChangeEmailStep.FORM, state.step)
             assertNull(state.challengeId)
             assertNull(state.error)
+        }
+
+    @Test
+    fun `editing a field validates it immediately`() =
+        withViewModel { viewModel, _ ->
+            assertTrue(viewModel.uiState.value.visibleFieldErrors.isEmpty())
+            viewModel.onIntent(ChangeEmailIntent.SetNewEmail("not-an-email"))
+
+            assertEquals(
+                AccountFieldError.EmailInvalid,
+                viewModel.uiState.value.visibleFieldErrors[AccountField.Email],
+            )
+        }
+
+    @Test
+    fun `otp auto submits once and manual retry works after failure`() =
+        withViewModel(
+            repository =
+                TestAuthRepository().apply {
+                    verifyEmailChangeOldResult =
+                        Result.failure(Failure.Transport.Unknown(RuntimeException("offline")))
+                },
+        ) { viewModel, repository ->
+            fillForm(viewModel)
+            viewModel.onIntent(ChangeEmailIntent.SubmitForm)
+            runCurrent()
+            viewModel.onIntent(ChangeEmailIntent.SetOtp("123456"))
+            runCurrent()
+
+            assertEquals(1, repository.verifyEmailChangeOldCalls)
+            assertTrue(viewModel.uiState.value.error is ChangeEmailError.Failed)
+
+            viewModel.onIntent(ChangeEmailIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(1, repository.verifyEmailChangeOldCalls)
+
+            viewModel.onIntent(ChangeEmailIntent.SubmitOtpOld)
+            runCurrent()
+            assertEquals(2, repository.verifyEmailChangeOldCalls)
+        }
+
+    @Test
+    fun `auto submit follows the current otp step`() =
+        withViewModel { viewModel, repository ->
+            fillForm(viewModel)
+            viewModel.onIntent(ChangeEmailIntent.SubmitForm)
+            runCurrent()
+
+            viewModel.onIntent(ChangeEmailIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(ChangeEmailStep.OTP_NEW, viewModel.uiState.value.step)
+            assertEquals(1, repository.verifyEmailChangeOldCalls)
+
+            viewModel.onIntent(ChangeEmailIntent.SetOtp("123456"))
+            runCurrent()
+            assertEquals(ChangeEmailStep.SUCCESS, viewModel.uiState.value.step)
+            assertEquals(1, repository.verifyEmailChangeNewCalls)
         }
 
     private fun fillForm(viewModel: ChangeEmailViewModel) {

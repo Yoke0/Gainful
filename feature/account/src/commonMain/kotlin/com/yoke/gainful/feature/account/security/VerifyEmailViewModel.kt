@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.AuthState
+import com.yoke.gainful.feature.account.validation.AccountFormValidation
+import com.yoke.gainful.feature.account.validation.OtpAutoSubmitGuard
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ class VerifyEmailViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(VerifyEmailUiState(email = currentEmail()))
     val uiState: StateFlow<VerifyEmailUiState> = _uiState.asStateFlow()
+    private val otpGuard = OtpAutoSubmitGuard()
 
     private fun currentEmail(): String =
         (authRepository.authState.value as? AuthState.Authenticated)?.profile?.email.orEmpty()
@@ -34,12 +37,18 @@ class VerifyEmailViewModel(
             }
 
             is VerifyEmailIntent.SetOtp -> {
+                val code =
+                    intent.value
+                        .filter(Char::isDigit)
+                        .take(AccountFormValidation.OTP_CODE_LENGTH)
                 _uiState.update {
                     it.copy(
-                        code = intent.value.filter(Char::isDigit).take(6),
+                        code = code,
                         error = null,
                     )
                 }
+                otpGuard.onCodeChanged(code)
+                autoSubmitOtpIfComplete()
             }
 
             VerifyEmailIntent.SubmitOtp -> {
@@ -95,6 +104,7 @@ class VerifyEmailViewModel(
                             code = "",
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
@@ -108,16 +118,25 @@ class VerifyEmailViewModel(
         }
     }
 
+    private fun autoSubmitOtpIfComplete() {
+        val state = _uiState.value
+        val challengeId = state.challengeId ?: return
+        if (state.step != VerifyEmailStep.OTP || state.isLoading) return
+        if (!otpGuard.shouldAutoSubmit(challengeId, state.code)) return
+        submitOtp()
+    }
+
     private fun submitOtp() {
         val state = _uiState.value
         val challengeId = state.challengeId ?: return
         if (state.isLoading || state.step != VerifyEmailStep.OTP) return
-        if (state.code.length != 6) {
+        if (state.code.length != AccountFormValidation.OTP_CODE_LENGTH) {
             _uiState.update { it.copy(error = VerifyEmailError.OtpIncomplete) }
             return
         }
+        otpGuard.markSubmitted(challengeId, state.code)
+        _uiState.update { it.copy(isLoading = true, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
             val result =
                 try {
                     authRepository.verifyCurrentEmail(challengeId, state.code)
@@ -135,9 +154,13 @@ class VerifyEmailViewModel(
                             step = VerifyEmailStep.SUCCESS,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     val mapped = error.toFailure().toVerifyEmailError()
+                    if (mapped is VerifyEmailError.OtpInvalid) {
+                        otpGuard.reset()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -180,6 +203,7 @@ class VerifyEmailViewModel(
                                 now + response.resendAfterSeconds.coerceAtLeast(0) * 1000L,
                         )
                     }
+                    otpGuard.reset()
                 },
                 onFailure = { error ->
                     _uiState.update {
