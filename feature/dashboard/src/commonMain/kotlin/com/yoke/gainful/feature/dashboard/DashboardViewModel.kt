@@ -57,6 +57,8 @@ class DashboardViewModel internal constructor(
     private val getAssets: () -> Flow<List<Asset>>,
     private val refreshQuotes: suspend (Boolean) -> Unit,
     private val refreshMinutes: Flow<Int>,
+    private val lastQuoteRefreshAt: suspend () -> Long = { 0L },
+    private val nowMillis: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val syncWidget: suspend () -> Unit,
     private val computePnl: suspend () -> Unit,
     private val warmupKLines: suspend () -> Boolean = { false },
@@ -79,6 +81,7 @@ class DashboardViewModel internal constructor(
         getAssets = { assetRepository.getAssets() },
         refreshQuotes = { force -> stockPriceFetchService.fetchAllHoldings(force) },
         refreshMinutes = appSettingsRepository.appSettings.map { it.refreshMinutes },
+        lastQuoteRefreshAt = { appSettingsRepository.appSettings.first().lastQuoteRefreshAt },
         syncWidget = {
             val pnl = getTodayPnlUseCase.compute(title = "", noDataText = "")
             syncWidgetData(pnl)
@@ -113,7 +116,7 @@ class DashboardViewModel internal constructor(
 
     init {
         observePortfolio()
-        refresh(force = false)
+        resumeOrRefresh()
         viewModelScope.launch {
             refreshMinutes.distinctUntilChanged().drop(1).collect { startPolling() }
         }
@@ -271,18 +274,56 @@ class DashboardViewModel internal constructor(
         observePortfolio()
     }
 
-    private fun startPolling() {
+    /** Resume the persisted quote refresh countdown; refresh immediately only when the interval elapsed. */
+    private fun resumeOrRefresh() {
+        viewModelScope.launch {
+            val intervalSeconds =
+                try {
+                    refreshMinutes.first().coerceAtLeast(1) * 60
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    DEFAULT_REFRESH_SECONDS
+                }
+            val lastRefreshAt =
+                try {
+                    lastQuoteRefreshAt()
+                } catch (exception: CancellationException) {
+                    throw exception
+                } catch (_: Exception) {
+                    0L
+                }
+            val elapsedSeconds =
+                if (lastRefreshAt <= 0L) {
+                    Long.MAX_VALUE
+                } else {
+                    ((nowMillis() - lastRefreshAt) / 1000).coerceAtLeast(0L)
+                }
+            val remainingSeconds =
+                (intervalSeconds - elapsedSeconds).coerceIn(0L, intervalSeconds.toLong()).toInt()
+            if (remainingSeconds > 0) {
+                startPolling(remainingSeconds)
+            } else {
+                refresh(force = false)
+            }
+        }
+    }
+
+    private fun startPolling(initialRemainingSeconds: Int? = null) {
         pollingJob?.cancel()
         pollingJob =
             viewModelScope.launch {
+                var remainingSeconds = initialRemainingSeconds
                 while (isActive) {
                     val minutes = refreshMinutes.first().coerceAtLeast(1)
-                    for (remaining in minutes * 60 downTo 1) {
+                    val countdownStart = remainingSeconds?.coerceIn(1, minutes * 60) ?: (minutes * 60)
+                    for (remaining in countdownStart downTo 1) {
                         _countdown.value = remaining
                         delay(1000.milliseconds)
                     }
                     _countdown.value = 0
                     fetchQuotes(force = false)
+                    remainingSeconds = null
                 }
             }
     }

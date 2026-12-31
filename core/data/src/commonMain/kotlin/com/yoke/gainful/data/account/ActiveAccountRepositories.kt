@@ -182,6 +182,7 @@ internal class ActiveAppSettingsRepository(
                     closeMinute = settings.closeMinute,
                     gainLossColorScheme = settings.gainLossColorScheme,
                     lastExportAt = settings.lastExportAt,
+                    lastQuoteRefreshAt = settings.lastQuoteRefreshAt,
                 )
             } ?: flowOf(AppSettings())
         }
@@ -210,6 +211,10 @@ internal class ActiveAppSettingsRepository(
 
     override suspend fun setLastExportAt(epochMillis: Long) {
         provider.require().settings.setLastExportAt(epochMillis)
+    }
+
+    override suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+        provider.require().settings.setLastQuoteRefreshAt(epochMillis)
     }
 }
 

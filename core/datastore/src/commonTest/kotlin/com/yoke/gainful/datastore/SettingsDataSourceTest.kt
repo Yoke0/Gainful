@@ -67,6 +67,20 @@ class SettingsDataSourceTest {
         }
 
     @Test
+    fun quoteRefreshTimestamp_persistsAndRoundTrips() =
+        runTest {
+            val store = MemoryDataStore(GainfulDataProto())
+            val source = SettingsDataSource(store)
+            source.setLastQuoteRefreshAt(654_321L)
+
+            assertEquals(654_321L, source.appSettings.first().lastQuoteRefreshAt)
+            assertEquals(654_321L, SettingsDataSource(MemoryDataStore(store.data.first())).appSettings.first().lastQuoteRefreshAt)
+
+            source.setLastExportAt(123L)
+            assertEquals(654_321L, source.appSettings.first().lastQuoteRefreshAt)
+        }
+
+    @Test
     fun lastImport_persistsInItsOwnState() =
         runTest {
             val store = MemoryDataStore(GainfulDataProto(sync_state = SyncStateProto(last_sync_at = 42L)))

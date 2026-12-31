@@ -40,6 +40,7 @@ class AccountSettingsDataSourceTest {
             a.setCloseTime(14, 45)
             a.setGainLossColorScheme(GainLossColorScheme.GREEN_UP)
             a.setLastExportAt(1234L)
+            a.setLastQuoteRefreshAt(5678L)
 
             assertEquals(
                 AccountSettings(
@@ -50,6 +51,7 @@ class AccountSettingsDataSourceTest {
                     closeMinute = 45,
                     gainLossColorScheme = GainLossColorScheme.GREEN_UP,
                     lastExportAt = 1234L,
+                    lastQuoteRefreshAt = 5678L,
                 ),
                 a.settings.first(),
             )

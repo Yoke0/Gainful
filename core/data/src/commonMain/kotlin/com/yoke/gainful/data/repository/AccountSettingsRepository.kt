@@ -16,4 +16,6 @@ interface AccountSettingsRepository {
     suspend fun setGainLossColorScheme(scheme: GainLossColorScheme)
 
     suspend fun setLastExportAt(epochMillis: Long)
+
+    suspend fun setLastQuoteRefreshAt(epochMillis: Long)
 }

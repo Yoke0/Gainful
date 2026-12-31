@@ -347,6 +347,71 @@ class DashboardViewModelTest {
         }
 
     @Test
+    fun persistedRefreshTimeResumesCountdownWithoutImmediateRefresh() =
+        runTest {
+            var refreshes = 0
+            val now = 1_000_000L
+            withViewModel(
+                refresh = { _ -> refreshes++ },
+                lastQuoteRefreshAt = { now - 50_000L },
+                nowMillis = { now },
+            ) { vm ->
+                assertEquals(0, refreshes)
+                assertEquals(130, vm.countdown.value)
+
+                advanceTimeBy(10_000.milliseconds)
+                runCurrent()
+
+                assertEquals(0, refreshes)
+                assertEquals(120, vm.countdown.value)
+
+                advanceTimeBy(120_000.milliseconds)
+                runCurrent()
+
+                assertEquals(1, refreshes)
+                assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun expiredPersistedRefreshTimeRefreshesImmediately() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var refreshes = 0
+            val now = 1_000_000L
+            withViewModel(
+                refresh = { _ ->
+                    refreshes++
+                    gate.await()
+                },
+                lastQuoteRefreshAt = { now - 200_000L },
+                nowMillis = { now },
+            ) { vm ->
+                assertEquals(1, refreshes)
+                assertTrue(vm.isRefreshing.value)
+                assertEquals(0, vm.countdown.value)
+
+                gate.complete(Unit)
+                runCurrent()
+
+                assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
+    fun persistedRefreshTimeReadFailureFallsBackToImmediateRefresh() =
+        runTest {
+            var refreshes = 0
+            withViewModel(
+                refresh = { _ -> refreshes++ },
+                lastQuoteRefreshAt = { error("storage unavailable") },
+            ) { vm ->
+                assertEquals(1, refreshes)
+                assertEquals(180, vm.countdown.value)
+            }
+        }
+
+    @Test
     fun changingRefreshIntervalDuringInitialRefreshDoesNotCancelIt() =
         runTest {
             val gate = CompletableDeferred<Unit>()
@@ -564,6 +629,8 @@ class DashboardViewModelTest {
         readKlines: suspend () -> List<KLine> = { emptyList() },
         refresh: suspend (Boolean) -> Unit = {},
         minutes: MutableStateFlow<Int> = MutableStateFlow(3),
+        lastQuoteRefreshAt: suspend () -> Long = { 0L },
+        nowMillis: () -> Long = { 0L },
         getTransactions: (() -> Flow<List<Transaction>>)? = null,
         computePnl: suspend () -> Unit = {},
         warmupKLines: suspend () -> Boolean = { false },
@@ -612,6 +679,8 @@ class DashboardViewModelTest {
                 getAssets = { flowOf(emptyList()) },
                 refreshQuotes = refresh,
                 refreshMinutes = minutes,
+                lastQuoteRefreshAt = lastQuoteRefreshAt,
+                nowMillis = nowMillis,
                 syncWidget = {},
                 computePnl = computePnl,
                 warmupKLines = warmupKLines,
