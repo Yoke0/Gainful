@@ -12,7 +12,6 @@ val holdingsViewModelModule =
                 getHoldingsDisplayUseCase = get(),
                 getClosedPositionsUseCase = get(),
                 getTransactionsByAssetUseCase = get(),
-                ensureQuotesUseCase = get(),
             )
         }
         viewModel { params -> StockDetailViewModel(get(), params.get(), params.get(), params.get()) }

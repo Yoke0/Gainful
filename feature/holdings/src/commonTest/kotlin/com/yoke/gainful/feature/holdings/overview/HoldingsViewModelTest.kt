@@ -5,8 +5,6 @@ import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.model.TransactionType
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -188,118 +186,11 @@ class HoldingsViewModelTest {
             }
         }
 
-    @Test
-    fun refreshEmitsSuccessAndFailure() =
-        runTest {
-            val holdings = MutableStateFlow(listOf(holding(name = "A", price = 10.0, quantity = 10.0)))
-            val events = mutableListOf<HoldingsEvent>()
-
-            withViewModel(
-                holdings = holdings,
-                refresh = { 1 },
-                events = events,
-            ) { vm ->
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(listOf<HoldingsEvent>(HoldingsEvent.Refreshed), events)
-                assertEquals(false, vm.uiState.value.isRefreshing)
-            }
-
-            events.clear()
-            withViewModel(
-                holdings = holdings,
-                refresh = { 0 },
-                events = events,
-            ) { vm ->
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(listOf<HoldingsEvent>(HoldingsEvent.RefreshFailed), events)
-            }
-        }
-
-    @Test
-    fun refreshDeduplicatesHoldingAndClosedQuoteIdsAndIgnoresBlankIds() =
-        runTest {
-            val holdings = MutableStateFlow(listOf(holding(name = "A", price = 10.0, quantity = 10.0)))
-            val closed =
-                MutableStateFlow(
-                    listOf(
-                        closed(name = "shared", date = 3L).copy(quoteId = "q-A"),
-                        closed(name = "unique", date = 2L).copy(quoteId = "q-B"),
-                        closed(name = "missing", date = 1L),
-                    ),
-                )
-            var requestedIds = emptyList<String>()
-            withViewModel(
-                holdings = holdings,
-                closed = closed,
-                refresh = { quoteIds ->
-                    requestedIds = quoteIds
-                    2
-                },
-            ) { vm ->
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(listOf("q-A", "q-B"), requestedIds)
-            }
-        }
-
-    @Test
-    fun cancelledRefreshResetsRefreshingWithoutEmittingFailure() =
-        runTest {
-            val holdings = MutableStateFlow(listOf(holding(name = "A", price = 10.0, quantity = 10.0)))
-            val events = mutableListOf<HoldingsEvent>()
-            withViewModel(
-                holdings = holdings,
-                refresh = { throw CancellationException("cancelled") },
-                events = events,
-            ) { vm ->
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(false, vm.uiState.value.isRefreshing)
-                assertTrue(events.isEmpty())
-            }
-        }
-
-    @Test
-    fun refreshDoesNotRunTwiceWhileInFlight() =
-        runTest {
-            val holdings = MutableStateFlow(listOf(holding(name = "A", price = 10.0, quantity = 10.0)))
-            val gate = CompletableDeferred<Unit>()
-            var calls = 0
-            val events = mutableListOf<HoldingsEvent>()
-
-            withViewModel(
-                holdings = holdings,
-                refresh = {
-                    calls += 1
-                    gate.await()
-                    1
-                },
-                events = events,
-            ) { vm ->
-                vm.onIntent(HoldingsIntent.Refresh)
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(1, calls)
-                vm.onIntent(HoldingsIntent.Refresh)
-                runCurrent()
-                assertEquals(1, calls)
-
-                gate.complete(Unit)
-                runCurrent()
-                assertEquals(1, calls)
-                assertEquals(listOf<HoldingsEvent>(HoldingsEvent.Refreshed), events)
-            }
-        }
-
     private suspend fun TestScope.withViewModel(
         holdings: MutableStateFlow<List<HoldingDisplay>>,
         closed: MutableStateFlow<List<ClosedPosition>> = MutableStateFlow(emptyList()),
         transactions: MutableStateFlow<List<Transaction>> = MutableStateFlow(emptyList()),
         transactionsByAsset: (String) -> Flow<List<Transaction>> = { transactions },
-        refresh: suspend (List<String>) -> Int = { 1 },
-        events: MutableList<HoldingsEvent> = mutableListOf(),
         block: suspend TestScope.(HoldingsViewModel) -> Unit,
     ) {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -308,10 +199,8 @@ class HoldingsViewModelTest {
                 getHoldings = { holdings },
                 getClosed = { closed },
                 getTransactionsByAsset = transactionsByAsset,
-                refreshQuotes = refresh,
             )
         backgroundScope.launch { vm.uiState.collect() }
-        backgroundScope.launch { vm.refreshEvents.collect { events += it } }
         try {
             runCurrent()
             block(vm)

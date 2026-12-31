@@ -6,14 +6,12 @@ import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.api.rest.toFailure
 import com.yoke.gainful.domain.usecase.holding.GetClosedPositionsUseCase
 import com.yoke.gainful.domain.usecase.holding.GetHoldingsDisplayUseCase
-import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.transaction.GetTransactionsByAssetUseCase
 import com.yoke.gainful.model.ClosedPosition
 import com.yoke.gainful.model.HoldingDisplay
 import com.yoke.gainful.model.Transaction
 import com.yoke.gainful.ui.EventChannel
 import com.yoke.gainful.ui.SnackbarEvent
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,37 +26,29 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HoldingsViewModel internal constructor(
     private val getHoldings: () -> Flow<List<HoldingDisplay>>,
     private val getClosed: () -> Flow<List<ClosedPosition>>,
     private val getTransactionsByAsset: (String) -> Flow<List<Transaction>>,
-    private val refreshQuotes: suspend (List<String>) -> Int,
 ) : ViewModel() {
     constructor(
         getHoldingsDisplayUseCase: GetHoldingsDisplayUseCase,
         getClosedPositionsUseCase: GetClosedPositionsUseCase,
         getTransactionsByAssetUseCase: GetTransactionsByAssetUseCase,
-        ensureQuotesUseCase: EnsureQuotesUseCase,
     ) : this(
         getHoldings = { getHoldingsDisplayUseCase() },
         getClosed = { getClosedPositionsUseCase() },
         getTransactionsByAsset = { assetId -> getTransactionsByAssetUseCase(assetId) },
-        refreshQuotes = { quoteIds -> ensureQuotesUseCase(quoteIds, force = true) },
     )
 
     private val sort = MutableStateFlow(HoldingsSort.Quantity)
-    private val isRefreshing = MutableStateFlow(false)
     private val isAllocationOpen = MutableStateFlow(false)
     private val selectedDetail = MutableStateFlow<SelectedDetail?>(null)
 
     private val _events = EventChannel<SnackbarEvent>()
     val events = _events.events
-
-    private val _refreshEvents = EventChannel<HoldingsEvent>()
-    val refreshEvents = _refreshEvents.events
 
     private val loadRevision = MutableStateFlow(0)
     private val loadError = MutableStateFlow<Failure?>(null)
@@ -109,10 +99,9 @@ class HoldingsViewModel internal constructor(
         }
 
     private val preferencesFlow =
-        combine(sort, isRefreshing, isAllocationOpen) { sort, refreshing, allocationOpen ->
+        combine(sort, isAllocationOpen) { sort, allocationOpen ->
             Preferences(
                 sort = sort,
-                isRefreshing = refreshing,
                 isAllocationOpen = allocationOpen,
             )
         }
@@ -134,7 +123,6 @@ class HoldingsViewModel internal constructor(
                 totalDayPnl = totalDayPnl,
                 totalDayPnlPct = if (previousValue > 0) (totalDayPnl / previousValue) * 100 else 0.0,
                 sort = preferences.sort,
-                isRefreshing = preferences.isRefreshing,
                 isAllocationOpen = preferences.isAllocationOpen,
                 selectedDetail = modal.selection,
                 detailTransactions = modal.transactions,
@@ -148,10 +136,6 @@ class HoldingsViewModel internal constructor(
 
     fun onIntent(intent: HoldingsIntent) {
         when (intent) {
-            HoldingsIntent.Refresh -> {
-                refresh()
-            }
-
             HoldingsIntent.RetryLoad -> {
                 loadError.value = null
                 loadRevision.update { it + 1 }
@@ -183,34 +167,6 @@ class HoldingsViewModel internal constructor(
         }
     }
 
-    private fun refresh() {
-        if (!isRefreshing.compareAndSet(expect = false, update = true)) return
-        viewModelScope.launch {
-            val quoteIds =
-                (uiState.value.holdings.map { it.quoteId } + uiState.value.closedPositions.map { it.quoteId })
-                    .filter { it.isNotBlank() }
-                    .distinct()
-
-            if (quoteIds.isEmpty()) {
-                isRefreshing.value = false
-                return@launch
-            }
-
-            val updated =
-                try {
-                    refreshQuotes(quoteIds)
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    0
-                } finally {
-                    isRefreshing.value = false
-                }
-
-            _refreshEvents.send(if (updated > 0) HoldingsEvent.Refreshed else HoldingsEvent.RefreshFailed)
-        }
-    }
-
     private data class Portfolio(
         val holdings: List<HoldingDisplay>,
         val closed: List<ClosedPosition>,
@@ -218,7 +174,6 @@ class HoldingsViewModel internal constructor(
 
     private data class Preferences(
         val sort: HoldingsSort,
-        val isRefreshing: Boolean,
         val isAllocationOpen: Boolean,
     )
 

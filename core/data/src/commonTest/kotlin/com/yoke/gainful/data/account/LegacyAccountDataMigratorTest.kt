@@ -40,6 +40,7 @@ class LegacyAccountDataMigratorTest {
             val root = store.data.first()
             assertEquals("alice", root.local_accounts["user-a"]?.username)
             assertEquals(7, root.accounts["user-a"]?.settings?.refresh_minutes)
+            assertEquals(456L, root.accounts["user-a"]?.settings?.last_quote_refresh_at)
             assertEquals(listOf("600519"), root.accounts["user-a"]?.watchlist?.quote_ids)
             assertEquals("cursor", root.accounts["user-a"]?.sync_state?.transaction_cursor)
             assertEquals(1, root.accounts["user-a"]?.import_state?.last_import_count)
@@ -202,7 +203,7 @@ class LegacyAccountDataMigratorTest {
                 avatar_url = "/avatars/alice.png",
                 created_at = 10L,
             ),
-        app_settings = AppSettingsProto(refresh_minutes = 7, last_export_at = 123L),
+        app_settings = AppSettingsProto(refresh_minutes = 7, last_export_at = 123L, last_quote_refresh_at = 456L),
         watchlist = WatchlistProto(quote_ids = listOf("600519")),
         sync_state = SyncStateProto(transaction_cursor = "cursor", transaction_cursor_user_id = lastUserId),
         import_state =

@@ -25,6 +25,7 @@ class SettingsDataSource(
                         GainLossColorScheme.RED_UP
                     },
                 lastExportAt = config.last_export_at,
+                lastQuoteRefreshAt = config.last_quote_refresh_at,
             )
         }
 
@@ -60,6 +61,13 @@ class SettingsDataSource(
         dataStore.updateData { data ->
             val config = data.app_settings ?: AppSettingsProto()
             data.copy(app_settings = config.copy(last_export_at = epochMillis))
+        }
+    }
+
+    suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+        dataStore.updateData { data ->
+            val config = data.app_settings ?: AppSettingsProto()
+            data.copy(app_settings = config.copy(last_quote_refresh_at = epochMillis))
         }
     }
 

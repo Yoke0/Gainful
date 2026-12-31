@@ -43,6 +43,10 @@ class AccountSettingsDataSource(
         updateSettings { it.copy(last_export_at = epochMillis) }
     }
 
+    suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+        updateSettings { it.copy(last_quote_refresh_at = epochMillis) }
+    }
+
     private suspend fun updateSettings(transform: (AccountSettingsProto) -> AccountSettingsProto) {
         accountDataStore.update { data ->
             data.copy(settings = transform(data.settings ?: AccountSettingsProto()))
@@ -63,6 +67,7 @@ class AccountSettingsDataSource(
                     defaults.gainLossColorScheme
                 },
             lastExportAt = config.last_export_at,
+            lastQuoteRefreshAt = config.last_quote_refresh_at,
         )
     }
 

@@ -2,11 +2,6 @@ package com.yoke.gainful.feature.holdings.overview
 
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -26,7 +20,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.hideFromAccessibility
@@ -36,9 +29,7 @@ import com.yoke.gainful.common.extensions.formatLocalized
 import com.yoke.gainful.common.extensions.formatLocalizedDate
 import com.yoke.gainful.common.extensions.formatSigned
 import com.yoke.gainful.designsystem.components.GainfulScaffold
-import com.yoke.gainful.designsystem.components.GainfulTooltipPlacement
 import com.yoke.gainful.designsystem.components.GainfulTopAppBar
-import com.yoke.gainful.designsystem.components.NavIconButton
 import com.yoke.gainful.designsystem.components.PageContentMaxWidth
 import com.yoke.gainful.designsystem.components.pageBottomPadding
 import com.yoke.gainful.designsystem.transition.LocalSharedTransitionScope
@@ -58,12 +49,9 @@ import com.yoke.gainful.ui.GainfulErrorPage
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.LocalTimeZone
 import com.yoke.gainful.ui.ObserveSnackbarEvents
-import com.yoke.gainful.ui.SnackbarTone
 import com.yoke.gainful.ui.StockRowData
 import com.yoke.gainful.ui.gainColor
 import com.yoke.gainful.ui.lossColor
-import com.yoke.gainful.ui.showGainfulSnackbar
-import gainful.core.designsystem.generated.resources.ic_refresh
 import gainful.feature.holdings.generated.resources.Res
 import gainful.feature.holdings.generated.resources.closed_amount
 import gainful.feature.holdings.generated.resources.closed_date
@@ -81,20 +69,13 @@ import gainful.feature.holdings.generated.resources.holdings_title
 import gainful.feature.holdings.generated.resources.liquidation_price
 import gainful.feature.holdings.generated.resources.load_failed
 import gainful.feature.holdings.generated.resources.profit_loss_rate
-import gainful.feature.holdings.generated.resources.quotes_refresh_failed
-import gainful.feature.holdings.generated.resources.quotes_refreshed
 import gainful.feature.holdings.generated.resources.realized_pnl
-import gainful.feature.holdings.generated.resources.refresh_in_progress
-import gainful.feature.holdings.generated.resources.refresh_quotes
-import gainful.feature.holdings.generated.resources.refresh_unavailable
 import gainful.feature.holdings.generated.resources.retry
 import gainful.feature.holdings.generated.resources.return_rate
 import gainful.feature.holdings.generated.resources.today_pnl
 import gainful.feature.holdings.generated.resources.trade_note_closed
 import gainful.feature.holdings.generated.resources.trade_note_holding
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import gainful.core.designsystem.generated.resources.Res as DsRes
 
 @Composable
 fun HoldingsScreen(
@@ -105,24 +86,12 @@ fun HoldingsScreen(
     val snackbarHostState = LocalSnackbarHostState.current
 
     val loadFailedMessage = stringResource(Res.string.load_failed)
-    val refreshedMessage = stringResource(Res.string.quotes_refreshed)
-    val refreshFailedMessage = stringResource(Res.string.quotes_refresh_failed)
 
     ObserveSnackbarEvents(
         events = viewModel.events,
         snackbarHostState = snackbarHostState,
         fallbackMessage = loadFailedMessage,
     )
-
-    LaunchedEffect(viewModel.refreshEvents) {
-        viewModel.refreshEvents.collect { event ->
-            val refreshed = event is HoldingsEvent.Refreshed
-            snackbarHostState.showGainfulSnackbar(
-                message = if (refreshed) refreshedMessage else refreshFailedMessage,
-                tone = if (refreshed) SnackbarTone.Success else SnackbarTone.Error,
-            )
-        }
-    }
 
     HoldingsScreen(
         uiState = uiState,
@@ -231,13 +200,6 @@ private fun HoldingsContent(
         appTopBar = {
             GainfulTopAppBar(
                 title = stringResource(Res.string.holdings_title),
-                actions = {
-                    RefreshAction(
-                        isRefreshing = uiState.isRefreshing,
-                        enabled = uiState.holdings.isNotEmpty() || uiState.closedPositions.isNotEmpty(),
-                        onClick = { onIntent(HoldingsIntent.Refresh) },
-                    )
-                },
             )
         },
     ) {
@@ -326,64 +288,6 @@ private fun HoldingsContent(
             }
         }
     }
-}
-
-@Composable
-private fun RefreshAction(
-    isRefreshing: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val transition = rememberInfiniteTransition(label = "refresh")
-    val rotation by
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 360f,
-            animationSpec =
-                infiniteRepeatable(
-                    animation = tween(durationMillis = 650),
-                    repeatMode = RepeatMode.Restart,
-                ),
-            label = "refreshRotation",
-        )
-
-    NavIconButton(
-        icon = painterResource(DsRes.drawable.ic_refresh),
-        contentDescription = stringResource(Res.string.refresh_quotes),
-        tooltip =
-            when {
-                isRefreshing -> stringResource(Res.string.refresh_in_progress)
-                !enabled -> stringResource(Res.string.refresh_unavailable)
-                else -> stringResource(Res.string.refresh_quotes)
-            },
-        tooltipPlacement = GainfulTooltipPlacement.Below,
-        containerColor =
-            if (isRefreshing) {
-                MaterialTheme.colorScheme.primaryContainer
-            } else {
-                MaterialTheme.colorScheme.surfaceContainer
-            },
-        contentColor =
-            if (isRefreshing) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
-        borderColor =
-            if (isRefreshing) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        modifier =
-            Modifier.graphicsLayer {
-                rotationZ = if (isRefreshing) rotation else 0f
-                alpha = if (enabled) 1f else 0.5f
-            },
-        onClick = {
-            if (enabled && !isRefreshing) onClick()
-        },
-    )
 }
 
 @Composable

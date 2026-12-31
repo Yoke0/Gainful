@@ -1,8 +1,6 @@
 package com.yoke.gainful.feature.holdings.overview
 
 sealed interface HoldingsIntent {
-    data object Refresh : HoldingsIntent
-
     data object RetryLoad : HoldingsIntent
 
     data class SetSort(val sort: HoldingsSort) : HoldingsIntent

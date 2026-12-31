@@ -29,4 +29,8 @@ class OfflineAppSettingsRepository(
     override suspend fun setLastExportAt(epochMillis: Long) {
         dataSource.setLastExportAt(epochMillis)
     }
+
+    override suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+        dataSource.setLastQuoteRefreshAt(epochMillis)
+    }
 }

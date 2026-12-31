@@ -13,12 +13,6 @@ sealed interface SelectedDetail {
     data class Closed(override val assetId: String) : SelectedDetail
 }
 
-sealed interface HoldingsEvent {
-    data object Refreshed : HoldingsEvent
-
-    data object RefreshFailed : HoldingsEvent
-}
-
 data class HoldingsUiState(
     val holdings: List<HoldingDisplay> = emptyList(),
     val loadError: Failure? = null,
@@ -29,7 +23,6 @@ data class HoldingsUiState(
     val totalDayPnl: Double = 0.0,
     val totalDayPnlPct: Double = 0.0,
     val sort: HoldingsSort = HoldingsSort.Quantity,
-    val isRefreshing: Boolean = false,
     val isAllocationOpen: Boolean = false,
     val selectedDetail: SelectedDetail? = null,
     val detailTransactions: List<Transaction> = emptyList(),

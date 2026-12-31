@@ -1,5 +1,6 @@
 package com.yoke.gainful.sync
 
+import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.MarketRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -7,8 +8,10 @@ import com.yoke.gainful.data.repository.TransactionRepository
 import com.yoke.gainful.data.repository.WatchlistRepository
 import com.yoke.gainful.domain.usecase.quote.EnsureQuotesUseCase
 import com.yoke.gainful.domain.usecase.quote.GetQuoteUniverseUseCase
+import com.yoke.gainful.model.AppSettings
 import com.yoke.gainful.model.Asset
 import com.yoke.gainful.model.FqType
+import com.yoke.gainful.model.GainLossColorScheme
 import com.yoke.gainful.model.KLine
 import com.yoke.gainful.model.KLinePeriod
 import com.yoke.gainful.model.QuoteSnapshot
@@ -74,6 +77,21 @@ class StockPriceFetchServiceTest {
 
             assertEquals(2, market.batchRequests.size)
             assertEquals(1, cache.snapshots.value.size)
+        }
+
+    @Test
+    fun refreshPersistsLastQuoteRefreshAt() =
+        runTest {
+            val settings = FakeAppSettingsRepository()
+            var now = 1_000L
+            val service = service(market = FakeMarketRepository(), settings = settings, now = { now })
+
+            service.fetchAllHoldings()
+            assertEquals(1_000L, settings.lastQuoteRefreshAt)
+
+            now = 2_000L
+            service.fetchAllHoldings(force = true)
+            assertEquals(2_000L, settings.lastQuoteRefreshAt)
         }
 
     @Test
@@ -178,6 +196,7 @@ class StockPriceFetchServiceTest {
         assets: List<Asset> = listOf(asset("inner-a", "600519", "A", ACTIVE_QUOTE_ID)),
         transactions: List<Transaction> = listOf(transaction("A")),
         watchlist: List<WatchlistEntry> = emptyList(),
+        settings: FakeAppSettingsRepository = FakeAppSettingsRepository(),
         now: () -> Long = { 0L },
     ): StockPriceFetchService {
         val assetRepository = FakeAssetRepository(assets)
@@ -194,8 +213,29 @@ class StockPriceFetchServiceTest {
             assetRepository = assetRepository,
             quoteCacheRepository = cache,
             transactionRepository = transactionRepository,
+            appSettingsRepository = settings,
             now = now,
         )
+    }
+
+    private class FakeAppSettingsRepository : AppSettingsRepository {
+        override val appSettings = MutableStateFlow(AppSettings())
+        var lastQuoteRefreshAt = 0L
+            private set
+
+        override suspend fun setRefreshMinutes(minutes: Int) = Unit
+
+        override suspend fun setOpenTime(hour: Int, minute: Int) = Unit
+
+        override suspend fun setCloseTime(hour: Int, minute: Int) = Unit
+
+        override suspend fun setGainLossColorScheme(scheme: GainLossColorScheme) = Unit
+
+        override suspend fun setLastExportAt(epochMillis: Long) = Unit
+
+        override suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+            lastQuoteRefreshAt = epochMillis
+        }
     }
 
     private class FakeMarketRepository(

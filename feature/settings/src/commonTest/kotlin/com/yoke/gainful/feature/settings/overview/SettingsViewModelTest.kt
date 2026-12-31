@@ -665,6 +665,10 @@ class SettingsViewModelTest {
             if (failExportWrite) error("storage unavailable")
             appSettings.value = appSettings.value.copy(lastExportAt = epochMillis)
         }
+
+        override suspend fun setLastQuoteRefreshAt(epochMillis: Long) {
+            appSettings.value = appSettings.value.copy(lastQuoteRefreshAt = epochMillis)
+        }
     }
 
     private class FakeAccountDataChecker(

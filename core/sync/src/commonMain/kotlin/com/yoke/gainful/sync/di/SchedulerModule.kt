@@ -2,6 +2,7 @@ package com.yoke.gainful.sync.di
 
 import com.yoke.gainful.data.account.AccountDataScopeProvider
 import com.yoke.gainful.data.account.TransactionMigrationStore
+import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.AuthRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
@@ -37,6 +38,7 @@ val syncModule =
                 assetRepository = get<AssetRepository>(),
                 quoteCacheRepository = get<QuoteCacheRepository>(),
                 transactionRepository = get<TransactionRepository>(),
+                appSettingsRepository = get<AppSettingsRepository>(),
             )
         }
         single { KLineFetchService(get(), get(), get()) }

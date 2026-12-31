@@ -1,6 +1,7 @@
 package com.yoke.gainful.sync
 
 import com.yoke.gainful.common.Logger
+import com.yoke.gainful.data.repository.AppSettingsRepository
 import com.yoke.gainful.data.repository.AssetRepository
 import com.yoke.gainful.data.repository.QuoteCacheRepository
 import com.yoke.gainful.data.repository.TransactionRepository
@@ -22,6 +23,7 @@ class StockPriceFetchService(
     private val assetRepository: AssetRepository,
     private val quoteCacheRepository: QuoteCacheRepository,
     private val transactionRepository: TransactionRepository,
+    private val appSettingsRepository: AppSettingsRepository,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
     private val refreshMutex = Mutex()
@@ -73,7 +75,18 @@ class StockPriceFetchService(
         if (lastTrendRefreshAt == null || refreshTrends) {
             lastTrendRefreshAt = currentTime
         }
+        recordQuoteRefresh()
         syncWidgetDataIfNeeded()
+    }
+
+    private suspend fun recordQuoteRefresh() {
+        try {
+            appSettingsRepository.setLastQuoteRefreshAt(now())
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // The countdown timestamp is best-effort; a storage failure must not fail the refresh.
+        }
     }
 
     private suspend fun syncWidgetDataIfNeeded() {

@@ -37,8 +37,10 @@ class ActiveAccountRepositoriesTest {
 
             provider.set(scopeFactory.create("a"))
             settings.setRefreshMinutes(7)
+            settings.setLastQuoteRefreshAt(123L)
             watchlist.add("600519")
             assertEquals(7, settings.appSettings.first().refreshMinutes)
+            assertEquals(123L, settings.appSettings.first().lastQuoteRefreshAt)
             assertEquals(listOf("600519"), watchlist.quoteIds.first())
 
             provider.set(scopeFactory.create("b"))
@@ -47,6 +49,7 @@ class ActiveAccountRepositoriesTest {
 
             provider.set(scopeFactory.create("a"))
             assertEquals(7, settings.appSettings.first().refreshMinutes)
+            assertEquals(123L, settings.appSettings.first().lastQuoteRefreshAt)
             assertEquals(listOf("600519"), watchlist.quoteIds.first())
         }
 

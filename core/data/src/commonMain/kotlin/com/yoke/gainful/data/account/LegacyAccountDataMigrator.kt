@@ -167,7 +167,8 @@ private fun AppSettingsProto.hasLegacySettings(): Boolean =
         close_hour != null ||
         close_minute != null ||
         gain_loss_color_scheme != 0 ||
-        last_export_at != 0L
+        last_export_at != 0L ||
+        last_quote_refresh_at != 0L
 
 private fun GainfulDataProto.toAccountData(): AccountDataProto =
     AccountDataProto(
@@ -208,6 +209,7 @@ private fun AppSettingsProto?.toAccountSettings(): AccountSettingsProto {
                 defaults.gainLossColorScheme
             }.ordinal,
         last_export_at = config.last_export_at,
+        last_quote_refresh_at = config.last_quote_refresh_at,
     )
 }
 

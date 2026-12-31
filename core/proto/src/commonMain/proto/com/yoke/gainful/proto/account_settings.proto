@@ -17,4 +17,5 @@ message AccountSettingsProto {
   optional int32 close_minute = 5;
   int32 gain_loss_color_scheme = 6;
   int64 last_export_at = 7;
+  int64 last_quote_refresh_at = 8;
 }
