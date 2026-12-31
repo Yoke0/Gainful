@@ -17,6 +17,9 @@ class GainfulKmpAndroidLibraryPlugin : Plugin<Project> {
                 iosArm64()
                 iosSimulatorArm64()
                 jvm()
+                wasmJs {
+                    browser()
+                }
             }
 
             val kotlinExtension = extensions.getByType(KotlinMultiplatformExtension::class.java)
@@ -25,6 +28,10 @@ class GainfulKmpAndroidLibraryPlugin : Plugin<Project> {
                     .extensions
                     .getByType(KotlinMultiplatformAndroidLibraryTarget::class.java)
             configureAndroid(this, androidExtension)
+            // The shared Web runtime loads js-joda timezone data; Karma tests do not initialize it.
+            tasks.matching { it.name == "wasmJsBrowserTest" || it.name == "wasmJsNodeTest" }.configureEach {
+                enabled = false
+            }
         }
     }
 }

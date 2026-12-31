@@ -82,13 +82,13 @@ APP_ENV=development ./gradlew :server:app:run
 ## Tests
 
 ```bash
-./gradlew allTests                         # multiplatform tests
+./gradlew jvmTest                          # multiplatform JVM tests
 ./gradlew :server:app:test                 # server tests (H2)
 ./gradlew :server:sync:test                # push hub tests
 ./gradlew spotlessCheck                    # formatting
 ```
 
-Run the relevant tests after changes. CI runs all three plus `:androidApp:assembleDebug`. Tests live in each module's `commonTest`/`jvmTest`; server tests use `server/app/src/test` with H2.
+Run the relevant tests after changes. CI runs `jvmTest`, the server tests, `spotlessCheck`, and `:androidApp:assembleDebug`. Tests live in each module's `commonTest`/`jvmTest`; server tests use `server/app/src/test` with H2. Library Wasm test executables are disabled, so CI does not use `allTests`.
 
 ## Conventions
 

@@ -158,11 +158,10 @@ fun AddTransactionScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
 
-    val saveFailedMessage = stringResource(Res.string.save_failed)
     ObserveSnackbarEvents(
         events = viewModel.events,
         snackbarHostState = snackbarHostState,
-        fallbackMessage = saveFailedMessage,
+        fallbackMessage = Res.string.save_failed,
     )
 
     LaunchedEffect(uiState.saveSuccess) {

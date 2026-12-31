@@ -1,6 +1,7 @@
 package com.yoke.gainful.network
 
 import com.yoke.gainful.api.rest.AUTH_LOGIN
+import com.yoke.gainful.api.rest.AUTH_REFRESH
 import com.yoke.gainful.api.rest.AUTH_REGISTER
 import com.yoke.gainful.api.rest.AuthResponse
 import com.yoke.gainful.api.rest.Failure
@@ -543,6 +544,65 @@ class PublicApiImplTest {
             assertNull(persistent.refreshToken)
             assertEquals(1, persistent.clearCalls)
             assertEquals(0, expiry.notifications)
+        }
+
+    @Test
+    fun `login clears a previously rejected refresh token`() =
+        runTest {
+            val persistent = FakeTokenStorage("old-access", "old-refresh")
+            val tokens = DefaultSessionTokens(persistent)
+            var refreshCalls = 0
+            val engine =
+                MockEngine { request ->
+                    when (request.url.encodedPath) {
+                        AUTH_REFRESH -> {
+                            refreshCalls += 1
+                            if (refreshCalls == 1) {
+                                respond(
+                                    content = errorBody("UNAUTHORIZED", "Invalid refresh", "req-refresh"),
+                                    status = HttpStatusCode.Unauthorized,
+                                    headers = headers("req-refresh"),
+                                )
+                            } else {
+                                respond(
+                                    content = """{"accessToken":"new-access","refreshToken":"new-refresh"}""",
+                                    status = HttpStatusCode.OK,
+                                    headers = headers(),
+                                )
+                            }
+                        }
+
+                        AUTH_LOGIN -> {
+                            respond(
+                                content =
+                                    json.encodeToString(
+                                        AuthResponse(
+                                            accessToken = "access-1",
+                                            refreshToken = "old-refresh",
+                                            userId = "user-1",
+                                            username = "alice",
+                                        ),
+                                    ),
+                                status = HttpStatusCode.OK,
+                                headers = headers(),
+                            )
+                        }
+
+                        else -> {
+                            error("Unexpected path: ${request.url.encodedPath}")
+                        }
+                    }
+                }
+            val api = createApi(engine, tokens)
+
+            assertFailsWith<RefreshTokenExpiredException> { api.refreshToken("old-refresh") }
+            api.login(LoginRequest(username = "alice", password = "password"))
+            tokens.commitPendingTokens()
+
+            val refreshed = api.refreshToken("old-refresh")
+
+            assertEquals("new-access", refreshed.accessToken)
+            assertEquals(2, refreshCalls)
         }
 
     private fun createApi(

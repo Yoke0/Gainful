@@ -272,6 +272,8 @@
     <string name="profile_sessions_count">%1$d devices</string>
     <string name="profile_current_device">This device</string>
     <string name="profile_session_unknown_device">Unknown device</string>
+    <string name="profile_session_web_browser">Web browser</string>
+    <string name="profile_session_web_platform">Web</string>
     <string name="profile_session_meta_active">Last active: %1$s</string>
     <string name="profile_session_logout">Sign out</string>
     <string name="profile_session_revoked">Signed out that device</string>

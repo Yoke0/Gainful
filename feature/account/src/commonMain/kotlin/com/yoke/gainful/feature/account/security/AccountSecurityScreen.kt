@@ -38,7 +38,7 @@ import com.yoke.gainful.feature.account.components.AccountStatusTone
 import com.yoke.gainful.feature.account.components.formatAccountTimeAgo
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.SnackbarTone
-import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.failureMessage
 import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.ic_edit_pen
 import gainful.core.designsystem.generated.resources.ic_lock
@@ -64,6 +64,7 @@ import gainful.feature.account.generated.resources.profile_email_pending
 import gainful.feature.account.generated.resources.profile_email_verified
 import gainful.feature.account.generated.resources.profile_retry
 import gainful.feature.account.generated.resources.profile_session_revoked
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
 
@@ -77,9 +78,6 @@ fun AccountSecurityScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
-    val sessionRevoked = stringResource(Res.string.profile_session_revoked)
-    val retry = stringResource(Res.string.profile_retry)
-    val sessionsErrorText = failureMessageText(uiState.sessionsError)
     var showEmailOptions by remember { mutableStateOf(false) }
 
     LaunchedEffect(viewModel) {
@@ -88,7 +86,7 @@ fun AccountSecurityScreen(
             when (event) {
                 AccountSecurityEvent.SessionRevoked -> {
                     snackbarHostState.showGainfulSnackbar(
-                        message = sessionRevoked,
+                        message = getString(Res.string.profile_session_revoked),
                         tone = SnackbarTone.Success,
                     )
                 }
@@ -99,9 +97,9 @@ fun AccountSecurityScreen(
         if (uiState.sessionsErrorId > 0L) {
             val result =
                 snackbarHostState.showGainfulSnackbar(
-                    message = sessionsErrorText,
+                    message = failureMessage(uiState.sessionsError),
                     tone = SnackbarTone.Error,
-                    actionLabel = retry,
+                    actionLabel = getString(Res.string.profile_retry),
                 )
             if (result == SnackbarResult.ActionPerformed) {
                 viewModel.onIntent(AccountSecurityIntent.RefreshSessions)

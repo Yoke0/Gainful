@@ -55,6 +55,8 @@ import gainful.core.ui.generated.resources.snackbar_dismiss
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import gainful.core.designsystem.generated.resources.Res as DsRes
@@ -332,7 +334,7 @@ internal fun snackbarBottomInset(
 fun ObserveSnackbarEvents(
     events: Flow<SnackbarEvent>,
     snackbarHostState: SnackbarHostState,
-    fallbackMessage: String,
+    fallbackMessage: StringResource,
 ) {
     val pendingEvents = remember { Channel<SnackbarEvent>(Channel.CONFLATED) }
 
@@ -344,8 +346,8 @@ fun ObserveSnackbarEvents(
         for (event in pendingEvents) {
             val message =
                 when (event) {
-                    is SnackbarEvent.Error -> event.failure?.let { failureMessage(it) } ?: fallbackMessage
-                    is SnackbarEvent.Success -> fallbackMessage
+                    is SnackbarEvent.Error -> event.failure?.let { failureMessage(it) } ?: getString(fallbackMessage)
+                    is SnackbarEvent.Success -> getString(fallbackMessage)
                 }
             snackbarHostState.showGainfulSnackbar(
                 message = message,

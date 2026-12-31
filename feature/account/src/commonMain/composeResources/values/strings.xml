@@ -272,6 +272,8 @@
     <string name="profile_sessions_count">%1$d 台设备</string>
     <string name="profile_current_device">当前设备</string>
     <string name="profile_session_unknown_device">未知设备</string>
+    <string name="profile_session_web_browser">网页浏览器</string>
+    <string name="profile_session_web_platform">Web</string>
     <string name="profile_session_meta_active">最近活跃：%1$s</string>
     <string name="profile_session_logout">退出</string>
     <string name="profile_session_revoked">已退出该设备</string>

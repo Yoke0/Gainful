@@ -25,6 +25,9 @@ import com.yoke.gainful.api.rest.UpdateProfileRequest
 import com.yoke.gainful.api.rest.UserResponse
 import com.yoke.gainful.api.rest.VerifyCodeRequest
 import com.yoke.gainful.api.rest.VerifyCurrentEmailStartResponse
+import com.yoke.gainful.api.rest.WEB_AUTH_COMMIT
+import com.yoke.gainful.api.rest.WEB_AUTH_LOGOUT
+import com.yoke.gainful.network.usesWebCookieAuth
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.auth.clearAuthTokens
@@ -41,6 +44,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 
 internal class AuthenticatedApiImpl(
     private val client: HttpClient,
@@ -134,7 +138,24 @@ internal class AuthenticatedApiImpl(
     override suspend fun logout() {
         // Revokes the current server session. The Auth plugin attaches (and refreshes if needed)
         // the bearer token, so this works even when the access token has already expired.
-        client.delete(USERS_SESSIONS)
+        var revokeFailure: Throwable? = null
+        try {
+            client.delete(USERS_SESSIONS)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            revokeFailure = e
+        }
+        if (usesWebCookieAuth()) {
+            try {
+                client.post(WEB_AUTH_LOGOUT)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (revokeFailure == null) throw e
+            }
+        }
+        revokeFailure?.let { throw it }
     }
 
     override suspend fun getSessions(): List<SessionResponse> =
@@ -148,6 +169,13 @@ internal class AuthenticatedApiImpl(
         // Use the non-auth client with an explicit bearer token so a staged login can be
         // revoked without exposing its tokens to the authenticated client's cache.
         rawClient.delete(USERS_SESSIONS) {
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+        }
+    }
+
+    override suspend fun commitWebSession(accessToken: String) {
+        if (!usesWebCookieAuth()) return
+        rawClient.post(WEB_AUTH_COMMIT) {
             header(HttpHeaders.Authorization, "Bearer $accessToken")
         }
     }

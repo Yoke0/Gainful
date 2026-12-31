@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.yoke.gainful.api.rest.Failure
 import com.yoke.gainful.ui.LocalSnackbarHostState
 import com.yoke.gainful.ui.SnackbarTone
-import com.yoke.gainful.ui.failureMessageText
+import com.yoke.gainful.ui.failureMessage
 import com.yoke.gainful.ui.showGainfulSnackbar
 import gainful.core.designsystem.generated.resources.Res
 import gainful.core.designsystem.generated.resources.ic_alert
@@ -96,12 +96,11 @@ internal fun AuthFailureSnackbarEffect(
     onConsumed: () -> Unit,
 ) {
     val snackbarHostState = LocalSnackbarHostState.current
-    val message = failure?.let { failureMessageText(it) }
 
     LaunchedEffect(failure) {
-        if (failure != null && message != null) {
+        if (failure != null) {
             snackbarHostState.showGainfulSnackbar(
-                message = message,
+                message = failureMessage(failure),
                 tone = SnackbarTone.Error,
             )
             onConsumed()

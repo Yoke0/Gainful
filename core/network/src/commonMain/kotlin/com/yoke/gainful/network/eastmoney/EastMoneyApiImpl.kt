@@ -1,5 +1,6 @@
 package com.yoke.gainful.network.eastmoney
 
+import com.yoke.gainful.api.rest.MarketDataEndpoints
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -17,7 +18,7 @@ internal class EastMoneyApiImpl(
 ) : EastMoneyApi {
     override suspend fun getQuote(secId: String): QuoteData? {
         val rawBody =
-            client.prepareGet(QUOTE_URL) {
+            client.prepareGet(marketDataUrl(MarketDataEndpoints.QUOTE)) {
                 parameter("secid", secId)
                 parameter("fltt", 2)
                 parameter("fields", QUOTE_FIELDS)
@@ -31,7 +32,7 @@ internal class EastMoneyApiImpl(
 
     override suspend fun getBatchQuotes(secIds: List<String>): List<QuoteData> {
         val rawBody =
-            client.get(BATCH_URL) {
+            client.get(marketDataUrl(MarketDataEndpoints.BATCH_QUOTES)) {
                 parameter("secids", secIds.joinToString(","))
                 parameter("fltt", 2)
                 parameter("fields", BATCH_FIELDS)
@@ -49,7 +50,7 @@ internal class EastMoneyApiImpl(
 
     override suspend fun getTrends(secId: String): TrendData {
         val resp: EastMoneyResponse<List<TrendItem>> =
-            client.get(TREND_URL) {
+            client.get(marketDataUrl(MarketDataEndpoints.TRENDS)) {
                 parameter("secid", secId)
             }.body()
         return TrendData(data = resp.data ?: emptyList())
@@ -63,7 +64,7 @@ internal class EastMoneyApiImpl(
         end: String,
     ): KLineData? {
         val resp: EastMoneyResponse<KLineData> =
-            client.get(KLINE_URL) {
+            client.get(marketDataUrl(MarketDataEndpoints.KLINES)) {
                 parameter("secid", secId)
                 parameter("fields1", COMMON_FIELDS1)
                 parameter("fields2", KLINE_FIELDS2)
@@ -78,7 +79,7 @@ internal class EastMoneyApiImpl(
 
     override suspend fun search(query: String, count: Int): List<SearchItemDto> {
         val resp: SearchResponse =
-            client.get(SEARCH_URL) {
+            client.get(marketDataUrl(MarketDataEndpoints.SEARCH)) {
                 parameter("input", query)
                 parameter("type", 14)
                 parameter("token", SEARCH_TOKEN)
@@ -88,11 +89,6 @@ internal class EastMoneyApiImpl(
     }
 
     companion object {
-        private const val QUOTE_URL = "https://push2.eastmoney.com/api/qt/stock/get"
-        private const val BATCH_URL = "https://push2.eastmoney.com/api/qt/ulist.np/get"
-        private const val TREND_URL = "https://push2.eastmoney.com/api/qt/stock/trends/get"
-        private const val KLINE_URL = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
-        private const val SEARCH_URL = "https://searchapi.eastmoney.com/api/suggest/get"
         private const val SEARCH_TOKEN = "D43BF722C8E33BDC906FB84D85E326E8"
         private val QUOTE_FIELDS =
             listOf(

@@ -1,8 +1,8 @@
 package com.yoke.gainful.database.model
 
-import androidx.room.ColumnInfo
-import androidx.room.Entity
-import androidx.room.PrimaryKey
+import androidx.room3.ColumnInfo
+import androidx.room3.Entity
+import androidx.room3.PrimaryKey
 import com.yoke.gainful.model.StockTrend
 
 @Entity(tableName = "quote_snapshots")

@@ -1,6 +1,7 @@
 package com.yoke.gainful.file
 
 import kotlinx.coroutines.runBlocking
+import okio.FileSystem
 import java.io.File
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -28,7 +29,7 @@ class FileAvatarStoreTest {
     @Test
     fun `save persists avatar under the account directory and resolves the matching url`() =
         runBlocking {
-            val store = FileAvatarStore(root.absolutePath)
+            val store = FileAvatarStore(root.absolutePath, FileSystem.SYSTEM)
             val bytes = byteArrayOf(1, 2, 3)
 
             assertTrue(store.save("user-1", "/avatars/a.jpg", bytes))
@@ -45,7 +46,7 @@ class FileAvatarStoreTest {
     @Test
     fun `save replaces the avatar when the url changes`() =
         runBlocking {
-            val store = FileAvatarStore(root.absolutePath)
+            val store = FileAvatarStore(root.absolutePath, FileSystem.SYSTEM)
             assertTrue(store.save("user-1", "/avatars/a.jpg", byteArrayOf(1, 2, 3)))
             val updated = byteArrayOf(4, 5, 6)
 
@@ -60,7 +61,7 @@ class FileAvatarStoreTest {
     @Test
     fun `save rejects invalid accounts and oversized avatars`() =
         runBlocking {
-            val store = FileAvatarStore(root.absolutePath)
+            val store = FileAvatarStore(root.absolutePath, FileSystem.SYSTEM)
 
             assertFalse(store.save("../escape", "/avatars/a.jpg", byteArrayOf(1)))
             assertFalse(store.save("user-1", "/avatars/a.jpg", ByteArray(MAX_AVATAR_BYTES + 1)))
@@ -70,7 +71,7 @@ class FileAvatarStoreTest {
     @Test
     fun `clear avatar keeps camera temp files and account deletion removes the account directory`() =
         runBlocking {
-            val store = FileAvatarStore(root.absolutePath)
+            val store = FileAvatarStore(root.absolutePath, FileSystem.SYSTEM)
             assertTrue(store.save("user-1", "/avatars/a.jpg", byteArrayOf(1, 2, 3)))
             val tempFile = File(root, "user-1/avatar/avatar_camera.jpg").apply { writeBytes(byteArrayOf(9)) }
 

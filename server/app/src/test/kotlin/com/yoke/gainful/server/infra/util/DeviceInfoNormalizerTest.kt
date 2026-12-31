@@ -62,6 +62,27 @@ class DeviceInfoNormalizerTest {
     }
 
     @Test
+    fun `web platform is preserved`() {
+        val normalized =
+            DeviceInfoNormalizer.normalize(
+                DeviceInfo(
+                    platform = " WEB ",
+                    model = "Chrome",
+                    osVersion = "macOS",
+                ),
+            )
+
+        assertEquals(
+            DeviceInfo(
+                platform = "web",
+                model = "Chrome",
+                osVersion = "macOS",
+            ),
+            normalized,
+        )
+    }
+
+    @Test
     fun `blank and overlong fields are normalized`() {
         val normalized =
             DeviceInfoNormalizer.normalize(

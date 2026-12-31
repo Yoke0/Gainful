@@ -994,6 +994,124 @@ paths:
         "429":
           $ref: "#/components/responses/TooManyRequests"
 
+  /api/web/auth/login:
+    post:
+      tags: ["Auth"]
+      summary: "Login from the browser and stage a session"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: "Login successful; call /api/web/auth/commit with the returned access token to set HttpOnly cookies"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: "Invalid credentials"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/web/auth/register/verify:
+    post:
+      tags: ["Auth"]
+      summary: "Verify a browser registration and stage a session"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyCodeRequest"
+      responses:
+        "201":
+          description: "Registration verified; call /api/web/auth/commit with the returned access token to set HttpOnly cookies"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: "Verification error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/web/auth/commit:
+    post:
+      tags: ["Auth"]
+      summary: "Commit a staged browser session and set HttpOnly cookies"
+      responses:
+        "204":
+          description: "Browser session cookies set"
+        "401":
+          description: "Missing, invalid, or expired staged session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/web/auth/refresh:
+    post:
+      tags: ["Auth"]
+      summary: "Rotate the browser session using the HttpOnly refresh cookie"
+      responses:
+        "200":
+          description: "Session cookies rotated"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokenResponse"
+        "401":
+          description: "Missing or invalid browser session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/web/auth/logout:
+    post:
+      tags: ["Auth"]
+      summary: "Clear browser session cookies"
+      responses:
+        "204":
+          description: "Browser session cookies cleared"
+
+  /api/market/eastmoney:
+    get:
+      tags: ["Market"]
+      summary: "Same-origin market data proxy used by the browser client"
+      parameters:
+        - name: target
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Upstream market data"
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          description: "Unsupported proxy target"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "502":
+          description: "Upstream unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
   /api/users/me:
     get:
       tags: ["Users"]

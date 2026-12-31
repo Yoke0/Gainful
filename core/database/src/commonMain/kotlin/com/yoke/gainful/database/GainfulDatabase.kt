@@ -1,11 +1,11 @@
 package com.yoke.gainful.database
 
-import androidx.room.ConstructedBy
-import androidx.room.Database
-import androidx.room.RoomDatabase
-import androidx.room.RoomDatabaseConstructor
-import androidx.room.TypeConverters
-import androidx.room.migration.Migration
+import androidx.room3.ColumnTypeConverters
+import androidx.room3.ConstructedBy
+import androidx.room3.Database
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.migration.Migration
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.execSQL
 import com.yoke.gainful.database.dao.AssetDao
@@ -39,7 +39,7 @@ import com.yoke.gainful.database.model.TransactionMigrationBackupEntity
     ],
     version = 10,
 )
-@TypeConverters(Converters::class)
+@ColumnTypeConverters(Converters::class)
 @ConstructedBy(GainfulDatabaseConstructor::class)
 abstract class GainfulDatabase : RoomDatabase() {
     abstract fun assetDao(): AssetDao
@@ -63,7 +63,7 @@ abstract class GainfulDatabase : RoomDatabase() {
     companion object {
         val MIGRATION_1_2 =
             object : Migration(1, 2) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `transactions_new` (
@@ -98,7 +98,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_2_3 =
             object : Migration(2, 3) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE `transactions` ADD COLUMN `trade_date` INTEGER NOT NULL DEFAULT 0")
                     connection.execSQL("UPDATE `transactions` SET `trade_date` = `timestamp` WHERE `trade_date` = 0")
                 }
@@ -106,7 +106,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_3_4 =
             object : Migration(3, 4) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `quote_snapshots` (
@@ -140,7 +140,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_4_5 =
             object : Migration(4, 5) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `kline_cache` (
@@ -164,7 +164,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_5_6 =
             object : Migration(5, 6) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `pnl_cache` (
@@ -180,7 +180,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_6_7 =
             object : Migration(6, 7) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL("ALTER TABLE `transactions` ADD COLUMN `updated_at` INTEGER NOT NULL DEFAULT 0")
                     connection.execSQL("UPDATE `transactions` SET `updated_at` = `timestamp` WHERE `updated_at` = 0")
                     connection.execSQL(
@@ -191,7 +191,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_7_8 =
             object : Migration(7, 8) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `kline_cache_new` (
@@ -243,7 +243,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_8_9 =
             object : Migration(8, 9) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `transaction_migration_backup` (
@@ -272,7 +272,7 @@ abstract class GainfulDatabase : RoomDatabase() {
 
         val MIGRATION_9_10 =
             object : Migration(9, 10) {
-                override fun migrate(connection: SQLiteConnection) {
+                override suspend fun migrate(connection: SQLiteConnection) {
                     connection.execSQL(
                         """
                         CREATE TABLE IF NOT EXISTS `transactions_new` (
@@ -404,6 +404,7 @@ abstract class GainfulDatabase : RoomDatabase() {
     }
 }
 
+@Suppress("KotlinNoActualForExpect")
 expect object GainfulDatabaseConstructor : RoomDatabaseConstructor<GainfulDatabase> {
     override fun initialize(): GainfulDatabase
 }

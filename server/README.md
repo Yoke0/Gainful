@@ -42,8 +42,10 @@ Operational config lives in `application.conf`, overridable via env vars:
 | `DB_PASSWORD` | `""`                               | Database password    |
 | `JWT_SECRET` | built-in development default         | Required in production: at least 32 bytes and not a default/example value |
 | `UPLOAD_DIR` | `data/uploads/avatars`              | Avatar storage path  |
-| `CORS_ALLOWED_ORIGINS` | `""`                      | Comma-separated browser origins allowed to call the API; empty denies all cross-origin requests |
+| `CORS_ALLOWED_ORIGINS` | `""`                      | Comma-separated browser origins allowed to call the API; empty denies all cross-origin requests except `WEB_PUBLIC_ORIGIN` when configured |
 | `TRUSTED_PROXIES` | `""`                          | Comma-separated proxy IP addresses trusted for `X-Forwarded-For`; empty ignores forwarded headers. Use IPv4/IPv6 literals (no hostnames, CIDRs, ports, or wildcards) |
+| `WEB_COOKIE_SECURE` | `true`                     | Set `false` only for an explicit HTTP dev/demo deployment; production Web sessions should use HTTPS and Secure cookies |
+| `WEB_PUBLIC_ORIGIN` | `""`                       | Public http(s) origin used for Web auth and WebSocket Origin checks behind a TLS-terminating reverse proxy, for example `https://app.example.com` |
 | `SYNC_PUSH_ENABLED` | `true`                     | Enables the WebSocket push endpoint; set to `false` to disable it and make clients fall back to polling |
 | `EMAIL_PROVIDER` | `logging`                      | Email sender implementation: `logging` or `smtp`; production requires `smtp` |
 | `EMAIL_FROM` | `no-reply@example.com`             | Sender address; example placeholder; production must set a real address |
@@ -59,7 +61,8 @@ JWT TTLs, rate limits, password policy, upload/request limits, transaction pagin
 
 ## API
 
-API endpoints are prefixed with `/api`; `GET /health` is a separate liveness endpoint. Auth endpoints are public; other API endpoints require `Authorization: Bearer <token>`.
+API endpoints are prefixed with `/api`; `GET /health` is a separate liveness endpoint. Auth and
+market-proxy endpoints are public; other API endpoints require `Authorization: Bearer <token>`.
 
 ### Auth
 - `POST /api/auth/register/start` — Precheck email/username and start email-verified registration (202; 409 with conflict details on duplicate; no user/session yet)
@@ -68,6 +71,11 @@ API endpoints are prefixed with `/api`; `GET /health` is a separate liveness end
 - `POST /api/auth/register` — Legacy endpoint; returns `410 CLIENT_UPDATE_REQUIRED`
 - `POST /api/auth/login` — Login with username or email (returns JWT)
 - `POST /api/auth/refresh` — Rotate the refresh token and return a new access/refresh token pair
+- `POST /api/web/auth/login` — Browser login; stages a session and returns the access token plus a non-secret refresh placeholder
+- `POST /api/web/auth/register/verify` — Browser registration verification; stages the same session
+- `POST /api/web/auth/commit` — Commit the staged browser session with its bearer access token and set `HttpOnly`, `SameSite=Strict` access and refresh cookies
+- `POST /api/web/auth/refresh` — Rotate the browser session from the refresh cookie
+- `POST /api/web/auth/logout` — Revoke the browser session and clear cookies
 - `POST /api/auth/password/forgot` — Request a password-reset code (generic 202)
 - `POST /api/auth/password/reset/verify` — Verify the reset code and obtain a reset ticket
 - `POST /api/auth/password/reset` — Reset the password; revokes all sessions
@@ -75,6 +83,17 @@ API endpoints are prefixed with `/api`; `GET /health` is a separate liveness end
 
 ### Health
 - `GET /health` — Liveness check; returns `200` with body `ok`. Not rate limited and does not require authentication.
+
+### Market data proxy
+- `GET /api/market/eastmoney` — Same-origin proxy for the browser client; accepts an allowlisted `target` and forwards the remaining query parameters to East Money
+
+The Web client is served from the same origin as the API. Web session cookies are never accepted
+for cross-origin requests; native clients keep using the Bearer endpoints. The page origin must
+send `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`
+for the browser SQLite/OPFS database. A TLS-terminating proxy must forward
+`X-Forwarded-Proto` and be listed in `TRUSTED_PROXIES` so Web auth and WebSocket origin checks
+see the public HTTPS origin; `WEB_PUBLIC_ORIGIN` also allows that origin through the CORS plugin.
+See [docs/web.md](../docs/web.md).
 
 ### User
 - `GET /api/users/me` — Get profile

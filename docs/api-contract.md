@@ -102,6 +102,17 @@ code; `register/verify` keeps the same 409 response as a fallback for races. The
 The access token is a short-lived stateless JWT (default 10 minutes, configured for 5–15
 minutes). Send it as `Authorization: Bearer <accessToken>`.
 
+Browser clients use `/api/web/auth/login` and `/api/web/auth/register/verify` to stage a
+session. Those endpoints return the access token and `cookie-session` in the JSON `refreshToken`
+field without setting cookies. The client commits the staged session through
+`/api/web/auth/commit` with the staged access token; only then are the access and rotating
+refresh tokens set as `HttpOnly`, `SameSite=Strict` cookies. The real refresh token is never
+exposed to page scripts. The access token is still used in memory for Bearer API requests, while
+WebSocket upgrades authenticate from the access cookie. `/api/web/auth/refresh` rotates the
+cookies, and `/api/web/auth/logout` revokes and clears them. Every Web auth, commit, refresh, and
+WebSocket request must come from the app origin. Native clients keep the JSON token flow above
+unchanged.
+
 - Access tokens carry `sub`, `sid` (session id), `username`, and `type=access`.
 - Refresh tokens carry `sub`, `sid`, `ver` (rotation version), and `type=refresh`.
 - `POST /api/auth/refresh` rotates both tokens and returns `accessToken` and `refreshToken`.

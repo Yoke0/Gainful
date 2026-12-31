@@ -3,16 +3,26 @@ package com.yoke.gainful.server.infra.http
 import com.auth0.jwt.JWT
 import com.auth0.jwt.algorithms.Algorithm
 import com.auth0.jwt.interfaces.Payload
+import com.yoke.gainful.server.feature.auth.WEB_ACCESS_COOKIE
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.security.token.TokenConfig
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
+import io.ktor.server.auth.AuthenticationContext
+import io.ktor.server.auth.AuthenticationFailedCause
+import io.ktor.server.auth.AuthenticationProvider
 import io.ktor.server.auth.jwt.jwt
 import kotlin.uuid.Uuid
 
 data class UserPrincipal(val userId: Uuid, val sessionId: Uuid, val username: String)
 
-fun Application.configureSecurity(config: TokenConfig) {
+internal const val WEB_COOKIE_AUTH = "web-cookie"
+
+fun Application.configureSecurity(
+    config: TokenConfig,
+    webSession: WebSessionConfig = WebSessionConfig(),
+) {
     install(Authentication) {
         jwt("auth-jwt") {
             realm = config.realm
@@ -34,6 +44,35 @@ fun Application.configureSecurity(config: TokenConfig) {
                 call.respondUnauthorized("Invalid or expired token", config.realm)
             }
         }
+        register(WebCookieAuthProvider(WebCookieAuthProvider.Config(WEB_COOKIE_AUTH), config, webSession))
+    }
+}
+
+private class WebCookieAuthProvider(
+    config: Config,
+    private val tokenConfig: TokenConfig,
+    private val webSession: WebSessionConfig,
+) : AuthenticationProvider(config) {
+    class Config(name: String) : AuthenticationProvider.Config(name)
+
+    override suspend fun onAuthenticate(context: AuthenticationContext) {
+        val call = context.call
+        val token = call.request.cookies[WEB_ACCESS_COOKIE] ?: return
+        val principal =
+            try {
+                call.requireSameOrigin(webSession)
+                verifyAccessToken(token, tokenConfig)
+            } catch (_: Exception) {
+                null
+            }
+        if (principal == null) {
+            context.challenge(WEB_COOKIE_AUTH, AuthenticationFailedCause.InvalidCredentials) { challenge, challengeCall ->
+                challengeCall.respondUnauthorized("Invalid or expired token", tokenConfig.realm)
+                challenge.complete()
+            }
+            return
+        }
+        context.principal(WEB_COOKIE_AUTH, principal)
     }
 }
 

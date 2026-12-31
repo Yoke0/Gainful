@@ -14,7 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import coil3.compose.AsyncImage
-import com.yoke.gainful.common.BuildConfig
+import com.yoke.gainful.common.serverBaseUrl
 import com.yoke.gainful.file.AvatarStore
 import com.yoke.gainful.file.rememberAvatarStore
 import gainful.core.ui.generated.resources.Res
@@ -67,6 +67,7 @@ internal fun avatarModel(
     avatarStore: AvatarStore? = null,
 ): String {
     avatarStore?.localUri(accountId, avatarUrl)?.let { localUri ->
+        if (localUri.startsWith("data:")) return localUri
         val separator = if (localUri.contains('?')) '&' else '?'
         val version = avatarUrl.hashCode().toUInt().toString(16)
         return "$localUri${separator}avatar=$version"
@@ -74,5 +75,5 @@ internal fun avatarModel(
     if (avatarUrl.startsWith("http://") || avatarUrl.startsWith("https://")) {
         return avatarUrl
     }
-    return "${BuildConfig.SERVER_BASE_URL.trimEnd('/')}/${avatarUrl.trimStart('/')}"
+    return "${serverBaseUrl().trimEnd('/')}/${avatarUrl.trimStart('/')}"
 }

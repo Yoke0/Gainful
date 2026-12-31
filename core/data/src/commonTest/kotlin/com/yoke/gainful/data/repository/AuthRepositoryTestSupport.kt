@@ -465,8 +465,10 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     var getSessionsFailure: Throwable? = null
     var revokeSessionFailure: Throwable? = null
     var revokeStagedSessionFailure: Throwable? = null
+    var commitWebSessionFailure: Throwable? = null
     val revokedSessionIds = mutableListOf<String>()
     val revokedAccessTokens = mutableListOf<String>()
+    val committedAccessTokens = mutableListOf<String>()
     var avatarFailure: Throwable? = null
     var avatarResponder: (suspend () -> String)? = null
     var avatarUrl = "/avatars/avatar.png"
@@ -563,6 +565,11 @@ internal class FakeAuthenticatedApi : AuthenticatedApi {
     override suspend fun revokeStagedSession(accessToken: String) {
         revokedAccessTokens += accessToken
         revokeStagedSessionFailure?.let { throw it }
+    }
+
+    override suspend fun commitWebSession(accessToken: String) {
+        committedAccessTokens += accessToken
+        commitWebSessionFailure?.let { throw it }
     }
 
     override suspend fun clearCachedTokens() {

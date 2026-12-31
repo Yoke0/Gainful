@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AuthRepositoryAccountSessionTest {
@@ -67,6 +68,36 @@ class AuthRepositoryAccountSessionTest {
             assertEquals("a-access", env.sessionTokens.access)
             assertEquals(null, env.sessionTokens.pendingAccess)
             assertTrue("b-access" in env.authenticatedApi.revokedAccessTokens)
+        }
+
+    @Test
+    fun commitVerifiedAccount_commitsTheStagedWebSession() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            env.publicApi.loginResponse = AuthResponse("b-access", "b-refresh", "user-b", "bob")
+            env.authenticatedApi.profileResponse = userResponse("user-b", "bob")
+
+            env.repository.verifyAccount("bob", "password")
+            val result = env.repository.commitVerifiedAccount()
+
+            assertIs<AccountSessionResult.Success>(result)
+            assertEquals(listOf("b-access"), env.authenticatedApi.committedAccessTokens)
+        }
+
+    @Test
+    fun commitVerifiedAccount_revokesTheStagedSessionWhenWebCommitFails() =
+        runTest {
+            val env = createTestEnv(backgroundScope)
+            env.publicApi.loginResponse = AuthResponse("b-access", "b-refresh", "user-b", "bob")
+            env.authenticatedApi.commitWebSessionFailure = IllegalStateException("commit failed")
+
+            env.repository.verifyAccount("bob", "password")
+            val result = env.repository.commitVerifiedAccount()
+
+            assertIs<AccountSessionResult.Failed>(result)
+            assertEquals(listOf("b-access"), env.authenticatedApi.committedAccessTokens)
+            assertTrue("b-access" in env.authenticatedApi.revokedAccessTokens)
+            assertNull(env.sessionTokens.pendingAccess)
         }
 
     @Test

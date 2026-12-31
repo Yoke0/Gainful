@@ -1,8 +1,8 @@
 package com.yoke.gainful.database.dao
 
-import androidx.room.Dao
-import androidx.room.Query
-import androidx.room.Transaction
+import androidx.room3.Dao
+import androidx.room3.Query
+import androidx.room3.Transaction
 
 /**
  * Moves the pre-account rows from the reserved legacy owner to the resolved account. The caller

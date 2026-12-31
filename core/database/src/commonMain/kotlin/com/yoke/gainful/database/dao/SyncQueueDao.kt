@@ -1,8 +1,8 @@
 package com.yoke.gainful.database.dao
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.Query
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.Query
 import com.yoke.gainful.database.LEGACY_ACCOUNT_ID
 import com.yoke.gainful.database.model.SyncQueueEntity
 

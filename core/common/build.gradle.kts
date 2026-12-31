@@ -31,6 +31,9 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.icu4j)
         }
+        wasmJsMain.dependencies {
+            implementation(libs.kotlinx.browser)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

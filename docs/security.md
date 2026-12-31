@@ -9,6 +9,15 @@ the limits of those protections.
   refresh, reuse revokes the session, and sessions have an absolute expiry. Logout revokes the
   refresh session; access tokens remain valid until their short TTL. See
   [api-contract.md](api-contract.md) for the exact session behavior.
+- Browser sessions use dedicated `/api/web/auth/*` endpoints. The access and rotating refresh
+  tokens are `HttpOnly`, `SameSite=Strict` cookies; for authentication, only a non-secret marker is
+  kept in browser storage. The access token is kept in memory for Bearer API calls. All Web auth,
+  commit, and refresh requests validate the request origin; WebSocket upgrades using the access
+  cookie also validate it, and cookie authentication is rejected across origins. Native Bearer
+  clients are unchanged.
+- Web account data, including the profile email, username, and nickname, is stored in browser
+  local storage for offline use and is readable by any script on the app origin. The Web origin
+  must not load untrusted third-party scripts; browser storage is not a secret store.
 - An online device's WebSocket is closed with `4401` as soon as its session is revoked or
   expires, but the stateless access token can still authorize ordinary HTTP requests until
   its TTL. This is the same documented trade-off below.

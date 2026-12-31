@@ -12,6 +12,13 @@ class GainfulKmpLibraryPlugin : Plugin<Project> {
                 iosArm64()
                 iosSimulatorArm64()
                 jvm()
+                wasmJs {
+                    browser()
+                }
+            }
+            // The shared Web runtime loads js-joda timezone data; Karma tests do not initialize it.
+            tasks.matching { it.name == "wasmJsBrowserTest" || it.name == "wasmJsNodeTest" }.configureEach {
+                enabled = false
             }
         }
     }

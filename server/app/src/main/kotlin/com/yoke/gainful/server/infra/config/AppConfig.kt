@@ -198,6 +198,11 @@ data class CorsConfig(
     val allowedOrigins: List<String>,
 )
 
+data class WebSessionConfig(
+    val secureCookies: Boolean = true,
+    val publicOrigin: String? = null,
+)
+
 data class AppConfig(
     val database: DatabaseConfig,
     val jwt: TokenConfig,
@@ -211,6 +216,7 @@ data class AppConfig(
     val transactions: TransactionPaginationConfig,
     val email: EmailConfig,
     val syncPushEnabled: Boolean = true,
+    val webSession: WebSessionConfig = WebSessionConfig(),
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -418,6 +424,33 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         } else {
             config.boolean("sync.push.enabled")
         }
+    val rawCookieSecure = config.propertyOrNull("web.cookieSecure")?.getString()
+    val cookieSecure =
+        if (rawCookieSecure == null) {
+            true
+        } else {
+            rawCookieSecure.trim().lowercase().toBooleanStrictOrNull()
+                ?: throw IllegalArgumentException("web.cookieSecure must be true or false.")
+        }
+    val webSession =
+        WebSessionConfig(
+            secureCookies = cookieSecure,
+            publicOrigin =
+                config
+                    .propertyOrNull("web.publicOrigin")
+                    ?.getString()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.also { value ->
+                        val origin = canonicalOrigin(value)
+                        require(origin != null) {
+                            "web.publicOrigin must be an http(s) origin without a path."
+                        }
+                        require(environment != AppEnv.PRODUCTION || origin.startsWith("https://")) {
+                            "web.publicOrigin must use https in production."
+                        }
+                    },
+        )
 
     return AppConfig(
         database = database,
@@ -432,6 +465,7 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         transactions = transactions,
         email = email,
         syncPushEnabled = syncPushEnabled,
+        webSession = webSession,
     )
 }
 

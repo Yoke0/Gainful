@@ -7,6 +7,7 @@ import com.yoke.gainful.server.DEFAULT_TEST_RATE_LIMIT_CONFIG
 import com.yoke.gainful.server.TEST_VERIFICATION_CODE
 import com.yoke.gainful.server.infra.config.AppEnv
 import com.yoke.gainful.server.infra.config.CorsConfig
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.database.EmailOutbox
 import com.yoke.gainful.server.infra.database.EmailVerificationChallenges
 import com.yoke.gainful.server.infra.database.LoginAttempts
@@ -154,6 +155,24 @@ class RoutingSecurityTest {
                 }
             assertEquals(HttpStatusCode.OK, putPreflight.status)
             assertTrue(putPreflight.headers[HttpHeaders.AccessControlAllowHeaders].orEmpty().contains("Authorization"))
+        }
+
+    @Test
+    fun `CORS allows the configured public web origin`() =
+        testApplication {
+            application {
+                installTestServer(
+                    webSession = WebSessionConfig(publicOrigin = "https://public.example"),
+                )
+            }
+
+            val response =
+                client.get("/health") {
+                    header(HttpHeaders.Origin, "https://public.example")
+                }
+
+            assertEquals(HttpStatusCode.OK, response.status)
+            assertEquals("https://public.example", response.headers[HttpHeaders.AccessControlAllowOrigin])
         }
 
     @Test

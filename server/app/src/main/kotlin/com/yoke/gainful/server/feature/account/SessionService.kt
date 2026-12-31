@@ -55,6 +55,7 @@ class SessionService(
         val sessionId: Uuid,
         val userId: Uuid,
         val expiresAt: Instant,
+        val refreshTokenVersion: Int,
     )
 
     fun createSession(
@@ -285,7 +286,12 @@ class SessionService(
                 row[UserSessions.expiresAt]
                     ?.toInstant(TimeZone.UTC, TransitionHandler.USE_OFFSET_BEFORE)
                     ?: return@transaction null
-            ActiveSession(sessionId, userId, expiresAt)
+            ActiveSession(
+                sessionId = sessionId,
+                userId = userId,
+                expiresAt = expiresAt,
+                refreshTokenVersion = row[UserSessions.refreshTokenVersion],
+            )
         }
     }
 

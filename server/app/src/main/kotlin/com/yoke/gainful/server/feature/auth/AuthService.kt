@@ -636,6 +636,22 @@ class AuthService(
             RefreshTokenResponse(accessToken = accessToken, refreshToken = newRefreshToken)
         }
 
+    fun issueRefreshTokenForSession(
+        userId: Uuid,
+        sessionId: Uuid,
+    ): String? {
+        val session = sessionService.findActiveSession(userId, sessionId) ?: return null
+        return generateRefreshToken(
+            userId,
+            SessionService.SessionInfo(
+                id = session.sessionId,
+                userId = session.userId,
+                expiresAt = session.expiresAt,
+                refreshTokenVersion = session.refreshTokenVersion,
+            ),
+        )
+    }
+
     private fun generateAccessToken(
         userId: Uuid,
         sessionId: Uuid,

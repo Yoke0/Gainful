@@ -119,14 +119,15 @@ production requirements. Production defaults to `APP_ENV=production` and require
 ## Tests
 
 ```bash
-./gradlew allTests       # multiplatform tests
+./gradlew jvmTest        # multiplatform JVM tests
 ./gradlew :server:app:test   # server tests (H2)
 ./gradlew :server:sync:test  # WebSocket push hub tests
 ./gradlew spotlessCheck  # formatting check
 ```
 
-CI runs all three commands and `:androidApp:assembleDebug`. Tests live in each module's
-`commonTest` or `jvmTest`; server tests use `server/app/src/test` with H2.
+CI runs `jvmTest`, the server tests, `spotlessCheck`, and `:androidApp:assembleDebug`. Tests live
+in each module's `commonTest` or `jvmTest`; server tests use `server/app/src/test` with H2. The
+Wasm test executables for library modules are disabled, so `allTests` is not used in CI.
 
 ## Project conventions
 

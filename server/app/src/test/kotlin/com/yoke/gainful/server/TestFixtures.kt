@@ -22,6 +22,7 @@ import com.yoke.gainful.server.infra.config.RateLimitConfig
 import com.yoke.gainful.server.infra.config.RateLimitRule
 import com.yoke.gainful.server.infra.config.RequestBodyConfig
 import com.yoke.gainful.server.infra.config.UploadConfig
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.email.EmailMessage
 import com.yoke.gainful.server.infra.email.EmailOutboxService
 import com.yoke.gainful.server.infra.email.EmailOutboxWorker
@@ -127,6 +128,7 @@ internal fun Application.installTestServer(
     emailSender: EmailSender = RecordingEmailSender(),
     verificationCode: String = TEST_VERIFICATION_CODE,
     verificationConfig: VerificationConfig = VerificationConfig(),
+    webSession: WebSessionConfig = WebSessionConfig(),
 ) {
     install(ContentNegotiation) { json() }
     configureRequestId()
@@ -139,6 +141,8 @@ internal fun Application.installTestServer(
                 single { AvatarImageProcessor() }
                 single<TokenService> { JwtTokenService() }
                 single { TEST_TOKEN_CONFIG }
+                single { webSession }
+                single { routingConfig.environment }
                 single { TEST_PASSWORD_CONFIG }
                 single { TEST_PASSWORD_UTILS }
                 single { CodeCipher(TEST_JWT_SECRET) }
@@ -221,7 +225,7 @@ internal fun Application.installTestServer(
             },
         )
     }
-    configureSecurity(TEST_TOKEN_CONFIG)
+    configureSecurity(TEST_TOKEN_CONFIG, webSession)
     if (routingConfig.syncPushEnabled) {
         install(WebSockets) {
             pingPeriodMillis = 25_000

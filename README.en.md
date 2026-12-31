@@ -40,6 +40,7 @@ Kotlin Multiplatform · Compose Multiplatform · Ktor · Room · DataStore
 | Android | 26+ | Phones and tablets; bottom navigation, wide-screen rail, home-screen widget |
 | iOS | 18.2+ | iPhone and iPad; home-screen widget |
 | Desktop | macOS 13+ / Windows 10+ / Ubuntu 22.04+ | Collapsible sidebar, remembered window state, native file pickers |
+| Web | Desktop browsers with WebAssembly GC and OPFS | Compose Web, browser-local data, cookie sessions |
 | Server | Ktor + PostgreSQL | JWT auth, session management, transaction and watchlist sync APIs |
 
 Desktop is a dedicated sidebar workspace rather than a stretched phone UI: the sidebar resizes
@@ -92,6 +93,15 @@ sheets for large windows.
 
 Desktop supports macOS 13+ (Apple Silicon), Windows 10+ (x64), and Ubuntu 22.04+ (x64). See the
 [desktop release guide](docs/desktop-release.md) for data locations, signing, and release steps.
+
+### Web
+
+```bash
+./gradlew :web:app:wasmJsBrowserDistribution
+```
+
+See the [Web client guide](docs/web.md) for the build, required cross-origin isolation headers,
+same-origin deployment, and browser session model.
 
 ### iOS
 

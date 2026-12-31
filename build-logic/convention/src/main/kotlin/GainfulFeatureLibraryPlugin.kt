@@ -26,6 +26,9 @@ class GainfulFeatureLibraryPlugin : Plugin<Project> {
                 iosArm64()
                 iosSimulatorArm64()
                 jvm()
+                wasmJs {
+                    browser()
+                }
                 sourceSets.getByName("commonMain") {
                     dependencies {
                         // Compose
@@ -61,6 +64,14 @@ class GainfulFeatureLibraryPlugin : Plugin<Project> {
                     .extensions
                     .getByType(KotlinMultiplatformAndroidLibraryTarget::class.java)
             configureAndroid(this, androidExtension)
+            // Compose UI Web tests require an executable webpack bundle, which feature modules do not own.
+            tasks.matching {
+                it.name == "wasmJsBrowserTest" ||
+                    it.name == "wasmJsNodeTest" ||
+                    it.name == "checkComposeUiTestConfigurationForWasmJs"
+            }.configureEach {
+                enabled = false
+            }
         }
     }
 }

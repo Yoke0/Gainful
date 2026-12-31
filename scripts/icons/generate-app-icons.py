@@ -2,7 +2,7 @@
 
 """All-platform app icon generator.
 
-Input: one SVG. Output: iOS, desktop, Android, and Compose icon assets.
+Input: one SVG. Output: iOS, desktop, Android, Compose, and Web icon assets.
 Android adaptive icons require the SVG to contain `background` and `foreground` groups.
 """
 
@@ -125,6 +125,11 @@ def save_desktop(full: Image.Image, output_dir: Path) -> None:
     full.resize((512, 512), Image.Resampling.LANCZOS).save(output_dir / "icon.png")
     full.save(output_dir / "icon.ico", sizes=ICO_SIZES)
     save_icns(full, output_dir / "icon.icns")
+
+
+def save_web(full: Image.Image, output_dir: Path) -> None:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    full.resize((512, 512), Image.Resampling.LANCZOS).save(output_dir / "favicon.png")
 
 
 def save_icns(full: Image.Image, output: Path) -> None:
@@ -268,6 +273,7 @@ def install_assets(out: Path) -> None:
         (out / "desktop/icon.png", REPO_ROOT / "desktopApp/src/main/resources/icon.png"),
         (out / "desktop/icon.ico", REPO_ROOT / "desktopApp/src/main/resources/icon.ico"),
         (out / "desktop/icon.icns", REPO_ROOT / "desktopApp/src/main/resources/icon.icns"),
+        (out / "web/favicon.png", REPO_ROOT / "web/app/src/wasmJsMain/resources/favicon.png"),
         (
             out / "compose/app_icon.xml",
             REPO_ROOT / "core/designsystem/src/commonMain/composeResources/drawable/app_icon.xml",
@@ -413,6 +419,7 @@ def main() -> int:
     shutil.copyfile(full_png, ios_dir / "app-icon-1024.png")
 
     save_desktop(full, out / "desktop")
+    save_web(full, out / "web")
     save_android_mipmaps(full, out / "android")
     full.resize((512, 512), Image.Resampling.LANCZOS).save(
         out / "android" / "play-store-icon-512.png",
