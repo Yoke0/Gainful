@@ -21,3 +21,7 @@ node_modules/
 /.tmp/
 /web/kotlin-js-store/
 /scripts/icons/package-lock.json
+
+# Agent skill installations
+.agents/skills/
+skills-lock.json

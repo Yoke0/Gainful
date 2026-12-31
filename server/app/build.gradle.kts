@@ -1,3 +1,5 @@
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.Usage
 import org.gradle.api.file.DuplicatesStrategy
 
 plugins {
@@ -9,8 +11,20 @@ plugins {
     application
 }
 
-val flywayRuntime = configurations.create("flywayRuntime")
-val flywayMigrationClasspath = configurations.create("flywayMigrationClasspath")
+val flywayRuntime =
+    configurations.create("flywayRuntime") {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+        }
+    }
+val flywayMigrationClasspath =
+    configurations.create("flywayMigrationClasspath") {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+        }
+    }
 
 dependencies {
     implementation(projects.api.rest)
