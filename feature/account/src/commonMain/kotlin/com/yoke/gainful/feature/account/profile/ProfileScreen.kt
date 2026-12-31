@@ -1039,9 +1039,7 @@ private fun NicknameErrorText(error: NicknameEditError) {
             )
         }
 
-        is NicknameEditError.Failed -> {
-            Unit
-        }
+        is NicknameEditError.Failed -> {}
     }
 }
 

@@ -184,9 +184,7 @@ class AccountEntryViewModel(
                 return
             }
 
-            null -> {
-                Unit
-            }
+            null -> {}
 
             else -> {
                 return

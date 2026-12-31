@@ -37,9 +37,9 @@ class PushProtocolTest {
         assertEquals(mapOf("trace_id" to "trace-1"), decoded.attributes)
         assertEquals("session-origin", decoded.origin_session_id)
         assertNotNull(decoded.transaction_changed)
-        assertEquals("cursor-1", decoded.transaction_changed?.cursor)
-        assertEquals("tx-1", decoded.transaction_changed?.transaction_id)
-        assertEquals(ChangeKind.CHANGE_KIND_CREATED, decoded.transaction_changed?.kind)
+        assertEquals("cursor-1", decoded.transaction_changed.cursor)
+        assertEquals("tx-1", decoded.transaction_changed.transaction_id)
+        assertEquals(ChangeKind.CHANGE_KIND_CREATED, decoded.transaction_changed.kind)
         assertNull(decoded.session_revoked)
     }
 
@@ -62,8 +62,8 @@ class PushProtocolTest {
         val decoded = ServerMessage.ADAPTER.decode(ServerMessage.ADAPTER.encode(message))
 
         assertNotNull(decoded.session_revoked)
-        assertEquals("session-target", decoded.session_revoked?.session_id)
-        assertEquals(RevokeReason.REVOKE_REASON_USER_REVOKED, decoded.session_revoked?.reason)
+        assertEquals("session-target", decoded.session_revoked.session_id)
+        assertEquals(RevokeReason.REVOKE_REASON_USER_REVOKED, decoded.session_revoked.reason)
         assertNull(decoded.transaction_changed)
     }
 
@@ -87,9 +87,9 @@ class PushProtocolTest {
         val decoded = ServerMessage.ADAPTER.decode(ServerMessage.ADAPTER.encode(message))
 
         assertNotNull(decoded.heartbeat)
-        assertEquals("cursor-2", decoded.heartbeat?.transaction_cursor)
-        assertEquals(7L, decoded.heartbeat?.watchlist_version)
-        assertEquals(PushProtocol.HEARTBEAT_INTERVAL_MS, decoded.heartbeat?.heartbeat_interval_ms)
+        assertEquals("cursor-2", decoded.heartbeat.transaction_cursor)
+        assertEquals(7L, decoded.heartbeat.watchlist_version)
+        assertEquals(PushProtocol.HEARTBEAT_INTERVAL_MS, decoded.heartbeat.heartbeat_interval_ms)
         assertNull(decoded.transaction_changed)
         assertNull(decoded.session_revoked)
     }

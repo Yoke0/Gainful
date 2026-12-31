@@ -458,12 +458,8 @@ private fun AccountEntryErrorMessage(error: AccountEntryError?) {
             )
         }
 
-        AccountEntryError.RemoveFailed -> {
-            Unit
-        }
+        AccountEntryError.RemoveFailed -> {}
 
-        is AccountEntryError.Failed -> {
-            Unit
-        }
+        is AccountEntryError.Failed -> {}
     }
 }
