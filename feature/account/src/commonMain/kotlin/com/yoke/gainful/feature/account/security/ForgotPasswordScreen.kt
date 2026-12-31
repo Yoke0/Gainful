@@ -207,9 +207,7 @@ private fun ForgotPasswordContent(
                 }
             }
 
-            else -> {
-                Unit
-            }
+            else -> {}
         }
     }
     LaunchedEffect(uiState.completed) {
