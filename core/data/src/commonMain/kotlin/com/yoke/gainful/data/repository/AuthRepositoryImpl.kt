@@ -278,6 +278,11 @@ internal class AuthRepositoryImpl(
                 pendingVerification.value = null
                 return@withLock AccountSessionResult.SessionExpired
             }
+            val pendingAccessToken = sessionTokens.pendingAccessToken
+            if (pendingAccessToken == null) {
+                pendingVerification.value = null
+                return@withLock AccountSessionResult.SessionExpired
+            }
             if (_authState.value is AuthState.Authenticated && hasStoredTokens()) {
                 try {
                     authenticatedApi.logout()
@@ -286,6 +291,14 @@ internal class AuthRepositoryImpl(
                 } catch (_: Exception) {
                     // The old session may still exist on the server; the local switch must proceed.
                 }
+            }
+            try {
+                authenticatedApi.commitWebSession(pendingAccessToken)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                abortPendingSession()
+                return@withLock AccountSessionResult.Failed(Failure.Transport.Unknown(e))
             }
             clearCachedTokensBestEffort()
             try {

@@ -1,7 +1,7 @@
 package com.yoke.gainful.database
 
-import androidx.room.Room
-import androidx.room.RoomDatabase
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
 import com.yoke.gainful.common.desktopAppDataDirectory
 import com.yoke.gainful.common.legacyDesktopDataDirectory
 import com.yoke.gainful.common.migrateLegacyFileIfNeeded

@@ -15,9 +15,9 @@ kotlin {
             implementation(projects.core.ksafe)
             implementation(projects.core.database)
             implementation(projects.core.datastore)
+            implementation(libs.datastore.core)
             implementation(projects.core.file)
             implementation(projects.core.proto)
-            implementation(libs.datastore.preferences)
             api(libs.kotlinx.coroutines.core)
             api(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
@@ -28,7 +28,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(projects.core.proto)
-            implementation(libs.datastore.preferences)
         }
     }
 }

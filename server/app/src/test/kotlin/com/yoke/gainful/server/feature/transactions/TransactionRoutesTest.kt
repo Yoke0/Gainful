@@ -18,6 +18,7 @@ import com.yoke.gainful.server.feature.transactions.TransactionService
 import com.yoke.gainful.server.feature.watchlist.WatchlistService
 import com.yoke.gainful.server.infra.config.TransactionPaginationConfig
 import com.yoke.gainful.server.infra.config.UploadConfig
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.database.LoginAttempts
 import com.yoke.gainful.server.infra.database.Transactions
 import com.yoke.gainful.server.infra.database.UserSessions
@@ -166,6 +167,7 @@ class TransactionRoutesTest {
                     single { AvatarImageProcessor() }
                     single<TokenService> { JwtTokenService() }
                     single { TEST_TOKEN_CONFIG }
+                    single { WebSessionConfig() }
                     single { TEST_PASSWORD_CONFIG }
                     single { TEST_PASSWORD_UTILS }
                     single { LoginAttemptService(routingConfig.rateLimit.login) }

@@ -60,11 +60,10 @@ fun DashboardScreen(
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
 
-    val loadFailedMessage = stringResource(Res.string.load_failed)
     ObserveSnackbarEvents(
         events = viewModel.events,
         snackbarHostState = snackbarHostState,
-        fallbackMessage = loadFailedMessage,
+        fallbackMessage = Res.string.load_failed,
     )
 
     DashboardScreen(

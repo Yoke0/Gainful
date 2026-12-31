@@ -29,7 +29,7 @@ fun Application.configureServer(appConfig: AppConfig) {
     configureRequestId()
     configureCallLogging()
     configureSerialization()
-    configureSecurity(appConfig.jwt)
+    configureSecurity(appConfig.jwt, appConfig.webSession)
     configureStatusPages(appConfig.jwt.realm)
 
     if (appConfig.syncPushEnabled) {

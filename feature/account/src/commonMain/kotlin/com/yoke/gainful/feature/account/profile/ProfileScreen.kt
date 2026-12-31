@@ -155,6 +155,7 @@ import gainful.feature.account.generated.resources.profile_title
 import gainful.feature.account.generated.resources.profile_username
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -178,8 +179,6 @@ fun ProfileScreen(
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isWide = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
-    val nicknameUpdated = stringResource(Res.string.profile_nickname_updated)
-    val avatarUpdated = stringResource(Res.string.profile_avatar_updated)
     val avatarError = avatarState.error
     val avatarErrorText = avatarErrorText(avatarError)
     val nicknameFailure = profileState.nicknameError as? NicknameEditError.Failed
@@ -219,7 +218,7 @@ fun ProfileScreen(
             when (event) {
                 ProfileEvent.NicknameSaved -> {
                     snackbarHostState.showGainfulSnackbar(
-                        message = nicknameUpdated,
+                        message = getString(Res.string.profile_nickname_updated),
                         tone = SnackbarTone.Success,
                     )
                 }
@@ -235,7 +234,7 @@ fun ProfileScreen(
             when (event) {
                 AvatarEditorEvent.Updated -> {
                     snackbarHostState.showGainfulSnackbar(
-                        message = avatarUpdated,
+                        message = getString(Res.string.profile_avatar_updated),
                         tone = SnackbarTone.Success,
                     )
                 }

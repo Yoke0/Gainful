@@ -35,11 +35,14 @@ import com.yoke.gainful.model.UserSession
 import gainful.core.designsystem.generated.resources.ic_desktop
 import gainful.core.designsystem.generated.resources.ic_phone
 import gainful.core.designsystem.generated.resources.ic_unknown_device
+import gainful.core.designsystem.generated.resources.ic_web
 import gainful.feature.account.generated.resources.Res
 import gainful.feature.account.generated.resources.profile_current_device
 import gainful.feature.account.generated.resources.profile_session_logout
 import gainful.feature.account.generated.resources.profile_session_meta_active
 import gainful.feature.account.generated.resources.profile_session_unknown_device
+import gainful.feature.account.generated.resources.profile_session_web_browser
+import gainful.feature.account.generated.resources.profile_session_web_platform
 import gainful.feature.account.generated.resources.profile_sessions
 import gainful.feature.account.generated.resources.profile_sessions_empty
 import org.jetbrains.compose.resources.DrawableResource
@@ -98,22 +101,28 @@ private fun SessionRow(
     revoking: Boolean,
     onRevoke: () -> Unit,
 ) {
+    val presentation = sessionDevicePresentation(session.device, session.deviceInfo)
     val deviceName =
-        session.device?.model?.takeIf { it.isNotBlank() }
-            ?: session.deviceInfo?.takeIf { it.isNotBlank() }
-            ?: stringResource(Res.string.profile_session_unknown_device)
-    val platformLabel =
+        presentation.title
+            ?: if (presentation.isWebBrowser) {
+                stringResource(Res.string.profile_session_web_browser)
+            } else {
+                stringResource(Res.string.profile_session_unknown_device)
+            }
+    val deviceSummary =
         listOfNotNull(
-            platformDisplay(session.device?.platform)
-                ?: platformDisplayFromDeviceInfo(session.deviceInfo),
-            session.device?.osVersion?.takeIf { it.isNotBlank() },
-        ).joinToString(" ")
+            platformDisplay(presentation.platform),
+            presentation.osVersion,
+        ).joinToString(if (presentation.platform == "web") " · " else " ")
     val activeAt = session.lastActiveAt ?: session.createdAt
     val meta =
-        stringResource(
-            Res.string.profile_session_meta_active,
-            formatAccountTimeAgo(activeAt),
-        )
+        listOfNotNull(
+            deviceSummary.takeIf { it.isNotEmpty() },
+            stringResource(
+                Res.string.profile_session_meta_active,
+                formatAccountTimeAgo(activeAt),
+            ),
+        ).joinToString(" · ")
 
     Row(
         modifier =
@@ -135,7 +144,7 @@ private fun SessionRow(
             Icon(
                 painter =
                     painterResource(
-                        sessionDeviceIcon(session.device?.platform, session.deviceInfo),
+                        sessionDeviceIcon(presentation),
                     ),
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
@@ -153,18 +162,12 @@ private fun SessionRow(
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
                 if (session.isCurrent) {
                     AccountStatusBadge(
                         text = stringResource(Res.string.profile_current_device),
                         tone = AccountStatusTone.SUCCESS,
-                    )
-                } else if (platformLabel.isNotEmpty()) {
-                    Text(
-                        text = platformLabel,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -211,58 +214,36 @@ private fun SessionRow(
 }
 
 private fun sessionDeviceIcon(
-    platform: String?,
-    deviceInfo: String?,
+    presentation: SessionDevicePresentation,
 ): DrawableResource {
-    val value = platform.orEmpty().lowercase()
-    return when {
-        value == "android" || value == "ios" -> {
+    return when (presentation.platform) {
+        "web" -> {
+            DsRes.drawable.ic_web
+        }
+
+        "android", "ios", "ipados" -> {
             DsRes.drawable.ic_phone
         }
 
-        value == "macos" || value == "windows" || value == "linux" || value == "desktop" -> {
+        "macos", "windows", "linux", "desktop" -> {
             DsRes.drawable.ic_desktop
         }
 
         else -> {
-            val fallback = deviceInfo.orEmpty().lowercase()
-            when {
-                "android" in fallback || "ios" in fallback || "iphone" in fallback || "ipad" in fallback -> {
-                    DsRes.drawable.ic_phone
-                }
-
-                "desktop" in fallback || "windows" in fallback || "mac" in fallback || "linux" in fallback -> {
-                    DsRes.drawable.ic_desktop
-                }
-
-                else -> {
-                    DsRes.drawable.ic_unknown_device
-                }
-            }
+            if (presentation.isWebBrowser) DsRes.drawable.ic_web else DsRes.drawable.ic_unknown_device
         }
     }
 }
 
+@Composable
 private fun platformDisplay(platform: String?): String? =
-    when (platform?.lowercase()) {
+    when (platform) {
         "android" -> "Android"
         "ios" -> "iOS"
+        "ipados" -> "iPadOS"
         "macos" -> "macOS"
         "windows" -> "Windows"
         "linux" -> "Linux"
-        "other", null -> null
+        "web" -> stringResource(Res.string.profile_session_web_platform)
         else -> platform
     }
-
-private fun platformDisplayFromDeviceInfo(deviceInfo: String?): String? {
-    val value = deviceInfo.orEmpty()
-    return when {
-        value.contains("android", ignoreCase = true) -> "Android"
-        value.contains("iphone", ignoreCase = true) || value.contains("ios", ignoreCase = true) -> "iOS"
-        value.contains("ipad", ignoreCase = true) -> "iPadOS"
-        value.contains("mac", ignoreCase = true) -> "macOS"
-        value.contains("windows", ignoreCase = true) -> "Windows"
-        value.contains("linux", ignoreCase = true) -> "Linux"
-        else -> null
-    }
-}

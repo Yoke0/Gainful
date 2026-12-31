@@ -19,3 +19,5 @@ captures
 node_modules/
 
 /.tmp/
+/web/kotlin-js-store/
+/scripts/icons/package-lock.json

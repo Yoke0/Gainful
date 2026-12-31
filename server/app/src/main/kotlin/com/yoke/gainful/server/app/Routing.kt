@@ -3,6 +3,8 @@ package com.yoke.gainful.server.app
 import com.yoke.gainful.api.rest.USERS_AVATAR
 import com.yoke.gainful.server.feature.account.userRoutes
 import com.yoke.gainful.server.feature.auth.authRoutes
+import com.yoke.gainful.server.feature.auth.webAuthRoutes
+import com.yoke.gainful.server.feature.market.marketProxyRoutes
 import com.yoke.gainful.server.feature.transactions.transactionRoutes
 import com.yoke.gainful.server.feature.watchlist.watchlistRoutes
 import com.yoke.gainful.server.infra.config.AppEnv
@@ -10,6 +12,7 @@ import com.yoke.gainful.server.infra.config.CorsConfig
 import com.yoke.gainful.server.infra.config.RateLimitConfig
 import com.yoke.gainful.server.infra.config.RequestBodyConfig
 import com.yoke.gainful.server.infra.config.UploadConfig
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.config.canonicalOrigin
 import com.yoke.gainful.server.infra.http.ApiRateLimit
 import com.yoke.gainful.server.infra.http.REQUEST_ID_HEADER
@@ -64,10 +67,11 @@ private object ImmutablePublicCacheControl : CacheControl(CacheControl.Visibilit
 fun Application.configureRouting(config: RoutingConfig) {
     val uploadConfig by inject<UploadConfig>()
     val tokenConfig by inject<TokenConfig>()
+    val webSession by inject<WebSessionConfig>()
 
     configureRateLimits(config.rateLimit, tokenConfig)
     configureClientIp(config.trustedProxies)
-    configureCors(config.cors)
+    configureCors(config.cors, webSession.publicOrigin)
     install(ConditionalHeaders)
     if (config.environment == AppEnv.PRODUCTION) {
         install(SecurityHeadersPlugin)
@@ -89,10 +93,12 @@ fun Application.configureRouting(config: RoutingConfig) {
         }
 
         authRoutes()
+        webAuthRoutes()
         if (config.syncPushEnabled) {
             syncRoutes()
         }
         rateLimit(ApiRateLimit) {
+            marketProxyRoutes()
             userRoutes()
             transactionRoutes()
             watchlistRoutes()
@@ -118,7 +124,11 @@ fun Application.configureRouting(config: RoutingConfig) {
     }
 }
 
-private fun Application.configureCors(config: CorsConfig) {
+private fun Application.configureCors(
+    config: CorsConfig,
+    publicOrigin: String?,
+) {
+    val allowedOrigins = config.allowedOrigins + listOfNotNull(publicOrigin?.let(::canonicalOrigin))
     install(CORS) {
         allowMethod(HttpMethod.Put)
         allowMethod(HttpMethod.Delete)
@@ -129,8 +139,8 @@ private fun Application.configureCors(config: CorsConfig) {
         exposeHeader("X-RateLimit-Limit")
         exposeHeader("X-RateLimit-Remaining")
         exposeHeader("X-RateLimit-Reset")
-        if (config.allowedOrigins.isNotEmpty()) {
-            allowOrigins { origin -> canonicalOrigin(origin) in config.allowedOrigins }
+        if (allowedOrigins.isNotEmpty()) {
+            allowOrigins { origin -> canonicalOrigin(origin) in allowedOrigins }
         }
     }
 }

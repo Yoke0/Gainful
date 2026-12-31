@@ -1,7 +1,7 @@
 package com.yoke.gainful.database.dao
 
-import androidx.room.Room
-import androidx.room.useWriterConnection
+import androidx.room3.Room
+import androidx.room3.useWriterConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.yoke.gainful.database.GainfulDatabase
 import com.yoke.gainful.database.model.PnlCacheEntity

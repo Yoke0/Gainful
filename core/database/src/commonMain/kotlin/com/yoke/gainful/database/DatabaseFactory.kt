@@ -1,6 +1,6 @@
 package com.yoke.gainful.database
 
-import androidx.room.RoomDatabase
+import androidx.room3.RoomDatabase
 
 const val DATABASE_NAME = "gainful.db"
 

@@ -1,7 +1,8 @@
 package com.yoke.gainful.network.di
 
 import com.yoke.gainful.common.BuildConfig
-import com.yoke.gainful.ksafe.SecureTokenStorage
+import com.yoke.gainful.common.serverBaseUrl
+import com.yoke.gainful.ksafe.TokenStorage
 import com.yoke.gainful.network.createPlatformHttpClient
 import com.yoke.gainful.network.device.PlatformDeviceInfoProvider
 import com.yoke.gainful.network.device.PlatformDeviceInfoProviderImpl
@@ -47,7 +48,7 @@ val networkModule =
         }
         single<EastMoneyApi> { EastMoneyApiImpl(get(), get()) }
         single { SessionExpiryNotifier() }
-        single<SessionTokens> { DefaultSessionTokens(get<SecureTokenStorage>()) }
+        single<SessionTokens> { DefaultSessionTokens(get<TokenStorage>()) }
         single<PlatformDeviceInfoProvider> { PlatformDeviceInfoProviderImpl() }
 
         // Public client — no auth, for login/register/refresh
@@ -55,7 +56,7 @@ val networkModule =
             createPlatformHttpClient().config {
                 configureServerClient(
                     json = get<Json>(),
-                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    baseUrl = serverBaseUrl(),
                     timeouts = serverTimeouts(),
                     userAgent = platformUserAgent(),
                 )
@@ -69,7 +70,7 @@ val networkModule =
             createPlatformHttpClient().config {
                 configureServerClient(
                     json = get<Json>(),
-                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    baseUrl = serverBaseUrl(),
                     timeouts = serverTimeouts(),
                 )
                 installBearerAuth(sessionTokens, publicApi)
@@ -95,7 +96,7 @@ val networkModule =
             createPlatformHttpClient().config {
                 configureServerClient(
                     json = get<Json>(),
-                    baseUrl = BuildConfig.SERVER_BASE_URL,
+                    baseUrl = serverBaseUrl(),
                     timeouts = serverTimeouts(),
                     userAgent = platformUserAgent(),
                 )
@@ -106,7 +107,7 @@ val networkModule =
             KtorPushClient(
                 client = get(named("pushHttpClient")),
                 tokenStorage = get<SessionTokens>(),
-                baseUrl = BuildConfig.SERVER_BASE_URL,
+                baseUrl = serverBaseUrl(),
             )
         }
     }

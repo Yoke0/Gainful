@@ -126,7 +126,7 @@ fun SettingsScreen(
         onNavigateToLegal = onNavigateToLegal,
     )
 
-    if (importUiState.presentation != ImportPresentation.CLOSED) {
+    if (importUiState.presentation != ImportPresentation.CLOSED && csvConfig != null) {
         ImportSheet(
             uiState = importUiState,
             onIntent = importViewModel::onIntent,
@@ -196,7 +196,7 @@ fun SettingsScreen(
         )
     }
 
-    if (uiState.showExportSheet) {
+    if (uiState.showExportSheet && csvConfig != null) {
         ExportSheet(
             recordCount = uiState.transactionCount,
             fileName = uiState.exportFileName,

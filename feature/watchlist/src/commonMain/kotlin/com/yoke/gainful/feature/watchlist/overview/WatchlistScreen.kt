@@ -85,11 +85,10 @@ fun WatchlistScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val snackbarHostState = LocalSnackbarHostState.current
-    val operationFailedMessage = stringResource(Res.string.operation_failed)
     ObserveSnackbarEvents(
         events = viewModel.snackbarEvents,
         snackbarHostState = snackbarHostState,
-        fallbackMessage = operationFailedMessage,
+        fallbackMessage = Res.string.operation_failed,
     )
 
     WatchlistScreen(

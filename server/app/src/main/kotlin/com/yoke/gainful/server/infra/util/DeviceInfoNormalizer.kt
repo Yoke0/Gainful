@@ -8,7 +8,7 @@ object DeviceInfoNormalizer {
     private const val MAX_OS_VERSION_LENGTH = 32
     private const val MAX_APP_VERSION_LENGTH = 32
     private const val MAX_LEGACY_USER_AGENT_LENGTH = 500
-    private val allowedPlatforms = setOf("android", "ios", "macos", "windows", "linux", "other")
+    private val allowedPlatforms = setOf("android", "ios", "macos", "windows", "linux", "web", "other")
     private val whitespace = Regex("\\s+")
 
     fun normalize(device: DeviceInfo?): DeviceInfo? {

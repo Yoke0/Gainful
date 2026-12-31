@@ -24,6 +24,7 @@ project overview; the documents below go deeper.
 
 - [Development guide](development.md) — build, test, and project conventions.
 - [Desktop release guide](desktop-release.md) — desktop packaging, signing, and release checks.
+- [Web client](web.md) — browser build, required headers, Cookie sessions, and deployment.
 - [Agent guide](../AGENTS.md) — repository rules for coding agents.
 - [ViewModel recreation fix](bugfix/viewmodel-recreation-fix.md) — MIUI launch bugfix note
   (Chinese).

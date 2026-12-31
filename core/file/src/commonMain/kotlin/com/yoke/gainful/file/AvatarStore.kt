@@ -32,7 +32,7 @@ internal fun String?.safeAccountId(): String? =
 
 class FileAvatarStore(
     rootDirectory: String,
-    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val fileSystem: FileSystem,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : AvatarStore {
     private val root = rootDirectory.toPath()

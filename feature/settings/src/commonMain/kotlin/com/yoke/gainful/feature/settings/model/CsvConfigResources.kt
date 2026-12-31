@@ -1,7 +1,8 @@
 package com.yoke.gainful.feature.settings.model
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import com.yoke.gainful.model.TransactionType
 import gainful.feature.settings.generated.resources.Res
 import gainful.feature.settings.generated.resources.csv_amount_aliases
@@ -16,57 +17,46 @@ import gainful.feature.settings.generated.resources.csv_quantity_aliases
 import gainful.feature.settings.generated.resources.csv_sell_aliases
 import gainful.feature.settings.generated.resources.csv_type_aliases
 import gainful.feature.settings.generated.resources.csv_type_values
-import org.jetbrains.compose.resources.stringArrayResource
+import org.jetbrains.compose.resources.getStringArray
 
 /** Builds the localized CSV config, including header and type aliases used by auto-mapping. */
 @Composable
-fun rememberCsvConfig(): CsvConfig {
-    val headers = stringArrayResource(Res.array.csv_headers).toList()
-    val typeValues = stringArrayResource(Res.array.csv_type_values).toList()
-    val dateAliases = stringArrayResource(Res.array.csv_date_aliases).toList()
-    val codeAliases = stringArrayResource(Res.array.csv_code_aliases).toList()
-    val nameAliases = stringArrayResource(Res.array.csv_name_aliases).toList()
-    val typeAliases = stringArrayResource(Res.array.csv_type_aliases).toList()
-    val quantityAliases = stringArrayResource(Res.array.csv_quantity_aliases).toList()
-    val priceAliases = stringArrayResource(Res.array.csv_price_aliases).toList()
-    val amountAliases = stringArrayResource(Res.array.csv_amount_aliases).toList()
-    val buyAliases = stringArrayResource(Res.array.csv_buy_aliases).toList()
-    val sellAliases = stringArrayResource(Res.array.csv_sell_aliases).toList()
-    val dividendAliases = stringArrayResource(Res.array.csv_dividend_aliases).toList()
-
-    return remember(
-        headers,
-        typeValues,
-        dateAliases,
-        codeAliases,
-        nameAliases,
-        typeAliases,
-        quantityAliases,
-        priceAliases,
-        amountAliases,
-        buyAliases,
-        sellAliases,
-        dividendAliases,
-    ) {
-        CsvConfig(
-            headers = headers,
-            typeValues = typeValues,
-            headerAliases =
-                mapOf(
-                    CsvField.DATE to dateAliases,
-                    CsvField.CODE to codeAliases,
-                    CsvField.NAME to nameAliases,
-                    CsvField.TYPE to typeAliases,
-                    CsvField.QUANTITY to quantityAliases,
-                    CsvField.PRICE to priceAliases,
-                    CsvField.AMOUNT to amountAliases,
-                ),
-            typeAliases =
-                mapOf(
-                    TransactionType.BUY to buyAliases,
-                    TransactionType.SELL to sellAliases,
-                    TransactionType.DIVIDEND to dividendAliases,
-                ),
-        )
-    }
+fun rememberCsvConfig(): CsvConfig? {
+    val config by
+        produceState<CsvConfig?>(initialValue = null) {
+            val headers = getStringArray(Res.array.csv_headers)
+            val typeValues = getStringArray(Res.array.csv_type_values)
+            val dateAliases = getStringArray(Res.array.csv_date_aliases)
+            val codeAliases = getStringArray(Res.array.csv_code_aliases)
+            val nameAliases = getStringArray(Res.array.csv_name_aliases)
+            val typeAliases = getStringArray(Res.array.csv_type_aliases)
+            val quantityAliases = getStringArray(Res.array.csv_quantity_aliases)
+            val priceAliases = getStringArray(Res.array.csv_price_aliases)
+            val amountAliases = getStringArray(Res.array.csv_amount_aliases)
+            val buyAliases = getStringArray(Res.array.csv_buy_aliases)
+            val sellAliases = getStringArray(Res.array.csv_sell_aliases)
+            val dividendAliases = getStringArray(Res.array.csv_dividend_aliases)
+            value =
+                CsvConfig(
+                    headers = headers,
+                    typeValues = typeValues,
+                    headerAliases =
+                        mapOf(
+                            CsvField.DATE to dateAliases,
+                            CsvField.CODE to codeAliases,
+                            CsvField.NAME to nameAliases,
+                            CsvField.TYPE to typeAliases,
+                            CsvField.QUANTITY to quantityAliases,
+                            CsvField.PRICE to priceAliases,
+                            CsvField.AMOUNT to amountAliases,
+                        ),
+                    typeAliases =
+                        mapOf(
+                            TransactionType.BUY to buyAliases,
+                            TransactionType.SELL to sellAliases,
+                            TransactionType.DIVIDEND to dividendAliases,
+                        ),
+                )
+        }
+    return config
 }

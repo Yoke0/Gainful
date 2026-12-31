@@ -99,6 +99,9 @@ interface AuthenticatedApi {
     /** Revokes a specific session using a one-off bearer token (used for staged logins). */
     suspend fun revokeStagedSession(accessToken: String)
 
+    /** Commits a staged browser session by setting HttpOnly cookies for its bearer token. */
+    suspend fun commitWebSession(accessToken: String) = Unit
+
     /** Clears tokens cached in-memory by the auth client, forcing a fresh read from storage. */
     suspend fun clearCachedTokens()
 }

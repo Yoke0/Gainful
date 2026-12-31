@@ -20,6 +20,9 @@ kotlin {
             implementation(projects.core.common)
             implementation(libs.kotlinx.coroutines.swing)
         }
+        wasmJsMain.dependencies {
+            implementation(libs.kotlinx.browser)
+        }
         jvmTest.dependencies {
             implementation(kotlin("test"))
         }

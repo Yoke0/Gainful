@@ -1,6 +1,6 @@
 package com.yoke.gainful.database
 
-import androidx.room.TypeConverter
+import androidx.room3.ColumnTypeConverter
 import com.yoke.gainful.model.StockTrend
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -14,7 +14,7 @@ private data class StockTrendDto(
 class Converters {
     private val json = Json { ignoreUnknownKeys = true }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun fromStockTrendList(trends: List<StockTrend>): String {
         val dtos =
             trends.map {
@@ -26,7 +26,7 @@ class Converters {
         return json.encodeToString(dtos)
     }
 
-    @TypeConverter
+    @ColumnTypeConverter
     fun toStockTrendList(jsonStr: String): List<StockTrend> =
         runCatching {
             val dtos = json.decodeFromString<List<StockTrendDto>>(jsonStr)

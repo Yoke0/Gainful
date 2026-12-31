@@ -57,9 +57,11 @@ private val DarkColorScheme =
 fun GainfulTheme(
     content: @Composable () -> Unit,
 ) {
+    val fontFamily = gainfulFontFamily()
+    val typography = remember(fontFamily) { gainfulTypography(fontFamily) }
     MaterialTheme(
         colorScheme = DarkColorScheme,
-        typography = GainfulTypography,
+        typography = typography,
         shapes = GainfulShapes,
     ) {
         val onSurface = MaterialTheme.colorScheme.onSurface

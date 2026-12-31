@@ -39,6 +39,10 @@ services:
       EMAIL_SMTP_SECURITY: ${EMAIL_SMTP_SECURITY:-ssl}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      WEB_COOKIE_SECURE: ${WEB_COOKIE_SECURE:-true}
+      WEB_PUBLIC_ORIGIN: ${WEB_PUBLIC_ORIGIN:-}
+    volumes:
+      - ./data/uploads/avatars:/app/data/uploads/avatars
     depends_on:
       - postgres
 

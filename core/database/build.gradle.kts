@@ -5,7 +5,7 @@ plugins {
     alias(libs.plugins.androidx.room)
 }
 
-room {
+room3 {
     schemaDirectory("$projectDir/schemas")
 }
 
@@ -38,6 +38,13 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.androidx.sqlite.bundled)
         }
+        wasmJsMain {
+            dependencies {
+                implementation(libs.sqlite.web)
+                implementation(libs.kotlinx.browser)
+                npm("gainful-sqlite-worker", layout.projectDirectory.dir("worker").asFile)
+            }
+        }
     }
 }
 
@@ -46,4 +53,5 @@ dependencies {
     add("kspJvm", libs.room.compiler)
     add("kspIosArm64", libs.room.compiler)
     add("kspIosSimulatorArm64", libs.room.compiler)
+    add("kspWasmJs", libs.room.compiler)
 }

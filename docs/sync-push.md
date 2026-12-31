@@ -114,11 +114,11 @@ transaction and publishes them through an outbox poller.
 ## Tests
 
 ```bash
-./gradlew :api:push:allTests
+./gradlew :api:push:jvmTest
 ./gradlew :server:sync:test
 ./gradlew :server:app:test
-./gradlew :core:network:allTests
-./gradlew :core:sync:allTests
+./gradlew :core:network:jvmTest
+./gradlew :core:sync:jvmTest
 ```
 
 The server route integration tests cover two sessions, origin filtering, heartbeat

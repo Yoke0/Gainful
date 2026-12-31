@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.targets.wasm.yarn.WasmYarnRootExtension
+
 plugins {
     // this is necessary to avoid the plugins to be loaded multiple times
     // in each subproject's classloader
@@ -19,6 +21,12 @@ allprojects {
             freeCompilerArgs.add("-Xexpect-actual-classes")
         }
     }
+}
+
+gradle.projectsEvaluated {
+    rootProject.extensions.findByType(WasmYarnRootExtension::class.java)?.lockFileDirectoryProperty?.set(
+        rootProject.layout.projectDirectory.dir("web/kotlin-js-store"),
+    )
 }
 
 spotless {

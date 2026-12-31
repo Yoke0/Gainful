@@ -5,6 +5,7 @@ package com.yoke.gainful.file
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import kotlinx.cinterop.ExperimentalForeignApi
+import okio.FileSystem
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSURL
@@ -23,7 +24,7 @@ internal fun avatarCacheRootPath(): String {
 }
 
 @Composable
-actual fun rememberAvatarStore(): AvatarStore = remember { FileAvatarStore(avatarCacheRootPath()) }
+actual fun rememberAvatarStore(): AvatarStore = remember { FileAvatarStore(avatarCacheRootPath(), FileSystem.SYSTEM) }
 
 internal actual fun fileUri(path: String): String =
     NSURL.fileURLWithPath(path).absoluteString ?: "file://$path"

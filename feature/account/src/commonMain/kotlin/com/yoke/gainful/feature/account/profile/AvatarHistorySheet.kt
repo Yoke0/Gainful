@@ -67,6 +67,7 @@ import gainful.feature.account.generated.resources.avatar_history_switched
 import gainful.feature.account.generated.resources.avatar_history_title
 import gainful.feature.account.generated.resources.avatar_history_versions
 import gainful.feature.account.generated.resources.profile_avatar_change
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 
 private data class AvatarHistorySnapshot(
@@ -102,14 +103,13 @@ private fun AvatarHistorySheetHost(
     onChangeAvatar: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    val switchedMessage = stringResource(Res.string.avatar_history_switched)
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
                 AvatarHistoryEvent.Restored -> {
                     snackbarHostState.showGainfulSnackbar(
-                        message = switchedMessage,
+                        message = getString(Res.string.avatar_history_switched),
                         tone = SnackbarTone.Success,
                     )
                 }

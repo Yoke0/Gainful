@@ -14,6 +14,7 @@ kotlin {
             implementation(projects.core.data)
             implementation(projects.core.network)
             implementation(projects.core.datastore)
+            implementation(libs.datastore.core)
             implementation(projects.core.domain)
             implementation(projects.core.widget)
             implementation(libs.kotlinx.coroutines.core)
@@ -24,7 +25,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(projects.core.proto)
-            implementation(libs.datastore.preferences)
         }
     }
 }

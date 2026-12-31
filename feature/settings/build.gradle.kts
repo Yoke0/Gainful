@@ -16,6 +16,7 @@ kotlin {
             implementation(projects.core.data)
             implementation(projects.core.network)
             implementation(projects.core.datastore)
+            implementation(libs.datastore.core)
             implementation(projects.core.sync)
             implementation(projects.core.file)
             implementation(projects.feature.legal)

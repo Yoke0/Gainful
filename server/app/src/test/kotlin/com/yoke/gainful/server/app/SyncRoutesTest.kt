@@ -1,5 +1,7 @@
 package com.yoke.gainful.server.app
 
+import com.auth0.jwt.JWT
+import com.auth0.jwt.algorithms.Algorithm
 import com.yoke.gainful.api.push.v1.PushCloseCodes
 import com.yoke.gainful.api.push.v1.PushEventTypes
 import com.yoke.gainful.api.push.v1.PushProtocol
@@ -9,11 +11,15 @@ import com.yoke.gainful.api.rest.TRANSACTIONS
 import com.yoke.gainful.api.rest.USERS_ME
 import com.yoke.gainful.api.rest.WATCHLIST
 import com.yoke.gainful.server.TEST_TOKEN_CONFIG
+import com.yoke.gainful.server.feature.auth.WEB_ACCESS_COOKIE
+import com.yoke.gainful.server.infra.config.CorsConfig
+import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.database.SyncOutbox
 import com.yoke.gainful.server.infra.database.Transactions
 import com.yoke.gainful.server.infra.database.UserSessions
 import com.yoke.gainful.server.infra.database.UserWatchlists
 import com.yoke.gainful.server.infra.database.Users
+import com.yoke.gainful.server.infra.http.WEB_COOKIE_AUTH
 import com.yoke.gainful.server.infra.security.token.JwtTokenService
 import com.yoke.gainful.server.infra.security.token.TokenClaim
 import com.yoke.gainful.server.installTestServer
@@ -23,6 +29,7 @@ import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.put
@@ -31,6 +38,10 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.server.auth.authenticate
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.get
+import io.ktor.server.routing.routing
 import io.ktor.server.testing.testApplication
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
@@ -48,6 +59,7 @@ import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.SchemaUtils
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
+import java.util.Date
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,6 +68,7 @@ import kotlin.test.assertNull
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
@@ -306,6 +319,85 @@ class SyncRoutesTest {
         }
 
     @Test
+    fun `expired access token is rejected by the push auth chain`() =
+        testApplication {
+            application {
+                installTestServer(routingConfig = testRoutingConfig(syncPushEnabled = true))
+                routing {
+                    authenticate("auth-jwt", WEB_COOKIE_AUTH) {
+                        get("/test-auth") { call.respondText("ok") }
+                    }
+                }
+            }
+            val response =
+                client.get("/test-auth") {
+                    header(HttpHeaders.Authorization, "Bearer ${expiredAccessToken(sessionA)}")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+            assertNotNull(response.headers[HttpHeaders.WWWAuthenticate])
+        }
+
+    @Test
+    fun `web cookie authenticates websocket with matching origin`() =
+        testApplication {
+            application {
+                installTestServer(
+                    routingConfig = testRoutingConfig(syncPushEnabled = true),
+                    webSession = WebSessionConfig(publicOrigin = "http://localhost"),
+                )
+            }
+            val wsClient = createClient { install(WebSockets) }
+            val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+            val connected = CompletableDeferred<Unit>()
+            val job =
+                scope.launch {
+                    wsClient.webSocket(
+                        urlString = PushProtocol.EVENTS_PATH,
+                        request = {
+                            header(HttpHeaders.Cookie, "$WEB_ACCESS_COOKIE=$tokenA")
+                            header(HttpHeaders.Origin, "http://localhost")
+                            header("Sec-WebSocket-Protocol", PushProtocol.SUBPROTOCOL)
+                        },
+                    ) {
+                        connected.complete(Unit)
+                    }
+                }
+
+            withTimeout(5.seconds) { connected.await() }
+            job.cancel()
+            scope.cancel()
+            wsClient.close()
+        }
+
+    @Test
+    fun `web cookie with mismatched origin is rejected by the push auth chain`() =
+        testApplication {
+            application {
+                installTestServer(
+                    routingConfig =
+                        testRoutingConfig(
+                            cors = CorsConfig(listOf("http://evil.example")),
+                            syncPushEnabled = true,
+                        ),
+                    webSession = WebSessionConfig(publicOrigin = "http://localhost"),
+                )
+                routing {
+                    authenticate("auth-jwt", WEB_COOKIE_AUTH) {
+                        get("/test-auth") { call.respondText("ok") }
+                    }
+                }
+            }
+            val response =
+                client.get("/test-auth") {
+                    header(HttpHeaders.Cookie, "$WEB_ACCESS_COOKIE=$tokenA")
+                    header(HttpHeaders.Origin, "http://evil.example")
+                }
+
+            assertEquals(HttpStatusCode.Unauthorized, response.status)
+        }
+
+    @Test
     fun `heartbeat carries the current transaction and watchlist watermarks`() =
         testApplication {
             application {
@@ -380,6 +472,18 @@ class SyncRoutesTest {
                 TokenClaim("type", "access"),
             ),
         )
+
+    private fun expiredAccessToken(sessionId: Uuid): String =
+        JWT
+            .create()
+            .withAudience(TEST_TOKEN_CONFIG.audience)
+            .withIssuer(TEST_TOKEN_CONFIG.issuer)
+            .withExpiresAt(Date(Clock.System.now().minus(1.minutes).toEpochMilliseconds()))
+            .withSubject(userId.toString())
+            .withClaim("sid", sessionId.toString())
+            .withClaim("username", "sync-user")
+            .withClaim("type", "access")
+            .sign(Algorithm.HMAC256(TEST_TOKEN_CONFIG.secret))
 }
 
 private fun Instant.toLocalDateTimeUtc() = toLocalDateTime(TimeZone.UTC)

@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AppConfigTest {
@@ -41,6 +42,8 @@ class AppConfigTest {
         smtpConnectionTimeoutMillis: Long = 10_000,
         smtpTimeoutMillis: Long = 30_000,
         smtpWriteTimeoutMillis: Long = 30_000,
+        webCookieSecure: String? = "true",
+        webPublicOrigin: String? = null,
     ): MapApplicationConfig {
         val values =
             mutableListOf(
@@ -113,7 +116,38 @@ class AppConfigTest {
         if (uploadMaxRequestSizeBytes != null) {
             values += "upload.maxRequestSizeBytes" to uploadMaxRequestSizeBytes.toString()
         }
+        if (webCookieSecure != null) {
+            values += "web.cookieSecure" to webCookieSecure
+        }
+        if (webPublicOrigin != null) {
+            values += "web.publicOrigin" to webPublicOrigin
+        }
         return MapApplicationConfig(values)
+    }
+
+    @Test
+    fun `web session config validates secure cookies and public origin`() {
+        val defaults = loadConfig(config()).webSession
+        assertTrue(defaults.secureCookies)
+        assertNull(defaults.publicOrigin)
+
+        val development =
+            loadConfig(
+                config(
+                    env = "development",
+                    webCookieSecure = "FALSE",
+                    webPublicOrigin = "http://localhost:8081",
+                ),
+            ).webSession
+        assertFalse(development.secureCookies)
+        assertEquals("http://localhost:8081", development.publicOrigin)
+
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(webCookieSecure = "maybe"))
+        }
+        assertFailsWith<IllegalArgumentException> {
+            loadConfig(config(env = "production", webPublicOrigin = "http://public.example"))
+        }
     }
 
     @Test

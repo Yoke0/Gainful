@@ -12,6 +12,7 @@ import com.yoke.gainful.server.feature.auth.VerificationService
 import com.yoke.gainful.server.feature.transactions.TransactionService
 import com.yoke.gainful.server.feature.watchlist.WatchlistService
 import com.yoke.gainful.server.infra.config.AppConfig
+import com.yoke.gainful.server.infra.config.AppEnv
 import com.yoke.gainful.server.infra.email.EmailOutboxService
 import com.yoke.gainful.server.infra.email.EmailOutboxWorker
 import com.yoke.gainful.server.infra.email.EmailOutboxWorkerConfig
@@ -40,6 +41,8 @@ import org.koin.dsl.module
 
 fun serverModule(config: AppConfig) =
     module {
+        single<AppEnv> { config.environment }
+        single { config.webSession }
         single { config.jwt }
         single { config.upload }
         single { config.password }

@@ -24,8 +24,12 @@ import com.yoke.gainful.api.rest.RegisterStartRequest
 import com.yoke.gainful.api.rest.RegisterStartResponse
 import com.yoke.gainful.api.rest.ResendCodeRequest
 import com.yoke.gainful.api.rest.VerifyCodeRequest
+import com.yoke.gainful.api.rest.WEB_AUTH_LOGIN
+import com.yoke.gainful.api.rest.WEB_AUTH_REFRESH
+import com.yoke.gainful.api.rest.WEB_AUTH_REGISTER_VERIFY
 import com.yoke.gainful.network.exception.RefreshTokenExpiredException
 import com.yoke.gainful.network.exception.StaleSessionRefreshException
+import com.yoke.gainful.network.usesWebCookieAuth
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -45,6 +49,7 @@ internal class PublicApiImpl(
     private val rejectedRefreshToken = MutableStateFlow<String?>(null)
 
     override suspend fun register(request: RegisterRequest): AuthResponse {
+        rejectedRefreshToken.value = null
         val resp: AuthResponse =
             client.post(AUTH_REGISTER) {
                 contentType(ContentType.Application.Json)
@@ -61,8 +66,9 @@ internal class PublicApiImpl(
         }.body()
 
     override suspend fun verifyRegistration(request: VerifyCodeRequest): AuthResponse {
+        rejectedRefreshToken.value = null
         val resp: AuthResponse =
-            client.post(AUTH_REGISTER_VERIFY) {
+            client.post(if (usesWebCookieAuth()) WEB_AUTH_REGISTER_VERIFY else AUTH_REGISTER_VERIFY) {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }.body()
@@ -77,8 +83,9 @@ internal class PublicApiImpl(
         }.body()
 
     override suspend fun login(request: LoginRequest): AuthResponse {
+        rejectedRefreshToken.value = null
         val resp: AuthResponse =
-            client.post(AUTH_LOGIN) {
+            client.post(if (usesWebCookieAuth()) WEB_AUTH_LOGIN else AUTH_LOGIN) {
                 contentType(ContentType.Application.Json)
                 setBody(request)
             }.body()
@@ -117,10 +124,14 @@ internal class PublicApiImpl(
         }
         try {
             val resp: RefreshTokenResponse =
-                client.post(AUTH_REFRESH) {
-                    contentType(ContentType.Application.Json)
-                    setBody(RefreshTokenRequest(refreshToken))
-                }.body()
+                if (usesWebCookieAuth()) {
+                    client.post(WEB_AUTH_REFRESH).body()
+                } else {
+                    client.post(AUTH_REFRESH) {
+                        contentType(ContentType.Application.Json)
+                        setBody(RefreshTokenRequest(refreshToken))
+                    }.body()
+                }
             if (!tokenStorage.rotateTokens(refreshToken, resp.accessToken, resp.refreshToken)) {
                 throw StaleSessionRefreshException(refreshToken)
             }
@@ -141,6 +152,7 @@ internal class PublicApiImpl(
 
     override suspend fun logout() {
         // Local logout only — server-side session revocation happens via the authenticated client.
+        rejectedRefreshToken.value = null
         tokenStorage.clearTokens()
     }
 

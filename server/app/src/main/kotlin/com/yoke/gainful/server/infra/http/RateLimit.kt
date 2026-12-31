@@ -88,12 +88,21 @@ fun Application.configureClientIp(trustedProxies: Set<String>) {
 
     install(XForwardedHeaders) {
         hostHeaders.clear()
-        protoHeaders.clear()
         httpsFlagHeaders.clear()
         portHeaders.clear()
         extractEdgeProxy { connectionPoint, headers ->
             val peer = canonicalHostAddress(connectionPoint.remoteAddress) ?: return@extractEdgeProxy
             if (peer !in normalizedTrustedProxies) return@extractEdgeProxy
+            headers.protoHeader
+                ?.split(',')
+                ?.firstOrNull()
+                ?.trim()
+                ?.takeIf { it == "http" || it == "https" }
+                ?.let { scheme ->
+                    connectionPoint.scheme = scheme
+                    val port = if (scheme == "https") 443 else 80
+                    connectionPoint.serverPort = port
+                }
             val forwardedFor =
                 headers.forHeader
                     ?.split(',')
