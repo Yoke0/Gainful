@@ -11,6 +11,8 @@ internal fun Project.configureMacDesktopPackaging() {
     val projectRef = this
     val copyMacLocalizations =
         tasks.register<Copy>("copyMacLocalizations") {
+            group = "desktop"
+            description = "Copies macOS localizations into the application bundle"
             dependsOn("createDistributable")
             from(projectRef.file("src/main/macos/Resources"))
             into(
@@ -21,40 +23,44 @@ internal fun Project.configureMacDesktopPackaging() {
         }
 
     val macSign =
-        providers.gradleProperty("compose.desktop.mac.sign").map { it.toBoolean() }.orElse(false).get()
-    val macSigningIdentity = providers.gradleProperty("compose.desktop.mac.signing.identity").orNull
-    val macSigningKeychain = providers.gradleProperty("compose.desktop.mac.signing.keychain").orNull
+        providers.gradleProperty("compose.desktop.mac.sign").map { it.toBoolean() }.orElse(false)
+    val macSigningIdentity = providers.gradleProperty("compose.desktop.mac.signing.identity")
+    val macSigningKeychain = providers.gradleProperty("compose.desktop.mac.signing.keychain")
     val macEntitlements = file("src/main/macos/entitlements.plist")
-    val macAppDir =
-        layout.buildDirectory.dir("compose/binaries/main/app/$DESKTOP_APP_NAME.app").get().asFile
+    val macAppDir = layout.buildDirectory.dir("compose/binaries/main/app/$DESKTOP_APP_NAME.app")
 
     val resignMacApp =
         tasks.register<Exec>("resignMacApp") {
+            group = "desktop"
+            description = "Re-signs the macOS application bundle"
             dependsOn(copyMacLocalizations)
-            val command = mutableListOf("codesign", "--force", "--sign")
-            if (macSign) {
-                val identity =
-                    macSigningIdentity
-                        ?: throw GradleException(
-                            "compose.desktop.mac.signing.identity is required when compose.desktop.mac.sign is true",
+            doFirst {
+                val command = mutableListOf("codesign", "--force", "--sign")
+                if (macSign.get()) {
+                    val identity =
+                        macSigningIdentity.orNull
+                            ?: throw GradleException(
+                                "compose.desktop.mac.signing.identity is required when compose.desktop.mac.sign is true",
+                            )
+                    command += identity
+                    command +=
+                        listOf(
+                            "--options",
+                            "runtime",
+                            "--timestamp",
+                            "--entitlements",
+                            macEntitlements.absolutePath,
                         )
-                command += identity
-                command +=
-                    listOf(
-                        "--options",
-                        "runtime",
-                        "--timestamp",
-                        "--entitlements",
-                        macEntitlements.absolutePath,
-                    )
-                if (macSigningKeychain != null) {
-                    command += listOf("--keychain", macSigningKeychain)
+                    val keychain = macSigningKeychain.orNull
+                    if (keychain != null) {
+                        command += listOf("--keychain", keychain)
+                    }
+                } else {
+                    command += "-"
                 }
-            } else {
-                command += "-"
+                command += macAppDir.get().asFile.absolutePath
+                commandLine(command)
             }
-            command += macAppDir.absolutePath
-            commandLine(command)
         }
 
     tasks.matching { it.name == "packageDmg" }.configureEach {

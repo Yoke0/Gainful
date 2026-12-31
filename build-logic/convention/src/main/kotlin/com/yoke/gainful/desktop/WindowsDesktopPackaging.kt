@@ -20,24 +20,20 @@ internal fun Project.configureWindowsDesktopPackaging() {
             .environmentVariable("SIGNTOOL_PATH")
             .map { it.ifBlank { "signtool" } }
             .orElse("signtool")
-    val appExe =
-        layout.buildDirectory
-            .file("compose/binaries/main/app/$DESKTOP_APP_NAME/$DESKTOP_APP_NAME.exe")
-            .get()
-            .asFile
+    val appExe = layout.buildDirectory.file("compose/binaries/main/app/$DESKTOP_APP_NAME/$DESKTOP_APP_NAME.exe")
     val msiFile =
         layout.buildDirectory
             .file("compose/binaries/main/msi/$DESKTOP_APP_NAME-${project.property("VERSION_NAME")}.msi")
-            .get()
-            .asFile
     val shortcutLocalizationScript = rootProject.file("scripts/localize-windows-shortcuts.ps1")
 
     val signWindowsAppImage =
         tasks.register<Exec>("signWindowsAppImage") {
+            group = "desktop"
+            description = "Signs the Windows application executable"
             dependsOn("createDistributable")
             onlyIf { windowsSigningCert.isPresent }
-            val cert = windowsSigningCert.orNull
-            if (cert != null) {
+            doFirst {
+                val cert = windowsSigningCert.orNull ?: return@doFirst
                 commandLine(
                     listOf(
                         signtool.get(),
@@ -52,7 +48,7 @@ internal fun Project.configureWindowsDesktopPackaging() {
                         cert,
                         "/p",
                         windowsSigningPassword.orNull.orEmpty(),
-                        appExe.absolutePath,
+                        appExe.get().asFile.absolutePath,
                     ),
                 )
             }
@@ -66,18 +62,22 @@ internal fun Project.configureWindowsDesktopPackaging() {
 
     val localizeWindowsShortcuts =
         tasks.register<Exec>("localizeWindowsShortcuts") {
+            group = "desktop"
+            description = "Localizes Windows shortcuts in the generated .msi package"
             dependsOn("packageMsi")
             inputs.file(shortcutLocalizationScript)
             workingDir(projectRef.projectDir)
-            commandLine(
-                "powershell",
-                "-NoProfile",
-                "-ExecutionPolicy",
-                "Bypass",
-                "-File",
-                shortcutLocalizationScript.absolutePath,
-                msiFile.absolutePath,
-            )
+            doFirst {
+                commandLine(
+                    "powershell",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    shortcutLocalizationScript.absolutePath,
+                    msiFile.get().asFile.absolutePath,
+                )
+            }
             // The script patches the MSI in place and is idempotent.
             outputs.upToDateWhen { false }
         }
@@ -87,10 +87,12 @@ internal fun Project.configureWindowsDesktopPackaging() {
     }
 
     tasks.register<Exec>("signWindowsMsi") {
+        group = "desktop"
+        description = "Signs the generated Windows .msi package"
         dependsOn("packageMsi", localizeWindowsShortcuts)
         onlyIf { windowsSigningCert.isPresent }
-        val cert = windowsSigningCert.orNull
-        if (cert != null) {
+        doFirst {
+            val cert = windowsSigningCert.orNull ?: return@doFirst
             commandLine(
                 listOf(
                     signtool.get(),
@@ -105,7 +107,7 @@ internal fun Project.configureWindowsDesktopPackaging() {
                     cert,
                     "/p",
                     windowsSigningPassword.orNull.orEmpty(),
-                    msiFile.absolutePath,
+                    msiFile.get().asFile.absolutePath,
                 ),
             )
         }

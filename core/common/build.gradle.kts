@@ -4,24 +4,37 @@ plugins {
     alias(libs.plugins.gainful.kmp.android.library)
 }
 
-val versionNameValue = property("VERSION_NAME").toString()
-
+val localPropertiesFile = rootProject.layout.projectDirectory.file("local.properties")
+val localPropertiesPath = localPropertiesFile.asFile.absolutePath
 val localProps =
-    Properties().apply {
-        val file = rootProject.file("local.properties")
-        if (file.exists()) {
-            file.inputStream().use { load(it) }
+    providers.provider {
+        Properties().apply {
+            val file = File(localPropertiesPath)
+            if (file.exists()) {
+                file.inputStream().use { load(it) }
+            }
         }
     }
-val serverBaseUrlValue = localProps.getProperty("SERVER_BASE_URL", "")
+val serverBaseUrlProvider = localProps.map { it.getProperty("SERVER_BASE_URL", "") }
 // Optional local.properties overrides; defaults are 10s connect, 30s request and 30s socket.
-val httpConnectTimeoutMsValue = localProps.getProperty("HTTP_CONNECT_TIMEOUT_MS", "10000").toLong()
-val httpRequestTimeoutMsValue = localProps.getProperty("HTTP_REQUEST_TIMEOUT_MS", "30000").toLong()
-val httpSocketTimeoutMsValue = localProps.getProperty("HTTP_SOCKET_TIMEOUT_MS", "30000").toLong()
-
-require(httpConnectTimeoutMsValue > 0) { "HTTP_CONNECT_TIMEOUT_MS must be positive" }
-require(httpRequestTimeoutMsValue > 0) { "HTTP_REQUEST_TIMEOUT_MS must be positive" }
-require(httpSocketTimeoutMsValue > 0) { "HTTP_SOCKET_TIMEOUT_MS must be positive" }
+val httpConnectTimeoutMsProvider =
+    localProps.map {
+        it.getProperty("HTTP_CONNECT_TIMEOUT_MS", "10000").toLong().also { value ->
+            require(value > 0) { "HTTP_CONNECT_TIMEOUT_MS must be positive" }
+        }
+    }
+val httpRequestTimeoutMsProvider =
+    localProps.map {
+        it.getProperty("HTTP_REQUEST_TIMEOUT_MS", "30000").toLong().also { value ->
+            require(value > 0) { "HTTP_REQUEST_TIMEOUT_MS must be positive" }
+        }
+    }
+val httpSocketTimeoutMsProvider =
+    localProps.map {
+        it.getProperty("HTTP_SOCKET_TIMEOUT_MS", "30000").toLong().also { value ->
+            require(value > 0) { "HTTP_SOCKET_TIMEOUT_MS must be positive" }
+        }
+    }
 
 kotlin {
     sourceSets {
@@ -84,23 +97,20 @@ abstract class GenerateBuildConfigTask : DefaultTask() {
 
 val generateBuildConfig =
     tasks.register<GenerateBuildConfigTask>("generateBuildConfig") {
+        group = "build"
         description = "Generates BuildConfig.kt with app version"
-        versionName.set(versionNameValue)
-        serverBaseUrl.set(serverBaseUrlValue)
-        httpConnectTimeoutMs.set(httpConnectTimeoutMsValue)
-        httpRequestTimeoutMs.set(httpRequestTimeoutMsValue)
-        httpSocketTimeoutMs.set(httpSocketTimeoutMsValue)
+        versionName.set(providers.gradleProperty("VERSION_NAME"))
+        serverBaseUrl.set(serverBaseUrlProvider)
+        httpConnectTimeoutMs.set(httpConnectTimeoutMsProvider)
+        httpRequestTimeoutMs.set(httpRequestTimeoutMsProvider)
+        httpSocketTimeoutMs.set(httpSocketTimeoutMsProvider)
         outputDir.set(layout.buildDirectory.dir("generated/buildconfig"))
     }
-
-tasks.matching { it.name.startsWith("compileKotlin") }.configureEach {
-    dependsOn(generateBuildConfig)
-}
 
 kotlin {
     sourceSets {
         commonMain {
-            kotlin.srcDir(generateBuildConfig.map { layout.buildDirectory.dir("generated/buildconfig") })
+            kotlin.srcDir(generateBuildConfig.flatMap { it.outputDir })
         }
     }
 }
