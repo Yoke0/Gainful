@@ -203,6 +203,10 @@ data class WebSessionConfig(
     val publicOrigin: String? = null,
 )
 
+data class AdminConfig(
+    val emails: Set<String> = emptySet(),
+)
+
 data class AppConfig(
     val database: DatabaseConfig,
     val jwt: TokenConfig,
@@ -217,6 +221,8 @@ data class AppConfig(
     val email: EmailConfig,
     val syncPushEnabled: Boolean = true,
     val webSession: WebSessionConfig = WebSessionConfig(),
+    val admin: AdminConfig = AdminConfig(),
+    val version: String = "dev",
 )
 
 fun loadConfig(): AppConfig = loadConfig(HoconApplicationConfig(ConfigFactory.load()))
@@ -452,6 +458,30 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
                     },
         )
 
+    val adminEmails =
+        config
+            .propertyOrNull("admin.emails")
+            ?.getString()
+            .orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .map { value ->
+                val normalized = AccountRules.normalizeEmail(value)
+                require(AccountRules.isValidEmail(normalized)) {
+                    "admin.emails (ADMIN_EMAILS) contains an invalid email address: '$value'."
+                }
+                normalized
+            }.toSet()
+    val admin = AdminConfig(emails = adminEmails)
+    val version =
+        config
+            .propertyOrNull("app.version")
+            ?.getString()
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.startsWith("@") }
+            ?: "dev"
+
     return AppConfig(
         database = database,
         jwt = jwt,
@@ -466,6 +496,8 @@ internal fun loadConfig(config: ApplicationConfig): AppConfig {
         email = email,
         syncPushEnabled = syncPushEnabled,
         webSession = webSession,
+        admin = admin,
+        version = version,
     )
 }
 

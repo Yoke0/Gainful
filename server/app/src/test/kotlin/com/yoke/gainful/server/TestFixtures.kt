@@ -7,12 +7,17 @@ import com.yoke.gainful.server.feature.account.AvatarImageProcessor
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
+import com.yoke.gainful.server.feature.admin.AdminAuditService
+import com.yoke.gainful.server.feature.admin.AdminGuard
+import com.yoke.gainful.server.feature.admin.AdminService
+import com.yoke.gainful.server.feature.admin.AdminSystemInfo
 import com.yoke.gainful.server.feature.auth.AuthService
 import com.yoke.gainful.server.feature.auth.LoginAttemptService
 import com.yoke.gainful.server.feature.auth.VerificationConfig
 import com.yoke.gainful.server.feature.auth.VerificationService
 import com.yoke.gainful.server.feature.transactions.TransactionService
 import com.yoke.gainful.server.feature.watchlist.WatchlistService
+import com.yoke.gainful.server.infra.config.AdminConfig
 import com.yoke.gainful.server.infra.config.ApiRateLimitConfig
 import com.yoke.gainful.server.infra.config.AppEnv
 import com.yoke.gainful.server.infra.config.CorsConfig
@@ -129,6 +134,7 @@ internal fun Application.installTestServer(
     verificationCode: String = TEST_VERIFICATION_CODE,
     verificationConfig: VerificationConfig = VerificationConfig(),
     webSession: WebSessionConfig = WebSessionConfig(),
+    adminEmails: Set<String> = emptySet(),
 ) {
     install(ContentNegotiation) { json() }
     configureRequestId()
@@ -219,6 +225,25 @@ internal fun Application.installTestServer(
                 }
                 single { UserService(get()) }
                 single { SessionService(get(), get()) }
+                single { AdminConfig(adminEmails) }
+                single {
+                    AdminSystemInfo(
+                        environment = routingConfig.environment.name.lowercase(),
+                        version = "test",
+                        dbDriver = "org.h2.Driver",
+                        emailProvider = "logging",
+                        syncPushEnabled = routingConfig.syncPushEnabled,
+                        accessTtlSeconds = 600,
+                        refreshTtlSeconds = 2_592_000,
+                        apiRateLimit = routingConfig.rateLimit.api.authenticated.limit,
+                        apiRateLimitWindowSeconds = routingConfig.rateLimit.api.authenticated.windowMillis / 1_000,
+                        jsonBodyMaxBytes = routingConfig.requestBody.jsonMaxBytes,
+                        avatarMaxBytes = uploadConfig.maxFileSizeBytes,
+                    )
+                }
+                single { AdminAuditService(get(), clock) }
+                single { AdminGuard(get(), get()) }
+                single { AdminService(get(), get(), get(), clock) }
                 single { TransactionService(syncHints = get()) }
                 single { WatchlistService(syncHints = get()) }
                 single { AvatarService(get(), get(), get(), get()) }

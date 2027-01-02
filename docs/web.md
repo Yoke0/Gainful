@@ -70,6 +70,32 @@ example `https://app.example.com`) so Web auth and WebSocket Origin checks use t
 scheme and host. That origin is also accepted by the CORS plugin; `CORS_ALLOWED_ORIGINS` remains
 available for any additional browser origins.
 
+## Admin console
+
+The internal admin console lives in `web/admin/` as plain HTML, CSS and ES modules with no npm
+build, third-party library or CDN. It is separate from the Compose `:web:app` bundle. The server
+build copies `web/admin` into the `admin/` resource package and Ktor serves it at `/admin/`
+(`/admin` redirects to `/admin/`) on the same origin as `/api/admin/*`; no Caddy change is
+needed. Admin responses and assets are sent with `Cache-Control: no-store`, a restrictive
+Content-Security-Policy, and the existing security headers.
+
+Only accounts whose normalized email is listed in `ADMIN_EMAILS` and whose email is verified can
+use the console; the allowlist, active session and admin checks run on every request. The console
+logs in through the existing `/api/web/auth/login` + `/commit` cookie flow, keeps the access
+token only in memory and sends it as a Bearer token on admin API requests, and obtains a new one
+through the refresh cookie on 401 or page reload. It never stores tokens in browser storage and
+never places identifiers in the URL.
+
+For local development:
+
+```bash
+ADMIN_EMAILS=you@example.com WEB_COOKIE_SECURE=false APP_ENV=development ./gradlew :server:app:run
+# open http://127.0.0.1:8080/admin/ (API and database setup as in server/README.md)
+```
+
+Admin actions are written to `admin_audit_logs` (migration `V15`). See
+[server/README.md](../server/README.md) for the endpoint list, scope and deferred capabilities.
+
 ## Browser session
 
 The Web client calls dedicated `/api/web/auth/*` endpoints. Login and registration verification

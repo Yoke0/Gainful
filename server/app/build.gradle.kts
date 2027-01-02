@@ -125,6 +125,9 @@ tasks.named("flywayMigrate") {
 }
 
 tasks.processResources {
+    from(rootProject.file("web/admin")) {
+        into("admin")
+    }
     filter<org.apache.tools.ant.filters.ReplaceTokens>(
         "tokens" to mapOf("VERSION_NAME" to providers.gradleProperty("VERSION_NAME").get()),
     )

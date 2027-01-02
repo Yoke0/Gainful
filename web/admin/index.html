@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>盈迹管理台</title>
+  <link rel="icon" type="image/svg+xml" href="assets/app-icon.svg">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <a class="skip-link" href="#pageContent">跳到主要内容</a>
+  <div class="app hidden" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="主导航">
+      <div class="brand-row">
+        <div class="brand">
+          <img class="brand-mark" src="assets/app-icon.svg" alt="">
+          <div class="brand-text">
+            <div class="brand-title">盈迹 <span class="brand-pill">管理台</span></div>
+            <div class="brand-caption">GAINFUL OPS</div>
+          </div>
+        </div>
+        <button class="icon-btn collapse-btn" id="collapseBtn" type="button" aria-label="收起侧边栏" title="收起侧边栏" aria-controls="sidebar" aria-expanded="true"></button>
+      </div>
+      <nav class="nav">
+        <div class="nav-group">
+          <div class="nav-group-title">工作台</div>
+          <button class="nav-item active" type="button" data-page="overview"><span class="nav-icon" data-icon="grid"></span><span class="nav-label">总览</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">运营</div>
+          <button class="nav-item" type="button" data-page="users"><span class="nav-icon" data-icon="users"></span><span class="nav-label">用户与账户</span></button>
+          <button class="nav-item" type="button" data-page="sessions"><span class="nav-icon" data-icon="monitor"></span><span class="nav-label">在线会话</span></button>
+          <button class="nav-item" type="button" data-page="transactions"><span class="nav-icon" data-icon="receipt"></span><span class="nav-label">交易数据</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">治理</div>
+          <button class="nav-item" type="button" data-page="admins"><span class="nav-icon" data-icon="shield"></span><span class="nav-label">管理员</span></button>
+        </div>
+        <div class="nav-group">
+          <div class="nav-group-title">系统</div>
+          <button class="nav-item" type="button" data-page="emails"><span class="nav-icon" data-icon="mail"></span><span class="nav-label">邮件队列</span><span class="nav-badge hidden" id="navEmailBadge">0</span></button>
+          <button class="nav-item" type="button" data-page="audit"><span class="nav-icon" data-icon="shield"></span><span class="nav-label">审计日志</span></button>
+          <button class="nav-item" type="button" data-page="system"><span class="nav-icon" data-icon="server"></span><span class="nav-label">系统状态</span></button>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="profile">
+          <div class="avatar" id="profileInitial">A</div>
+          <div class="profile-info">
+            <div class="profile-name" id="profileName">管理员</div>
+            <div class="profile-role">白名单管理员</div>
+          </div>
+          <button class="icon-btn" id="logoutBtn" type="button" aria-label="退出登录" title="退出登录"></button>
+        </div>
+      </div>
+    </aside>
+    <div class="sidebar-scrim" id="sidebarScrim"></div>
+    <div class="shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu" id="mobileMenuBtn" type="button" aria-label="打开导航" aria-controls="sidebar" aria-expanded="false"></button>
+          <div class="crumb"><span class="crumb-root">管理台</span><span class="crumb-sep">/</span><span id="crumbCurrent">总览</span></div>
+        </div>
+        <div class="topbar-right">
+          <div class="service-chip" id="serviceChip"><span class="pulse-dot"></span><span id="serviceText">服务正常</span></div>
+          <div class="updated">更新于 <span id="updatedAt">--:--:--</span></div>
+          <span class="privacy-chip" title="邮箱与 IP 由服务端脱敏"><span class="chip-icon" data-icon="lock"></span><span>已脱敏</span></span>
+          <button class="icon-btn" id="refreshBtn" type="button" aria-label="刷新数据" title="刷新数据"></button>
+        </div>
+      </header>
+      <div class="loading-bar" id="loadingBar" aria-hidden="true"></div>
+      <main class="content" id="pageContent" tabindex="-1"></main>
+    </div>
+  </div>
+  <section class="login-screen hidden" id="loginScreen" aria-label="管理员登录">
+    <div class="login-art">
+      <div class="login-brand">
+        <img class="brand-mark" src="assets/app-icon.svg" alt="">
+        <div>
+          <div class="brand-title">盈迹 <span class="brand-pill">管理台</span></div>
+          <div class="brand-caption">GAINFUL OPS</div>
+        </div>
+      </div>
+      <div class="login-copy">
+        <p class="eyebrow">GAINFUL ADMIN</p>
+        <h1>让每一次增长，<br>都有迹可循。</h1>
+        <p>把用户、会话、交易聚合与投递队列收拢到一个安静、清晰的工作台里。</p>
+      </div>
+    </div>
+    <div class="login-panel">
+      <form class="login-card" id="loginForm" novalidate>
+        <h2>登录管理台</h2>
+        <p class="lead">使用白名单管理员账号进入。非管理员账号无法访问。</p>
+        <label class="form-label" for="loginUsername">用户名或邮箱</label>
+        <input class="input" id="loginUsername" name="username" type="text" autocomplete="username" required>
+        <label class="form-label" for="loginPassword">密码</label>
+        <input class="input" id="loginPassword" name="password" type="password" autocomplete="current-password" required>
+        <div class="form-error hidden" id="loginError" role="alert"></div>
+        <button class="btn btn-primary login-submit" id="loginSubmit" type="submit">进入管理台</button>
+      </form>
+    </div>
+  </section>
+  <div id="drawerHost"></div>
+  <div id="modalHost"></div>
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+  <noscript><p class="noscript">盈迹管理台需要启用 JavaScript。</p></noscript>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

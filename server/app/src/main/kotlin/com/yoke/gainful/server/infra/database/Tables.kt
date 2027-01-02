@@ -21,6 +21,10 @@ object Users : Table("users") {
     val updatedAt = datetime("updated_at").defaultExpression(CurrentDateTime)
 
     override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, createdAt)
+    }
 }
 
 object Files : Table("files") {
@@ -94,6 +98,7 @@ object UserSessions : Table("user_sessions") {
 
     init {
         index(false, userId)
+        index(false, isRevoked, expiresAt)
     }
 }
 
@@ -213,5 +218,27 @@ object SyncOutbox : Table("sync_outbox") {
     init {
         index(false, createdAt)
         index(false, userId)
+    }
+}
+
+object AdminAuditLogs : Table("admin_audit_logs") {
+    val id = long("id").autoIncrement()
+    val actorUserId = reference("actor_user_id", Users.id, onDelete = ReferenceOption.SET_NULL).nullable()
+    val actorUsername = varchar("actor_username", 50)
+    val action = varchar("action", 64)
+    val targetType = varchar("target_type", 32)
+    val targetId = varchar("target_id", 64).nullable()
+    val reason = varchar("reason", 500).nullable()
+    val metadata = text("metadata").nullable()
+    val sourceIp = varchar("source_ip", 45).nullable()
+    val createdAt = datetime("created_at").defaultExpression(CurrentDateTime)
+
+    override val primaryKey = PrimaryKey(id)
+
+    init {
+        index(false, createdAt)
+        index(false, actorUserId, createdAt)
+        index(false, action, createdAt)
+        index(false, targetType, targetId, createdAt)
     }
 }

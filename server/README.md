@@ -44,6 +44,7 @@ Operational config lives in `application.conf`, overridable via env vars:
 | `UPLOAD_DIR` | `data/uploads/avatars`              | Avatar storage path  |
 | `CORS_ALLOWED_ORIGINS` | `""`                      | Comma-separated browser origins allowed to call the API; empty denies all cross-origin requests except `WEB_PUBLIC_ORIGIN` when configured |
 | `TRUSTED_PROXIES` | `""`                          | Comma-separated proxy IP addresses trusted for `X-Forwarded-For`; empty ignores forwarded headers. Use IPv4/IPv6 literals (no hostnames, CIDRs, ports, or wildcards) |
+| `ADMIN_EMAILS` | `""`                            | Comma-separated, normalized allowlist of administrator accounts for `/admin/` and `/api/admin/*`; empty disables the admin console, non-empty invalid addresses fail startup |
 | `WEB_COOKIE_SECURE` | `true`                     | Set `false` only for an explicit HTTP dev/demo deployment; production Web sessions should use HTTPS and Secure cookies |
 | `WEB_PUBLIC_ORIGIN` | `""`                       | Public http(s) origin used for Web auth and WebSocket Origin checks behind a TLS-terminating reverse proxy, for example `https://app.example.com` |
 | `SYNC_PUSH_ENABLED` | `true`                     | Enables the WebSocket push endpoint; set to `false` to disable it and make clients fall back to polling |
@@ -137,6 +138,25 @@ All transaction time fields (`tradeDate`, `createdAt`, `updatedAt`, `deletedAt`)
 
 ### Static Files
 - `GET /avatars/{filename}` — Avatar file access
+- `GET /admin/` — Same-origin static admin console (assets from `web/admin`, embedded into the server JAR); requires an allowlisted verified account for its API calls. Served with `Cache-Control: no-store` and a restrictive Content Security Policy. `GET /admin` redirects to `/admin/`.
+
+### Admin
+
+All admin endpoints require an authenticated, email-verified account whose normalized email is in `ADMIN_EMAILS` and an active session; otherwise they return 401/403. List/search/filter work is server-side; emails, IPs and sources are masked by the server. State-changing endpoints require a non-blank `reason` (1–500 characters).
+
+- `GET /api/admin/me` — Current administrator with masked email
+- `GET /api/admin/overview` — User/session/transaction/email counts, 14-day registration trend, active device groups, recent admin audit, queue sync metadata
+- `GET /api/admin/users?page=&pageSize=&q=&verified=&active=` — Paginated masked user list (last active is the latest session activity)
+- `GET /api/admin/users/{userId}` — Masked user detail with active sessions and recent audit; writes `user.viewed`
+- `GET /api/admin/sessions?page=&pageSize=&q=&status=&platform=` — Paginated session list with masked IP
+- `POST /api/admin/sessions/{sessionId}/revoke` — Revoke one active session (current session returns 409); body `{"reason":"..."}`; writes `session.revoked`
+- `POST /api/admin/users/{userId}/sessions/revoke-all` — Revoke active sessions for a user; excludes the caller's current session when targeting self; body `{"reason":"..."}`; writes `user.sessions_revoked`
+- `GET /api/admin/transactions/summary` — Aggregate counts and asset/type distributions only (no users, amounts, prices or transaction IDs)
+- `GET /api/admin/email-outbox?page=&pageSize=&q=&status=` — Read-only outbox list with masked recipient and sanitized error; never returns payloads
+- `GET /api/admin/audit?page=&pageSize=&q=&category=&action=` — Admin audit log with masked source IP
+- `GET /api/admin/system` — Non-secret runtime configuration summary
+
+Application-level admin actions are recorded in `admin_audit_logs` (added by migration `V15`). Successful admin logins/logouts are audited through the existing Web auth routes. Admin console source lives in `web/admin/`; the server build copies it into the `admin/` resource package.
 
 ### Sync push
 

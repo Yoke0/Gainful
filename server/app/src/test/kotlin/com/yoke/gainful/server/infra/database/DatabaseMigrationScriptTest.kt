@@ -1,5 +1,6 @@
 package com.yoke.gainful.server.infra.database
 
+import com.yoke.gainful.server.infra.database.AdminAuditLogs
 import com.yoke.gainful.server.infra.database.EmailOutbox
 import com.yoke.gainful.server.infra.database.EmailVerificationChallenges
 import com.yoke.gainful.server.infra.database.Files
@@ -73,6 +74,29 @@ class DatabaseMigrationScriptTest {
 
         transaction(database) {
             assertEquals(0, Files.selectAll().count())
+        }
+    }
+
+    @Test
+    fun `migration scripts create the admin audit table`() {
+        val database = newDatabase()
+        migrateToLatest(database)
+
+        transaction(database) {
+            assertEquals(0, AdminAuditLogs.selectAll().count().toInt())
+            AdminAuditLogs.insert {
+                it[actorUserId] = null
+                it[actorUsername] = "admin"
+                it[action] = "admin.login"
+                it[targetType] = "admin"
+                it[targetId] = "system"
+                it[reason] = null
+                it[metadata] = null
+                it[sourceIp] = "127.0.0.1"
+            }
+            val row = AdminAuditLogs.selectAll().single()
+            assertNotNull(row[AdminAuditLogs.id])
+            assertEquals("admin.login", row[AdminAuditLogs.action])
         }
     }
 
@@ -469,6 +493,7 @@ class DatabaseMigrationScriptTest {
         executeMigration(database, "V12__add_watchlist.sql")
         executeMigration(database, "V13__add_sync_outbox.sql")
         executeMigration(database, "V14__add_files.sql")
+        executeMigration(database, "V15__add_admin_audit_logs.sql")
     }
 
     private fun runV5() {

@@ -2,6 +2,7 @@ package com.yoke.gainful.server.app
 
 import com.yoke.gainful.api.rest.USERS_AVATAR
 import com.yoke.gainful.server.feature.account.userRoutes
+import com.yoke.gainful.server.feature.admin.adminRoutes
 import com.yoke.gainful.server.feature.auth.authRoutes
 import com.yoke.gainful.server.feature.auth.webAuthRoutes
 import com.yoke.gainful.server.feature.market.marketProxyRoutes
@@ -28,6 +29,7 @@ import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.http.content.ETagProvider
 import io.ktor.server.http.content.staticFiles
+import io.ktor.server.http.content.staticResources
 import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.conditionalheaders.ConditionalHeaders
 import io.ktor.server.plugins.cors.routing.CORS
@@ -35,6 +37,7 @@ import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.plugins.swagger.swaggerUI
 import io.ktor.server.request.path
 import io.ktor.server.response.header
+import io.ktor.server.response.respondRedirect
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
@@ -60,6 +63,29 @@ private val SecurityHeadersPlugin =
         }
     }
 
+private const val ADMIN_CONSOLE_CSP =
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; " +
+        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; " +
+        "frame-ancestors 'none'; form-action 'self'"
+
+private val AdminConsoleHeadersPlugin =
+    createApplicationPlugin(name = "GainfulAdminConsoleHeaders") {
+        onCall { call ->
+            val path = call.request.path()
+            val isAdminConsole = path == "/admin" || path.startsWith("/admin/")
+            val isAdminApi = path == "/api/admin" || path.startsWith("/api/admin/")
+            if (isAdminConsole) {
+                call.response.header("Content-Security-Policy", ADMIN_CONSOLE_CSP)
+                call.response.header("X-Content-Type-Options", "nosniff")
+                call.response.header("X-Frame-Options", "DENY")
+                call.response.header("Referrer-Policy", "no-referrer")
+            }
+            if (isAdminConsole || isAdminApi) {
+                call.response.header(HttpHeaders.CacheControl, "no-store")
+            }
+        }
+    }
+
 private object ImmutablePublicCacheControl : CacheControl(CacheControl.Visibility.Public) {
     override fun toString(): String = "public, max-age=31536000, immutable"
 }
@@ -73,6 +99,7 @@ fun Application.configureRouting(config: RoutingConfig) {
     configureClientIp(config.trustedProxies)
     configureCors(config.cors, webSession.publicOrigin)
     install(ConditionalHeaders)
+    install(AdminConsoleHeadersPlugin)
     if (config.environment == AppEnv.PRODUCTION) {
         install(SecurityHeadersPlugin)
     }
@@ -102,6 +129,15 @@ fun Application.configureRouting(config: RoutingConfig) {
             userRoutes()
             transactionRoutes()
             watchlistRoutes()
+            adminRoutes()
+        }
+
+        get("/admin") {
+            call.respondRedirect("/admin/")
+        }
+        staticResources("/admin/", "admin") {
+            default("index.html")
+            enableAutoHeadResponse()
         }
         staticFiles("/avatars", File(uploadConfig.dir)) {
             cacheControl { listOf(ImmutablePublicCacheControl) }
