@@ -2,6 +2,35 @@
 
 All notable changes to the Gainful application are documented in this file. Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.3] - 2027-01-02
+
+### Added
+
+#### Web Client
+- Added the wasmJs web client under `web/app` with Room OPFS, DataStore, Ktor cookie authentication, and a server-side market proxy
+- Added same-origin web auth cookies, public origin, and trusted proxy configuration; browser sessions commit cookies only after an account switch is confirmed
+- Hardened WebSocket auth, logout, market proxy timeouts, and browser runtime checks
+- Reported structured browser and OS device info with two-line session rows; web clients now resolve snackbar copy in the current language when events fire
+
+#### Admin Console
+- Added an internal admin console restricted to allowlisted, email-verified admins reusing existing web sessions
+- Added admin APIs for overview, users, sessions, transactions, email outbox, audit logs, and system status, plus same-origin static admin pages
+- Added the admin audit log table, migration, and query indexes; audited admin login/logout, user detail views, and session revocations with required reasons
+- Served embedded admin assets with a strict CSP and no-store headers, and updated OpenAPI, the server README, and web docs
+
+### Improvements
+
+- Persisted the quote refresh countdown in account settings so it resumes from the last refresh time after restart; removed the manual refresh action from the holdings page
+
+### Build & Release
+- Allowed tag releases to publish unsigned macOS/Windows packages when signing secrets are missing while keeping signing and verification when they are configured
+- Triggered production server deployment from `v*` tag pushes and kept `workflow_dispatch` for manual emergency deployments
+- Added version metadata to server images: validate release tags, publish versioned and commit-addressed images, pass OCI version/revision/source labels, label manual builds as snapshots, and deploy by image digest
+- Applied Gradle best-practice fixes: lazy-load local properties, resolve desktop packaging providers at execution time, add toolchains/attributes/repository filtering, and remove redundant repository and task dependency wiring
+- Cleaned up compiler warnings in account UI and push protocol tests
+- Increase Android versionCode to 16 and app version to 1.4.3
+- Increase iOS MARKETING_VERSION to 1.4.3 and CURRENT_PROJECT_VERSION to 16
+
 ## [1.4.2] - 2026-12-30
 
 ### Added
