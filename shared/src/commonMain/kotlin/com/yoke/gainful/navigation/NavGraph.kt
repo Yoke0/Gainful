@@ -24,6 +24,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +76,6 @@ fun GainfulNavGraph(
     allocationOverlayMounted: Boolean = false,
     profile: UserProfile? = null,
 ) {
-    val entries = navigationState.toEntries(entryProvider)
     val focusManager = LocalFocusManager.current
     val labelOverlay = remember { SharedLabelOverlayState() }
     val contentAreaBounds = remember { mutableStateOf<ContentAreaBounds?>(null) }
@@ -125,7 +125,27 @@ fun GainfulNavGraph(
             ).value
     val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
     val isLargeScreen = windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
-    val bottomBarVisible = !isDesktop && !isLargeScreen && isTopLevel
+    val bottomBarAvailable = !isDesktop && !isLargeScreen
+    val bottomBarVisible = bottomBarAvailable && isTopLevel
+    // Reserve the bar's space per destination rather than from the current destination: an
+    // exiting top-level page is still composed during the transition and would otherwise lose
+    // its bottom padding, clamping the saved scroll offset before the page is disposed.
+    val currentBottomBarAvailable by rememberUpdatedState(bottomBarAvailable)
+    val entries =
+        navigationState.toEntries { key ->
+            val entry = entryProvider(key)
+            val isTopLevelEntry = key in TOP_LEVEL_NAV_ITEMS
+            NavEntry(
+                navEntry = entry,
+                content = {
+                    CompositionLocalProvider(
+                        LocalBottomBarVisible provides (currentBottomBarAvailable && isTopLevelEntry),
+                    ) {
+                        entry.Content()
+                    }
+                },
+            )
+        }
     val selectedLabelColor = MaterialTheme.colorScheme.primary
     val unselectedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val overlayBlockingModifier =
