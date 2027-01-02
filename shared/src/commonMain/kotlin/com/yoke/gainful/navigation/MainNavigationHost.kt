@@ -23,6 +23,7 @@ import com.yoke.gainful.feature.transactions.navigation.TransactionsNavKey
 import com.yoke.gainful.feature.transactions.navigation.transactionsEntry
 import com.yoke.gainful.feature.watchlist.navigation.watchlistEntry
 import com.yoke.gainful.model.UserProfile
+import com.yoke.gainful.session.SessionExpiredDialogHost
 import com.yoke.gainful.sync.SyncCoordinator
 import org.koin.compose.koinInject
 
@@ -94,6 +95,17 @@ internal fun MainNavigationHost(
                 profile = profile,
             )
         }
+        SessionExpiredDialogHost(
+            onRelogin = { username ->
+                navigator.navigate(
+                    LoginWithIdentifierNavKey(
+                        identifier = username.orEmpty(),
+                        sessionExpired = true,
+                        exitRegistration = true,
+                    ),
+                )
+            },
+        )
     }
 }
 

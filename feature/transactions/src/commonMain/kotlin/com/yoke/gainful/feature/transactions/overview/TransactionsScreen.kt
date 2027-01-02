@@ -166,9 +166,14 @@ private fun TransactionsScreen(
     val today = Clock.System.now().toLocalDateTime(timeZone).date
     val listState = rememberLazyListState()
     var showFilterSheet by remember { mutableStateOf(false) }
+    // Only a filter change should reset the list; re-entering the screen restores its position.
+    var lastScrolledFilter by remember { mutableStateOf(uiState.filter) }
 
     LaunchedEffect(uiState.filter) {
-        listState.scrollToItem(0)
+        if (lastScrolledFilter != uiState.filter) {
+            lastScrolledFilter = uiState.filter
+            listState.scrollToItem(0)
+        }
     }
 
     val filtered =

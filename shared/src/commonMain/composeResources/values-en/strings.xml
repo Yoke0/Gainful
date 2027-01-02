@@ -39,4 +39,9 @@
     <string name="sync_cursor_progress_body">Fetching transactions again from the server. Keep the app open.</string>
     <string name="sync_cursor_failed_title">Resync failed</string>
     <string name="sync_cursor_failed_body">Your local data is intact. Retry, or cancel and try again later.</string>
+    <string name="session_expired_title">Session expired</string>
+    <string name="session_expired_body">Your session has expired. You may have been signed out on another device. Sign in again to resume syncing your data.</string>
+    <string name="session_expired_body_with_account">Your session for %1$s has expired. You may have been signed out on another device. Sign in again to resume syncing your data.</string>
+    <string name="session_expired_relogin_action">Sign in again</string>
+    <string name="session_expired_dismiss_action">Not now</string>
 </resources>

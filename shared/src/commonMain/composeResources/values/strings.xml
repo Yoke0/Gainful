@@ -39,4 +39,9 @@
     <string name="sync_cursor_progress_body">正在从服务器重新拉取交易，请保持应用打开。</string>
     <string name="sync_cursor_failed_title">重新同步失败</string>
     <string name="sync_cursor_failed_body">本地数据已保留。请重试，或取消并稍后处理。</string>
+    <string name="session_expired_title">登录已过期</string>
+    <string name="session_expired_body">当前账号的登录状态已失效，可能已在其他设备退出登录。重新登录后可继续同步数据。</string>
+    <string name="session_expired_body_with_account">账号 %1$s 的登录状态已失效，可能已在其他设备退出登录。重新登录后可继续同步数据。</string>
+    <string name="session_expired_relogin_action">重新登录</string>
+    <string name="session_expired_dismiss_action">暂不</string>
 </resources>
