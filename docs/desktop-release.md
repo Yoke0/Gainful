@@ -15,7 +15,7 @@ build. Windows and Linux arm64 builds are not produced yet.
 ## Version and data
 
 `VERSION_NAME` in `gradle.properties` is the desktop package version. A tag push must match it:
-`v1.4.2` requires `VERSION_NAME=1.4.2`.
+`v1.4.3` requires `VERSION_NAME=1.4.3`.
 
 Tag releases also require `SERVER_BASE_URL`; it is compiled into the Android and desktop builds.
 `workflow_dispatch` can omit it for an unsigned dry run.
