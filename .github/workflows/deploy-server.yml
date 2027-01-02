@@ -1,5 +1,9 @@
 name: Deploy Server
 
+# Tests and the server jar are built on GitHub-hosted runners. The jar and Dockerfile are
+# uploaded as a short-lived artifact; the self-hosted production runner downloads it and builds
+# the Docker image locally, avoiding cross-border image transfers during deployment. The image
+# is still published to GHCR for archival and manual fallback.
 on:
   workflow_dispatch:
   push:
@@ -83,29 +87,58 @@ jobs:
           DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' "$SHA_IMAGE")
           echo "digest=${DIGEST#*@}" >> "$GITHUB_OUTPUT"
 
+      - name: Prepare image build context
+        run: |
+          set -euo pipefail
+          rm -rf image-context
+          mkdir -p image-context/server/app/build/libs
+          cp server/Dockerfile image-context/server/Dockerfile
+          cp server/app/build/libs/server.jar image-context/server/app/build/libs/server.jar
+
+      - name: Upload image build context
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-image-context
+          path: image-context
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
     needs: build
     runs-on: [self-hosted, linux, gainful-production]
     environment: production
     permissions:
       contents: read
-      packages: read
+      actions: read
     env:
       SERVER_VERSION: ${{ needs.build.outputs.version }}
-      SERVER_IMAGE: ghcr.io/yoke0/gainful-server-deploy@${{ needs.build.outputs.digest }}
+      SERVER_IMAGE: gainful-server:${{ github.sha }}
     steps:
-      - name: Login to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Clean image build context
+        run: rm -rf image-context
+
+      - name: Download image build context
+        uses: actions/download-artifact@v4
+        with:
+          name: server-image-context
+          path: image-context
+
+      - name: Build server image locally
+        run: |
+          set -euo pipefail
+          if ! docker image inspect eclipse-temurin:17-jre >/dev/null 2>&1; then
+            docker pull eclipse-temurin:17-jre
+          fi
+          docker build -f image-context/server/Dockerfile \
+            --build-arg VERSION="${SERVER_VERSION}" \
+            --build-arg REVISION="${GITHUB_SHA}" \
+            --build-arg SOURCE="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            -t "${SERVER_IMAGE}" image-context
 
       - name: Show deployment target
         run: |
           echo "Deploying Gainful server ${SERVER_VERSION}"
           echo "Image: ${SERVER_IMAGE}"
-
-      - name: Pull image
-        run: |
-          cd /opt/gainful
-          docker pull "$SERVER_IMAGE"
 
       - name: Backup database
         run: |
