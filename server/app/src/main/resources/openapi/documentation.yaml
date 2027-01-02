@@ -10,6 +10,10 @@ components:
       type: "http"
       scheme: "bearer"
       bearerFormat: "JWT"
+    cookieAuth:
+      type: "apiKey"
+      in: "cookie"
+      name: "gainful_access"
 
   schemas:
     DeviceInfo:
@@ -586,6 +590,16 @@ components:
           items:
             $ref: "#/components/schemas/WatchlistItemDto"
 
+    AdminRevokeRequest:
+      type: "object"
+      required: ["reason"]
+      properties:
+        reason:
+          type: "string"
+          minLength: 1
+          maxLength: 500
+          description: "Required audit reason for the state change"
+
     FailureResponse:
       type: "object"
       required: ["code", "message", "requestId"]
@@ -697,6 +711,490 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
           $ref: "#/components/responses/TooManyRequests"
+
+  /api/admin/me:
+    get:
+      tags: ["Admin"]
+      summary: "Current allowlisted administrator"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: "Current administrator with masked email"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Not an allowlisted administrator or session is inactive"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/overview:
+    get:
+      tags: ["Admin"]
+      summary: "Counts, registration trend, device breakdown and recent admin audit"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: "Overview aggregates without PII"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/users:
+    get:
+      tags: ["Admin"]
+      summary: "Paginated masked user list"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "verified"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "verified", "unverified"]
+        - name: "active"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "24h", "7d", "30d"]
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "pageSize"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: "Paged user summaries with masked email"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "400":
+          description: "Invalid filter or pagination"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/users/{userId}:
+    get:
+      tags: ["Admin"]
+      summary: "Masked user detail with active sessions; records user.viewed audit"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "User detail"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "User not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/sessions:
+    get:
+      tags: ["Admin"]
+      summary: "Paginated session list with masked IP"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "active", "expired", "revoked"]
+        - name: "platform"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "android", "ios", "desktop", "web", "other"]
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "pageSize"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: "Paged session summaries"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "400":
+          description: "Invalid filter or pagination"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/sessions/{sessionId}/revoke:
+    post:
+      tags: ["Admin"]
+      summary: "Revoke one active session with a reason"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "sessionId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRevokeRequest"
+      responses:
+        "204":
+          description: "Session revoked"
+        "400":
+          description: "Missing or invalid reason"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "Session not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "409":
+          description: "Current or inactive session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/users/{userId}/sessions/revoke-all:
+    post:
+      tags: ["Admin"]
+      summary: "Revoke active sessions for a user with a reason"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminRevokeRequest"
+      responses:
+        "200":
+          description: "Number of revoked sessions"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "400":
+          description: "Missing or invalid reason"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "404":
+          description: "User not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/transactions/summary:
+    get:
+      tags: ["Admin"]
+      summary: "Aggregate transaction counts and distributions only"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: "Transaction aggregates without user, amount or transaction ids"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/email-outbox:
+    get:
+      tags: ["Admin"]
+      summary: "Read-only masked email outbox list"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "pending", "sent", "failed"]
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "pageSize"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: "Paged outbox summaries with masked recipient"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "400":
+          description: "Invalid filter or pagination"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/audit:
+    get:
+      tags: ["Admin"]
+      summary: "Paginated admin audit log with masked source IP"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      parameters:
+        - name: "q"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "category"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["all", "account", "system"]
+        - name: "action"
+          in: "query"
+          schema:
+            type: "string"
+        - name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+        - name: "pageSize"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 50
+      responses:
+        "200":
+          description: "Paged audit entries"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "400":
+          description: "Invalid filter or pagination"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+
+  /api/admin/system:
+    get:
+      tags: ["Admin"]
+      summary: "Non-secret runtime configuration summary"
+      security:
+        - bearerAuth: []
+        - cookieAuth: []
+      responses:
+        "200":
+          description: "Environment, version, limits and admin mode"
+          content:
+            application/json:
+              schema:
+                type: "object"
+        "401":
+          description: "Unauthorized"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
+        "403":
+          description: "Admin access required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FailureResponse"
 
   /api/auth/register/verify:
     post:
@@ -1077,10 +1575,15 @@ paths:
   /api/web/auth/logout:
     post:
       tags: ["Auth"]
-      summary: "Clear browser session cookies"
+      summary: "Revoke the current session and clear browser session cookies"
+      description: "Revokes the session identified by an optional Authorization bearer token, then falls back to the access-token cookie and refresh cookie. Cookies are cleared in every case."
+      security:
+        - {}
+        - bearerAuth: []
+        - cookieAuth: []
       responses:
         "204":
-          description: "Browser session cookies cleared"
+          description: "Session revoked and browser session cookies cleared"
 
   /api/market/eastmoney:
     get:

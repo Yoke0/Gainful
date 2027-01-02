@@ -10,6 +10,9 @@ import com.yoke.gainful.api.rest.WEB_AUTH_REFRESH
 import com.yoke.gainful.api.rest.WEB_AUTH_REGISTER_VERIFY
 import com.yoke.gainful.api.rest.WEB_COOKIE_REFRESH_PLACEHOLDER
 import com.yoke.gainful.server.feature.account.SessionService
+import com.yoke.gainful.server.feature.admin.ADMIN_ACTION_LOGIN
+import com.yoke.gainful.server.feature.admin.ADMIN_ACTION_LOGOUT
+import com.yoke.gainful.server.feature.admin.AdminAuditService
 import com.yoke.gainful.server.infra.config.AppEnv
 import com.yoke.gainful.server.infra.config.WebSessionConfig
 import com.yoke.gainful.server.infra.http.AuthRefreshRateLimit
@@ -35,6 +38,7 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.post
 import org.koin.ktor.ext.inject
+import kotlin.uuid.Uuid
 
 const val WEB_ACCESS_COOKIE = "gainful_access"
 const val WEB_REFRESH_COOKIE = "gainful_refresh"
@@ -45,6 +49,7 @@ fun Route.webAuthRoutes() {
     val environment by inject<AppEnv>()
     val webSession by inject<WebSessionConfig>()
     val sessionService by inject<SessionService>()
+    val adminAuditService by inject<AdminAuditService>()
 
     post(WEB_AUTH_LOGIN) {
         call.requireSameOrigin(webSession)
@@ -57,6 +62,13 @@ fun Route.webAuthRoutes() {
                 userAgent = call.request.userAgent(),
                 ipAddress = call.clientIp(),
             )
+        adminAuditService.recordIfAdmin(
+            userId = Uuid.parse(response.userId),
+            action = ADMIN_ACTION_LOGIN,
+            targetType = "admin",
+            targetId = response.userId,
+            sourceIp = call.clientIp(),
+        )
         call.disableResponseCaching()
         call.respond(response.copy(refreshToken = WEB_COOKIE_REFRESH_PLACEHOLDER))
     }
@@ -70,6 +82,13 @@ fun Route.webAuthRoutes() {
                     challengeId = parseChallengeId(request.challengeId),
                     code = request.code,
                 )
+            adminAuditService.recordIfAdmin(
+                userId = Uuid.parse(response.userId),
+                action = ADMIN_ACTION_LOGIN,
+                targetType = "admin",
+                targetId = response.userId,
+                sourceIp = call.clientIp(),
+            )
             call.disableResponseCaching()
             call.respond(HttpStatusCode.Created, response.copy(refreshToken = WEB_COOKIE_REFRESH_PLACEHOLDER))
         }
@@ -117,10 +136,20 @@ fun Route.webAuthRoutes() {
 
     post(WEB_AUTH_LOGOUT) {
         call.requireSameOrigin(webSession)
+        var revokedPrincipal: UserPrincipal? = null
         try {
-            call.revokeWebSession(sessionService, authService, tokenConfig)
+            revokedPrincipal = call.revokeWebSession(sessionService, authService, tokenConfig)
         } finally {
             call.clearWebSessionCookies(environment, webSession)
+        }
+        revokedPrincipal?.let { principal ->
+            adminAuditService.recordIfAdmin(
+                userId = principal.userId,
+                action = ADMIN_ACTION_LOGOUT,
+                targetType = "admin",
+                targetId = principal.userId.toString(),
+                sourceIp = call.clientIp(),
+            )
         }
         call.respond(HttpStatusCode.NoContent)
     }
@@ -210,22 +239,28 @@ private fun ApplicationCall.revokeWebSession(
     sessionService: SessionService,
     authService: AuthService,
     config: TokenConfig,
-) {
+): UserPrincipal? {
+    val bearerPrincipal = bearerToken()?.let { verifyAccessToken(it, config) }
+    if (bearerPrincipal != null) {
+        revokeSessionIfPresent(sessionService, bearerPrincipal)
+        return bearerPrincipal
+    }
     val accessToken = request.cookies[WEB_ACCESS_COOKIE]
     val principal = accessToken?.let { verifyAccessToken(it, config) }
     if (principal != null) {
         revokeSessionIfPresent(sessionService, principal)
-        return
+        return principal
     }
-    val refreshToken = request.cookies[WEB_REFRESH_COOKIE] ?: return
+    val refreshToken = request.cookies[WEB_REFRESH_COOKIE] ?: return null
     val refreshed =
         try {
             authService.refreshAccessToken(refreshToken)
         } catch (_: UnauthorizedException) {
-            return
+            return null
         }
-    val refreshedPrincipal = verifyAccessToken(refreshed.accessToken, config) ?: return
+    val refreshedPrincipal = verifyAccessToken(refreshed.accessToken, config) ?: return null
     revokeSessionIfPresent(sessionService, refreshedPrincipal)
+    return refreshedPrincipal
 }
 
 private fun revokeSessionIfPresent(

@@ -6,6 +6,10 @@ import com.yoke.gainful.server.feature.account.AvatarImageProcessor
 import com.yoke.gainful.server.feature.account.AvatarService
 import com.yoke.gainful.server.feature.account.SessionService
 import com.yoke.gainful.server.feature.account.UserService
+import com.yoke.gainful.server.feature.admin.AdminAuditService
+import com.yoke.gainful.server.feature.admin.AdminGuard
+import com.yoke.gainful.server.feature.admin.AdminService
+import com.yoke.gainful.server.feature.admin.adminSystemInfo
 import com.yoke.gainful.server.feature.auth.AuthService
 import com.yoke.gainful.server.feature.auth.LoginAttemptService
 import com.yoke.gainful.server.feature.auth.VerificationService
@@ -126,6 +130,11 @@ fun serverModule(config: AppConfig) =
         }
         single { UserService(get()) }
         single { SessionService(get(), get()) }
+        single { config.admin }
+        single { adminSystemInfo(config) }
+        single { AdminAuditService(get()) }
+        single { AdminGuard(get(), get()) }
+        single { AdminService(get(), get(), get()) }
         single { TransactionService(config.transactions, get()) }
         single { WatchlistService(get()) }
         single { AvatarService(get(), get(), get(), get()) }

@@ -39,3 +39,6 @@ project overview; the documents below go deeper.
 
 - `design-system.html` is a standalone HTML document; open it in a browser for the visual
   reference.
+- The production admin console lives in [web/admin](../web/admin/) and is served by the server at
+  `/admin/`. The original design prototype and planning notes are kept locally under the
+  gitignored `.tmp/admin-console/` directory rather than in tracked docs.
